@@ -26,6 +26,8 @@ export interface PinDef {
   /** Posición relativa al origen del símbolo, en unidades de rejilla. */
   readonly position: GridPoint;
   readonly polarity?: '+' | '-';
+  /** El pin es la referencia de 0 V del circuito (por ejemplo, GND de una placa). */
+  readonly ground?: boolean;
 }
 
 interface PropertyDefBase {
@@ -92,8 +94,10 @@ export interface ConnectionRule {
   readonly pinId: string;
   /** Tipos de pin con los que no debe compartir red. */
   readonly forbidKinds?: readonly PinKind[];
-  /** Si es true, dejar el pin sin conectar genera un aviso. */
+  /** Si es true, dejar el pin sin conectar es un error (por defecto es un aviso). */
   readonly required?: boolean;
+  /** Si es true, dejarlo sin conectar es normal y no genera aviso (pines de una placa). */
+  readonly optional?: boolean;
 }
 
 /** Descripción declarativa del símbolo; el editor Konva la interpreta. */
@@ -108,7 +112,7 @@ export type SymbolShape =
   | { readonly type: 'rect'; readonly x: number; readonly y: number; readonly width: number; readonly height: number }
   | { readonly type: 'circle'; readonly x: number; readonly y: number; readonly radius: number }
   | { readonly type: 'polygon'; readonly points: readonly number[]; readonly filled?: boolean }
-  | { readonly type: 'text'; readonly x: number; readonly y: number; readonly text: string };
+  | { readonly type: 'text'; readonly x: number; readonly y: number; readonly text: string; readonly size?: number };
 
 export interface ComponentDefinition {
   /** Identificador global con espacio de nombres: 'passive.resistor'. */

@@ -200,6 +200,37 @@ export const spstSwitch = defineComponent({
   docs: { description: 'Interruptor de un polo y una vía. Su estado se cambia en propiedades.' },
 });
 
+export const pushButton = defineComponent({
+  typeId: 'electromechanical.pushbutton',
+  version: 1,
+  name: 'Pulsador',
+  category: 'electromechanical',
+  refPrefix: 'SW',
+  pins: [
+    { id: '1', label: '1', kind: 'passive', position: H1 },
+    { id: '2', label: '2', kind: 'passive', position: H2 },
+  ],
+  properties: [],
+  symbol: {
+    width: 6,
+    height: 2,
+    shapes: [
+      line(0, 0, 2, 0),
+      { type: 'circle', x: 2, y: 0, radius: 0.15 },
+      { type: 'circle', x: 4, y: 0, radius: 0.15 },
+      line(4, 0, 6, 0),
+      line(1.6, -0.8, 4.4, -0.8),
+      line(3, -0.8, 3, -1.8),
+      line(2.4, -1.8, 3.6, -1.8),
+    ],
+  },
+  models: analog('BTN'),
+  docs: {
+    description:
+      'Pulsador normalmente abierto: conduce solo mientras se mantiene pulsado. Durante la simulación en tiempo real se pulsa con el ratón sobre el símbolo; en los análisis normales está abierto.',
+  },
+});
+
 const sourceCircle = { type: 'circle', x: 0, y: 3, radius: 1.5 } as const;
 
 export const dcVoltage = defineComponent({
@@ -288,6 +319,7 @@ export const ANALOG_COMPONENTS = [
   diode,
   led,
   spstSwitch,
+  pushButton,
   dcVoltage,
   acVoltage,
   dcCurrent,

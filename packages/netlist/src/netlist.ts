@@ -109,7 +109,7 @@ function indexPins(known: readonly Resolved[], uf: UnionFind<string>, groundType
     for (const pin of def.pins) {
       const node = pinNode(inst.id, pin.id);
       uf.add(node);
-      if (isGround) uf.union(node, GROUND_NODE);
+      if (isGround || pin.ground === true) uf.union(node, GROUND_NODE);
       pinIndex.set(node, { componentId: inst.id, pinId: pin.id, kind: pin.kind });
     }
   }
@@ -233,6 +233,7 @@ function isIsolated(net: Net | undefined): boolean {
 
 function checkPin(inst: ComponentInstance, pin: PinDef, rule: ConnectionRule | undefined, net: Net | undefined): Diagnostic | null {
   if (!net || isIsolated(net)) {
+    if (rule?.optional === true) return null;
     return {
       source: 'circuit',
       severity: rule?.required ? 'error' : 'warning',

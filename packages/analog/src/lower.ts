@@ -1,21 +1,34 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Element, type Probe } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type McuBinding, type Probe } from './ir.js';
 import { DIODE_MODELS, LED_MODELS } from './models.js';
 
 /**
  * Elementos analógicos que un componente del catálogo puede declarar en
  * `models.ngspice` / `models.mna` como `{ kind: 'analog', element }`.
  */
-export type AnalogElementKind = 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'GND' | 'VM' | 'AM' | 'SCOPE';
+export type AnalogElementKind = 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
-  'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'GND', 'VM', 'AM', 'SCOPE',
+  'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
 ]);
 
 /** Resistencia de un interruptor cerrado y mínima de cada mitad del potenciómetro. */
 export const R_CLOSED = 1e-3;
+/** Resistencia de un interruptor abierto en tiempo real (la topología no cambia al pulsar). */
+export const R_OPEN = 1e12;
+
+/** Tensiones de los pines de alimentación de una placa. */
+const BOARD_SUPPLIES: Readonly<Record<string, number>> = { '5V': 5, '3V3': 3.3 };
+
+export interface LowerOptions {
+  /**
+   * Simulación en tiempo real (co-simulación con microcontroladores): los pulsadores,
+   * interruptores y potenciómetros quedan como mandos y las placas se admiten.
+   */
+  readonly realtime?: boolean;
+}
 
 export interface LowerResult {
   readonly circuit: AnalogCircuit;
@@ -33,10 +46,13 @@ export function analogKind(def: ComponentDefinition): AnalogElementKind | undefi
  * Traduce la netlist del esquema a elementos analógicos. Un componente sin modelo o
  * con valores imposibles produce un diagnóstico de error; nunca se omite en silencio.
  */
-export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined): LowerResult {
+export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
+  const realtime = options.realtime === true;
   const diagnostics: Diagnostic[] = netlist.diagnostics.filter((d) => d.severity === 'error').slice();
   const elements: Element[] = [];
   const probes: Probe[] = [];
+  const controls: Control[] = [];
+  const mcus: McuBinding[] = [];
   const usedNames = new Set<string>();
 
   const uniqueName = (letter: string, ref: string): string => {
@@ -85,8 +101,11 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
         const r = num('resistance');
         const pos = Math.min(100, Math.max(0, num('position'))) / 100;
         if (!(r > 0)) bad('resistencia');
-        elements.push({ ...base, kind: 'R', name: uniqueName('R', `${inst.ref}_a`), a: net('1'), b: net('W'), value: Math.max(R_CLOSED, r * pos) });
-        elements.push({ ...base, kind: 'R', name: uniqueName('R', `${inst.ref}_b`), a: net('W'), b: net('2'), value: Math.max(R_CLOSED, r * (1 - pos)) });
+        const a = uniqueName('R', `${inst.ref}_a`);
+        const b = uniqueName('R', `${inst.ref}_b`);
+        elements.push({ ...base, kind: 'R', name: a, a: net('1'), b: net('W'), value: Math.max(R_CLOSED, r * pos) });
+        elements.push({ ...base, kind: 'R', name: b, a: net('W'), b: net('2'), value: Math.max(R_CLOSED, r * (1 - pos)) });
+        if (realtime) controls.push({ kind: 'pot', componentId: inst.id, elements: [a, b], total: r, position: pos });
         break;
       }
       case 'C': {
@@ -135,8 +154,47 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
         break;
       }
       case 'SW':
-        if (prop(def, inst, 'closed') === true) elements.push({ ...base, kind: 'R', name: uniqueName('R', inst.ref), a: net('1'), b: net('2'), value: R_CLOSED });
+      case 'BTN': {
+        const closed = kind === 'SW' && prop(def, inst, 'closed') === true;
+        if (realtime) {
+          const name = uniqueName('R', inst.ref);
+          elements.push({ ...base, kind: 'R', name, a: net('1'), b: net('2'), value: closed ? R_CLOSED : R_OPEN });
+          controls.push({ kind: kind === 'SW' ? 'switch' : 'button', componentId: inst.id, element: name, closed });
+        } else if (closed) {
+          elements.push({ ...base, kind: 'R', name: uniqueName('R', inst.ref), a: net('1'), b: net('2'), value: R_CLOSED });
+        }
         break;
+      }
+      case 'MCU': {
+        if (!realtime) {
+          diagnostics.push({
+            source: 'circuit',
+            severity: 'error',
+            code: 'REALTIME_ONLY',
+            message: `${inst.ref}: ${def.name} solo se simula en tiempo real, junto con su programa.`,
+            hint: 'Carga un programa en la placa y pulsa Ejecutar.',
+            targets: [{ componentId: inst.id }],
+          });
+          break;
+        }
+        const nets: Record<string, string> = {};
+        const drivers: Record<string, string> = {};
+        for (const pin of def.pins) {
+          if (pin.ground === true) continue;
+          nets[pin.id] = net(pin.id);
+          const supply = BOARD_SUPPLIES[pin.id];
+          if (supply !== undefined) {
+            elements.push({ ...base, kind: 'V', name: uniqueName('V', `${inst.ref}_${pin.id}`), p: net(pin.id), n: GROUND, dc: supply });
+          } else if (pin.kind !== 'power') {
+            const name = uniqueName('P', `${inst.ref}_${pin.id}`);
+            drivers[pin.id] = name;
+            elements.push({ ...base, kind: 'P', name, node: net(pin.id), pin: pin.id });
+          }
+        }
+        const board = def.models.avr?.['board'];
+        mcus.push({ componentId: inst.id, ref: inst.ref, board: typeof board === 'string' ? board : def.typeId, nets, drivers });
+        break;
+      }
       case 'AM': {
         const name = uniqueName('V', inst.ref);
         elements.push({ ...base, kind: 'V', name, p: net('+'), n: net('-'), dc: 0 });
@@ -162,7 +220,8 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
   const nodes = new Set<string>();
   for (const e of elements) for (const n of elementNodes(e)) if (n !== GROUND) nodes.add(n);
   for (const p of probes) if (p.kind === 'voltage') for (const n of [p.plus, p.minus]) if (n !== GROUND) nodes.add(n);
-  return { circuit: { nodes: [...nodes], elements, probes }, diagnostics };
+  const circuit: AnalogCircuit = { nodes: [...nodes], elements, probes, ...(controls.length > 0 ? { controls } : {}), ...(mcus.length > 0 ? { mcus } : {}) };
+  return { circuit, diagnostics };
 }
 
 export function elementNodes(e: Element): readonly string[] {
@@ -172,6 +231,8 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.p, e.n];
     case 'D':
       return [e.a, e.k];
+    case 'P':
+      return [e.node];
     default:
       return [e.a, e.b];
   }

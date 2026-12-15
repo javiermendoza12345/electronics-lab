@@ -4,7 +4,8 @@ import type { SymbolShape } from '@elab/component-sdk';
 
 export const line = (...points: number[]): SymbolShape => ({ type: 'line', points });
 
-export const text = (x: number, y: number, value: string): SymbolShape => ({ type: 'text', x, y, text: value });
+export const text = (x: number, y: number, value: string, size?: number): SymbolShape =>
+  size === undefined ? { type: 'text', x, y, text: value } : { type: 'text', x, y, text: value, size };
 
 /** Arco aproximado por una polilínea (Konva no necesita una primitiva de arco aparte). */
 export function arc(cx: number, cy: number, r: number, fromDeg: number, toDeg: number, segments = 12): number[] {

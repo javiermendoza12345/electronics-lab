@@ -44,7 +44,13 @@ export type Element =
       readonly ac?: { readonly magnitude: number; readonly phaseDeg: number };
     })
   | (Base & { readonly kind: 'I'; readonly p: string; readonly n: string; readonly dc: number })
-  | (Base & { readonly kind: 'D'; readonly a: string; readonly k: string; readonly model: DiodeModel });
+  | (Base & { readonly kind: 'D'; readonly a: string; readonly k: string; readonly model: DiodeModel })
+  /**
+   * Pin de un microcontrolador: equivalente de Norton respecto a tierra cuyo estado
+   * (conductancia y tensión) fija el MCU durante la simulación en tiempo real. Solo lo
+   * resuelve el solver MNA; ngspice no puede co-simular con un MCU.
+   */
+  | (Base & { readonly kind: 'P'; readonly node: string; readonly pin: string });
 
 export type ElementKind = Element['kind'];
 
@@ -53,11 +59,32 @@ export type Probe =
   | { readonly kind: 'voltage'; readonly componentId: string; readonly label: string; readonly plus: string; readonly minus: string }
   | { readonly kind: 'current'; readonly componentId: string; readonly label: string; readonly element: string };
 
+/**
+ * Mando que el usuario acciona mientras la simulación en tiempo real corre: cambia el
+ * valor de resistencias ya presentes, sin cambiar la topología del circuito.
+ */
+export type Control =
+  | { readonly kind: 'button' | 'switch'; readonly componentId: string; readonly element: string; readonly closed: boolean }
+  | { readonly kind: 'pot'; readonly componentId: string; readonly elements: readonly [string, string]; readonly total: number; readonly position: number };
+
+/** Placa con microcontrolador: red y elemento conductor de cada pin de E/S. */
+export interface McuBinding {
+  readonly componentId: string;
+  readonly ref: string;
+  readonly board: string;
+  /** Pin de la placa (D2, A0...) -> red. */
+  readonly nets: Readonly<Record<string, string>>;
+  /** Pin de la placa -> nombre del elemento `P` que lo conduce. */
+  readonly drivers: Readonly<Record<string, string>>;
+}
+
 export interface AnalogCircuit {
   /** Redes distintas de tierra, en orden estable. */
   readonly nodes: readonly string[];
   readonly elements: readonly Element[];
   readonly probes: readonly Probe[];
+  readonly controls?: readonly Control[];
+  readonly mcus?: readonly McuBinding[];
 }
 
 export type Analysis =

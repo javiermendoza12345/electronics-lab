@@ -1,0 +1,225 @@
+import { R_CLOSED, R_OPEN, RealtimeSolver, type AnalogCircuit, type Control, type McuBinding, type PinDrive } from '@elab/analog';
+import { BOARDS } from './boards.js';
+import { Atmega328, type PinMode } from './mcu.js';
+
+/**
+ * Modelo eléctrico de un pin del ATmega328P a 5 V (hoja de datos, valores típicos):
+ * - salida: unos 25 Ω de resistencia interna hacia 0 V o 5 V;
+ * - pull-up interna entre 20 y 50 kΩ (se usa 35 kΩ);
+ * - entrada: disparador con histéresis; sube por encima de 2,6 V y baja por debajo de 2,2 V.
+ * Una entrada sin nada conectado queda a 0 V (lee LOW); en una placa real «flota».
+ */
+export const PIN_ELECTRICAL = { vcc: 5, outputOhms: 25, pullupOhms: 35_000, risingVolts: 2.6, fallingVolts: 2.2 } as const;
+
+const DRIVES: Readonly<Record<PinMode, PinDrive>> = {
+  low: { g: 1 / PIN_ELECTRICAL.outputOhms, v: 0 },
+  high: { g: 1 / PIN_ELECTRICAL.outputOhms, v: PIN_ELECTRICAL.vcc },
+  input: { g: 0, v: 0 },
+  pullup: { g: 1 / PIN_ELECTRICAL.pullupOhms, v: PIN_ELECTRICAL.vcc },
+};
+
+export class CosimError extends Error {
+  override readonly name = 'CosimError';
+}
+
+export interface CosimOptions {
+  /** Intervalo de sincronización entre el MCU y el circuito, en segundos simulados. */
+  readonly syncSeconds?: number;
+}
+
+/** Medias desde la última instantánea: así un LED con PWM se ve con su brillo medio. */
+export interface CosimSnapshot {
+  readonly time: number;
+  /** `componentId:pin` -> modo actual del pin. */
+  readonly pins: Readonly<Record<string, PinMode>>;
+  /** componentId del LED o diodo -> corriente media (A). */
+  readonly diodeCurrents: Readonly<Record<string, number>>;
+  /** Índice de sonda -> valor medio (V o A). */
+  readonly probes: readonly number[];
+}
+
+interface Mcu {
+  readonly binding: McuBinding;
+  readonly chip: Atmega328;
+  readonly modes: Map<string, PinMode>;
+  readonly levels: Map<string, boolean>;
+}
+
+/**
+ * Co-simulación de uno o varios Arduino con el circuito analógico: cada intervalo de
+ * sincronización ejecuta los ciclos de CPU que le corresponden, aplica el estado de los
+ * pines al circuito, avanza el solver MNA y devuelve a los pines de entrada y al
+ * conversor analógico las tensiones resultantes.
+ */
+export class ArduinoSimulation {
+  readonly #circuit: AnalogCircuit;
+  readonly #solver: RealtimeSolver;
+  readonly #mcus: Mcu[];
+  readonly #sync: number;
+  readonly #controls: ReadonlyMap<string, Control>;
+  readonly #serialOut = new Map<string, number[]>();
+  readonly #diodes: readonly { name: string; componentId: string }[];
+  #time = 0;
+  /** Algún puerto cambió desde la última vez que se aplicaron los pines. */
+  #portsDirty = true;
+  /** Solución del circuito con la que se calcularon las lecturas en caché. */
+  #seenSolve = -1;
+  #diodeNow: number[] = [];
+  #probeNow: number[] = [];
+  #accTime = 0;
+  readonly #accDiode = new Map<string, number>();
+  #accProbe: number[];
+
+  constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
+    this.#circuit = circuit;
+    this.#sync = options.syncSeconds ?? 20e-6;
+    this.#solver = new RealtimeSolver(circuit);
+    this.#controls = new Map((circuit.controls ?? []).map((c) => [c.componentId, c]));
+    this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId }] : []));
+    this.#accProbe = circuit.probes.map(() => 0);
+    this.#mcus = (circuit.mcus ?? []).map((binding) => {
+      const board = BOARDS[binding.board];
+      if (!board) throw new CosimError(`${binding.ref}: la placa «${binding.board}» no está soportada.`);
+      const flash = programs.get(binding.componentId);
+      if (!flash) throw new CosimError(`${binding.ref}: no tiene programa cargado.`);
+      const chip = new Atmega328(board, flash);
+      for (const port of Object.values(chip.ports)) port.addListener(() => (this.#portsDirty = true));
+      chip.usart.onByteTransmit = (b) => this.#serial(binding.componentId).push(b);
+      return { binding, chip, modes: new Map(), levels: new Map() };
+    });
+    this.#applyPins();
+  }
+
+  get time(): number {
+    return this.#time;
+  }
+
+  get solves(): number {
+    return this.#solver.solves;
+  }
+
+  /** Avanza `seconds` de tiempo simulado. */
+  run(seconds: number): void {
+    const end = this.#time + seconds;
+    while (this.#time < end - 1e-15) {
+      const dt = Math.min(this.#sync, end - this.#time);
+      const t = this.#time + dt;
+      for (const m of this.#mcus) m.chip.runUntil(Math.round(t * m.chip.board.clockHz));
+      const pinsChanged = this.#portsDirty && this.#applyPins();
+      this.#solver.advance(dt);
+      this.#time = t;
+      // Solo hay que releer tensiones si el circuito se volvió a resolver o un pin cambió de modo.
+      if (pinsChanged || this.#solver.solves !== this.#seenSolve) {
+        this.#seenSolve = this.#solver.solves;
+        this.#readBack();
+        this.#refreshReadings();
+      }
+      for (const m of this.#mcus) m.chip.pump();
+      this.#accumulate(dt);
+    }
+  }
+
+  /** Pulsa o suelta un pulsador; abre o cierra un interruptor. */
+  setClosed(componentId: string, closed: boolean): void {
+    const c = this.#controls.get(componentId);
+    if (c?.kind !== 'button' && c?.kind !== 'switch') return;
+    this.#solver.setResistance(c.element, closed ? R_CLOSED : R_OPEN);
+  }
+
+  /** Mueve el cursor de un potenciómetro (0 a 1). */
+  setPosition(componentId: string, position: number): void {
+    const c = this.#controls.get(componentId);
+    if (c?.kind === 'pot') this.#solver.setPot(c.elements, c.total, position);
+  }
+
+  /** Envía bytes al puerto serie de una placa. */
+  serialWrite(componentId: string, bytes: Iterable<number>): void {
+    this.#mcus.find((m) => m.binding.componentId === componentId)?.chip.writeSerial(bytes);
+  }
+
+  /** Bytes que cada placa ha enviado por el puerto serie desde la última llamada. */
+  takeSerial(): Map<string, Uint8Array> {
+    const out = new Map<string, Uint8Array>();
+    for (const [id, bytes] of this.#serialOut) if (bytes.length > 0) out.set(id, Uint8Array.from(bytes.splice(0)));
+    return out;
+  }
+
+  /** Estado actual y medias desde la instantánea anterior (que se reinician). */
+  snapshot(): CosimSnapshot {
+    const pins: Record<string, PinMode> = {};
+    for (const m of this.#mcus) for (const [pin, mode] of m.modes) pins[`${m.binding.componentId}:${pin}`] = mode;
+    const span = this.#accTime;
+    const diodeCurrents: Record<string, number> = {};
+    for (const d of this.#diodes) {
+      const avg = span > 0 ? (this.#accDiode.get(d.name) ?? 0) / span : this.#solver.diodeCurrent(d.name);
+      diodeCurrents[d.componentId] = (diodeCurrents[d.componentId] ?? 0) + avg;
+    }
+    const probes = this.#circuit.probes.map((p, i) => (span > 0 ? (this.#accProbe[i] ?? 0) / span : this.#probe(p)));
+    this.#accTime = 0;
+    this.#accDiode.clear();
+    this.#accProbe = this.#circuit.probes.map(() => 0);
+    return { time: this.#time, pins, diodeCurrents, probes };
+  }
+
+  /** Tensión instantánea de una red (para pruebas e inspección). */
+  voltage(net: string): number {
+    return this.#solver.voltage(net);
+  }
+
+  #serial(componentId: string): number[] {
+    let list = this.#serialOut.get(componentId);
+    if (!list) {
+      list = [];
+      this.#serialOut.set(componentId, list);
+    }
+    return list;
+  }
+
+  /** Aplica al circuito los pines que cambiaron de modo; devuelve si alguno cambió. */
+  #applyPins(): boolean {
+    this.#portsDirty = false;
+    let changed = false;
+    for (const m of this.#mcus) {
+      for (const [pin, driver] of Object.entries(m.binding.drivers)) {
+        const mode = m.chip.pinMode(pin) ?? 'input';
+        if (m.modes.get(pin) === mode) continue;
+        m.modes.set(pin, mode);
+        this.#solver.setPin(driver, DRIVES[mode]);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  #readBack(): void {
+    for (const m of this.#mcus) {
+      for (const [pin, net] of Object.entries(m.binding.nets)) {
+        const v = this.#solver.voltage(net);
+        m.chip.setAnalog(pin, v);
+        const mode = m.modes.get(pin);
+        if (mode !== 'input' && mode !== 'pullup') continue;
+        const was = m.levels.get(pin) ?? false;
+        const high = was ? v > PIN_ELECTRICAL.fallingVolts : v > PIN_ELECTRICAL.risingVolts;
+        if (high !== was || !m.levels.has(pin)) {
+          m.levels.set(pin, high);
+          m.chip.setInput(pin, high);
+        }
+      }
+    }
+  }
+
+  #probe(p: AnalogCircuit['probes'][number]): number {
+    return p.kind === 'current' ? this.#solver.branchCurrent(p.element) : this.#solver.voltage(p.plus) - this.#solver.voltage(p.minus);
+  }
+
+  #refreshReadings(): void {
+    this.#diodeNow = this.#diodes.map((d) => this.#solver.diodeCurrent(d.name));
+    this.#probeNow = this.#circuit.probes.map((p) => this.#probe(p));
+  }
+
+  #accumulate(dt: number): void {
+    this.#accTime += dt;
+    this.#diodes.forEach((d, i) => this.#accDiode.set(d.name, (this.#accDiode.get(d.name) ?? 0) + (this.#diodeNow[i] ?? 0) * dt));
+    for (let i = 0; i < this.#probeNow.length; i++) this.#accProbe[i] = (this.#accProbe[i] ?? 0) + (this.#probeNow[i] ?? 0) * dt;
+  }
+}
