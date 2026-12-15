@@ -43,3 +43,11 @@ export const netLines = async (page: Page) =>
 export async function waitSaved(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Guardado en este navegador' })).toBeVisible();
 }
+
+/** Resumen del editor para los mensajes de fallo: recuento de elementos, avisos y pistas. */
+export async function describeEditor(page: Page): Promise<string> {
+  const counts = await page.getByText(/componentes ·/).innerText().catch(() => '?');
+  const alerts = await page.getByRole('alert').allInnerTexts();
+  const status = await page.getByRole('status').allInnerTexts();
+  return `editor: ${counts} | avisos: ${JSON.stringify(alerts)} | estado: ${JSON.stringify(status)}`;
+}
