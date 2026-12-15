@@ -38,9 +38,10 @@ ARCHIVES=""
 for la in $LIBADD; do
   case "$la" in
     *.la) ARCHIVES="$ARCHIVES $(dirname "$la")/.libs/$(basename "$la" .la).a" ;;
+    *) ;; # -l<lib> del sistema: las aporta Emscripten
   esac
 done
-test -n "$ARCHIVES"
+[[ -n "$ARCHIVES" ]]
 
 mkdir -p /build/dist
 em++ -O2 $OBJS -Wl,--whole-archive $ARCHIVES -Wl,--no-whole-archive -lm \

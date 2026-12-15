@@ -1,4 +1,5 @@
 import type { Diagnostic } from '@elab/netlist';
+import { toAsyncIterable } from '../../core/async-iterable';
 import type { InitOptions, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
 import type { NgspiceFactory, NgspiceModule } from './ngspice-module';
 
@@ -62,13 +63,9 @@ export class NgspiceEngine implements SimulationEngine<SpiceInput, SpiceResult> 
       wasmUrl ? { locateFile: (path) => (path.endsWith('.wasm') ? wasmUrl : path) } : {},
     );
 
+    // Las funciones de retorno de ngspice devuelven int; 0 significa "procesado".
     const sendChar = mod.addFunction((ptr: number) => {
-      const raw = mod.UTF8ToString(ptr);
-      const isErr = raw.startsWith('stderr ');
-      const text = raw.replace(/^std(out|err) /, '');
-      if (isErr && BENIGN_STDERR.some((re) => re.test(text))) return 0;
-      this.#log.push({ stream: isErr ? 'stderr' : 'stdout', text });
-      if (isErr && FATAL_STDERR.test(text)) this.#errors.push(text);
+      this.#onOutput(mod.UTF8ToString(ptr));
       return 0;
     }, 'iiii');
     const sendStat = mod.addFunction(() => 0, 'iiii');
@@ -106,7 +103,12 @@ export class NgspiceEngine implements SimulationEngine<SpiceInput, SpiceResult> 
     return [];
   }
 
-  async *run(_request: RunRequest): AsyncGenerator<SimulationEvent<SpiceResult>> {
+  run(_request: RunRequest): AsyncIterable<SimulationEvent<SpiceResult>> {
+    // ngspice se ejecuta de forma síncrona: los eventos se calculan al iterar.
+    return toAsyncIterable(this.#execute());
+  }
+
+  *#execute(): Generator<SimulationEvent<SpiceResult>> {
     if (!this.#loaded) {
       yield { type: 'error', error: { code: 'RUN_FAILED', message: 'No hay un circuito cargado.' } };
       return;
@@ -133,6 +135,14 @@ export class NgspiceEngine implements SimulationEngine<SpiceInput, SpiceResult> 
     if (this.#mod) this.#command('destroy all');
     this.#mod = null;
     this.#loaded = false;
+  }
+
+  #onOutput(raw: string): void {
+    const isErr = raw.startsWith('stderr ');
+    const text = raw.replace(/^std(out|err) /, '');
+    if (isErr && BENIGN_STDERR.some((re) => re.test(text))) return;
+    this.#log.push({ stream: isErr ? 'stderr' : 'stdout', text });
+    if (isErr && FATAL_STDERR.test(text)) this.#errors.push(text);
   }
 
   #require(): NgspiceModule {

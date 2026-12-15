@@ -7,6 +7,12 @@ type Pending = {
   onAbort: (err: EngineError) => void;
 };
 
+function failureCode(method: EngineRequest['method']): EngineError['code'] {
+  if (method === 'init') return 'INIT_FAILED';
+  if (method === 'load') return 'LOAD_FAILED';
+  return 'RUN_FAILED';
+}
+
 export class EngineClientError extends Error {
   constructor(readonly error: EngineError) {
     super(error.message);
@@ -137,8 +143,7 @@ export class EngineClient<TInput, TResult> {
           done();
           if (r.kind === 'ok') resolve(r.value);
           else if (r.kind === 'fail') {
-            const code = req.method === 'init' ? 'INIT_FAILED' : req.method === 'load' ? 'LOAD_FAILED' : 'RUN_FAILED';
-            reject(new EngineClientError({ code, message: r.message }));
+            reject(new EngineClientError({ code: failureCode(req.method), message: r.message }));
           }
         },
         onAbort: (err) => {
@@ -159,7 +164,7 @@ export class EngineClient<TInput, TResult> {
     if (this.#dead) return;
     this.#dead = error;
     this.#worker.terminate();
-    for (const p of [...this.#pending.values()]) p.onAbort(error);
+    for (const p of this.#pending.values()) p.onAbort(error);
     this.#pending.clear();
   }
 }

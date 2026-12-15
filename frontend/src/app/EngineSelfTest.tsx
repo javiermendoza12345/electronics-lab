@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EngineClient, EngineClientError, type SpiceInput, type SpiceResult } from '../simulation';
+import { EngineClient, type SpiceInput, type SpiceResult } from '../simulation';
 import { engineRegistry } from './engines';
 
 const DIVIDER = ['divisor', 'V1 in 0 DC 9', 'R1 in mid 1k', 'R2 mid 0 2k', '.op', '.end'].join('\n');
@@ -11,6 +11,30 @@ type State =
   | { status: 'ok'; mid: number; current: number; ms: number }
   | { status: 'fail'; message: string };
 
+interface DividerResult {
+  readonly mid: number;
+  readonly current: number;
+}
+
+/** Ejecuta el divisor en el motor y extrae V(mid) e I(V1). Lanza si algo falla. */
+async function simulateDivider(client: EngineClient<SpiceInput, SpiceResult>): Promise<DividerResult> {
+  await client.init();
+  const diagnostics = await client.load({ netlist: DIVIDER });
+  if (diagnostics.length > 0) throw new Error(diagnostics.map((d) => d.message).join('\n'));
+  for await (const ev of client.run({ analysis: 'op' })) {
+    if (ev.type === 'error') throw new Error([ev.error.message, ev.error.detail].filter(Boolean).join('\n'));
+    if (ev.type === 'done') return readDivider(ev.result);
+  }
+  throw new Error('El motor terminó sin entregar resultado.');
+}
+
+function readDivider(result: SpiceResult): DividerResult {
+  const mid = result.vectors['mid']?.real[0];
+  const current = result.vectors['v1#branch']?.real[0];
+  if (mid === undefined || current === undefined) throw new Error('El resultado no contiene v(mid) o i(V1).');
+  return { mid, current };
+}
+
 /**
  * Autoprueba del motor ngspice: carga el WASM en un Worker y resuelve un divisor de
  * tensión. Sirve para verificar en cualquier navegador que el motor funciona.
@@ -19,29 +43,19 @@ export function EngineSelfTest() {
   const [state, setState] = useState<State>({ status: 'idle' });
 
   async function run(): Promise<void> {
-    setState({ status: 'running' });
     const descriptor = engineRegistry.get('ngspice');
     if (!descriptor) {
       setState({ status: 'fail', message: 'El motor ngspice no está registrado.' });
       return;
     }
+    setState({ status: 'running' });
     const client = new EngineClient<SpiceInput, SpiceResult>(descriptor.createWorker());
     const t0 = performance.now();
     try {
-      await client.init();
-      const diagnostics = await client.load({ netlist: DIVIDER });
-      if (diagnostics.length > 0) throw new Error(diagnostics.map((d) => d.message).join('\n'));
-      for await (const ev of client.run({ analysis: 'op' })) {
-        if (ev.type === 'error') throw new Error(`${ev.error.message}${ev.error.detail ? `\n${ev.error.detail}` : ''}`);
-        if (ev.type === 'done') {
-          const mid = ev.result.vectors['mid']?.real[0];
-          const current = ev.result.vectors['v1#branch']?.real[0];
-          if (mid === undefined || current === undefined) throw new Error('El resultado no contiene v(mid) o i(V1).');
-          setState({ status: 'ok', mid, current, ms: performance.now() - t0 });
-        }
-      }
+      const { mid, current } = await simulateDivider(client);
+      setState({ status: 'ok', mid, current, ms: performance.now() - t0 });
     } catch (e) {
-      setState({ status: 'fail', message: e instanceof EngineClientError || e instanceof Error ? e.message : String(e) });
+      setState({ status: 'fail', message: e instanceof Error ? e.message : String(e) });
     } finally {
       await client.dispose().catch(() => undefined);
     }

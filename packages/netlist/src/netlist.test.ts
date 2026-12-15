@@ -92,6 +92,28 @@ describe('buildNetlist', () => {
     expect(nl.netOfPin.get('v1:+')).toBe(nl.netOfPin.get('r1:1'));
   });
 
+  it('todos los símbolos de tierra son el mismo nodo 0, aunque no estén unidos por cable', () => {
+    const c: Circuit = {
+      ...divider,
+      components: [...divider.components, comp('g2', 'power.ground', 'GND2')],
+      wires: [...divider.wires.filter((w) => w.id !== 'w3'), wire('w5', ['r2', '2'], ['g2', 'G'])],
+    };
+    const nl = buildNetlist(c, { resolve });
+    expect(nl.netOfPin.get('r2:2')).toBe(GROUND_NET);
+    expect(nl.netOfPin.get('v1:-')).toBe(GROUND_NET);
+    expect(nl.nets.filter((n) => n.isGround)).toHaveLength(1);
+  });
+
+  it('un nombre automático nunca coincide con una etiqueta del usuario', () => {
+    const c: Circuit = {
+      ...divider,
+      labels: [{ id: 'l', name: 'N001', attachedTo: { componentId: 'r1', pinId: '2' }, position: { x: 0, y: 0 } }],
+    };
+    const ids = buildNetlist(c, { resolve }).nets.map((n) => n.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain('N001');
+  });
+
   it('una etiqueta GND equivale a tierra', () => {
     const c: Circuit = {
       ...divider,

@@ -1,4 +1,4 @@
-import type { ComponentDefinition, PropertyDef, PropertyValue } from './types.js';
+import type { ComponentDefinition, NumberPropertyDef, PropertyDef, PropertyValue, StringPropertyDef } from './types.js';
 
 export class ComponentDefinitionError extends Error {
   constructor(
@@ -15,20 +15,33 @@ const IDENT = /^[A-Za-z0-9_+-]+$/;
 
 /** Devuelve la lista de problemas de una definición; vacía si es válida. */
 export function validateDefinition(def: ComponentDefinition): string[] {
+  const pinIds = new Set(def.pins.map((p) => p.id));
+  return [...identityProblems(def), ...pinProblems(def), ...propertyProblems(def), ...ruleProblems(def, pinIds)];
+}
+
+function identityProblems(def: ComponentDefinition): string[] {
   const problems: string[] = [];
   if (!TYPE_ID.test(def.typeId)) problems.push(`typeId debe tener forma "categoria.nombre"`);
   if (!Number.isInteger(def.version) || def.version < 1) problems.push('version debe ser un entero >= 1');
   if (def.name.trim() === '') problems.push('name vacío');
   if (!/^[A-Z]+$/.test(def.refPrefix)) problems.push('refPrefix debe ser letras mayúsculas');
-  if (def.pins.length === 0) problems.push('debe tener al menos un pin');
+  return problems;
+}
 
-  const pinIds = new Set<string>();
+function pinProblems(def: ComponentDefinition): string[] {
+  if (def.pins.length === 0) return ['debe tener al menos un pin'];
+  const problems: string[] = [];
+  const seen = new Set<string>();
   for (const pin of def.pins) {
     if (!IDENT.test(pin.id)) problems.push(`pin "${pin.id}" con identificador inválido`);
-    if (pinIds.has(pin.id)) problems.push(`pin "${pin.id}" duplicado`);
-    pinIds.add(pin.id);
+    if (seen.has(pin.id)) problems.push(`pin "${pin.id}" duplicado`);
+    seen.add(pin.id);
   }
+  return problems;
+}
 
+function propertyProblems(def: ComponentDefinition): string[] {
+  const problems: string[] = [];
   const keys = new Set<string>();
   for (const prop of def.properties) {
     if (keys.has(prop.key)) problems.push(`propiedad "${prop.key}" duplicada`);
@@ -36,32 +49,40 @@ export function validateDefinition(def: ComponentDefinition): string[] {
     const err = checkPropertyValue(prop, prop.default);
     if (err) problems.push(`default de "${prop.key}": ${err}`);
   }
-
-  for (const rule of def.connectionRules ?? []) {
-    if (!pinIds.has(rule.pinId)) problems.push(`regla de conexión sobre pin inexistente "${rule.pinId}"`);
-  }
   return problems;
+}
+
+function ruleProblems(def: ComponentDefinition, pinIds: ReadonlySet<string>): string[] {
+  return (def.connectionRules ?? [])
+    .filter((rule) => !pinIds.has(rule.pinId))
+    .map((rule) => `regla de conexión sobre pin inexistente "${rule.pinId}"`);
 }
 
 /** Valida un valor frente a su definición de propiedad. Devuelve el error o null. */
 export function checkPropertyValue(prop: PropertyDef, value: PropertyValue): string | null {
   switch (prop.type) {
     case 'number':
-      if (typeof value !== 'number' || !Number.isFinite(value)) return 'debe ser un número finito';
-      if (prop.min !== undefined && value < prop.min) return `menor que el mínimo ${prop.min}`;
-      if (prop.max !== undefined && value > prop.max) return `mayor que el máximo ${prop.max}`;
-      return null;
+      return checkNumber(prop, value);
     case 'enum':
-      return typeof value === 'string' && prop.options.includes(value)
-        ? null
-        : `debe ser uno de: ${prop.options.join(', ')}`;
+      return typeof value === 'string' && prop.options.includes(value) ? null : `debe ser uno de: ${prop.options.join(', ')}`;
     case 'boolean':
       return typeof value === 'boolean' ? null : 'debe ser booleano';
     case 'string':
-      if (typeof value !== 'string') return 'debe ser texto';
-      if (prop.maxLength !== undefined && value.length > prop.maxLength) return `supera ${prop.maxLength} caracteres`;
-      return null;
+      return checkString(prop, value);
   }
+}
+
+function checkNumber(prop: NumberPropertyDef, value: PropertyValue): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'debe ser un número finito';
+  if (prop.min !== undefined && value < prop.min) return `menor que el mínimo ${prop.min}`;
+  if (prop.max !== undefined && value > prop.max) return `mayor que el máximo ${prop.max}`;
+  return null;
+}
+
+function checkString(prop: StringPropertyDef, value: PropertyValue): string | null {
+  if (typeof value !== 'string') return 'debe ser texto';
+  if (prop.maxLength !== undefined && value.length > prop.maxLength) return `supera ${prop.maxLength} caracteres`;
+  return null;
 }
 
 /**

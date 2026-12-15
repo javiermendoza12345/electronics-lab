@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineDescriptor, SimulationEngine, SimulationEvent, WorkerLike } from './engine';
-import { EngineClient, EngineClientError, EngineRegistry, collectTransferables, exposeEngine, type HostScope } from './index';
+import { EngineClient, EngineClientError, EngineRegistry, collectTransferables, exposeEngine, toAsyncIterable, type HostScope } from './index';
 
 /** Une un cliente y un host en memoria, con clonado estructurado como un Worker real. */
 function connect(engine: SimulationEngine<unknown, unknown>): { worker: WorkerLike & { terminated: boolean } } {
@@ -128,5 +128,20 @@ describe('EngineRegistry', () => {
     expect(reg.candidates(['passive.resistor', 'digital.and'], 'tran')).toEqual([]);
     expect(reg.unsupported(['passive.resistor', 'digital.and', 'board.esp32'], 'op')).toEqual(['digital.and', 'board.esp32']);
     expect(() => reg.register(desc('ngspice', [], []))).toThrow(/ya está registrado/);
+  });
+});
+
+describe('toAsyncIterable', () => {
+  it('entrega los valores en orden y propaga excepciones como rechazo', async () => {
+    function* ok() {
+      yield 1;
+      yield 2;
+    }
+    expect(await collect(toAsyncIterable(ok()))).toEqual([1, 2]);
+    function* bad(): Generator<number> {
+      yield 1;
+      throw new Error('fallo');
+    }
+    await expect(collect(toAsyncIterable(bad()))).rejects.toThrow('fallo');
   });
 });

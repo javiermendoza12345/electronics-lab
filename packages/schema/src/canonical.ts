@@ -10,12 +10,22 @@ export function canonicalJson(value: unknown): string {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((v) => canonicalJson(v === undefined ? null : v)).join(',')}]`;
+    return '[' + value.map((v) => canonicalJson(v === undefined ? null : v)).join(',') + ']';
   }
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+    .sort(([a], [b]) => compareCodeUnits(a, b));
+  return '{' + entries.map(([k, v]) => JSON.stringify(k) + ':' + canonicalJson(v)).join(',') + '}';
+}
+
+/**
+ * Orden por unidades de código UTF-16, independiente del idioma del navegador.
+ * No se usa localeCompare a propósito: el hash debe ser idéntico en cualquier equipo.
+ */
+function compareCodeUnits(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
 }
 
 export async function sha256Hex(text: string): Promise<string> {

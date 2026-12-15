@@ -40,12 +40,10 @@ export interface RunRequest {
   readonly analysis: AnalysisKind;
 }
 
-export type SignalId = string;
-
 /** Estado observable para la UI: tensiones de nodo, estado de pines, LEDs, bobinas... */
 export interface StateSnapshot {
   readonly timeSeconds: number;
-  readonly values: Readonly<Record<SignalId, number | boolean>>;
+  readonly values: Readonly<Record<string, number | boolean>>;
 }
 
 export interface EngineError {
@@ -71,7 +69,8 @@ export interface SimulationEngine<TInput, TResult> {
   load(input: TInput): Promise<readonly Diagnostic[]>;
   run(request: RunRequest): AsyncIterable<SimulationEvent<TResult>>;
   step?(dtSeconds: number): Promise<StateSnapshot>;
-  setInput?(signal: SignalId, value: number | boolean): void;
+  /** `signal` identifica una entrada del motor, por ejemplo `U1.D2` o `I0.0`. */
+  setInput?(signal: string, value: number | boolean): void;
   stop(): void;
   dispose(): Promise<void>;
 }
