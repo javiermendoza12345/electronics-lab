@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { netLines, netlistText, newProject, waitSaved, watchConsole } from './helpers';
+import { describeEditor, netLines, netlistText, newProject, waitSaved, watchConsole } from './helpers';
 
 /**
  * Criterios de salida de la Fase 2 en un navegador real, sobre la build de producción:
@@ -37,7 +37,7 @@ test('dibujar un divisor con derivación en T, etiqueta y giro produce la netlis
   await click(0, -6); // sobre el cable: crea una unión
   await click(0, 8); // pin inferior de R3
   await click(-10, 8); // sobre el cable de tierra
-  expect(await netLines(page)).toEqual(['0 (GND): V1.−, R2.2, GND1.GND, R3.2', 'N001: V1.+, R1.1', 'N002: R1.2, R2.1, R3.1']);
+  expect(await netLines(page), await describeEditor(page)).toEqual(['0 (GND): V1.−, R2.2, GND1.GND, R3.2', 'N001: V1.+, R1.1', 'N002: R1.2, R2.1, R3.1']);
 
   // Etiqueta de red sobre la unión superior: la red pasa a llamarse VOUT.
   await page.keyboard.press('l');
