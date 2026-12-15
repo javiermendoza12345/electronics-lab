@@ -194,3 +194,22 @@ test('un codo a una celda del pin de origen no termina el cable en ese pin', asy
   await click(0, -4); // pin 2 de R2
   expect(await netLines(page)).toContainEqual('N001: R1.1, R2.2');
 });
+
+test('doble clic termina el cable en el vacío, pero dos codos rápidos no', async ({ page }) => {
+  const { at, click, place } = await newProject(page, 'Doble clic');
+  await place('Resistencia', -6, 0);
+  await place('Resistencia', 6, 6);
+  await page.keyboard.press('Escape');
+  // Dos codos seguidos y rápidos en sitios distintos: el cable sigue abierto hasta el pin.
+  await click(0, 0);
+  await click(3, 0);
+  await click(3, 6);
+  await click(6, 6);
+  expect((await netLines(page)).map((l) => l.replace(/^\S+ /, ''))).toContainEqual('R1.2, R2.1');
+  // Doble clic en un punto libre: el cable termina allí, en una unión suelta.
+  await click(12, 6);
+  const end = at(12, 10);
+  await page.mouse.dblclick(end.x, end.y);
+  await expect(page.getByText('Clic: codo')).toHaveCount(0);
+  await expect(page.getByText(/2 componentes · 2 cables/)).toBeVisible();
+});

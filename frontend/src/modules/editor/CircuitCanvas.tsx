@@ -272,8 +272,12 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const p = gridPointer();
     const s = store.getState();
     if (!p || !s.draft) return;
-    // El primer clic del doble clic ya añadió este punto como vértice; se cierra aquí.
-    s.finishWireAtFreePoint(snap(p));
+    // Konva da doble clic con dos clics rápidos aunque caigan en sitios distintos (dos
+    // codos seguidos): solo se cierra si los dos clics pusieron el mismo vértice.
+    const at = snap(p);
+    const same = (q: GridPoint | undefined) => q !== undefined && q.x === at.x && q.y === at.y;
+    if (!same(s.draft.points.at(-1)) || !same(s.draft.points.at(-2))) return;
+    s.finishWireAtFreePoint(at);
   };
 
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
@@ -653,7 +657,7 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
           if (b === 0) return null;
           const c = toWorld(inst, LED_BODY_CENTER);
           const color = LED_LIGHT[String(inst.props['color'] ?? 'rojo')] ?? '#ef4444';
-          return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={14 + 22 * b} color={color} strength={b} />;
+          return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={18 + 22 * b} color={color} strength={b} />;
         }
         if (live.litBoards.has(inst.id)) {
           const c = toWorld(inst, BOARD_LED);
@@ -740,7 +744,7 @@ function KonvaShape({ shape, color }: { readonly shape: SymbolShape; readonly co
     case 'text': {
       // Centrado en (x, y); el ancho crece con el texto para que no se parta en líneas.
       const size = shape.size ?? 13;
-      const width = Math.max(12, shape.text.length * size * 0.7);
+      const width = Math.max(12, shape.text.length * size * 0.7 + 8);
       return (
         <Text x={shape.x * GRID_PX - width / 2} y={shape.y * GRID_PX - size / 2 - 0.5} width={width} align="center" text={shape.text} fontSize={size} fill={color} listening={false} />
       );
