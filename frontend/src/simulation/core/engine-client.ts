@@ -109,6 +109,11 @@ export class EngineClient<TInput, TResult> {
     this.#worker.postMessage({ id: this.#take(), method: 'stop' } satisfies EngineRequest);
   }
 
+  /** Corta en seco la ejecución en curso terminando el Worker; el cliente queda inutilizable. */
+  abort(message = 'Simulación detenida.'): void {
+    this.#kill({ code: 'ABORTED', message });
+  }
+
   async dispose(): Promise<void> {
     if (this.#dead) return;
     try {

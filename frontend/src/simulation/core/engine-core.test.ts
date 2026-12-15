@@ -1,37 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { EngineDescriptor, SimulationEngine, SimulationEvent, WorkerLike } from './engine';
-import { EngineClient, EngineClientError, EngineRegistry, collectTransferables, exposeEngine, toAsyncIterable, type HostScope } from './index';
-
-/** Une un cliente y un host en memoria, con clonado estructurado como un Worker real. */
-function connect(engine: SimulationEngine<unknown, unknown>): { worker: WorkerLike & { terminated: boolean } } {
-  const toHost: ((ev: MessageEvent) => void)[] = [];
-  const toClient: ((ev: MessageEvent) => void)[] = [];
-  let terminated = false;
-  const deliver = (listeners: ((ev: MessageEvent) => void)[], data: unknown) =>
-    queueMicrotask(() => {
-      if (terminated) return;
-      const ev = { data: structuredClone(data) } as MessageEvent;
-      listeners.forEach((l) => l(ev));
-    });
-  const scope: HostScope = {
-    postMessage: (m) => deliver(toClient, m),
-    addEventListener: (_t, l) => toHost.push(l),
-  };
-  exposeEngine(engine, scope);
-  const worker = {
-    get terminated() {
-      return terminated;
-    },
-    postMessage: (m: unknown) => deliver(toHost, m),
-    addEventListener: (t: string, l: (ev: never) => void) => {
-      if (t === 'message') toClient.push(l as (ev: MessageEvent) => void);
-    },
-    terminate: () => {
-      terminated = true;
-    },
-  };
-  return { worker: worker as WorkerLike & { terminated: boolean } };
-}
+import type { EngineDescriptor, SimulationEngine, SimulationEvent } from './engine';
+import { connectInMemory as connect } from './in-memory-worker';
+import { EngineClient, EngineClientError, EngineRegistry, collectTransferables, toAsyncIterable } from './index';
 
 const okEngine = (overrides: Partial<SimulationEngine<unknown, unknown>> = {}): SimulationEngine<unknown, unknown> => ({
   init: async () => undefined,

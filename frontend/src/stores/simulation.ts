@@ -1,0 +1,117 @@
+import { GROUND, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { formatEngineering } from '@elab/component-sdk';
+import type { SimulationConfig } from '@elab/schema';
+
+/** Valores por defecto de cada análisis cuando el proyecto aún no los define. */
+export const DEFAULT_TRAN = { step: 1e-5, stop: 1e-2 } as const;
+export const DEFAULT_AC = { sweep: 'dec', points: 20, fStart: 1, fStop: 1e6 } as const;
+/** Máximo de puntos de un transitorio, para no bloquear el navegador. */
+export const MAX_TRAN_POINTS = 200_000;
+
+export function analysisOf(config: SimulationConfig): Analysis {
+  switch (config.analysis) {
+    case 'tran':
+      return { kind: 'tran', ...(config.tran ?? DEFAULT_TRAN) };
+    case 'ac':
+      return { kind: 'ac', ...(config.ac ?? DEFAULT_AC) };
+    default:
+      return { kind: 'op' };
+  }
+}
+
+/** Problema de configuración legible, o null si el análisis es válido. */
+export function checkAnalysis(a: Analysis): string | null {
+  if (a.kind === 'tran') {
+    if (!(a.step > 0 && a.stop > 0)) return 'El paso y el tiempo final deben ser mayores que cero.';
+    if (a.step >= a.stop) return 'El paso debe ser menor que el tiempo final.';
+    if (a.stop / a.step > MAX_TRAN_POINTS) return `Demasiados puntos (${Math.round(a.stop / a.step)}); el máximo es ${MAX_TRAN_POINTS}. Aumenta el paso.`;
+  }
+  if (a.kind === 'ac') {
+    if (!(a.fStart > 0 && a.fStop > a.fStart)) return 'La frecuencia inicial debe ser positiva y menor que la final.';
+    if (!(a.points >= 1 && a.points <= 1000)) return 'Los puntos deben estar entre 1 y 1000.';
+  }
+  return null;
+}
+
+export type Unit = 'V' | 'A';
+
+/** Señal que se puede representar: una sonda de instrumento o la tensión de una red. */
+export interface Signal {
+  readonly id: string;
+  readonly label: string;
+  readonly unit: Unit;
+  /** Instrumentos primero: son lo que el usuario colocó para medir. */
+  readonly fromInstrument: boolean;
+}
+
+export function signalsOf(circuit: AnalogCircuit): Signal[] {
+  const probes = circuit.probes.map((p, i): Signal => ({ id: `probe:${i}`, label: p.label, unit: p.kind === 'current' ? 'A' : 'V', fromInstrument: true }));
+  const nets = circuit.nodes.map((n): Signal => ({ id: `net:${n}`, label: `V(${n})`, unit: 'V', fromInstrument: false }));
+  return [...probes, ...nets];
+}
+
+/** Señales mostradas por defecto: canales de osciloscopio, luego instrumentos, luego dos redes. */
+export function defaultSignals(circuit: AnalogCircuit): string[] {
+  const scope = circuit.probes.flatMap((p, i) => (p.kind === 'voltage' && / CH\d$/.test(p.label) ? [`probe:${i}`] : []));
+  if (scope.length > 0) return scope;
+  const probes = circuit.probes.map((_p, i) => `probe:${i}`);
+  if (probes.length > 0) return probes;
+  return circuit.nodes.slice(0, 2).map((n) => `net:${n}`);
+}
+
+/** Valores (parte real) de una señal en un resultado. */
+export function signalValues(circuit: AnalogCircuit, result: AnalogResult, id: string): Float64Array | undefined {
+  if (id.startsWith('net:')) return result.voltages[id.slice(4)];
+  const probe = circuit.probes[Number(id.slice(6))];
+  return probe ? probeValues(result, probe) : undefined;
+}
+
+/** Parte imaginaria (solo AC). */
+export function signalImag(circuit: AnalogCircuit, result: AnalogResult, id: string): Float64Array | undefined {
+  const imag = result.imag;
+  if (!imag) return undefined;
+  if (id.startsWith('net:')) return imag.voltages[id.slice(4)];
+  const probe = circuit.probes[Number(id.slice(6))];
+  if (!probe) return undefined;
+  if (probe.kind === 'current') return imag.currents[probe.element];
+  const plus = imag.voltages[probe.plus];
+  const minus = imag.voltages[probe.minus] ?? imag.voltages[GROUND];
+  return plus && minus ? Float64Array.from(plus, (v, i) => v - (minus[i] ?? 0)) : undefined;
+}
+
+/** Magnitud en dB y fase en grados de una señal compleja. */
+export function bode(re: Float64Array, im: Float64Array): { db: Float64Array; phase: Float64Array } {
+  const db = Float64Array.from(re, (r, i) => 20 * Math.log10(Math.hypot(r, im[i] ?? 0)));
+  const phase = Float64Array.from(re, (r, i) => (Math.atan2(im[i] ?? 0, r) * 180) / Math.PI);
+  return { db, phase };
+}
+
+/**
+ * Lecturas de instrumentos de un punto de operación, por componente
+ * (una línea por sonda), para dibujarlas junto al símbolo.
+ */
+export function instrumentReadings(circuit: AnalogCircuit, result: AnalogResult): Map<string, string> {
+  const out = new Map<string, string>();
+  if (result.analysis !== 'op') return out;
+  circuit.probes.forEach((p, i) => {
+    const v = signalValues(circuit, result, `probe:${i}`)?.[0];
+    if (v === undefined) return;
+    const text = formatEngineering(v, p.kind === 'current' ? 'A' : 'V', 4);
+    const channel = / (CH\d)$/.exec(p.label)?.[1];
+    const line = channel ? `${channel}: ${text}` : text;
+    const prev = out.get(p.componentId);
+    out.set(p.componentId, prev ? `${prev}\n${line}` : line);
+  });
+  return out;
+}
+
+/** Tensión de cada red respecto a tierra en un punto de operación. */
+export function netVoltages(result: AnalogResult): Map<string, number> {
+  const out = new Map<string, number>();
+  if (result.analysis !== 'op') return out;
+  for (const [net, v] of Object.entries(result.voltages)) {
+    const x = v[0];
+    if (x !== undefined) out.set(net, x);
+  }
+  return out;
+}

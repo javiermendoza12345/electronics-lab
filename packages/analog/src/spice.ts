@@ -1,0 +1,127 @@
+import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type DiodeModel, type Element } from './ir.js';
+
+/**
+ * Generación de la netlist SPICE para ngspice y lectura de sus resultados.
+ *
+ * - Los nombres de nodo se pasan a minúsculas (SPICE no distingue mayúsculas) y se
+ *   desambiguan si dos redes coinciden.
+ * - Cada nodo lleva una resistencia de 1 TΩ a tierra, la misma conductancia mínima
+ *   (GMIN) que usa el solver MNA, para que un nodo flotante no deje la matriz singular
+ *   y ambos motores resuelvan exactamente el mismo circuito.
+ * - El transitorio usa `uic`: las fuentes se conectan en t = 0 y condensadores y
+ *   bobinas parten de sus valores iniciales.
+ */
+
+export const GMIN_RESISTANCE = 1e12;
+
+export interface SpiceDeck {
+  readonly text: string;
+  /** Nombre de nodo SPICE (minúsculas) → id de red. */
+  readonly nodeOf: ReadonlyMap<string, string>;
+  /** Nombre de vector de corriente de rama (`v_v1#branch`) → nombre del elemento. */
+  readonly branchOf: ReadonlyMap<string, string>;
+}
+
+const num = (v: number): string => {
+  if (!Number.isFinite(v)) throw new RangeError(`Valor no finito en la netlist: ${v}`);
+  return String(v);
+};
+
+export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Electronics Lab'): SpiceDeck {
+  const spiceName = new Map<string, string>([[GROUND, '0']]);
+  const nodeOf = new Map<string, string>([['0', GROUND]]);
+  for (const id of circuit.nodes) {
+    const base = `n_${id.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`;
+    let name = base;
+    for (let i = 2; nodeOf.has(name); i++) name = `${base}_${i}`;
+    spiceName.set(id, name);
+    nodeOf.set(name, id);
+  }
+  const node = (id: string): string => spiceName.get(id) ?? '0';
+
+  const lines = [`* ${title.replace(/[\r\n]/g, ' ')}`];
+  const models = new Map<string, DiodeModel>();
+  const branchOf = new Map<string, string>();
+  for (const e of circuit.elements) {
+    lines.push(elementLine(e, node));
+    if (e.kind === 'D') models.set(e.model.name, e.model);
+    if (e.kind === 'V' || e.kind === 'L') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
+  }
+  for (const m of models.values()) lines.push(`.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)})`);
+  circuit.nodes.forEach((id, i) => lines.push(`R__gmin${i + 1} ${node(id)} 0 ${num(GMIN_RESISTANCE)}`));
+  lines.push(analysisLine(analysis), '.end');
+  return { text: lines.join('\n'), nodeOf, branchOf };
+}
+
+function elementLine(e: Element, node: (id: string) => string): string {
+  switch (e.kind) {
+    case 'R':
+      return `${e.name} ${node(e.a)} ${node(e.b)} ${num(e.value)}`;
+    case 'C':
+      return `${e.name} ${node(e.a)} ${node(e.b)} ${num(e.value)} IC=${num(e.ic)}`;
+    case 'L':
+      return `${e.name} ${node(e.a)} ${node(e.b)} ${num(e.value)} IC=${num(e.ic)}`;
+    case 'I':
+      return `${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`;
+    case 'D':
+      return `${e.name} ${node(e.a)} ${node(e.k)} ${e.model.name}`;
+    case 'V': {
+      const parts = [`${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`];
+      if (e.ac) parts.push(`AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}`);
+      if (e.sine) {
+        const s = e.sine;
+        parts.push(`SIN(${num(s.offset)} ${num(s.amplitude)} ${num(s.frequency)} 0 0 ${num(s.phaseDeg)})`);
+      }
+      return parts.join(' ');
+    }
+  }
+}
+
+function analysisLine(a: Analysis): string {
+  switch (a.kind) {
+    case 'op':
+      return '.op';
+    case 'tran':
+      // TMAX = paso: ngspice no da pasos mayores que el pedido.
+      return `.tran ${num(a.step)} ${num(a.stop)} 0 ${num(a.step)} uic`;
+    case 'ac':
+      return `.ac ${a.sweep} ${a.points} ${num(a.fStart)} ${num(a.fStop)}`;
+  }
+}
+
+/** Vector de resultado de ngspice (mismo formato que entrega el motor). */
+export interface RawVector {
+  readonly real: Float64Array;
+  readonly imag?: Float64Array;
+}
+
+/** Convierte los vectores de ngspice al resultado común, con ids de red y de elemento. */
+export function fromSpice(deck: SpiceDeck, analysis: Analysis, vectors: Readonly<Record<string, RawVector>>): AnalogResult {
+  const voltages: Record<string, Float64Array> = {};
+  const currents: Record<string, Float64Array> = {};
+  const iv: Record<string, Float64Array> = {};
+  const ic: Record<string, Float64Array> = {};
+  let length = 1;
+  for (const [key, vec] of Object.entries(vectors)) {
+    const nodeId = deck.nodeOf.get(key);
+    const element = deck.branchOf.get(key);
+    if (nodeId !== undefined && nodeId !== GROUND) {
+      voltages[nodeId] = vec.real;
+      if (vec.imag) iv[nodeId] = vec.imag;
+      length = vec.real.length;
+    } else if (element !== undefined) {
+      currents[element] = vec.real;
+      if (vec.imag) ic[element] = vec.imag;
+    }
+  }
+  const axisVec = analysis.kind === 'tran' ? vectors['time'] : analysis.kind === 'ac' ? vectors['frequency'] : undefined;
+  const axis = axisVec ? axisVec.real : null;
+  // Tierra siempre vale 0; se incluye para que las sondas no necesiten casos especiales.
+  voltages[GROUND] = new Float64Array(axis ? axis.length : length);
+  const result: AnalogResult = { analysis: analysis.kind, axis, voltages, currents };
+  if (analysis.kind === 'ac') {
+    iv[GROUND] = new Float64Array(axis ? axis.length : length);
+    return { ...result, imag: { voltages: iv, currents: ic } };
+  }
+  return result;
+}

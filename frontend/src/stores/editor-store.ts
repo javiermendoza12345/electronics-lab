@@ -1,5 +1,7 @@
 import type { PropertyValue } from '@elab/component-sdk';
-import type { Circuit, GridPoint, Project, WireEnd } from '@elab/schema';
+import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { Diagnostic } from '@elab/netlist';
+import type { Circuit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { orthogonalPath } from './circuit/geometry';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
@@ -37,6 +39,23 @@ export interface WireDraft {
   readonly restore: History<Circuit> | null;
 }
 
+export type SimEngine = 'ngspice' | 'mna';
+
+/** Resultado de la última simulación, ligado a la revisión del circuito que se simuló. */
+export interface SimulationOutput {
+  readonly engine: SimEngine;
+  readonly circuit: AnalogCircuit;
+  readonly result: AnalogResult;
+  readonly elapsedMs: number;
+  readonly spice: string | null;
+  readonly circuitRevision: number;
+}
+
+export type SimulationState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'running'; readonly engine: SimEngine }
+  | { readonly status: 'error'; readonly message: string; readonly detail?: string | undefined; readonly diagnostics: readonly Diagnostic[] };
+
 export interface Viewport {
   readonly x: number;
   readonly y: number;
@@ -59,6 +78,11 @@ export interface EditorState {
   readonly error: string | null;
   /** Aumenta con cada cambio del documento; el autoguardado lo observa. */
   readonly revision: number;
+  /** Aumenta solo cuando cambia el circuito; marca los resultados como desactualizados. */
+  readonly circuitRevision: number;
+  readonly engine: SimEngine;
+  readonly simulation: SimulationState;
+  readonly output: SimulationOutput | null;
 }
 
 export interface EditorActions {
@@ -89,6 +113,10 @@ export interface EditorActions {
   setViewSize(width: number, height: number): void;
   setHighlightNet(net: string | null): void;
   clearError(): void;
+  setSimulationConfig(config: SimulationConfig): void;
+  setEngine(engine: SimEngine): void;
+  setSimulation(state: SimulationState): void;
+  setOutput(output: SimulationOutput): void;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -112,6 +140,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
           ...(result.tool ? { tool: result.tool } : {}),
           error: null,
           revision: history === s.history ? s.revision : s.revision + 1,
+          circuitRevision: history === s.history ? s.circuitRevision : s.circuitRevision + 1,
         });
         return true;
       } catch (e) {
@@ -141,7 +170,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       const s = get();
       const circuit = fn(s.history.present); // lanza EditError hacia tryMessage
       if (circuit === s.history.present) return;
-      set({ history: push(s.history, circuit), error: null, revision: s.revision + 1 });
+      set({ history: push(s.history, circuit), error: null, revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
     };
 
     return {
@@ -157,6 +186,10 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       highlightNet: null,
       error: null,
       revision: 0,
+      circuitRevision: 0,
+      engine: 'ngspice',
+      simulation: { status: 'idle' },
+      output: null,
 
       setTool: (tool) => {
         get().cancelDraft();
@@ -237,7 +270,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       cancelDraft: () => {
         const d = get().draft;
         if (!d) return;
-        if (d.restore) set({ history: d.restore, revision: get().revision + 1 });
+        if (d.restore) set({ history: d.restore, revision: get().revision + 1, circuitRevision: get().circuitRevision + 1 });
         set({ draft: null });
       },
 
@@ -256,12 +289,16 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         const s = get();
         if (s.draft) return s.cancelDraft();
         const history = undo(s.history);
-        if (history !== s.history) set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1 });
+        if (history !== s.history) {
+          set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
+        }
       },
       redo: () => {
         const s = get();
         const history = redo(s.history);
-        if (history !== s.history) set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1 });
+        if (history !== s.history) {
+          set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
+        }
       },
       copy: () => {
         const s = get();
@@ -287,6 +324,10 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setViewSize: (width, height) => set({ viewSize: { width, height } }),
       setHighlightNet: (highlightNet) => set({ highlightNet }),
       clearError: () => set({ error: null }),
+      setSimulationConfig: (config) => set({ project: { ...get().project, simulation: config }, revision: get().revision + 1 }),
+      setEngine: (engine) => set({ engine }),
+      setSimulation: (simulation) => set({ simulation }),
+      setOutput: (output) => set({ output, simulation: { status: 'idle' } }),
     };
   });
 }

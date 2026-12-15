@@ -7,8 +7,8 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 | Fase | Alcance | Estado |
 | --- | --- | --- |
 | 1. Arquitectura | Monorepo, esquema de proyecto, contratos de motores, netlist, ngspice WASM | Terminada |
-| 2. Editor visual | Dashboard, lienzo Konva, biblioteca, cables, propiedades, IndexedDB, offline básico | En revisión |
-| 3. Simulación analógica | ngspice (.op/.tran/.ac), solver MNA, instrumentos | Pendiente |
+| 2. Editor visual | Dashboard, lienzo Konva, biblioteca, cables, propiedades, IndexedDB, offline básico | Terminada |
+| 3. Simulación analógica | ngspice (.op/.tran/.ac), solver MNA, instrumentos | En revisión |
 | 4. Arduino | avr8js, Monaco, monitor serial, co-simulación | Pendiente |
 | 5. Electrónica digital | Compuertas, secuencial, cronogramas | Pendiente |
 | 6. PLC | Ladder, FBD, ST, temporizadores, procesos | Pendiente |
@@ -30,7 +30,8 @@ packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
   component-sdk/     defineComponent(), registro de componentes, unidades SI
-  catalog/           Catálogo de componentes (12 analógicos básicos en la Fase 2)
+  catalog/           Catálogo de componentes (12 analógicos y 3 instrumentos)
+  analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
 content/tutorials/   Tutoriales como datos (Fase 7)
 engines-build/       Builds reproducibles de motores WASM (Docker)
 e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción

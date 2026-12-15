@@ -8,8 +8,11 @@ describe('catálogo', () => {
     expect(createCatalog().list()).toHaveLength(ALL_COMPONENTS.length);
   });
 
-  it('ningún componente declara todavía un modelo de simulación (llegan en la Fase 3)', () => {
-    for (const def of ALL_COMPONENTS) expect(Object.keys(def.models), def.typeId).toEqual([]);
+  it('todos declaran el mismo elemento analógico para ngspice y MNA', () => {
+    for (const def of ALL_COMPONENTS) {
+      expect(def.models.ngspice?.kind, def.typeId).toBe('analog');
+      expect(def.models.mna, def.typeId).toEqual(def.models.ngspice);
+    }
   });
 
   it('los pines de cada componente están en posiciones distintas', () => {

@@ -1,3 +1,4 @@
+import { formatEngineering } from '@elab/component-sdk';
 import type { Diagnostic, Netlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
 import { AlertTriangle, CircleAlert, Info } from 'lucide-react';
@@ -6,7 +7,7 @@ import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
 
 /** Redes eléctricas derivadas del esquema y diagnósticos del circuito. */
-export function NetlistPanel({ netlist }: { readonly netlist: Netlist }) {
+export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages?: ReadonlyMap<string, number> | undefined }) {
   const circuit = useEditor((s) => s.history.present);
   const highlightNet = useEditor((s) => s.highlightNet);
   const setHighlightNet = useEditor((s) => s.setHighlightNet);
@@ -59,6 +60,11 @@ export function NetlistPanel({ netlist }: { readonly netlist: Netlist }) {
               data-net={net.id}
             >
               <span className={`font-semibold ${net.isGround ? 'text-slate-900' : 'text-emerald-800'}`}>{net.isGround ? '0 (GND)' : net.id}</span>
+              {voltages?.has(net.id) && !net.isGround ? (
+                <span className="ml-1 rounded bg-amber-100 px-1 text-amber-900" data-net-voltage={net.id}>
+                  {formatEngineering(voltages.get(net.id) ?? Number.NaN, 'V', 4)}
+                </span>
+              ) : null}
               <span className="text-slate-600">: {net.pins.map((p) => pinLabel(p.componentId, p.pinId)).join(', ')}</span>
             </li>
           ))}
