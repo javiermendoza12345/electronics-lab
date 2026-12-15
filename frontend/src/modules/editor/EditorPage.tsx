@@ -6,15 +6,18 @@ import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
+import { instrumentReadings, netVoltages } from '../../stores/simulation';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
 import { CircuitCanvas } from './CircuitCanvas';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel } from './NetlistPanel';
+import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { Toolbar } from './Toolbar';
 import { useAutosave } from './useAutosave';
 import { useShortcuts } from './useShortcuts';
+import { useSimulation } from './useSimulation';
 
 type Loaded = { readonly state: 'loading' } | { readonly state: 'error'; readonly message: string } | { readonly state: 'ready'; readonly store: EditorStore };
 
@@ -63,6 +66,9 @@ function Editor({ store }: { readonly store: EditorStore }) {
   useShortcuts(store, save);
   const circuit = useEditor((s) => s.history.present);
   const highlightNet = useEditor((s) => s.highlightNet);
+  const output = useEditor((s) => s.output);
+  const fresh = useEditor((s) => s.output !== null && s.output.circuitRevision === s.circuitRevision);
+  const { run, stop } = useSimulation(store);
 
   const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
   const conn = useMemo(() => connectivity(circuit, netlist), [circuit, netlist]);
@@ -70,6 +76,10 @@ function Editor({ store }: { readonly store: EditorStore }) {
     const net = netlist.nets.find((n) => n.id === highlightNet);
     return new Set(net ? net.pins.map((p) => pinKey(p.componentId, p.pinId)) : []);
   }, [netlist, highlightNet]);
+
+  // Las lecturas solo se muestran mientras correspondan al circuito actual.
+  const readings = useMemo(() => (output && fresh ? instrumentReadings(output.circuit, output.result) : undefined), [output, fresh]);
+  const voltages = useMemo(() => (output && fresh ? netVoltages(output.result) : undefined), [output, fresh]);
 
   const onExport = useCallback(async () => {
     await flush();
@@ -82,16 +92,19 @@ function Editor({ store }: { readonly store: EditorStore }) {
       <Toolbar status={status} onExport={() => void onExport()} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
-        <main className="relative min-w-0 flex-1">
-          <CircuitCanvas connectivity={conn} highlightPins={highlightPins} />
-          <ToolHint />
-          <ErrorToast />
+        <main className="flex min-w-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1">
+            <CircuitCanvas connectivity={conn} highlightPins={highlightPins} {...(readings ? { readings } : {})} />
+            <ToolHint />
+            <ErrorToast />
+          </div>
+          <SimulationPanel onRun={() => void run()} onStop={stop} />
         </main>
         <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white" aria-label="Propiedades y netlist">
           <div className="max-h-[55%] overflow-y-auto">
             <PropertiesPanel />
           </div>
-          <NetlistPanel netlist={netlist} />
+          <NetlistPanel netlist={netlist} voltages={voltages} />
         </aside>
       </div>
     </div>

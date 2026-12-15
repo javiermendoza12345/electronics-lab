@@ -1,10 +1,12 @@
 import { defineComponent, type PinDef } from '@elab/component-sdk';
 import { arc, arrow, line, text } from './shapes.js';
 
+/** Mismo elemento analógico para ngspice y para el solver MNA (ver @elab/analog). */
+const analog = (element: string) => ({ ngspice: { kind: 'analog', element }, mna: { kind: 'analog', element } }) as const;
+
 /**
- * Componentes analógicos básicos de la Fase 2. Solo describen pines, propiedades y
- * símbolo: los modelos de simulación (`models`) se añaden en la Fase 3, cuando cada
- * uno tenga pruebas de precisión contra ngspice.
+ * Componentes analógicos básicos. Cada uno declara su elemento analógico, común a
+ * ngspice y al solver MNA; las pruebas de @elab/analog comprueban su precisión.
  *
  * Convención: los componentes de dos terminales horizontales tienen el pin 1 en el
  * origen y el pin 2 en (6, 0); las fuentes son verticales con el positivo arriba.
@@ -33,7 +35,7 @@ export const resistor = defineComponent({
     height: 2,
     shapes: [line(0, 0, 1.5, 0, 1.75, -0.6, 2.25, 0.6, 2.75, -0.6, 3.25, 0.6, 3.75, -0.6, 4.25, 0.6, 4.5, 0, 6, 0)],
   },
-  models: {},
+  models: analog('R'),
   docs: { description: 'Resistencia lineal ideal. Su valor se escribe en ohmios con prefijos: 220, 4k7, 1M.' },
 });
 
@@ -61,7 +63,7 @@ export const potentiometer = defineComponent({
       ...arrow(3, -2, 3, -0.7),
     ],
   },
-  models: {},
+  models: analog('POT'),
   docs: { description: 'Resistencia de tres terminales; el cursor W divide la resistencia total según su posición.' },
 });
 
@@ -85,7 +87,7 @@ export const capacitor = defineComponent({
     height: 2,
     shapes: [line(0, 0, 2.7, 0), line(2.7, -1, 2.7, 1), line(3.3, -1, 3.3, 1), line(3.3, 0, 6, 0)],
   },
-  models: {},
+  models: analog('C'),
   docs: { description: 'Condensador ideal no polarizado.' },
 });
 
@@ -116,7 +118,7 @@ export const electrolytic = defineComponent({
       text(1.6, -1.4, '+'),
     ],
   },
-  models: {},
+  models: analog('C'),
   docs: { description: 'Condensador polarizado: el terminal + debe quedar a mayor tensión que el −.' },
 });
 
@@ -138,7 +140,7 @@ export const inductor = defineComponent({
   ],
   valueProperty: 'inductance',
   symbol: { width: 6, height: 2, shapes: [line(0, 0, 1, 0, ...coil, 5, 0, 6, 0)] },
-  models: {},
+  models: analog('L'),
   docs: { description: 'Inductancia ideal.' },
 });
 
@@ -157,7 +159,7 @@ export const diode = defineComponent({
   properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '1N4148', options: ['1N4148', '1N4007'] }],
   valueProperty: 'model',
   symbol: { width: 6, height: 2, shapes: diodeShapes },
-  models: {},
+  models: analog('D'),
   docs: { description: 'Diodo rectificador. Conduce del ánodo (A) al cátodo (K).' },
 });
 
@@ -174,7 +176,7 @@ export const led = defineComponent({
   properties: [{ key: 'color', label: 'Color', type: 'enum', default: 'rojo', options: ['rojo', 'verde', 'amarillo', 'azul', 'blanco'] }],
   valueProperty: 'color',
   symbol: { width: 6, height: 3, shapes: [...diodeShapes, ...arrow(3, -1.2, 4, -2.2, 0.3), ...arrow(3.8, -1, 4.8, -2, 0.3)] },
-  models: {},
+  models: analog('LED'),
   docs: { description: 'Diodo emisor de luz. Necesita una resistencia en serie para limitar la corriente.' },
 });
 
@@ -194,7 +196,7 @@ export const spstSwitch = defineComponent({
     height: 2,
     shapes: [line(0, 0, 2, 0), { type: 'circle', x: 2, y: 0, radius: 0.15 }, line(2, 0, 4, -1.2), { type: 'circle', x: 4, y: 0, radius: 0.15 }, line(4, 0, 6, 0)],
   },
-  models: {},
+  models: analog('SW'),
   docs: { description: 'Interruptor de un polo y una vía. Su estado se cambia en propiedades.' },
 });
 
@@ -217,7 +219,7 @@ export const dcVoltage = defineComponent({
     height: 6,
     shapes: [line(0, 0, 0, 1.5), sourceCircle, line(0, 4.5, 0, 6), line(-0.4, 2.3, 0.4, 2.3), line(0, 1.9, 0, 2.7), line(-0.4, 3.8, 0.4, 3.8)],
   },
-  models: {},
+  models: analog('VDC'),
   docs: { description: 'Fuente ideal de tensión continua. El terminal + queda a la tensión indicada respecto al −.' },
 });
 
@@ -243,7 +245,7 @@ export const acVoltage = defineComponent({
     height: 6,
     shapes: [line(0, 0, 0, 1.5), sourceCircle, line(0, 4.5, 0, 6), line(...arc(-0.4, 3, 0.4, 180, 360, 8), ...arc(0.4, 3, 0.4, 180, 0, 8))],
   },
-  models: {},
+  models: analog('VSIN'),
   docs: { description: 'Fuente sinusoidal ideal: offset + amplitud · sen(2πft + fase).' },
 });
 
@@ -260,7 +262,7 @@ export const dcCurrent = defineComponent({
   properties: [{ key: 'current', label: 'Corriente', type: 'number', unit: 'A', default: 1e-3, min: -1e6, max: 1e6 }],
   valueProperty: 'current',
   symbol: { width: 3, height: 6, shapes: [line(0, 0, 0, 1.5), sourceCircle, line(0, 4.5, 0, 6), ...arrow(0, 2, 0, 4)] },
-  models: {},
+  models: analog('IDC'),
   docs: { description: 'Fuente ideal de corriente (convención SPICE): la corriente atraviesa la fuente de Entrada a Salida, en el sentido de la flecha.' },
 });
 
@@ -273,7 +275,7 @@ export const ground = defineComponent({
   pins: [{ id: 'G', label: 'GND', kind: 'power', position: H1 }],
   properties: [],
   symbol: { width: 2, height: 2, shapes: [line(0, 0, 0, 1), line(-1, 1, 1, 1), line(-0.6, 1.4, 0.6, 1.4), line(-0.2, 1.8, 0.2, 1.8)] },
-  models: {},
+  models: analog('GND'),
   docs: { description: 'Referencia de 0 V. Todos los símbolos de tierra son el mismo nodo.' },
 });
 

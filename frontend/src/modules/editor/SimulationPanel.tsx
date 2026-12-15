@@ -1,0 +1,289 @@
+import { formatEngineering, parseEngineering } from '@elab/component-sdk';
+import type { SimulationConfig } from '@elab/schema';
+import { Play, Square } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
+import type { SimulationOutput, SimulationState } from '../../stores/editor-store';
+import { DEFAULT_AC, DEFAULT_TRAN, bode, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { useEditor } from './editor-context';
+
+type AnalysisChoice = 'op' | 'tran' | 'ac';
+
+const ANALYSIS_LABELS: Record<AnalysisChoice, string> = {
+  op: 'Punto de operación (DC)',
+  tran: 'Transitorio',
+  ac: 'Respuesta en frecuencia (AC)',
+};
+
+/** Panel inferior: configuración del análisis, ejecución y resultados. */
+export function SimulationPanel({ onRun, onStop }: { readonly onRun: () => void; readonly onStop: () => void }) {
+  const config = useEditor((s) => s.project.simulation);
+  const setConfig = useEditor((s) => s.setSimulationConfig);
+  const engine = useEditor((s) => s.engine);
+  const setEngine = useEditor((s) => s.setEngine);
+  const sim = useEditor((s) => s.simulation);
+  const output = useEditor((s) => s.output);
+  const stale = useEditor((s) => s.output !== null && s.output.circuitRevision !== s.circuitRevision);
+  const choice: AnalysisChoice = config.analysis === 'tran' || config.analysis === 'ac' ? config.analysis : 'op';
+  const running = sim.status === 'running';
+
+  return (
+    <section className="flex h-72 shrink-0 flex-col border-t border-slate-200 bg-white" aria-label="Simulación">
+      <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 px-3 py-2">
+        <Labeled label="Análisis">
+          {(id) => (
+            <select
+              id={id}
+              value={choice}
+              onChange={(e) => setConfig(withAnalysis(config, e.target.value as AnalysisChoice))}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm"
+            >
+              {(Object.keys(ANALYSIS_LABELS) as AnalysisChoice[]).map((k) => (
+                <option key={k} value={k}>
+                  {ANALYSIS_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Labeled>
+        {choice === 'tran' ? <TranParams config={config} onChange={setConfig} /> : null}
+        {choice === 'ac' ? <AcParams config={config} onChange={setConfig} /> : null}
+        <Labeled label="Motor">
+          {(id) => (
+            <select
+              id={id}
+              value={choice === 'ac' ? 'ngspice' : engine}
+              disabled={choice === 'ac'}
+              onChange={(e) => setEngine(e.target.value === 'mna' ? 'mna' : 'ngspice')}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
+              title={choice === 'ac' ? 'El análisis AC solo está disponible con ngspice.' : undefined}
+            >
+              <option value="ngspice">ngspice</option>
+              <option value="mna">MNA propio (rápido)</option>
+            </select>
+          )}
+        </Labeled>
+        {running ? (
+          <button type="button" onClick={onStop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+            <Square size={14} /> Detener
+          </button>
+        ) : (
+          <button type="button" onClick={onRun} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+            <Play size={14} /> Simular
+          </button>
+        )}
+        <span role="status" className="pb-1.5 text-xs text-slate-500">
+          {running ? `Simulando con ${sim.engine === 'mna' ? 'MNA' : 'ngspice'}…` : sim.status === 'error' ? 'La simulación no se completó.' : output ? `${output.engine === 'mna' ? 'MNA' : 'ngspice'} · ${Math.round(output.elapsedMs)} ms` : null}
+        </span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        {sim.status === 'error' ? <SimulationError state={sim} /> : null}
+        {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">El circuito cambió desde la última simulación: los resultados están desactualizados.</p> : null}
+        {output ? <Results output={output} dimmed={stale} /> : sim.status === 'idle' ? <p className="text-sm text-slate-500">Elige el análisis y pulsa Simular.</p> : null}
+      </div>
+    </section>
+  );
+}
+
+function withAnalysis(config: SimulationConfig, analysis: AnalysisChoice): SimulationConfig {
+  if (analysis === 'tran') return { ...config, analysis, tran: config.tran ?? { ...DEFAULT_TRAN } };
+  if (analysis === 'ac') return { ...config, analysis, ac: config.ac ?? { ...DEFAULT_AC } };
+  return { ...config, analysis };
+}
+
+let labeledCounter = 0;
+
+function Labeled({ label, children }: { readonly label: string; readonly children: (id: string) => ReactNode }) {
+  const [id] = useState(() => `sim-field-${++labeledCounter}`);
+  return (
+    <div className="flex flex-col gap-0.5">
+      <label htmlFor={id} className="text-[11px] font-medium text-slate-500">
+        {label}
+      </label>
+      {children(id)}
+    </div>
+  );
+}
+
+/** Campo numérico con prefijos SI; confirma con Intro o al salir. */
+function NumberField({ label, value, unit, onCommit }: { readonly label: string; readonly value: number; readonly unit: string; readonly onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const commit = () => {
+    if (draft === null) return;
+    const v = parseEngineering(draft, unit);
+    if (v === null || !(v > 0)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    setDraft(null);
+    onCommit(v);
+  };
+  return (
+    <Labeled label={label}>
+      {(id) => (
+        <input
+          id={id}
+          value={draft ?? formatEngineering(value, unit)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+          }}
+          aria-invalid={invalid || undefined}
+          className={`w-28 rounded border px-2 py-1 font-mono text-sm ${invalid ? 'border-red-500' : 'border-slate-300'}`}
+        />
+      )}
+    </Labeled>
+  );
+}
+
+function TranParams({ config, onChange }: { readonly config: SimulationConfig; readonly onChange: (c: SimulationConfig) => void }) {
+  const tran = config.tran ?? DEFAULT_TRAN;
+  return (
+    <>
+      <NumberField label="Paso" value={tran.step} unit="s" onCommit={(step) => onChange({ ...config, tran: { ...tran, step } })} />
+      <NumberField label="Tiempo final" value={tran.stop} unit="s" onCommit={(stop) => onChange({ ...config, tran: { ...tran, stop } })} />
+    </>
+  );
+}
+
+function AcParams({ config, onChange }: { readonly config: SimulationConfig; readonly onChange: (c: SimulationConfig) => void }) {
+  const ac = config.ac ?? DEFAULT_AC;
+  return (
+    <>
+      <NumberField label="Frecuencia inicial" value={ac.fStart} unit="Hz" onCommit={(fStart) => onChange({ ...config, ac: { ...ac, fStart } })} />
+      <NumberField label="Frecuencia final" value={ac.fStop} unit="Hz" onCommit={(fStop) => onChange({ ...config, ac: { ...ac, fStop } })} />
+      <NumberField label="Puntos por década" value={ac.points} unit="" onCommit={(points) => onChange({ ...config, ac: { ...ac, sweep: 'dec', points: Math.min(1000, Math.round(points)) } })} />
+    </>
+  );
+}
+
+function SimulationError({ state }: { readonly state: Extract<SimulationState, { status: 'error' }> }) {
+  return (
+    <div role="alert" className="mb-2 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">
+      <p className="font-medium">{state.message}</p>
+      {state.diagnostics.length > 0 ? (
+        <ul className="mt-1 list-disc pl-5 text-xs">
+          {state.diagnostics.map((d, i) => (
+            <li key={i}>{d.message}</li>
+          ))}
+        </ul>
+      ) : null}
+      {state.detail ? <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">{state.detail}</pre> : null}
+    </div>
+  );
+}
+
+function Results({ output, dimmed }: { readonly output: SimulationOutput; readonly dimmed: boolean }) {
+  return (
+    <div className={dimmed ? 'opacity-50' : undefined}>
+      {output.result.analysis === 'op' ? <OperatingPoint output={output} /> : <Waveforms output={output} />}
+      {output.spice ? (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs text-slate-500">Netlist SPICE enviada a ngspice</summary>
+          <pre className="mt-1 max-h-40 overflow-auto rounded bg-slate-100 p-2 text-[11px]">{output.spice}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function OperatingPoint({ output }: { readonly output: SimulationOutput }) {
+  const signals = signalsOf(output.circuit);
+  const currents = Object.entries(output.result.currents);
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <ValueTable title="Instrumentos" rows={signals.filter((s) => s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, s.unit, 5)])} empty="Sin instrumentos: añade un voltímetro o un amperímetro." />
+      <ValueTable title="Tensiones de red" rows={signals.filter((s) => !s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, 'V', 5)])} empty="—" />
+      <ValueTable title="Corrientes de rama" rows={currents.map(([name, v]) => [`I(${name.replace(/^[A-Z]_/, '')})`, formatEngineering(v[0] ?? Number.NaN, 'A', 5)])} empty="—" />
+    </div>
+  );
+}
+
+function ValueTable({ title, rows, empty }: { readonly title: string; readonly rows: readonly (readonly [string, string])[]; readonly empty: string }) {
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      {rows.length === 0 ? (
+        <p className="text-xs text-slate-500">{empty}</p>
+      ) : (
+        <table className="w-full font-mono text-xs">
+          <tbody>
+            {rows.map(([k, v]) => (
+              <tr key={k} className="border-b border-slate-100">
+                <td className="py-0.5 pr-2 text-slate-600">{k}</td>
+                <td className="py-0.5 text-right text-slate-900" data-reading={k}>
+                  {v}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function Waveforms({ output }: { readonly output: SimulationOutput }) {
+  const all = useMemo(() => signalsOf(output.circuit), [output.circuit]);
+  const [selected, setSelected] = useState<readonly string[]>(() => defaultSignals(output.circuit));
+  const axis = output.result.axis ?? new Float64Array();
+  const isAc = output.result.analysis === 'ac';
+  const chosen = all.filter((s) => selected.includes(s.id));
+  const color = (s: Signal): string => SERIES_COLORS[all.indexOf(s) % SERIES_COLORS.length] ?? '#000';
+
+  const plots: { label: string; unit: string; series: Series[] }[] = [];
+  if (isAc) {
+    const mags: Series[] = [];
+    const phases: Series[] = [];
+    for (const s of chosen) {
+      const re = signalValues(output.circuit, output.result, s.id);
+      const im = signalImag(output.circuit, output.result, s.id);
+      if (!re || !im) continue;
+      const b = bode(re, im);
+      mags.push({ name: s.label, color: color(s), x: axis, y: b.db });
+      phases.push({ name: s.label, color: color(s), x: axis, y: b.phase });
+    }
+    plots.push({ label: 'Magnitud (dB)', unit: 'dB', series: mags }, { label: 'Fase (°)', unit: '°', series: phases });
+  } else {
+    for (const unit of ['V', 'A'] as const) {
+      const series = chosen
+        .filter((s) => s.unit === unit)
+        .flatMap((s) => {
+          const y = signalValues(output.circuit, output.result, s.id);
+          return y ? [{ name: s.label, color: color(s), x: axis, y }] : [];
+        });
+      if (series.length > 0) plots.push({ label: unit === 'V' ? 'Tensión' : 'Corriente', unit, series });
+    }
+  }
+
+  return (
+    <div className="flex gap-3">
+      <fieldset className="w-44 shrink-0 space-y-0.5 text-xs">
+        <legend className="mb-1 font-semibold uppercase tracking-wide text-slate-500">Señales</legend>
+        {all.map((s) => (
+          <label key={s.id} className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={selected.includes(s.id)}
+              onChange={(e) => setSelected(e.target.checked ? [...selected, s.id] : selected.filter((x) => x !== s.id))}
+            />
+            <span className="inline-block h-2 w-2 rounded-full" style={{ background: color(s) }} />
+            <span className={s.fromInstrument ? 'font-medium' : ''}>{s.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="min-w-0 flex-1 space-y-2">
+        {plots.length === 0 ? <p className="text-sm text-slate-500">Marca alguna señal para verla.</p> : null}
+        {plots.map((p) => (
+          <div key={p.label}>
+            <h3 className="text-xs font-medium text-slate-600">{p.label}</h3>
+            <Plot series={p.series} xUnit={isAc ? 'Hz' : 's'} yUnit={p.unit} logX={isAc && output.result.analysis === 'ac'} height={plots.length > 1 ? 150 : 190} label={`Gráfica de ${p.label.toLowerCase()}`} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

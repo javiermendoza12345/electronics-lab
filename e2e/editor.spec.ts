@@ -1,54 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { netLines, netlistText, newProject, waitSaved, watchConsole } from './helpers';
 
 /**
  * Criterios de salida de la Fase 2 en un navegador real, sobre la build de producción:
  * el esquema dibujado con el ratón produce la netlist correcta, se guarda en IndexedDB,
  * y exportar e importar no pierde nada. Además, la aplicación abre sin conexión.
  */
-
-/** Recoge errores de consola y violaciones de CSP para comprobar que no hay ninguno. */
-function watchConsole(page: Page): string[] {
-  const problems: string[] = [];
-  page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(m.text());
-  });
-  page.on('pageerror', (e) => problems.push(e.message));
-  return problems;
-}
-
-/** Proyecto vacío: el lienzo centra el origen con zoom 150 %, es decir, 15 px por unidad. */
-async function gridMapper(page: Page) {
-  const box = await page.getByTestId('circuit-canvas').boundingBox();
-  if (!box) throw new Error('sin lienzo');
-  const scale = 15;
-  return (x: number, y: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + y * scale });
-}
-
-async function newProject(page: Page, name: string) {
-  await page.goto('/');
-  await page.getByLabel('Nombre del nuevo circuito').fill(name);
-  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
-  await expect(page.getByTestId('circuit-canvas').locator('canvas').first()).toBeVisible();
-  await page.waitForTimeout(200); // encuadre inicial
-  const at = await gridMapper(page);
-  const click = async (x: number, y: number) => {
-    const p = at(x, y);
-    await page.mouse.click(p.x, p.y);
-  };
-  const place = async (component: string, x: number, y: number) => {
-    await page.getByRole('button', { name: new RegExp(`^${component}`) }).first().click();
-    await click(x, y);
-  };
-  return { at, click, place };
-}
-
-const netlistText = (page: Page) => page.getByRole('region', { name: 'Netlist' }).innerText();
-const netLines = async (page: Page) =>
-  (await page.getByRole('region', { name: 'Netlist' }).locator('[data-net]').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-
-async function waitSaved(page: Page) {
-  await expect(page.getByRole('status').filter({ hasText: 'Guardado en este navegador' })).toBeVisible();
-}
 
 test('dibujar un divisor con derivación en T, etiqueta y giro produce la netlist correcta', async ({ page }) => {
   const problems = watchConsole(page);
@@ -224,4 +181,16 @@ test('funciona sin conexión tras la primera carga, motor ngspice incluido', asy
   await expect(page.getByText('6.000000 V')).toBeVisible({ timeout: 30_000 });
   await context.setOffline(false);
   expect(problems).toEqual([]);
+});
+
+test('un codo a una celda del pin de origen no termina el cable en ese pin', async ({ page }) => {
+  const { click, place } = await newProject(page, 'Codo corto');
+  await place('Resistencia', 3, 2);
+  await place('Resistencia', -6, -4);
+  await page.keyboard.press('Escape');
+  await click(3, 2); // pin 1 de R1: empieza el cable (el pin queda resaltado)
+  await page.waitForTimeout(500);
+  await click(2, 2); // codo justo a una celda
+  await click(0, -4); // pin 2 de R2
+  expect(await netLines(page)).toContainEqual('N001: R1.1, R2.2');
 });

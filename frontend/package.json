@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@elab/analog": "workspace:*",
     "@elab/catalog": "workspace:*",
     "@elab/component-sdk": "workspace:*",
     "@elab/netlist": "workspace:*",

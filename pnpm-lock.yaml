@@ -38,6 +38,9 @@ importers:
 
   frontend:
     dependencies:
+      '@elab/analog':
+        specifier: workspace:*
+        version: link:../packages/analog
       '@elab/catalog':
         specifier: workspace:*
         version: link:../packages/catalog
@@ -105,6 +108,22 @@ importers:
       workbox-window:
         specifier: ^7.4.1
         version: 7.4.1
+
+  packages/analog:
+    dependencies:
+      '@elab/component-sdk':
+        specifier: workspace:*
+        version: link:../component-sdk
+      '@elab/netlist':
+        specifier: workspace:*
+        version: link:../netlist
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      '@elab/catalog':
+        specifier: workspace:*
+        version: link:../catalog
 
   packages/catalog:
     dependencies:

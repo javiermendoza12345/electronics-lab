@@ -71,9 +71,13 @@ type Gesture =
 export interface CanvasProps {
   readonly connectivity: Connectivity;
   readonly highlightPins: ReadonlySet<string>;
+  /** Lecturas de instrumentos (por id de componente) del último punto de operación. */
+  readonly readings?: ReadonlyMap<string, string>;
 }
 
-export function CircuitCanvas({ connectivity, highlightPins }: CanvasProps) {
+const NO_READINGS: ReadonlyMap<string, string> = new Map();
+
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS }: CanvasProps) {
   const store = useEditorStore();
   const circuit = useEditor((s) => s.history.present);
   const selection = useEditor((s) => s.selection);
@@ -308,6 +312,7 @@ export function CircuitCanvas({ connectivity, highlightPins }: CanvasProps) {
             highlightPins={highlightPins}
             hoverPin={hoverPin}
             onHoverPin={setHoverPin}
+            readings={readings}
           />
         </Layer>
         <Layer listening={false}>
@@ -415,10 +420,11 @@ interface CircuitLayerProps {
   readonly highlightPins: ReadonlySet<string>;
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
+  readonly readings: ReadonlyMap<string, string>;
 }
 
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
-  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin } = props;
+  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, readings } = props;
   return (
     <>
       {circuit.wires.map((w) => {
@@ -448,6 +454,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           highlightPins={highlightPins}
           hoverPin={hoverPin}
           onHoverPin={onHoverPin}
+          reading={readings.get(inst.id)}
         />
       ))}
       {circuit.junctions.map((j) => {
@@ -490,9 +497,10 @@ interface ComponentNodeProps {
   readonly highlightPins: ReadonlySet<string>;
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
+  readonly reading: string | undefined;
 }
 
-function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin }: ComponentNodeProps) {
+function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading }: ComponentNodeProps) {
   const def = resolveType(inst.typeId);
   if (!def) {
     // Tipo desconocido (archivo de una versión más nueva): se conserva y se señala.
@@ -541,6 +549,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
           ) : null}
         </>
       )}
+      {reading ? <Reading cx={(bounds.x + bounds.width / 2) * GRID_PX} y={(bounds.y + bounds.height) * GRID_PX + 4} text={reading} owner={inst.ref} /> : null}
       {def.pins.map((pin) => {
         const k = pinKey(inst.id, pin.id);
         const world = toWorld(inst, pin.position);
@@ -558,12 +567,36 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
             fill={hl ? COLORS.highlight : hover ? COLORS.selected : many ? COLORS.wire : connected ? COLORS.ink : '#fff'}
             stroke={hover ? COLORS.selected : connected ? COLORS.ink : COLORS.pinFree}
             strokeWidth={connected && !hover ? 0 : 1.5}
-            hitStrokeWidth={10}
+            hitFunc={pinHit}
             onMouseEnter={() => onHoverPin(k)}
             onMouseLeave={() => onHoverPin(null)}
           />
         );
       })}
+    </Group>
+  );
+}
+
+/**
+ * Zona sensible del pin: radio fijo de 0,7 celdas, igual con o sin hover. Si creciera con
+ * el hover, un clic a una celda del pin (un codo del cable) caería sobre el propio pin.
+ */
+const PIN_HIT_RADIUS = 0.7 * GRID_PX;
+function pinHit(ctx: Konva.Context, shape: Konva.Shape) {
+  ctx.beginPath();
+  ctx.arc(0, 0, PIN_HIT_RADIUS, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStrokeShape(shape);
+}
+
+/** Lectura de un instrumento tras simular: recuadro ámbar bajo el símbolo. */
+function Reading({ cx, y, text, owner }: { readonly cx: number; readonly y: number; readonly text: string; readonly owner: string }) {
+  const lines = text.split('\n');
+  const width = Math.max(...lines.map((l) => l.length)) * 7.2 + 10;
+  return (
+    <Group x={cx - width / 2} y={y} name={`reading:${owner}`} listening={false}>
+      <Rect width={width} height={lines.length * 14 + 6} cornerRadius={3} fill="#fef3c7" stroke="#d97706" strokeWidth={1} />
+      <Text x={5} y={4} text={text} fontSize={12} lineHeight={14 / 12} fontFamily="ui-monospace, monospace" fill="#78350f" />
     </Group>
   );
 }

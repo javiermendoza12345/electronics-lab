@@ -4,4 +4,6 @@
  */
 export * from './core';
 export { ngspiceDescriptor } from './engines/ngspice/descriptor';
+export { mnaDescriptor } from './engines/mna/descriptor';
 export type { SpiceInput, SpiceResult, SpiceVector } from './engines/ngspice/ngspice-engine';
+export { AnalogSimulator, SimulationFailure, type AnalogEngineId, type AnalogRun } from './analog/simulator';
