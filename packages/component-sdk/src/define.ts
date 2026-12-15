@@ -36,6 +36,9 @@ function pinProblems(def: ComponentDefinition): string[] {
     if (!IDENT.test(pin.id)) problems.push(`pin "${pin.id}" con identificador inválido`);
     if (seen.has(pin.id)) problems.push(`pin "${pin.id}" duplicado`);
     seen.add(pin.id);
+    if (!Number.isInteger(pin.position.x) || !Number.isInteger(pin.position.y)) {
+      problems.push(`pin "${pin.id}" fuera de la rejilla (coordenadas enteras)`);
+    }
   }
   return problems;
 }
@@ -48,6 +51,9 @@ function propertyProblems(def: ComponentDefinition): string[] {
     keys.add(prop.key);
     const err = checkPropertyValue(prop, prop.default);
     if (err) problems.push(`default de "${prop.key}": ${err}`);
+  }
+  if (def.valueProperty !== undefined && !keys.has(def.valueProperty)) {
+    problems.push(`valueProperty "${def.valueProperty}" no es una propiedad`);
   }
   return problems;
 }

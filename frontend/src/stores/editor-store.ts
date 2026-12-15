@@ -1,0 +1,310 @@
+import type { PropertyValue } from '@elab/component-sdk';
+import type { Circuit, GridPoint, Project, WireEnd } from '@elab/schema';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import { orthogonalPath } from './circuit/geometry';
+import { createHistory, push, redo, undo, type History } from './circuit/history';
+import {
+  EditError,
+  addComponent,
+  addJunction,
+  addLabel,
+  addWire,
+  deleteItems,
+  extractFragment,
+  flipItems,
+  junctionEnd,
+  moveItems,
+  pasteFragment,
+  pruneSelection,
+  renameLabel,
+  rotateItems,
+  setProperty,
+  setRef,
+  splitWire,
+  type EditContext,
+} from './circuit/operations';
+import { EMPTY_SELECTION, key, type Selection } from './circuit/selection';
+
+export type Tool = { readonly kind: 'select' } | { readonly kind: 'wire' } | { readonly kind: 'label' } | { readonly kind: 'place'; readonly typeId: string };
+
+/** Destino de un clic al trazar: un terminal o unión, o un punto de un cable existente. */
+export type ConnectTarget = { readonly end: WireEnd } | { readonly wireId: string; readonly at: GridPoint };
+
+export interface WireDraft {
+  readonly from: WireEnd;
+  readonly points: readonly GridPoint[];
+  /** Historial previo a partir un cable para empezar el trazo; cancelar lo restaura. */
+  readonly restore: History<Circuit> | null;
+}
+
+export interface Viewport {
+  readonly x: number;
+  readonly y: number;
+  readonly scale: number;
+}
+
+export interface EditorState {
+  readonly project: Project;
+  readonly history: History<Circuit>;
+  readonly selection: Selection;
+  readonly tool: Tool;
+  readonly draft: WireDraft | null;
+  readonly clipboard: Circuit | null;
+  readonly pasteCount: number;
+  readonly viewport: Viewport;
+  /** Tamaño en píxeles del lienzo, para encuadrar y hacer zoom desde la barra. */
+  readonly viewSize: { readonly width: number; readonly height: number };
+  readonly highlightNet: string | null;
+  /** Último error de edición, para mostrarlo al usuario. */
+  readonly error: string | null;
+  /** Aumenta con cada cambio del documento; el autoguardado lo observa. */
+  readonly revision: number;
+}
+
+export interface EditorActions {
+  setTool(tool: Tool): void;
+  select(selection: Selection): void;
+  selectAll(): void;
+  place(typeId: string, at: GridPoint): string | null;
+  move(dx: number, dy: number): void;
+  rotate(): void;
+  flip(): void;
+  deleteSelection(): void;
+  startWire(target: ConnectTarget): void;
+  addDraftPoint(p: GridPoint): void;
+  finishWire(target: ConnectTarget): void;
+  finishWireAtFreePoint(p: GridPoint): void;
+  cancelDraft(): void;
+  addLabelAt(target: ConnectTarget): void;
+  renameLabel(labelId: string, name: string): string | null;
+  setRef(componentId: string, ref: string): string | null;
+  setProperty(componentId: string, prop: string, value: PropertyValue): string | null;
+  undo(): void;
+  redo(): void;
+  copy(): void;
+  cut(): void;
+  paste(): void;
+  renameProject(name: string): void;
+  setViewport(viewport: Viewport): void;
+  setViewSize(width: number, height: number): void;
+  setHighlightNet(net: string | null): void;
+  clearError(): void;
+}
+
+export type EditorStore = StoreApi<EditorState & EditorActions>;
+
+/** Proyecto actual con el circuito del historial (lo que se guarda y exporta). */
+export const currentProject = (s: EditorState): Project => ({ ...s.project, circuit: s.history.present });
+
+export function createEditorStore(project: Project, ctx: EditContext): EditorStore {
+  return createStore<EditorState & EditorActions>()((set, get) => {
+    /** Aplica una edición al circuito presente; los errores de edición se muestran, no se lanzan. */
+    const edit = (fn: (c: Circuit) => { circuit: Circuit; selection?: Selection; tool?: Tool } | Circuit): boolean => {
+      try {
+        const s = get();
+        const out = fn(s.history.present);
+        const result = 'components' in out ? { circuit: out } : out;
+        if (result.circuit === s.history.present && !result.selection && !result.tool) return false;
+        const history = push(s.history, result.circuit);
+        set({
+          history,
+          selection: pruneSelection(result.circuit, result.selection ?? s.selection),
+          ...(result.tool ? { tool: result.tool } : {}),
+          error: null,
+          revision: history === s.history ? s.revision : s.revision + 1,
+        });
+        return true;
+      } catch (e) {
+        if (e instanceof EditError) {
+          set({ error: e.message });
+          return false;
+        }
+        throw e;
+      }
+    };
+
+    /** Resuelve el destino: si es un punto de un cable, parte el cable con una unión. */
+    const resolveTarget = (c: Circuit, target: ConnectTarget): { circuit: Circuit; end: WireEnd } =>
+      'end' in target ? { circuit: c, end: target.end } : splitWire(c, ctx, target.wireId, target.at);
+
+    const tryMessage = (fn: () => void): string | null => {
+      try {
+        fn();
+        return null;
+      } catch (e) {
+        if (e instanceof EditError) return e.message;
+        throw e;
+      }
+    };
+
+    const strictEdit = (fn: (c: Circuit) => Circuit): void => {
+      const s = get();
+      const circuit = fn(s.history.present); // lanza EditError hacia tryMessage
+      if (circuit === s.history.present) return;
+      set({ history: push(s.history, circuit), error: null, revision: s.revision + 1 });
+    };
+
+    return {
+      project,
+      history: createHistory(project.circuit),
+      selection: EMPTY_SELECTION,
+      tool: { kind: 'select' },
+      draft: null,
+      clipboard: null,
+      pasteCount: 0,
+      viewport: { x: 0, y: 0, scale: 1 },
+      viewSize: { width: 800, height: 600 },
+      highlightNet: null,
+      error: null,
+      revision: 0,
+
+      setTool: (tool) => {
+        get().cancelDraft();
+        set({ tool });
+      },
+      select: (selection) => set({ selection }),
+      selectAll: () => {
+        const c = get().history.present;
+        set({
+          selection: new Set([
+            ...c.components.map((x) => key('c', x.id)),
+            ...c.wires.map((x) => key('w', x.id)),
+            ...c.junctions.map((x) => key('j', x.id)),
+            ...c.labels.map((x) => key('l', x.id)),
+          ]),
+        });
+      },
+      place: (typeId, at) => {
+        let id: string | null = null;
+        edit((c) => {
+          const r = addComponent(c, ctx, typeId, at);
+          id = r.id;
+          return { circuit: r.circuit, selection: new Set([key('c', r.id)]) };
+        });
+        return id;
+      },
+      move: (dx, dy) => {
+        edit((c) => moveItems(c, ctx, get().selection, dx, dy));
+      },
+      rotate: () => {
+        edit((c) => rotateItems(c, ctx, get().selection));
+      },
+      flip: () => {
+        edit((c) => flipItems(c, ctx, get().selection));
+      },
+      deleteSelection: () => {
+        edit((c) => ({ circuit: deleteItems(c, get().selection), selection: EMPTY_SELECTION }));
+      },
+
+      startWire: (target) => {
+        const before = get().history;
+        if ('end' in target) {
+          set({ draft: { from: target.end, points: [], restore: null }, error: null });
+          return;
+        }
+        let from: WireEnd | null = null;
+        edit((c) => {
+          const r = resolveTarget(c, target);
+          from = r.end;
+          return r.circuit;
+        });
+        if (from) set({ draft: { from, points: [], restore: get().history === before ? null : before } });
+      },
+      addDraftPoint: (p) => {
+        const d = get().draft;
+        if (d) set({ draft: { ...d, points: [...d.points, p] } });
+      },
+      finishWire: (target) => {
+        const d = get().draft;
+        if (!d) return;
+        const ok = edit((c) => {
+          const r = resolveTarget(c, target);
+          const w = addWire(r.circuit, ctx, d.from, r.end, d.points);
+          return { circuit: w.circuit, selection: EMPTY_SELECTION };
+        });
+        if (ok || get().error === null) set({ draft: null });
+      },
+      finishWireAtFreePoint: (p) => {
+        const d = get().draft;
+        if (!d) return;
+        edit((c) => {
+          const j = addJunction(c, ctx, p);
+          const points = d.points.filter((q) => q.x !== p.x || q.y !== p.y);
+          return { circuit: addWire(j.circuit, ctx, d.from, junctionEnd(j.id), points).circuit, selection: EMPTY_SELECTION };
+        });
+        set({ draft: null });
+      },
+      cancelDraft: () => {
+        const d = get().draft;
+        if (!d) return;
+        if (d.restore) set({ history: d.restore, revision: get().revision + 1 });
+        set({ draft: null });
+      },
+
+      addLabelAt: (target) => {
+        edit((c) => {
+          const r = resolveTarget(c, target);
+          const l = addLabel(r.circuit, ctx, r.end);
+          return { circuit: l.circuit, selection: new Set([key('l', l.id)]), tool: { kind: 'select' } };
+        });
+      },
+      renameLabel: (labelId, name) => tryMessage(() => strictEdit((c) => renameLabel(c, labelId, name))),
+      setRef: (componentId, ref) => tryMessage(() => strictEdit((c) => setRef(c, componentId, ref))),
+      setProperty: (componentId, prop, value) => tryMessage(() => strictEdit((c) => setProperty(c, ctx, componentId, prop, value))),
+
+      undo: () => {
+        const s = get();
+        if (s.draft) return s.cancelDraft();
+        const history = undo(s.history);
+        if (history !== s.history) set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1 });
+      },
+      redo: () => {
+        const s = get();
+        const history = redo(s.history);
+        if (history !== s.history) set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1 });
+      },
+      copy: () => {
+        const s = get();
+        const fragment = extractFragment(s.history.present, s.selection);
+        if (fragment.components.length + fragment.junctions.length > 0) set({ clipboard: fragment, pasteCount: 0 });
+      },
+      cut: () => {
+        get().copy();
+        get().deleteSelection();
+      },
+      paste: () => {
+        const { clipboard, pasteCount } = get();
+        if (!clipboard) return;
+        const n = pasteCount + 1;
+        if (edit((c) => pasteFragment(c, ctx, clipboard, { x: 4 * n, y: 4 * n }))) set({ pasteCount: n });
+      },
+      renameProject: (name) => {
+        const trimmed = name.trim().slice(0, 200);
+        if (trimmed === '' || trimmed === get().project.name) return;
+        set({ project: { ...get().project, name: trimmed }, revision: get().revision + 1 });
+      },
+      setViewport: (viewport) => set({ viewport }),
+      setViewSize: (width, height) => set({ viewSize: { width, height } }),
+      setHighlightNet: (highlightNet) => set({ highlightNet }),
+      clearError: () => set({ error: null }),
+    };
+  });
+}
+
+/** Vértices definitivos de un trazo: el recorrido ortogonal sin sus extremos. */
+export function draftPath(start: GridPoint, points: readonly GridPoint[], cursor: GridPoint): GridPoint[] {
+  return orthogonalPath([start, ...points, cursor]);
+}
+
+/** Encuadre que muestra todo el circuito con margen; centra el origen si está vacío. */
+export function fitViewport(circuit: Circuit, size: { width: number; height: number }, gridPx: number, resolveBounds: (c: Circuit) => { x: number; y: number; width: number; height: number } | null): Viewport {
+  const b = resolveBounds(circuit);
+  if (!b) return { x: size.width / 2, y: size.height / 2, scale: 1.5 };
+  const margin = 4;
+  const w = (b.width + 2 * margin) * gridPx;
+  const h = (b.height + 2 * margin) * gridPx;
+  const scale = Math.min(4, Math.max(0.25, Math.min(size.width / w, size.height / h)));
+  const cx = (b.x + b.width / 2) * gridPx;
+  const cy = (b.y + b.height / 2) * gridPx;
+  return { scale, x: size.width / 2 - cx * scale, y: size.height / 2 - cy * scale };
+}

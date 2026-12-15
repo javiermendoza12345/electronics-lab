@@ -12,16 +12,18 @@
   "scripts": {
     "dev": "pnpm --filter @elab/frontend dev",
     "build": "pnpm --filter @elab/frontend build",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm -r typecheck && tsc -p e2e/tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "schema:generate": "pnpm --filter @elab/schema generate",
     "check:licenses": "node scripts/check-licenses.mjs",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:licenses"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:licenses",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.20.8",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",

@@ -1,0 +1,31 @@
+import { resolvePins } from '../app/catalog';
+import { openDatabase } from './db';
+import { ProjectRepository } from './projects';
+
+export { exportFileName, type ProjectSummary } from './projects';
+export type { ProjectRepository } from './projects';
+
+let instance: ProjectRepository | null = null;
+
+/** Repositorio de la aplicación sobre la base de datos IndexedDB del navegador. */
+export function projects(): ProjectRepository {
+  instance ??= new ProjectRepository(openDatabase(), { resolvePins });
+  return instance;
+}
+
+/** Pide al navegador que no borre los datos locales por falta de espacio. */
+export async function requestPersistentStorage(): Promise<boolean> {
+  if (!navigator.storage?.persist) return false;
+  if (await navigator.storage.persisted()) return true;
+  return navigator.storage.persist();
+}
+
+/** Descarga un texto como archivo sin pasar por ningún servidor. */
+export function downloadText(fileName: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

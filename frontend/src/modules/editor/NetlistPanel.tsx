@@ -1,0 +1,84 @@
+import type { Diagnostic, Netlist } from '@elab/netlist';
+import type { Circuit } from '@elab/schema';
+import { AlertTriangle, CircleAlert, Info } from 'lucide-react';
+import { resolveType } from '../../app/catalog';
+import { key, type ItemKey } from '../../stores/circuit/selection';
+import { useEditor } from './editor-context';
+
+/** Redes eléctricas derivadas del esquema y diagnósticos del circuito. */
+export function NetlistPanel({ netlist }: { readonly netlist: Netlist }) {
+  const circuit = useEditor((s) => s.history.present);
+  const highlightNet = useEditor((s) => s.highlightNet);
+  const setHighlightNet = useEditor((s) => s.setHighlightNet);
+  const select = useEditor((s) => s.select);
+
+  const refOf = new Map(circuit.components.map((c) => [c.id, c.ref]));
+  const pinLabel = (componentId: string, pinId: string): string => {
+    const c = circuit.components.find((x) => x.id === componentId);
+    const label = c && resolveType(c.typeId)?.pins.find((p) => p.id === pinId)?.label;
+    return `${refOf.get(componentId) ?? '?'}.${label ?? pinId}`;
+  };
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col border-t border-slate-200" aria-label="Netlist">
+      <h2 className="flex items-center justify-between px-3 pt-3 text-sm font-semibold text-slate-800">
+        Netlist
+        <span className="text-xs font-normal text-slate-500">{netlist.nets.length} redes</span>
+      </h2>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        {netlist.diagnostics.length > 0 ? (
+          <ul className="space-y-1" aria-label="Diagnósticos del circuito">
+            {netlist.diagnostics.map((d, i) => (
+              <li key={i}>
+                <button
+                  type="button"
+                  onClick={() => select(diagnosticSelection(circuit, d))}
+                  className="flex w-full items-start gap-2 rounded px-1 py-1 text-left text-xs hover:bg-slate-100"
+                >
+                  <SeverityIcon severity={d.severity} />
+                  <span>
+                    <span className="text-slate-800">{d.message}</span>
+                    {d.hint ? <span className="block text-slate-500">{d.hint}</span> : null}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : circuit.components.length > 0 ? (
+          <p className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Sin problemas de conexión.</p>
+        ) : (
+          <p className="text-xs text-slate-500">Coloca componentes y únelos con cables para ver sus redes.</p>
+        )}
+        <ul className="space-y-1 font-mono text-xs">
+          {netlist.nets.map((net) => (
+            <li
+              key={net.id}
+              onMouseEnter={() => setHighlightNet(net.id)}
+              onMouseLeave={() => setHighlightNet(null)}
+              className={`rounded px-1 py-0.5 ${highlightNet === net.id ? 'bg-amber-100' : ''}`}
+              data-net={net.id}
+            >
+              <span className={`font-semibold ${net.isGround ? 'text-slate-900' : 'text-emerald-800'}`}>{net.isGround ? '0 (GND)' : net.id}</span>
+              <span className="text-slate-600">: {net.pins.map((p) => pinLabel(p.componentId, p.pinId)).join(', ')}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function SeverityIcon({ severity }: { readonly severity: Diagnostic['severity'] }) {
+  if (severity === 'error') return <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-600" aria-label="Error" />;
+  if (severity === 'warning') return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" aria-label="Aviso" />;
+  return <Info size={14} className="mt-0.5 shrink-0 text-sky-600" aria-label="Información" />;
+}
+
+function diagnosticSelection(circuit: Circuit, d: Diagnostic): Set<ItemKey> {
+  const out = new Set<ItemKey>();
+  for (const t of d.targets) {
+    if (t.componentId && circuit.components.some((c) => c.id === t.componentId)) out.add(key('c', t.componentId));
+    if (t.wireId) out.add(key('w', t.wireId));
+  }
+  return out;
+}

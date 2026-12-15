@@ -1,15 +1,18 @@
-import { EngineSelfTest } from './EngineSelfTest';
+import { lazy, Suspense } from 'react';
+import { Dashboard } from '../modules/dashboard/Dashboard';
+import { useRoute } from './router';
+
+// El editor (Konva) se carga aparte para que el panel principal abra rápido.
+const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
 
 export function App() {
-  return (
-    <main className="mx-auto max-w-3xl space-y-6 p-8">
-      <header>
-        <h1 className="text-2xl font-bold">Electronics Lab</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Fase 1: arquitectura. El editor de circuitos llega en la Fase 2.
-        </p>
-      </header>
-      <EngineSelfTest />
-    </main>
-  );
+  const route = useRoute();
+  if (route.page === 'editor') {
+    return (
+      <Suspense fallback={<p className="p-8 text-slate-600">Cargando editor…</p>}>
+        <EditorPage key={route.projectId} projectId={route.projectId} />
+      </Suspense>
+    );
+  }
+  return <Dashboard />;
 }

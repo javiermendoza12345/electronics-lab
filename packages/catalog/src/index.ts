@@ -1,0 +1,27 @@
+import { ComponentRegistry, type ComponentCategory, type ComponentDefinition } from '@elab/component-sdk';
+import { ANALOG_COMPONENTS } from './analog.js';
+
+export * from './analog.js';
+
+/** Catálogo completo disponible en esta versión. */
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS];
+
+/** Crea un registro con todo el catálogo. */
+export function createCatalog(): ComponentRegistry {
+  const registry = new ComponentRegistry();
+  registry.registerAll(ALL_COMPONENTS);
+  return registry;
+}
+
+export const CATEGORY_LABELS: Readonly<Record<ComponentCategory, string>> = {
+  passive: 'Pasivos',
+  semiconductor: 'Semiconductores',
+  power: 'Alimentación',
+  electromechanical: 'Electromecánicos',
+  instrument: 'Instrumentos',
+  digital: 'Digital',
+  board: 'Placas',
+  sensor: 'Sensores',
+  actuator: 'Actuadores',
+  display: 'Pantallas',
+};
