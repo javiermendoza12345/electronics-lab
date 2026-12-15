@@ -10,11 +10,16 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bison flex autoconf automake libtool patch \
  && rm -rf /var/lib/apt/lists/*
 
+# Compilar sin privilegios: usuario dedicado y caché de Emscripten propia.
+RUN useradd --create-home --uid 10001 builder \
+ && mkdir -p /build && chown builder:builder /build
+USER builder
+ENV EM_CACHE=/home/builder/.emscripten_cache
 WORKDIR /build
-COPY ngspice-${NGSPICE_VERSION}.tar.gz /build/ngspice.tar.gz
+COPY --chown=builder:builder ngspice-${NGSPICE_VERSION}.tar.gz /build/ngspice.tar.gz
 RUN echo "${NGSPICE_SHA256}  ngspice.tar.gz" | sha256sum -c - \
  && tar -xzf ngspice.tar.gz && mv ngspice-${NGSPICE_VERSION} ngspice
 
-COPY patches /build/patches
-COPY compile.sh /build/compile.sh
+COPY --chown=builder:builder patches /build/patches
+COPY --chown=builder:builder compile.sh /build/compile.sh
 RUN bash /build/compile.sh

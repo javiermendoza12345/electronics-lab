@@ -8,7 +8,7 @@ TARBALL="$HERE/ngspice-$NGSPICE_VERSION.tar.gz"
 # La descarga se hace en el host (usa su configuración de proxy/certificados);
 # el Dockerfile verifica el SHA-256 antes de compilar.
 if [ ! -f "$TARBALL" ]; then
-  curl -fsSL -o "$TARBALL" "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$NGSPICE_VERSION/ngspice-$NGSPICE_VERSION.tar.gz/download"
+  curl -fsSL --proto =https --proto-redir =https -o "$TARBALL" "https://sourceforge.net/projects/ngspice/files/ng-spice-rework/$NGSPICE_VERSION/ngspice-$NGSPICE_VERSION.tar.gz/download"
 fi
 docker build --build-arg NGSPICE_VERSION="$NGSPICE_VERSION" -t elab-ngspice-wasm "$HERE"
 mkdir -p "$OUT"
