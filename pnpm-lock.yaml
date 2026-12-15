@@ -41,6 +41,9 @@ importers:
       '@elab/analog':
         specifier: workspace:*
         version: link:../packages/analog
+      '@elab/arduino':
+        specifier: workspace:*
+        version: link:../packages/arduino
       '@elab/catalog':
         specifier: workspace:*
         version: link:../packages/catalog
@@ -120,6 +123,28 @@ importers:
       '@elab/schema':
         specifier: workspace:*
         version: link:../schema
+    devDependencies:
+      '@elab/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+
+  packages/arduino:
+    dependencies:
+      '@elab/analog':
+        specifier: workspace:*
+        version: link:../analog
+      '@elab/component-sdk':
+        specifier: workspace:*
+        version: link:../component-sdk
+      '@elab/netlist':
+        specifier: workspace:*
+        version: link:../netlist
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
+      avr8js:
+        specifier: 0.21.1
+        version: 0.21.1
     devDependencies:
       '@elab/catalog':
         specifier: workspace:*
@@ -1303,6 +1328,10 @@ packages:
   available-typed-arrays@1.0.7:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
     engines: {node: '>= 0.4'}
+
+  avr8js@0.21.1:
+    resolution: {integrity: sha512-lS1vPaB0gB2GXoPrHFQOUG/5CRORjvnmjbs8SiPZdJpt4HkV0+v6HnNeXxo/X9lPqumqphls2Qyql8zsw9rBaw==}
+    engines: {node: '>= 20.19.0', npm: '>= 10.0.0'}
 
   babel-plugin-polyfill-corejs2@0.4.17:
     resolution: {integrity: sha512-aTyf30K/rqAsNwN76zYrdtx8obu0E4KoUME29B1xj+B3WxgvWkp943vYQ+z8Mv3lw9xHXMHpvSPOBxzAkIa94w==}
@@ -3944,6 +3973,8 @@ snapshots:
   available-typed-arrays@1.0.7:
     dependencies:
       possible-typed-array-names: 1.1.0
+
+  avr8js@0.21.1: {}
 
   babel-plugin-polyfill-corejs2@0.4.17(@babel/core@7.29.20):
     dependencies:

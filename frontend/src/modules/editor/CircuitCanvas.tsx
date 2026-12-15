@@ -642,9 +642,13 @@ function KonvaShape({ shape, color }: { readonly shape: SymbolShape; readonly co
       return <Rect x={shape.x * GRID_PX} y={shape.y * GRID_PX} width={shape.width * GRID_PX} height={shape.height * GRID_PX} {...common} />;
     case 'circle':
       return <Circle x={shape.x * GRID_PX} y={shape.y * GRID_PX} radius={shape.radius * GRID_PX} {...common} />;
-    case 'text':
+    case 'text': {
+      // Centrado en (x, y); el ancho crece con el texto para que no se parta en líneas.
+      const size = shape.size ?? 13;
+      const width = Math.max(12, shape.text.length * size * 0.7);
       return (
-        <Text x={shape.x * GRID_PX - 6} y={shape.y * GRID_PX - 7} width={12} align="center" text={shape.text} fontSize={13} fill={color} listening={false} />
+        <Text x={shape.x * GRID_PX - width / 2} y={shape.y * GRID_PX - size / 2 - 0.5} width={width} align="center" text={shape.text} fontSize={size} fill={color} listening={false} />
       );
+    }
   }
 }

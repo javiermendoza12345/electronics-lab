@@ -7,3 +7,6 @@ export { ngspiceDescriptor } from './engines/ngspice/descriptor';
 export { mnaDescriptor } from './engines/mna/descriptor';
 export type { SpiceInput, SpiceResult, SpiceVector } from './engines/ngspice/ngspice-engine';
 export { AnalogSimulator, SimulationFailure, type AnalogEngineId, type AnalogRun } from './analog/simulator';
+export { avrDescriptor } from './engines/avr/descriptor';
+export type { RealtimeFrame } from './engines/avr/avr-engine';
+export { RealtimeLoadError, RealtimeSession, type RealtimeHandlers } from './realtime/session';

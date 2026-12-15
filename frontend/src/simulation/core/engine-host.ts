@@ -36,6 +36,16 @@ export function exposeEngine<TInput, TResult>(engine: SimulationEngine<TInput, T
       send({ id: req.id, kind: 'ok' });
       return;
     }
+    if (req.method === 'input') {
+      // Igual que stop: llega mientras run() está en marcha.
+      try {
+        engine.setInput?.(req.params.signal, req.params.value);
+        send({ id: req.id, kind: 'ok' });
+      } catch (e) {
+        send({ id: req.id, kind: 'fail', message: e instanceof Error ? e.message : String(e) });
+      }
+      return;
+    }
     queue = queue.then(() => handle(req)).catch(() => undefined);
   });
 
@@ -61,6 +71,7 @@ export function exposeEngine<TInput, TResult>(engine: SimulationEngine<TInput, T
           send({ id: req.id, kind: 'ok' });
           return;
         case 'stop':
+        case 'input':
           return;
       }
     } catch (e) {

@@ -1,7 +1,7 @@
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
 import type { Diagnostic } from '@elab/netlist';
-import type { Circuit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
+import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { orthogonalPath } from './circuit/geometry';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
@@ -56,6 +56,26 @@ export type SimulationState =
   | { readonly status: 'running'; readonly engine: SimEngine }
   | { readonly status: 'error'; readonly message: string; readonly detail?: string | undefined; readonly diagnostics: readonly Diagnostic[] };
 
+/** Estado de la simulación en tiempo real (placas Arduino y mandos). */
+export type LiveState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
+  | { readonly status: 'running'; readonly frame: LiveFrame | null }
+  | { readonly status: 'error'; readonly message: string; readonly detail?: string | undefined; readonly diagnostics: readonly Diagnostic[] };
+
+/** Lo que la interfaz necesita de cada fotograma del motor en tiempo real. */
+export interface LiveFrame {
+  readonly time: number;
+  readonly speed: number;
+  readonly pins: Readonly<Record<string, string>>;
+  readonly diodeCurrents: Readonly<Record<string, number>>;
+  readonly probes: readonly number[];
+  readonly circuit: AnalogCircuit;
+}
+
+/** Máximo de caracteres que guarda el monitor serie de cada placa. */
+export const SERIAL_LOG_LIMIT = 20_000;
+
 export interface Viewport {
   readonly x: number;
   readonly y: number;
@@ -83,6 +103,11 @@ export interface EditorState {
   readonly engine: SimEngine;
   readonly simulation: SimulationState;
   readonly output: SimulationOutput | null;
+  readonly live: LiveState;
+  /** Texto recibido por el monitor serie de cada placa. */
+  readonly serialLog: Readonly<Record<string, string>>;
+  /** Pulsadores mantenidos y posición actual de los potenciómetros durante la ejecución. */
+  readonly pressed: ReadonlySet<string>;
 }
 
 export interface EditorActions {
@@ -117,6 +142,12 @@ export interface EditorActions {
   setEngine(engine: SimEngine): void;
   setSimulation(state: SimulationState): void;
   setOutput(output: SimulationOutput): void;
+  setLive(live: LiveState): void;
+  setPressed(componentId: string, pressed: boolean): void;
+  appendSerial(componentId: string, text: string): void;
+  clearSerial(componentId: string): void;
+  /** Sustituye el código de una placa (programa y fuente). */
+  setCode(unit: CodeUnit): void;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -190,6 +221,9 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       engine: 'ngspice',
       simulation: { status: 'idle' },
       output: null,
+      live: { status: 'idle' },
+      serialLog: {},
+      pressed: new Set(),
 
       setTool: (tool) => {
         get().cancelDraft();
@@ -328,6 +362,24 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setEngine: (engine) => set({ engine }),
       setSimulation: (simulation) => set({ simulation }),
       setOutput: (output) => set({ output, simulation: { status: 'idle' } }),
+      setLive: (live) => set(live.status === 'running' || live.status === 'loading' ? { live } : { live, pressed: new Set() }),
+      setPressed: (componentId, pressed) => {
+        const next = new Set(get().pressed);
+        if (pressed) next.add(componentId);
+        else next.delete(componentId);
+        set({ pressed: next });
+      },
+      appendSerial: (componentId, text) => {
+        const log = get().serialLog;
+        const joined = (log[componentId] ?? '') + text;
+        set({ serialLog: { ...log, [componentId]: joined.length > SERIAL_LOG_LIMIT ? joined.slice(joined.length - SERIAL_LOG_LIMIT) : joined } });
+      },
+      clearSerial: (componentId) => set({ serialLog: { ...get().serialLog, [componentId]: '' } }),
+      setCode: (unit) => {
+        const p = get().project;
+        const others = (p.code ?? []).filter((u) => u.boardComponentId !== unit.boardComponentId);
+        set({ project: { ...p, code: [...others, unit] }, revision: get().revision + 1 });
+      },
     };
   });
 }
