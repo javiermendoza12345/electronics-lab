@@ -1,0 +1,617 @@
+import type { ComponentDefinition, SymbolShape } from '@elab/component-sdk';
+import { formatEngineering } from '@elab/component-sdk';
+import { pinKey } from '@elab/netlist';
+import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
+import type Konva from 'konva';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva';
+import { editContext, resolveType } from '../../app/catalog';
+import type { Connectivity } from '../../stores/circuit/connectivity';
+import {
+  circuitBounds,
+  componentBounds,
+  endPosition,
+  localBounds,
+  rectContains,
+  rectContainsPoint,
+  rectFromCorners,
+  snap,
+  toWorld,
+  wirePath,
+  type Point,
+  type Rect as GridRect,
+} from '../../stores/circuit/geometry';
+import { junctionEnd, moveItems, pinEnd } from '../../stores/circuit/operations';
+import { key, toggle, type ItemKey, type Selection } from '../../stores/circuit/selection';
+import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
+import { useEditor, useEditorStore } from './editor-context';
+
+/** Píxeles por unidad de rejilla con zoom 1. */
+export const GRID_PX = 10;
+export const MIN_SCALE = 0.25;
+export const MAX_SCALE = 6;
+export const LIBRARY_MIME = 'application/x-elab-component';
+
+const COLORS = {
+  ink: '#1e293b',
+  selected: '#2563eb',
+  wire: '#047857',
+  highlight: '#f59e0b',
+  unknown: '#dc2626',
+  pinFree: '#dc2626',
+  grid: '#cbd5e1',
+  band: '#3b82f6',
+} as const;
+
+/** Elemento bajo el cursor, identificado por el `name` del nodo Konva. */
+type Target =
+  | { readonly kind: 'pin'; readonly componentId: string; readonly pinId: string }
+  | { readonly kind: 'c' | 'w' | 'j' | 'l'; readonly id: string }
+  | { readonly kind: 'empty' };
+
+function parseTarget(node: Konva.Node | null): Target {
+  for (let n = node; n; n = n.getParent()) {
+    const name = n.name();
+    if (!name) continue;
+    if (name.startsWith('p:')) {
+      const [, componentId, pinId] = name.split(':');
+      if (componentId && pinId) return { kind: 'pin', componentId, pinId };
+    }
+    const kind = name.slice(0, 1);
+    if (name[1] === ':' && (kind === 'c' || kind === 'w' || kind === 'j' || kind === 'l')) return { kind, id: name.slice(2) };
+  }
+  return { kind: 'empty' };
+}
+
+type Gesture =
+  | { readonly type: 'drag'; readonly origin: Point; readonly item: ItemKey }
+  | { readonly type: 'band'; readonly origin: Point; readonly additive: boolean }
+  | { readonly type: 'pan'; readonly pointer: Point; readonly view: Viewport };
+
+export interface CanvasProps {
+  readonly connectivity: Connectivity;
+  readonly highlightPins: ReadonlySet<string>;
+}
+
+export function CircuitCanvas({ connectivity, highlightPins }: CanvasProps) {
+  const store = useEditorStore();
+  const circuit = useEditor((s) => s.history.present);
+  const selection = useEditor((s) => s.selection);
+  const tool = useEditor((s) => s.tool);
+  const draft = useEditor((s) => s.draft);
+  const viewport = useEditor((s) => s.viewport);
+  const highlightNet = useEditor((s) => s.highlightNet);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const spaceDown = useRef(false);
+  const fitted = useRef(false);
+  const [size, setSize] = useState({ width: 800, height: 600 });
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const [dragDelta, setDragDelta] = useState<GridPoint | null>(null);
+  const [band, setBand] = useState<GridRect | null>(null);
+  const [hoverPin, setHoverPin] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const width = Math.max(1, entry.contentRect.width);
+      const height = Math.max(1, entry.contentRect.height);
+      setSize({ width, height });
+      const st = store.getState();
+      st.setViewSize(width, height);
+      if (!fitted.current) {
+        // Encuadre inicial en cuanto se conoce el tamaño real del lienzo.
+        fitted.current = true;
+        st.setViewport(fitViewport(st.history.present, { width, height }, GRID_PX, (c) => circuitBounds(c, resolveType)));
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [store]);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTyping(e.target)) spaceDown.current = true;
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spaceDown.current = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+
+  /** Circuito mostrado: durante un arrastre se previsualiza el movimiento sin tocar el historial. */
+  const shown = useMemo(
+    () => (dragDelta ? moveItems(circuit, editContext, selection, dragDelta.x, dragDelta.y) : circuit),
+    [circuit, selection, dragDelta],
+  );
+
+  const gridPointer = useCallback((): Point | null => {
+    const p = stageRef.current?.getRelativePointerPosition();
+    return p ? { x: p.x / GRID_PX, y: p.y / GRID_PX } : null;
+  }, []);
+
+  const connectTarget = (t: Target, at: Point): ConnectTarget | null => {
+    if (t.kind === 'pin') return { end: pinEnd(t.componentId, t.pinId) };
+    if (t.kind === 'j') return { end: junctionEnd(t.id) };
+    if (t.kind === 'w') return { wireId: t.id, at: snap(at) };
+    return null;
+  };
+
+  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const p = gridPointer();
+    const stage = stageRef.current;
+    if (!p || !stage) return;
+    const s = store.getState();
+    const button = e.evt.button;
+    if (button === 1 || (button === 0 && spaceDown.current)) {
+      e.evt.preventDefault();
+      gesture.current = { type: 'pan', pointer: stage.getPointerPosition() ?? { x: 0, y: 0 }, view: s.viewport };
+      return;
+    }
+    if (button !== 0) return;
+    const target = parseTarget(e.target);
+    const at = snap(p);
+
+    if (s.tool.kind === 'place') {
+      s.place(s.tool.typeId, at);
+      if (!e.evt.shiftKey) s.setTool({ kind: 'select' });
+      return;
+    }
+
+    const ct = connectTarget(target, p);
+    if (s.draft) {
+      if (ct) s.finishWire(ct);
+      else s.addDraftPoint(at);
+      return;
+    }
+    if (s.tool.kind === 'label') {
+      if (ct) s.addLabelAt(ct);
+      return;
+    }
+    if (s.tool.kind === 'wire' || target.kind === 'pin') {
+      if (ct) s.startWire(ct);
+      return;
+    }
+
+    if (target.kind === 'empty') {
+      if (!e.evt.shiftKey) s.select(new Set());
+      gesture.current = { type: 'band', origin: p, additive: e.evt.shiftKey };
+      return;
+    }
+    const item = key(target.kind, target.id);
+    if (e.evt.shiftKey) {
+      s.select(toggle(s.selection, item));
+      return;
+    }
+    if (!s.selection.has(item)) s.select(new Set([item]));
+    if (target.kind !== 'l') gesture.current = { type: 'drag', origin: p, item };
+  };
+
+  const onMouseMove = () => {
+    const p = gridPointer();
+    if (!p) return;
+    setCursor(p);
+    const g = gesture.current;
+    if (!g) return;
+    if (g.type === 'drag') {
+      const d = { x: Math.round(p.x - g.origin.x), y: Math.round(p.y - g.origin.y) };
+      setDragDelta(d.x === 0 && d.y === 0 ? null : d);
+    } else if (g.type === 'band') {
+      setBand(rectFromCorners(g.origin, p));
+    } else {
+      const ptr = stageRef.current?.getPointerPosition();
+      if (ptr) store.getState().setViewport({ ...g.view, x: g.view.x + ptr.x - g.pointer.x, y: g.view.y + ptr.y - g.pointer.y });
+    }
+  };
+
+  const onMouseUp = () => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    const s = store.getState();
+    if (g.type === 'drag' && dragDelta) {
+      s.move(dragDelta.x, dragDelta.y);
+    } else if (g.type === 'drag' && s.selection.size > 1) {
+      // Clic sin arrastre sobre un elemento de un grupo: queda seleccionado solo él.
+      s.select(new Set([g.item]));
+    } else if (g.type === 'band' && band && (band.width > 0.5 || band.height > 0.5)) {
+      const inside = itemsInRect(s.history.present, band);
+      s.select(g.additive ? new Set([...s.selection, ...inside]) : inside);
+    }
+    setDragDelta(null);
+    setBand(null);
+  };
+
+  const onDblClick = () => {
+    const p = gridPointer();
+    const s = store.getState();
+    if (!p || !s.draft) return;
+    // El primer clic del doble clic ya añadió este punto como vértice; se cierra aquí.
+    s.finishWireAtFreePoint(snap(p));
+  };
+
+  const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    e.evt.preventDefault();
+    const stage = stageRef.current;
+    const ptr = stage?.getPointerPosition();
+    if (!stage || !ptr) return;
+    const v = store.getState().viewport;
+    if (e.evt.ctrlKey || e.evt.metaKey) {
+      const scale = clampScale(v.scale * Math.exp(-e.evt.deltaY * 0.0015));
+      store.getState().setViewport(zoomAround(v, ptr, scale));
+    } else {
+      store.getState().setViewport({ ...v, x: v.x - e.evt.deltaX, y: v.y - e.evt.deltaY });
+    }
+  };
+
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    const typeId = e.dataTransfer.getData(LIBRARY_MIME);
+    const stage = stageRef.current;
+    if (!typeId || !stage) return;
+    e.preventDefault();
+    stage.setPointersPositions(e.nativeEvent);
+    const p = gridPointer();
+    if (p) store.getState().place(typeId, snap(p));
+  };
+
+  const cursorGrid = cursor ? snap(cursor) : null;
+  const draftStart = draft ? endPosition(circuit, draft.from, resolveType) : undefined;
+  const ghost = tool.kind === 'place' && cursorGrid ? resolveType(tool.typeId) : undefined;
+  const crosshair = tool.kind !== 'select' || draft !== null;
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative h-full w-full overflow-hidden bg-white"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes(LIBRARY_MIME)) e.preventDefault();
+      }}
+      onDrop={onDrop}
+      onContextMenu={(e) => e.preventDefault()}
+      data-testid="circuit-canvas"
+    >
+      <Stage
+        ref={stageRef}
+        width={size.width}
+        height={size.height}
+        x={viewport.x}
+        y={viewport.y}
+        scaleX={viewport.scale}
+        scaleY={viewport.scale}
+        onMouseDown={onMouseDown}
+        onMouseMove={onMouseMove}
+        onMouseUp={onMouseUp}
+        onMouseLeave={() => setCursor(null)}
+        onDblClick={onDblClick}
+        onWheel={onWheel}
+        onContextMenu={() => store.getState().cancelDraft()}
+        style={{ cursor: crosshair ? 'crosshair' : 'default' }}
+      >
+        <Layer listening={false}>
+          <GridDots viewport={viewport} width={size.width} height={size.height} />
+        </Layer>
+        <Layer>
+          <CircuitLayer
+            circuit={shown}
+            selection={selection}
+            connectivity={connectivity}
+            highlightNet={highlightNet}
+            highlightPins={highlightPins}
+            hoverPin={hoverPin}
+            onHoverPin={setHoverPin}
+          />
+        </Layer>
+        <Layer listening={false}>
+          {draft && draftStart && cursorGrid ? (
+            <Line points={toPx(draftPath(draftStart, draft.points, cursorGrid))} stroke={COLORS.selected} strokeWidth={2} dash={[6, 4]} />
+          ) : null}
+          {band ? (
+            <Rect
+              x={band.x * GRID_PX}
+              y={band.y * GRID_PX}
+              width={band.width * GRID_PX}
+              height={band.height * GRID_PX}
+              stroke={COLORS.band}
+              strokeWidth={1}
+              dash={[4, 3]}
+              fill="rgba(59,130,246,0.08)"
+            />
+          ) : null}
+          {ghost && cursorGrid ? (
+            <Group opacity={0.45}>
+              <ComponentSymbol
+                inst={{ id: 'ghost', typeId: ghost.typeId, typeVersion: ghost.version, ref: '', position: cursorGrid, rotation: 0, flipped: false, props: {} }}
+                def={ghost}
+                color={COLORS.selected}
+              />
+            </Group>
+          ) : null}
+        </Layer>
+      </Stage>
+      <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
+    </div>
+  );
+}
+
+function StatusOverlay({ cursor, scale }: { readonly cursor: GridPoint | null; readonly scale: number }) {
+  return (
+    <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/90 px-2 py-0.5 font-mono text-xs text-slate-600 shadow-sm">
+      {cursor ? `x ${cursor.x}  y ${cursor.y}` : '—'} · {Math.round(scale * 100)} %
+    </div>
+  );
+}
+
+export function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+}
+
+export const clampScale = (s: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+
+/** Zoom manteniendo fijo el punto de pantalla `ptr`. */
+export function zoomAround(v: Viewport, ptr: Point, scale: number): Viewport {
+  const world = { x: (ptr.x - v.x) / v.scale, y: (ptr.y - v.y) / v.scale };
+  return { scale, x: ptr.x - world.x * scale, y: ptr.y - world.y * scale };
+}
+
+const toPx = (pts: readonly Point[]): number[] => pts.flatMap((p) => [p.x * GRID_PX, p.y * GRID_PX]);
+
+/** Elementos completamente dentro del rectángulo de selección. */
+function itemsInRect(c: Circuit, r: GridRect): Set<ItemKey> {
+  const out = new Set<ItemKey>();
+  for (const inst of c.components) {
+    const def = resolveType(inst.typeId);
+    const b = def ? componentBounds(inst, def) : unknownBounds(inst);
+    if (rectContains(r, b)) out.add(key('c', inst.id));
+  }
+  for (const j of c.junctions) if (rectContainsPoint(r, j.position)) out.add(key('j', j.id));
+  for (const w of c.wires) {
+    const path = wirePath(c, w, resolveType);
+    if (path?.every((p) => rectContainsPoint(r, p))) out.add(key('w', w.id));
+  }
+  for (const l of c.labels) if (rectContainsPoint(r, l.position)) out.add(key('l', l.id));
+  return out;
+}
+
+const unknownBounds = (inst: ComponentInstance): GridRect => ({ x: inst.position.x - 2, y: inst.position.y - 2, width: 4, height: 4 });
+
+/** Rejilla de puntos dibujada en una sola figura; solo cubre la zona visible. */
+function GridDots({ viewport, width, height }: { readonly viewport: Viewport; readonly width: number; readonly height: number }) {
+  return (
+    <Shape
+      sceneFunc={(ctx) => {
+        const step = viewport.scale * GRID_PX < 6 ? 5 : 1;
+        const x0 = Math.floor(-viewport.x / viewport.scale / GRID_PX / step) * step;
+        const y0 = Math.floor(-viewport.y / viewport.scale / GRID_PX / step) * step;
+        const x1 = (width - viewport.x) / viewport.scale / GRID_PX;
+        const y1 = (height - viewport.y) / viewport.scale / GRID_PX;
+        const r = 1 / viewport.scale;
+        ctx.fillStyle = COLORS.grid;
+        for (let x = x0; x <= x1; x += step) {
+          for (let y = y0; y <= y1; y += step) {
+            const major = x % 10 === 0 && y % 10 === 0;
+            ctx.fillRect(x * GRID_PX - r, y * GRID_PX - r, (major ? 2.5 : 1.5) * r, (major ? 2.5 : 1.5) * r);
+          }
+        }
+      }}
+    />
+  );
+}
+
+interface CircuitLayerProps {
+  readonly circuit: Circuit;
+  readonly selection: Selection;
+  readonly connectivity: Connectivity;
+  readonly highlightNet: string | null;
+  readonly highlightPins: ReadonlySet<string>;
+  readonly hoverPin: string | null;
+  readonly onHoverPin: (pin: string | null) => void;
+}
+
+const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
+  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin } = props;
+  return (
+    <>
+      {circuit.wires.map((w) => {
+        const path = wirePath(circuit, w, resolveType);
+        if (!path) return null;
+        const sel = selection.has(key('w', w.id));
+        const hl = highlightNet !== null && connectivity.netOfWire.get(w.id) === highlightNet;
+        return (
+          <Line
+            key={w.id}
+            name={`w:${w.id}`}
+            points={toPx(path)}
+            stroke={sel ? COLORS.selected : hl ? COLORS.highlight : (w.color ?? COLORS.wire)}
+            strokeWidth={sel || hl ? 3 : 2}
+            hitStrokeWidth={12}
+            lineCap="round"
+            lineJoin="round"
+          />
+        );
+      })}
+      {circuit.components.map((inst) => (
+        <ComponentNode
+          key={inst.id}
+          inst={inst}
+          selected={selection.has(key('c', inst.id))}
+          connectivity={connectivity}
+          highlightPins={highlightPins}
+          hoverPin={hoverPin}
+          onHoverPin={onHoverPin}
+        />
+      ))}
+      {circuit.junctions.map((j) => {
+        const sel = selection.has(key('j', j.id));
+        const deg = connectivity.degree.get(`j:${j.id}`) ?? 0;
+        const hl = highlightNet !== null && connectivity.netOfJunction.get(j.id) === highlightNet;
+        return (
+          <Circle
+            key={j.id}
+            name={`j:${j.id}`}
+            x={j.position.x * GRID_PX}
+            y={j.position.y * GRID_PX}
+            radius={deg >= 3 ? 4 : 3}
+            fill={deg >= 3 || sel ? (sel ? COLORS.selected : hl ? COLORS.highlight : COLORS.wire) : '#fff'}
+            stroke={sel ? COLORS.selected : COLORS.wire}
+            strokeWidth={deg >= 3 ? 0 : 1.5}
+            hitStrokeWidth={10}
+          />
+        );
+      })}
+      {circuit.labels.map((l) => {
+        const sel = selection.has(key('l', l.id));
+        const width = l.name.length * 7 + 12;
+        return (
+          <Group key={l.id} name={`l:${l.id}`} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX}>
+            <Line points={[0, 0, 6, -10]} stroke={sel ? COLORS.selected : COLORS.ink} strokeWidth={1} />
+            <Rect x={6} y={-19} width={width} height={16} cornerRadius={3} fill={sel ? '#dbeafe' : '#f1f5f9'} stroke={sel ? COLORS.selected : '#64748b'} strokeWidth={1} />
+            <Text x={12} y={-16} text={l.name} fontSize={11} fontFamily="ui-monospace, monospace" fill={COLORS.ink} />
+          </Group>
+        );
+      })}
+    </>
+  );
+});
+
+interface ComponentNodeProps {
+  readonly inst: ComponentInstance;
+  readonly selected: boolean;
+  readonly connectivity: Connectivity;
+  readonly highlightPins: ReadonlySet<string>;
+  readonly hoverPin: string | null;
+  readonly onHoverPin: (pin: string | null) => void;
+}
+
+function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin }: ComponentNodeProps) {
+  const def = resolveType(inst.typeId);
+  if (!def) {
+    // Tipo desconocido (archivo de una versión más nueva): se conserva y se señala.
+    const b = unknownBounds(inst);
+    return (
+      <Group name={`c:${inst.id}`}>
+        <Rect x={b.x * GRID_PX} y={b.y * GRID_PX} width={b.width * GRID_PX} height={b.height * GRID_PX} stroke={COLORS.unknown} dash={[4, 3]} fill="rgba(220,38,38,0.06)" />
+        <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={`${inst.ref}: ${inst.typeId} (no disponible)`} fontSize={10} fill={COLORS.unknown} />
+      </Group>
+    );
+  }
+  const color = selected ? COLORS.selected : COLORS.ink;
+  const bounds = componentBounds(inst, def);
+  const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
+  const horizontal = bounds.width >= bounds.height;
+  const labelX = horizontal ? (bounds.x + bounds.width / 2) * GRID_PX : (bounds.x + bounds.width) * GRID_PX + 6;
+  const textWidth = 120;
+
+  return (
+    <Group name={`c:${inst.id}`}>
+      <ComponentSymbol inst={inst} def={def} color={color} hitArea />
+      {def.typeId === 'power.ground' ? null : (
+        <>
+          <Text
+            x={horizontal ? labelX - textWidth / 2 : labelX}
+            y={horizontal ? bounds.y * GRID_PX - 16 : (bounds.y + bounds.height / 2) * GRID_PX - 14}
+            width={textWidth}
+            align={horizontal ? 'center' : 'left'}
+            text={inst.ref}
+            fontSize={11}
+            fontStyle="bold"
+            fill={color}
+            listening={false}
+          />
+          {value ? (
+            <Text
+              x={horizontal ? labelX - textWidth / 2 : labelX}
+              y={horizontal ? (bounds.y + bounds.height) * GRID_PX + 4 : (bounds.y + bounds.height / 2) * GRID_PX + 1}
+              width={textWidth}
+              align={horizontal ? 'center' : 'left'}
+              text={value}
+              fontSize={11}
+              fill="#475569"
+              listening={false}
+            />
+          ) : null}
+        </>
+      )}
+      {def.pins.map((pin) => {
+        const k = pinKey(inst.id, pin.id);
+        const world = toWorld(inst, pin.position);
+        const connected = (connectivity.degree.get(k) ?? 0) > 0;
+        const many = (connectivity.degree.get(k) ?? 0) >= 2;
+        const hover = hoverPin === k;
+        const hl = highlightPins.has(k);
+        return (
+          <Circle
+            key={pin.id}
+            name={`p:${inst.id}:${pin.id}`}
+            x={world.x * GRID_PX}
+            y={world.y * GRID_PX}
+            radius={hover || hl ? 4.5 : many ? 4 : 2.5}
+            fill={hl ? COLORS.highlight : hover ? COLORS.selected : many ? COLORS.wire : connected ? COLORS.ink : '#fff'}
+            stroke={hover ? COLORS.selected : connected ? COLORS.ink : COLORS.pinFree}
+            strokeWidth={connected && !hover ? 0 : 1.5}
+            hitStrokeWidth={10}
+            onMouseEnter={() => onHoverPin(k)}
+            onMouseLeave={() => onHoverPin(null)}
+          />
+        );
+      })}
+    </Group>
+  );
+}
+
+function displayValue(def: ComponentDefinition, inst: ComponentInstance): string | undefined {
+  const prop = def.properties.find((p) => p.key === def.valueProperty);
+  const value = prop ? (inst.props[prop.key] ?? prop.default) : undefined;
+  if (value === undefined || !prop) return undefined;
+  if (prop.type === 'number' && typeof value === 'number') return formatEngineering(value, prop.unit ?? '');
+  return String(value);
+}
+
+/** Símbolo orientado del componente. Con `hitArea`, toda su caja responde al ratón. */
+function ComponentSymbol({ inst, def, color, hitArea = false }: { readonly inst: ComponentInstance; readonly def: ComponentDefinition; readonly color: string; readonly hitArea?: boolean }) {
+  const b = localBounds(def);
+  const pad = 0.5;
+  return (
+    <Group x={inst.position.x * GRID_PX} y={inst.position.y * GRID_PX} rotation={inst.rotation} scaleX={inst.flipped ? -1 : 1}>
+      {hitArea ? (
+        <Rect
+          x={(b.x - pad) * GRID_PX}
+          y={(b.y - pad) * GRID_PX}
+          width={(b.width + 2 * pad) * GRID_PX}
+          height={(b.height + 2 * pad) * GRID_PX}
+          fill="rgba(0,0,0,0)"
+        />
+      ) : null}
+      {def.symbol.shapes.map((shape, i) => (
+        <KonvaShape key={i} shape={shape} color={color} />
+      ))}
+    </Group>
+  );
+}
+
+function KonvaShape({ shape, color }: { readonly shape: SymbolShape; readonly color: string }) {
+  const common = { stroke: color, strokeWidth: 2, listening: false, lineCap: 'round', lineJoin: 'round' } as const;
+  switch (shape.type) {
+    case 'line':
+      return <Line points={shape.points.map((v) => v * GRID_PX)} {...common} />;
+    case 'polygon':
+      return <Line points={shape.points.map((v) => v * GRID_PX)} closed {...common} {...(shape.filled ? { fill: color } : {})} />;
+    case 'rect':
+      return <Rect x={shape.x * GRID_PX} y={shape.y * GRID_PX} width={shape.width * GRID_PX} height={shape.height * GRID_PX} {...common} />;
+    case 'circle':
+      return <Circle x={shape.x * GRID_PX} y={shape.y * GRID_PX} radius={shape.radius * GRID_PX} {...common} />;
+    case 'text':
+      return (
+        <Text x={shape.x * GRID_PX - 6} y={shape.y * GRID_PX - 7} width={12} align="center" text={shape.text} fontSize={13} fill={color} listening={false} />
+      );
+  }
+}

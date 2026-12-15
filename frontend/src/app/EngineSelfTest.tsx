@@ -62,12 +62,12 @@ export function EngineSelfTest() {
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+    <section className="rounded-lg border border-slate-200 bg-white p-6">
       <h2 className="text-lg font-semibold">Autoprueba del motor analógico (ngspice WASM)</h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+      <p className="mt-1 text-sm text-slate-600">
         Divisor de tensión: fuente de 9 V, R1 = 1 kΩ, R2 = 2 kΩ. Valor esperado en el punto medio: {EXPECTED_MID} V.
       </p>
-      <pre className="mt-4 rounded bg-slate-100 p-3 text-xs dark:bg-slate-800">{DIVIDER}</pre>
+      <pre className="mt-4 rounded bg-slate-100 p-3 text-xs">{DIVIDER}</pre>
       <button
         type="button"
         onClick={() => void run()}

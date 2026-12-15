@@ -15,6 +15,10 @@ Análisis completo y aprobado: documento "Electronics Lab: análisis técnico pr
 - `ComponentInstance`, `Wire`, `Junction`, `NetLabel`, `Circuit`, `Project` (datos del usuario, `packages/schema`).
 - `Netlist` (derivada, nunca persistida, `packages/netlist`): conectividad solo por cables, uniones y etiquetas; la geometría no interviene.
 
+## Editor
+
+Ver `docs/architecture/editor.md` (Fase 2).
+
 ## Decisiones
 
 Ver `docs/architecture/adr/`.

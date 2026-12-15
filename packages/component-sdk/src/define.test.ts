@@ -45,6 +45,12 @@ describe('defineComponent', () => {
     expect(problems).toMatch(/mínimo/);
   });
 
+  it('rechaza pines fuera de la rejilla y valueProperty inexistente', () => {
+    const offGrid = { ...resistor, pins: [{ ...resistor.pins[0]!, position: { x: 0.5, y: 0 } }, resistor.pins[1]!] };
+    expect(() => defineComponent(offGrid)).toThrow(/rejilla/);
+    expect(() => defineComponent({ ...resistor, valueProperty: 'nope' })).toThrow(/valueProperty/);
+  });
+
   it('rechaza reglas de conexión sobre pines inexistentes', () => {
     expect(() => defineComponent({ ...resistor, connectionRules: [{ pinId: 'X', required: true }] })).toThrow(/inexistente/);
   });

@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { thirdPartyLicenses } from './build/third-party-licenses.ts';
 
 /**
  * Política de seguridad de contenido de producción. Sin 'unsafe-inline' ni
@@ -29,8 +31,40 @@ function contentSecurityPolicy(): Plugin {
   };
 }
 
+/**
+ * PWA: el service worker precachea el shell, los Workers y el motor ngspice WASM para
+ * que la aplicación abra sin conexión tras la primera visita. Sin CDN ni recursos externos.
+ */
+const pwa = VitePWA({
+  registerType: 'autoUpdate',
+  injectRegister: false,
+  manifest: {
+    name: 'Electronics Lab',
+    short_name: 'Electronics Lab',
+    description: 'Laboratorio de electrónica y automatización que funciona en el navegador, sin cuentas ni servidores.',
+    lang: 'es',
+    start_url: '.',
+    scope: '.',
+    display: 'standalone',
+    background_color: '#ffffff',
+    theme_color: '#1d4ed8',
+    icons: [
+      { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    globPatterns: ['**/*.{js,mjs,css,html,svg,png,wasm,webmanifest,txt}'],
+    // ngspice.wasm ocupa ~4,5 MB: se precachea entero para que funcione offline.
+    maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+    navigateFallback: 'index.html',
+    cleanupOutdatedCaches: true,
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), contentSecurityPolicy()],
+  plugins: [react(), tailwindcss(), contentSecurityPolicy(), thirdPartyLicenses(), pwa],
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
 });

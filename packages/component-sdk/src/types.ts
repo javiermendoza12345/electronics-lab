@@ -121,6 +121,8 @@ export interface ComponentDefinition {
   readonly pins: readonly PinDef[];
   readonly properties: readonly PropertyDef[];
   readonly symbol: SymbolSpec;
+  /** Propiedad cuyo valor se muestra junto al símbolo (por ejemplo `resistance`). */
+  readonly valueProperty?: string;
   readonly models: Readonly<Partial<Record<EngineId, ModelBinding>>>;
   readonly connectionRules?: readonly ConnectionRule[];
   readonly docs: {

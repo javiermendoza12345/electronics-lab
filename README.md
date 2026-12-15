@@ -6,8 +6,8 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 
 | Fase | Alcance | Estado |
 | --- | --- | --- |
-| 1. Arquitectura | Monorepo, esquema de proyecto, contratos de motores, netlist, ngspice WASM | En revisión |
-| 2. Editor visual | Dashboard, lienzo Konva, biblioteca, cables, propiedades, IndexedDB | Pendiente |
+| 1. Arquitectura | Monorepo, esquema de proyecto, contratos de motores, netlist, ngspice WASM | Terminada |
+| 2. Editor visual | Dashboard, lienzo Konva, biblioteca, cables, propiedades, IndexedDB, offline básico | En revisión |
 | 3. Simulación analógica | ngspice (.op/.tran/.ac), solver MNA, instrumentos | Pendiente |
 | 4. Arduino | avr8js, Monaco, monitor serial, co-simulación | Pendiente |
 | 5. Electrónica digital | Compuertas, secuencial, cronogramas | Pendiente |
@@ -23,12 +23,17 @@ Ninguna fase avanza sin que la anterior pase sus criterios de salida en CI.
 frontend/            Aplicación React + TypeScript + Vite
   public/engines/    Motores WASM versionados (ngspice)
   src/simulation/    Contrato de motores, Workers, adaptadores
+  src/stores/        Estado del editor y operaciones puras sobre el circuito
+  src/modules/       Pantallas: panel de proyectos y editor de circuitos
+  src/storage/       Proyectos en IndexedDB (Dexie), importación y exportación
 packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
-  component-sdk/     defineComponent() y registro de componentes
+  component-sdk/     defineComponent(), registro de componentes, unidades SI
+  catalog/           Catálogo de componentes (12 analógicos básicos en la Fase 2)
 content/tutorials/   Tutoriales como datos (Fase 7)
 engines-build/       Builds reproducibles de motores WASM (Docker)
+e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción
 docs/                Arquitectura, ADRs, esquema JSON, motores
 ```
 
@@ -41,6 +46,7 @@ pnpm install
 pnpm dev          # servidor de desarrollo
 pnpm check        # lint + typecheck + pruebas + licencias
 pnpm build        # build de producción
+pnpm e2e          # pruebas E2E contra `vite preview` (PW_CHANNEL=chrome usa el Chrome instalado)
 ```
 
 Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.

@@ -1,0 +1,284 @@
+import { formatEngineering, parseEngineering, type PropertyDef, type PropertyValue } from '@elab/component-sdk';
+import type { Circuit, WireEnd } from '@elab/schema';
+import { FlipHorizontal2, RotateCw, Trash2 } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { resolveType } from '../../app/catalog';
+import { useEditor } from './editor-context';
+
+export function PropertiesPanel() {
+  const circuit = useEditor((s) => s.history.present);
+  const selection = useEditor((s) => s.selection);
+
+  if (selection.size === 0) return <NothingSelected />;
+  if (selection.size > 1) return <MultiSelection count={selection.size} />;
+  const only = [...selection][0] ?? '';
+  const id = only.slice(2);
+  switch (only.slice(0, 1)) {
+    case 'c':
+      return <ComponentProperties key={id} id={id} />;
+    case 'l':
+      return <LabelProperties key={id} id={id} />;
+    case 'w': {
+      const wire = circuit.wires.find((w) => w.id === id);
+      return wire ? (
+        <Section title="Cable" actions={<DeleteButton />}>
+          <p className="text-sm text-slate-600">
+            De {describeEnd(circuit, wire.from)} a {describeEnd(circuit, wire.to)}.
+          </p>
+        </Section>
+      ) : null;
+    }
+    default:
+      return (
+        <Section title="Unión" actions={<DeleteButton />}>
+          <p className="text-sm text-slate-600">Punto de conexión entre cables. Borrarla elimina sus cables.</p>
+        </Section>
+      );
+  }
+}
+
+function describeEnd(circuit: Circuit, end: WireEnd): string {
+  if ('junctionId' in end) return 'una unión';
+  const c = circuit.components.find((x) => x.id === end.componentId);
+  const pin = c && resolveType(c.typeId)?.pins.find((p) => p.id === end.pinId);
+  return c ? `${c.ref}.${pin?.label ?? end.pinId}` : 'un terminal';
+}
+
+function Section({ title, subtitle, actions, children }: { readonly title: string; readonly subtitle?: string; readonly actions?: ReactNode; readonly children: ReactNode }) {
+  return (
+    <section className="space-y-3 p-3">
+      <header className="flex items-start justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+          {subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}
+        </div>
+        <div className="flex gap-1">{actions}</div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function IconButton({ label, onClick, children }: { readonly label: string; readonly onClick: () => void; readonly children: ReactNode }) {
+  return (
+    <button type="button" title={label} aria-label={label} onClick={onClick} className="rounded p-1 text-slate-600 hover:bg-slate-200">
+      {children}
+    </button>
+  );
+}
+
+function DeleteButton() {
+  const del = useEditor((s) => s.deleteSelection);
+  return (
+    <IconButton label="Eliminar (Supr)" onClick={del}>
+      <Trash2 size={16} />
+    </IconButton>
+  );
+}
+
+function NothingSelected() {
+  const project = useEditor((s) => s.project);
+  const circuit = useEditor((s) => s.history.present);
+  return (
+    <Section title={project.name} subtitle="Proyecto analógico">
+      <p className="text-sm text-slate-600">
+        {circuit.components.length} componentes · {circuit.wires.length} cables · {circuit.labels.length} etiquetas
+      </p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
+        <dt className="font-mono">Clic en un pin</dt>
+        <dd>Empezar un cable</dd>
+        <dt className="font-mono">Clic / doble clic</dt>
+        <dd>Codo / terminar en el vacío</dd>
+        <dt className="font-mono">W · L · Esc</dt>
+        <dd>Cable · etiqueta · cancelar</dd>
+        <dt className="font-mono">R · F · Supr</dt>
+        <dd>Girar · reflejar · borrar</dd>
+        <dt className="font-mono">Ctrl+Z · Ctrl+Y</dt>
+        <dd>Deshacer · rehacer</dd>
+        <dt className="font-mono">Ctrl+C · Ctrl+V</dt>
+        <dd>Copiar · pegar</dd>
+        <dt className="font-mono">Rueda · Ctrl+rueda</dt>
+        <dd>Desplazar · zoom</dd>
+        <dt className="font-mono">Espacio+arrastrar</dt>
+        <dd>Mover la vista</dd>
+      </dl>
+    </Section>
+  );
+}
+
+function MultiSelection({ count }: { readonly count: number }) {
+  const rotate = useEditor((s) => s.rotate);
+  const flip = useEditor((s) => s.flip);
+  return (
+    <Section
+      title={`${count} elementos seleccionados`}
+      actions={
+        <>
+          <IconButton label="Girar (R)" onClick={rotate}>
+            <RotateCw size={16} />
+          </IconButton>
+          <IconButton label="Reflejar (F)" onClick={flip}>
+            <FlipHorizontal2 size={16} />
+          </IconButton>
+          <DeleteButton />
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">Arrastra cualquiera de ellos para mover el grupo.</p>
+    </Section>
+  );
+}
+
+function ComponentProperties({ id }: { readonly id: string }) {
+  const inst = useEditor((s) => s.history.present.components.find((c) => c.id === id));
+  const setRef = useEditor((s) => s.setRef);
+  const setProperty = useEditor((s) => s.setProperty);
+  const rotate = useEditor((s) => s.rotate);
+  const flip = useEditor((s) => s.flip);
+  if (!inst) return null;
+  const def = resolveType(inst.typeId);
+  if (!def) {
+    return (
+      <Section title={inst.ref} subtitle={inst.typeId} actions={<DeleteButton />}>
+        <p className="text-sm text-red-700">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar.</p>
+      </Section>
+    );
+  }
+  return (
+    <Section
+      title={def.name}
+      subtitle={`${inst.ref} · ${def.typeId}`}
+      actions={
+        <>
+          <IconButton label="Girar (R)" onClick={rotate}>
+            <RotateCw size={16} />
+          </IconButton>
+          <IconButton label="Reflejar (F)" onClick={flip}>
+            <FlipHorizontal2 size={16} />
+          </IconButton>
+          <DeleteButton />
+        </>
+      }
+    >
+      <TextField label="Referencia" value={inst.ref} onCommit={(v) => setRef(inst.id, v)} />
+      {def.properties.map((prop) => (
+        <PropertyField key={prop.key} prop={prop} value={inst.props[prop.key] ?? prop.default} onCommit={(v) => setProperty(inst.id, prop.key, v)} />
+      ))}
+      <p className="text-xs text-slate-500">{def.docs.description}</p>
+      <p className="text-xs text-slate-400">
+        Giro {inst.rotation}°{inst.flipped ? ' · reflejado' : ''} · posición ({inst.position.x}, {inst.position.y})
+      </p>
+    </Section>
+  );
+}
+
+function LabelProperties({ id }: { readonly id: string }) {
+  const label = useEditor((s) => s.history.present.labels.find((l) => l.id === id));
+  const rename = useEditor((s) => s.renameLabel);
+  if (!label) return null;
+  return (
+    <Section title="Etiqueta de red" subtitle="Une todos los puntos con el mismo nombre" actions={<DeleteButton />}>
+      <TextField label="Nombre de red" value={label.name} onCommit={(v) => rename(label.id, v)} />
+      <p className="text-xs text-slate-500">Los nombres GND y 0 equivalen a la tierra del circuito.</p>
+    </Section>
+  );
+}
+
+type Commit<T> = (value: T) => string | null;
+
+function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; readonly value: PropertyValue; readonly onCommit: Commit<PropertyValue> }) {
+  switch (prop.type) {
+    case 'number':
+      return (
+        <TextField
+          label={prop.label}
+          value={typeof value === 'number' ? formatEngineering(value, prop.unit ?? '') : String(value)}
+          hint={prop.unit ? `En ${prop.unit}; admite prefijos: 4k7, 10u, 1meg` : undefined}
+          onCommit={(text) => {
+            const n = parseEngineering(text, prop.unit);
+            return n === null ? `${prop.label}: "${text}" no es un número válido.` : onCommit(n);
+          }}
+        />
+      );
+    case 'enum':
+      return (
+        <Field label={prop.label}>
+          {(fieldId) => (
+            <select id={fieldId} value={String(value)} onChange={(e) => onCommit(e.target.value)} className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm">
+              {prop.options.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      );
+    case 'boolean':
+      return (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={value === true} onChange={(e) => onCommit(e.target.checked)} />
+          {prop.label}
+        </label>
+      );
+    case 'string':
+      return <TextField label={prop.label} value={String(value)} onCommit={(v) => onCommit(v)} />;
+  }
+}
+
+let fieldCounter = 0;
+
+function Field({ label, error, hint, children }: { readonly label: string; readonly error?: string | null; readonly hint?: string | undefined; readonly children: (id: string) => ReactNode }) {
+  const [fieldId] = useState(() => `field-${++fieldCounter}`);
+  return (
+    <div className="space-y-1">
+      <label htmlFor={fieldId} className="block text-xs font-medium text-slate-600">
+        {label}
+      </label>
+      {children(fieldId)}
+      {error ? (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-[11px] text-slate-400">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Campo de texto que confirma con Intro o al salir; Esc descarta. Muestra el error de validación. */
+function TextField({ label, value, hint, onCommit }: { readonly label: string; readonly value: string; readonly hint?: string | undefined; readonly onCommit: Commit<string> }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null || draft === value) {
+      setDraft(null);
+      return;
+    }
+    const err = onCommit(draft);
+    setError(err);
+    if (!err) setDraft(null);
+  };
+  return (
+    <Field label={label} error={error} hint={hint}>
+      {(fieldId) => (
+        <input
+          id={fieldId}
+          value={draft ?? value}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+            if (e.key === 'Escape') {
+              setDraft(null);
+              setError(null);
+            }
+          }}
+          aria-invalid={error ? true : undefined}
+          className={`w-full rounded border px-2 py-1 font-mono text-sm ${error ? 'border-red-500' : 'border-slate-300'}`}
+        />
+      )}
+    </Field>
+  );
+}

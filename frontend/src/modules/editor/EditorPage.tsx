@@ -1,0 +1,134 @@
+import { buildNetlist, pinKey } from '@elab/netlist';
+import type { Project } from '@elab/schema';
+import { X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { editContext, resolveType } from '../../app/catalog';
+import { dashboardHref } from '../../app/router';
+import { downloadText, exportFileName, projects } from '../../storage';
+import { connectivity } from '../../stores/circuit/connectivity';
+import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
+import { CircuitCanvas } from './CircuitCanvas';
+import { ComponentLibrary } from './ComponentLibrary';
+import { EditorContext, useEditor } from './editor-context';
+import { NetlistPanel } from './NetlistPanel';
+import { PropertiesPanel } from './PropertiesPanel';
+import { Toolbar } from './Toolbar';
+import { useAutosave } from './useAutosave';
+import { useShortcuts } from './useShortcuts';
+
+type Loaded = { readonly state: 'loading' } | { readonly state: 'error'; readonly message: string } | { readonly state: 'ready'; readonly store: EditorStore };
+
+export function EditorPage({ projectId }: { readonly projectId: string }) {
+  const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    projects()
+      .load(projectId)
+      .then((r) => {
+        if (cancelled) return;
+        setLoaded(r.ok ? { state: 'ready', store: createEditorStore(r.project, editContext) } : { state: 'error', message: r.message });
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setLoaded({ state: 'error', message: e instanceof Error ? e.message : String(e) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  if (loaded.state === 'loading') return <p className="p-8 text-slate-600">Abriendo proyecto…</p>;
+  if (loaded.state === 'error') {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 p-8">
+        <p role="alert" className="text-red-700">
+          {loaded.message}
+        </p>
+        <a href={dashboardHref} className="text-blue-700 underline">
+          Volver a mis proyectos
+        </a>
+      </div>
+    );
+  }
+  return (
+    <EditorContext.Provider value={loaded.store}>
+      <Editor store={loaded.store} />
+    </EditorContext.Provider>
+  );
+}
+
+function Editor({ store }: { readonly store: EditorStore }) {
+  const { status, flush } = useAutosave(store);
+  const save = useCallback(() => void flush(), [flush]);
+  useShortcuts(store, save);
+  const circuit = useEditor((s) => s.history.present);
+  const highlightNet = useEditor((s) => s.highlightNet);
+
+  const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
+  const conn = useMemo(() => connectivity(circuit, netlist), [circuit, netlist]);
+  const highlightPins = useMemo(() => {
+    const net = netlist.nets.find((n) => n.id === highlightNet);
+    return new Set(net ? net.pins.map((p) => pinKey(p.componentId, p.pinId)) : []);
+  }, [netlist, highlightNet]);
+
+  const onExport = useCallback(async () => {
+    await flush();
+    const project: Project = currentProject(store.getState());
+    downloadText(exportFileName(project.name), await projects().exportText(project));
+  }, [flush, store]);
+
+  return (
+    <div className="flex h-screen flex-col">
+      <Toolbar status={status} onExport={() => void onExport()} />
+      <div className="flex min-h-0 flex-1">
+        <ComponentLibrary />
+        <main className="relative min-w-0 flex-1">
+          <CircuitCanvas connectivity={conn} highlightPins={highlightPins} />
+          <ToolHint />
+          <ErrorToast />
+        </main>
+        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white" aria-label="Propiedades y netlist">
+          <div className="max-h-[55%] overflow-y-auto">
+            <PropertiesPanel />
+          </div>
+          <NetlistPanel netlist={netlist} />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function ToolHint() {
+  const tool = useEditor((s) => s.tool);
+  const drafting = useEditor((s) => s.draft !== null);
+  let text: string | null = null;
+  if (drafting) text = 'Clic: codo · clic en pin, unión o cable: conectar · doble clic: terminar aquí · Esc: cancelar';
+  else if (tool.kind === 'wire') text = 'Haz clic en un pin, una unión o un cable para empezar';
+  else if (tool.kind === 'label') text = 'Haz clic en un pin, una unión o un cable para poner una etiqueta de red';
+  else if (tool.kind === 'place') text = `Clic para colocar ${resolveType(tool.typeId)?.name ?? ''} · Mayús: colocar varios · Esc: terminar`;
+  if (!text) return null;
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded bg-slate-800/90 px-3 py-1 text-xs text-white shadow" role="status">
+      {text}
+    </div>
+  );
+}
+
+function ErrorToast() {
+  const error = useEditor((s) => s.error);
+  const clear = useEditor((s) => s.clearError);
+  useEffect(() => {
+    if (!error) return;
+    const t = setTimeout(clear, 5000);
+    return () => clearTimeout(t);
+  }, [error, clear]);
+  if (!error) return null;
+  return (
+    <div role="alert" className="absolute bottom-10 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow">
+      {error}
+      <button type="button" aria-label="Cerrar" onClick={clear} className="rounded p-0.5 hover:bg-red-100">
+        <X size={14} />
+      </button>
+    </div>
+  );
+}
