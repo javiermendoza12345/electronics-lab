@@ -5,6 +5,7 @@ import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva';
+import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../../stores/circuit/geometry';
 import { junctionEnd, moveItems, pinEnd } from '../../stores/circuit/operations';
 import { key, toggle, type ItemKey, type Selection } from '../../stores/circuit/selection';
+import { ledBrightness } from '../../stores/simulation';
 import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
 
@@ -64,6 +66,7 @@ function parseTarget(node: Konva.Node | null): Target {
 }
 
 type Gesture =
+  | { readonly type: 'press'; readonly componentId: string }
   | { readonly type: 'drag'; readonly origin: Point; readonly item: ItemKey }
   | { readonly type: 'band'; readonly origin: Point; readonly additive: boolean }
   | { readonly type: 'pan'; readonly pointer: Point; readonly view: Viewport };
@@ -73,11 +76,27 @@ export interface CanvasProps {
   readonly highlightPins: ReadonlySet<string>;
   /** Lecturas de instrumentos (por id de componente) del último punto de operación. */
   readonly readings?: ReadonlyMap<string, string>;
+  /** Estado eléctrico que se pinta encima del esquema (LED encendidos, pulsadores pulsados). */
+  readonly live?: LiveOverlayState;
+  /**
+   * Con una simulación en tiempo real en marcha: un clic sobre un pulsador lo pulsa
+   * mientras se mantiene el botón del ratón, en vez de seleccionarlo.
+   */
+  readonly onPress?: (componentId: string, down: boolean) => void;
+}
+
+export interface LiveOverlayState {
+  /** Corriente directa de cada LED (por id de componente), en amperios. */
+  readonly ledCurrents: ReadonlyMap<string, number>;
+  /** Placas cuyo LED «L» está encendido. */
+  readonly litBoards: ReadonlySet<string>;
+  readonly pressed: ReadonlySet<string>;
 }
 
 const NO_READINGS: ReadonlyMap<string, string> = new Map();
+const PUSHBUTTON = 'electromechanical.pushbutton';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress }: CanvasProps) {
   const store = useEditorStore();
   const circuit = useEditor((s) => s.history.present);
   const selection = useEditor((s) => s.selection);
@@ -165,6 +184,15 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const target = parseTarget(e.target);
     const at = snap(p);
 
+    if (onPress && target.kind === 'c' && s.tool.kind === 'select' && !s.draft) {
+      const inst = s.history.present.components.find((c) => c.id === target.id);
+      if (inst?.typeId === PUSHBUTTON) {
+        onPress(inst.id, true);
+        gesture.current = { type: 'press', componentId: inst.id };
+        return;
+      }
+    }
+
     if (s.tool.kind === 'place') {
       s.place(s.tool.typeId, at);
       if (!e.evt.shiftKey) s.setTool({ kind: 'select' });
@@ -206,6 +234,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     setCursor(p);
     const g = gesture.current;
     if (!g) return;
+    if (g.type === 'press') return;
     if (g.type === 'drag') {
       const d = { x: Math.round(p.x - g.origin.x), y: Math.round(p.y - g.origin.y) };
       setDragDelta(d.x === 0 && d.y === 0 ? null : d);
@@ -221,6 +250,10 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const g = gesture.current;
     gesture.current = null;
     if (!g) return;
+    if (g.type === 'press') {
+      onPress?.(g.componentId, false);
+      return;
+    }
     const s = store.getState();
     if (g.type === 'drag' && dragDelta) {
       s.move(dragDelta.x, dragDelta.y);
@@ -294,7 +327,10 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         onMouseDown={onMouseDown}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
-        onMouseLeave={() => setCursor(null)}
+        onMouseLeave={() => {
+          setCursor(null);
+          if (gesture.current?.type === 'press') onMouseUp();
+        }}
         onDblClick={onDblClick}
         onWheel={onWheel}
         onContextMenu={() => store.getState().cancelDraft()}
@@ -315,6 +351,11 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             readings={readings}
           />
         </Layer>
+        {live ? (
+          <Layer listening={false}>
+            <LiveOverlay circuit={shown} live={live} />
+          </Layer>
+        ) : null}
         <Layer listening={false}>
           {draft && draftStart && cursorGrid ? (
             <Line points={toPx(draftPath(draftStart, draft.points, cursorGrid))} stroke={COLORS.selected} strokeWidth={2} dash={[6, 4]} />
@@ -356,7 +397,9 @@ function StatusOverlay({ cursor, scale }: { readonly cursor: GridPoint | null; r
 }
 
 export function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
+  let el = target as HTMLElement | null;
+  // Los eventos que salen de un shadow root (el editor de código) apuntan a su anfitrión.
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement as HTMLElement;
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 }
 
@@ -587,6 +630,58 @@ function pinHit(ctx: Konva.Context, shape: Konva.Shape) {
   ctx.arc(0, 0, PIN_HIT_RADIUS, 0, Math.PI * 2);
   ctx.closePath();
   ctx.fillStrokeShape(shape);
+}
+
+/** Color de la luz de cada LED según su propiedad `color`. */
+const LED_LIGHT: Readonly<Record<string, string>> = {
+  rojo: '#ef4444',
+  verde: '#22c55e',
+  amarillo: '#facc15',
+  azul: '#3b82f6',
+  blanco: '#fde68a',
+};
+const LED_BODY_CENTER = { x: 3, y: 0 } as const;
+const PUSHBUTTON_CENTER = { x: 3, y: -0.6 } as const;
+
+/** Luz de los LED según su corriente, LED «L» de las placas y pulsadores pulsados. */
+function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly live: LiveOverlayState }) {
+  return (
+    <>
+      {circuit.components.map((inst) => {
+        if (inst.typeId === 'semiconductor.led') {
+          const b = ledBrightness(live.ledCurrents.get(inst.id) ?? 0);
+          if (b === 0) return null;
+          const c = toWorld(inst, LED_BODY_CENTER);
+          const color = LED_LIGHT[String(inst.props['color'] ?? 'rojo')] ?? '#ef4444';
+          return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={14 + 22 * b} color={color} strength={b} />;
+        }
+        if (live.litBoards.has(inst.id)) {
+          const c = toWorld(inst, BOARD_LED);
+          return <Glow key={inst.id} name={`glow:${inst.ref}.L`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={12} color="#f59e0b" strength={1} />;
+        }
+        if (live.pressed.has(inst.id)) {
+          const c = toWorld(inst, PUSHBUTTON_CENTER);
+          return <Circle key={inst.id} name={`pressed:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={16} fill="rgba(37,99,235,0.15)" stroke={COLORS.selected} strokeWidth={1.5} />;
+        }
+        return null;
+      })}
+    </>
+  );
+}
+
+function Glow({ name, x, y, radius, color, strength }: { readonly name: string; readonly x: number; readonly y: number; readonly radius: number; readonly color: string; readonly strength: number }) {
+  return (
+    <Circle
+      name={name}
+      x={x}
+      y={y}
+      radius={radius}
+      opacity={0.35 + 0.65 * strength}
+      fillRadialGradientStartRadius={0}
+      fillRadialGradientEndRadius={radius}
+      fillRadialGradientColorStops={[0, '#ffffff', 0.18, color, 1, 'rgba(255,255,255,0)']}
+    />
+  );
 }
 
 /** Lectura de un instrumento tras simular: recuadro ámbar bajo el símbolo. */

@@ -29,6 +29,9 @@ function pinShapes(pins: readonly PinDef[], top: number, bottom: number): Symbol
   });
 }
 
+/** Posición (coordenadas locales) del LED «L» y pin que lo enciende, igual en Uno y Nano. */
+export const BOARD_LED = { x: 3, y: 3.6, pin: 'D13' } as const;
+
 function board(width: number, height: number, title: string, pins: readonly PinDef[]): { width: number; height: number; shapes: SymbolShape[] } {
   return {
     width,
@@ -39,6 +42,9 @@ function board(width: number, height: number, title: string, pins: readonly PinD
       { type: 'rect', x: -2, y: height / 2 - 2, width: 1, height: 3 },
       text(width / 2, height / 2 - 0.5, title, 12),
       text(width / 2, height / 2 + 1.3, 'ATmega328P · 16 MHz', 9),
+      // LED «L» de la placa, junto al pin 13.
+      { type: 'rect', x: BOARD_LED.x - 0.6, y: BOARD_LED.y - 0.4, width: 1.2, height: 0.8 },
+      text(BOARD_LED.x + 1.4, BOARD_LED.y, 'L', 9),
       ...pinShapes(pins, 0, height),
     ],
   };

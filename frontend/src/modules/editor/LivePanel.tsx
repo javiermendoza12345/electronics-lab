@@ -1,0 +1,455 @@
+import { BOARDS, HexError, parseIntelHex } from '@elab/arduino';
+import { formatEngineering } from '@elab/component-sdk';
+import type { ComponentInstance } from '@elab/schema';
+import { Download, Play, Square, Upload } from 'lucide-react';
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ARDUINO_EXAMPLES } from '../../app/arduino-examples';
+import { resolveType } from '../../app/catalog';
+import { CodeEditor } from '../../components/CodeEditor';
+import { downloadText } from '../../storage';
+import type { LiveFrame, LiveState } from '../../stores/editor-store';
+import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit } from '../../stores/programs';
+import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
+import { useEditor, useEditorStore } from './editor-context';
+import type { RealtimeControls } from './useRealtime';
+
+const LED_TYPE = 'semiconductor.led';
+const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer']);
+
+/** Placa Arduino del circuito, si el componente lo es. */
+function boardOf(inst: ComponentInstance): { readonly name: string; readonly flashBytes: number } | null {
+  const avr = resolveType(inst.typeId)?.models['avr'];
+  if (avr?.kind !== 'mcu') return null;
+  const spec = BOARDS[String(avr['board'])];
+  return spec ? { name: spec.name, flashBytes: spec.flashBytes } : null;
+}
+
+/** Botones y estado de la ejecución en tiempo real, en la barra del panel. */
+export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
+  const live = useEditor((s) => s.live);
+  const busy = live.status === 'running' || live.status === 'loading';
+  return (
+    <>
+      {busy ? (
+        <button type="button" onClick={controls.stop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+          <Square size={14} /> Detener
+        </button>
+      ) : (
+        <button type="button" onClick={() => void controls.start()} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+          <Play size={14} /> Ejecutar
+        </button>
+      )}
+      <span role="status" className="pb-1.5 font-mono text-xs text-slate-500">
+        {liveStatus(live)}
+      </span>
+    </>
+  );
+}
+
+function liveStatus(live: LiveState): string | null {
+  if (live.status === 'loading') return 'Preparando…';
+  if (live.status === 'error') return 'La ejecución se detuvo.';
+  if (live.status !== 'running') return null;
+  if (!live.frame) return 'En marcha…';
+  const speed = live.frame.speed;
+  const slow = speed > 0 && speed < 0.95 ? ' (el equipo no llega a tiempo real)' : '';
+  return `En marcha · t = ${live.frame.time.toFixed(2)} s · ${speed.toFixed(2)}×${slow}`;
+}
+
+type Tab = { readonly kind: 'program' | 'serial'; readonly boardId: string } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
+
+const tabKey = (t: Tab): string => (t.kind === 'program' || t.kind === 'serial' ? `${t.kind}:${t.boardId}` : t.kind);
+
+/** Contenido del panel en modo tiempo real: programa y monitor serie de cada placa, mandos y lecturas. */
+export function LiveBody({ controls }: { readonly controls: RealtimeControls }) {
+  const components = useEditor((s) => s.history.present.components);
+  const live = useEditor((s) => s.live);
+  const boards = useMemo(
+    () =>
+      components.flatMap((c) => {
+        const b = boardOf(c);
+        return b ? [{ inst: c, ...b }] : [];
+      }),
+    [components],
+  );
+  const tabs: Tab[] = [
+    ...boards.flatMap((b): Tab[] => [
+      { kind: 'program', boardId: b.inst.id },
+      { kind: 'serial', boardId: b.inst.id },
+    ]),
+    { kind: 'controls' },
+    { kind: 'readings' },
+  ];
+  const [selected, setSelected] = useState<string | null>(null);
+  const tab = tabs.find((t) => tabKey(t) === selected) ?? tabs[0] ?? { kind: 'controls' };
+  const refOf = (id: string): string => components.find((c) => c.id === id)?.ref ?? id;
+  const label = (t: Tab): string => (t.kind === 'program' ? `Programa ${refOf(t.boardId)}` : t.kind === 'serial' ? `Monitor serie ${refOf(t.boardId)}` : t.kind === 'controls' ? 'Mandos' : 'Lecturas');
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {live.status === 'error' ? <LiveError state={live} /> : null}
+      <div role="tablist" aria-label="Tiempo real" className="mb-2 flex flex-wrap gap-1 border-b border-slate-200">
+        {tabs.map((t) => {
+          const k = tabKey(t);
+          const active = tabKey(tab) === k;
+          return (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelected(k)}
+              className={`-mb-px rounded-t border px-2 py-1 text-xs ${active ? 'border-slate-200 border-b-white bg-white font-medium text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            >
+              {label(t)}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" aria-label={label(tab)} className="min-h-0 flex-1">
+        {tab.kind === 'program' ? (
+          <ProgramTab key={tab.boardId} boardId={tab.boardId} boardRef={refOf(tab.boardId)} flashBytes={boards.find((b) => b.inst.id === tab.boardId)?.flashBytes ?? 32768} />
+        ) : null}
+        {tab.kind === 'serial' ? <SerialTab boardId={tab.boardId} controls={controls} /> : null}
+        {tab.kind === 'controls' ? <ControlsTab controls={controls} /> : null}
+        {tab.kind === 'readings' ? <ReadingsTab /> : null}
+      </div>
+    </div>
+  );
+}
+
+function LiveError({ state }: { readonly state: Extract<LiveState, { status: 'error' }> }) {
+  return (
+    <div role="alert" className="mb-2 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">
+      <p className="font-medium">{state.message}</p>
+      {state.diagnostics.length > 0 ? (
+        <ul className="mt-1 list-disc pl-5 text-xs">
+          {state.diagnostics.map((d, i) => (
+            <li key={i}>{d.message}</li>
+          ))}
+        </ul>
+      ) : null}
+      {state.detail ? <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">{state.detail}</pre> : null}
+    </div>
+  );
+}
+
+function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: string; readonly boardRef: string; readonly flashBytes: number }) {
+  const store = useEditorStore();
+  const project = useEditor((s) => s.project);
+  const setCode = useEditor((s) => s.setCode);
+  const program = boardProgram(project, boardId);
+  const stale = programIsStale(program);
+  const [example, setExample] = useState(ARDUINO_EXAMPLES[0]?.id ?? '');
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const chosen = ARDUINO_EXAMPLES.find((e) => e.id === example);
+
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    try {
+      parseIntelHex(text, flashBytes);
+    } catch (err) {
+      setFileError(err instanceof HexError ? `${file.name}: ${err.message}` : String(err));
+      return;
+    }
+    setFileError(null);
+    setCode(hexFileUnit(boardId, program, file.name, text));
+  };
+
+  return (
+    <div className="flex h-full min-h-0 gap-3">
+      <div className="flex w-64 shrink-0 flex-col gap-2 text-xs">
+        <div className="flex items-end gap-1">
+          <label className="flex flex-1 flex-col gap-0.5">
+            <span className="font-medium text-slate-500">Ejemplo</span>
+            <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded border border-slate-300 bg-white px-1 py-1 text-sm">
+              {ARDUINO_EXAMPLES.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={!chosen}
+            onClick={() => {
+              if (!chosen) return;
+              setFileError(null);
+              setCode(exampleUnit(boardId, chosen));
+            }}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm hover:bg-slate-50"
+          >
+            Cargar
+          </button>
+        </div>
+        {chosen ? (
+          <p className="text-slate-500">
+            {chosen.summary} Reemplaza el código de {boardRef}.
+          </p>
+        ) : null}
+        <div className="flex gap-1">
+          <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">
+            <Upload size={12} /> Cargar .hex
+          </button>
+          <input ref={fileRef} type="file" accept=".hex,.ihex,text/plain" className="hidden" aria-label={`Archivo .hex para ${boardRef}`} onChange={(e) => void onFile(e)} />
+          <button
+            type="button"
+            onClick={() => downloadText(`${boardRef}.ino`, program.sketch, 'text/plain')}
+            className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50"
+          >
+            <Download size={12} /> Descargar .ino
+          </button>
+        </div>
+        <p data-testid="program-status" className={program.hex ? 'text-slate-700' : 'text-amber-800'}>
+          {program.hex === null
+            ? 'Sin programa: elige un ejemplo o carga un .hex.'
+            : program.origin?.kind === 'example'
+              ? `Programa cargado: ejemplo «${program.origin.name}».`
+              : `Programa cargado: ${program.origin?.name ?? 'archivo .hex'}.`}
+        </p>
+        {stale ? (
+          <p role="note" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
+            Has cambiado el código: la placa sigue ejecutando el programa anterior.
+          </p>
+        ) : null}
+        {fileError ? (
+          <p role="alert" className="rounded bg-red-50 px-2 py-1 text-red-800">
+            {fileError}
+          </p>
+        ) : null}
+        <p className="text-slate-500">
+          Esta versión aún no compila en el navegador. Para tu propio código: en el Arduino IDE usa «Programa → Exportar binario compilado» y carga aquí el .hex (sin «with_bootloader»).
+        </p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <CodeEditor
+          label={`Código de ${boardRef} (${SKETCH_FILE})`}
+          value={program.sketch}
+          onChange={(sketch) => setCode(sketchUnit(boardId, boardProgram(store.getState().project, boardId), sketch))}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SerialTab({ boardId, controls }: { readonly boardId: string; readonly controls: RealtimeControls }) {
+  const log = useEditor((s) => s.serialLog[boardId] ?? '');
+  const clear = useEditor((s) => s.clearSerial);
+  const running = useEditor((s) => s.live.status === 'running');
+  const [line, setLine] = useState('');
+  const [ending, setEnding] = useState<'' | '\n' | '\r\n'>('\n');
+  const outRef = useRef<HTMLPreElement>(null);
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (!running) return;
+    controls.sendSerial(boardId, line + ending);
+    setLine('');
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-1">
+      <pre
+        ref={(el) => {
+          outRef.current = el;
+          if (el) el.scrollTop = el.scrollHeight;
+        }}
+        aria-label="Salida del puerto serie"
+        aria-live="polite"
+        data-testid="serial-output"
+        className="min-h-0 flex-1 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs text-emerald-200"
+      >
+        {log}
+      </pre>
+      <form onSubmit={send} className="flex gap-1 text-xs">
+        <input
+          value={line}
+          onChange={(e) => setLine(e.target.value)}
+          aria-label="Texto para enviar por el puerto serie"
+          placeholder={running ? 'Escribe y pulsa Intro (9600 baudios en los ejemplos)' : 'Pulsa Ejecutar para enviar datos'}
+          className="flex-1 rounded border border-slate-300 px-2 py-1 font-mono"
+        />
+        <select value={ending} onChange={(e) => setEnding(e.target.value as '' | '\n' | '\r\n')} aria-label="Fin de línea" className="rounded border border-slate-300 bg-white px-1">
+          <option value="">Sin fin de línea</option>
+          <option value={'\n'}>Nueva línea</option>
+          <option value={'\r\n'}>NL y CR</option>
+        </select>
+        <button type="submit" disabled={!running} className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50 disabled:opacity-50">
+          Enviar
+        </button>
+        <button type="button" onClick={() => clear(boardId)} className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">
+          Limpiar
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
+  const components = useEditor((s) => s.history.present.components);
+  const pressed = useEditor((s) => s.pressed);
+  const running = useEditor((s) => s.live.status === 'running');
+  const items = components.filter((c) => CONTROL_TYPES.has(c.typeId));
+  const [switches, setSwitches] = useState<Readonly<Record<string, boolean>>>({});
+  const [pots, setPots] = useState<Readonly<Record<string, number>>>({});
+
+  if (items.length === 0) return <p className="text-sm text-slate-500">El circuito no tiene pulsadores, interruptores ni potenciómetros.</p>;
+  return (
+    <div className="space-y-2 text-sm">
+      {!running ? <p className="text-xs text-slate-500">Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.</p> : null}
+      <ul className="flex flex-wrap gap-3">
+        {items.map((c) => {
+          if (c.typeId === 'electromechanical.pushbutton') {
+            const down = pressed.has(c.id);
+            const release = () => {
+              if (down) controls.press(c.id, false);
+            };
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  disabled={!running}
+                  aria-pressed={down}
+                  onPointerDown={() => controls.press(c.id, true)}
+                  onPointerUp={release}
+                  onPointerLeave={release}
+                  onKeyDown={(e) => {
+                    if ((e.key === ' ' || e.key === 'Enter') && !down) controls.press(c.id, true);
+                  }}
+                  onKeyUp={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') release();
+                  }}
+                  className={`rounded border px-3 py-1.5 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white hover:bg-slate-50'} disabled:opacity-50`}
+                >
+                  {c.ref} (mantener pulsado)
+                </button>
+              </li>
+            );
+          }
+          if (c.typeId === 'electromechanical.switch-spst') {
+            const closed = switches[c.id] ?? c.props['closed'] === true;
+            return (
+              <li key={c.id}>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    disabled={!running}
+                    checked={closed}
+                    onChange={(e) => {
+                      setSwitches({ ...switches, [c.id]: e.target.checked });
+                      controls.press(c.id, e.target.checked);
+                    }}
+                  />
+                  {c.ref} cerrado
+                </label>
+              </li>
+            );
+          }
+          const initial = typeof c.props['position'] === 'number' ? c.props['position'] : 50;
+          const position = pots[c.id] ?? initial;
+          return (
+            <li key={c.id}>
+              <label className="flex items-center gap-1.5">
+                {c.ref}
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  disabled={!running}
+                  value={position}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setPots({ ...pots, [c.id]: v });
+                    controls.setPot(c.id, v / 100);
+                  }}
+                />
+                <span className="w-10 font-mono text-xs">{position} %</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function ReadingsTab() {
+  const live = useEditor((s) => s.live);
+  const components = useEditor((s) => s.history.present.components);
+  const frame: LiveFrame | null = live.status === 'running' ? live.frame : null;
+  if (!frame) return <p className="text-sm text-slate-500">Pulsa Ejecutar para ver los LED y los pines de las placas.</p>;
+  const leds = components.filter((c) => c.typeId === LED_TYPE);
+  const boards = (frame.circuit.mcus ?? []).map((m) => m.componentId);
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <LedTable leds={leds} currentOf={(id) => frame.diodeCurrents[id] ?? 0} />
+      <div>
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Pines de las placas</h3>
+        {boards.length === 0 ? <p className="text-xs text-slate-500">Sin placas.</p> : null}
+        {boards.map((id) => {
+          const ref = components.find((c) => c.id === id)?.ref ?? id;
+          const pins = Object.entries(frame.pins).filter(([k]) => k.startsWith(`${id}:`));
+          return (
+            <p key={id} className="font-mono text-xs leading-5">
+              <span className="font-semibold">{ref}</span>{' '}
+              {pins.map(([k, mode]) => (
+                <span
+                  key={k}
+                  data-pin={`${ref}.${k.slice(id.length + 1)}`}
+                  className={`mr-1 inline-block rounded px-1 ${mode === 'high' ? 'bg-red-100 text-red-800' : mode === 'low' ? 'bg-slate-200 text-slate-700' : 'bg-white text-slate-500'}`}
+                >
+                  {k.slice(id.length + 1)}:{PIN_LABEL[mode] ?? mode}
+                </span>
+              ))}
+            </p>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const PIN_LABEL: Readonly<Record<string, string>> = {
+  high: 'ALTO',
+  low: 'BAJO',
+  input: 'entrada',
+  pullup: 'pull-up',
+};
+
+/** Tabla del estado de cada LED: corriente, brillo y aviso de sobrecorriente. */
+export function LedTable({ leds, currentOf }: { readonly leds: readonly ComponentInstance[]; readonly currentOf: (componentId: string) => number }) {
+  const get = currentOf;
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">LED</h3>
+      {leds.length === 0 ? (
+        <p className="text-xs text-slate-500">Sin LED.</p>
+      ) : (
+        <table className="w-full font-mono text-xs">
+          <tbody>
+            {leds.map((c) => {
+              const i = get(c.id);
+              const b = ledBrightness(i);
+              const state = i > LED_MAX_CURRENT ? `¡sobrecorriente! (máx. ${formatEngineering(LED_MAX_CURRENT, 'A')})` : b > 0 ? `encendido ${Math.round(b * 100)} %` : 'apagado';
+              return (
+                <tr key={c.id} className="border-b border-slate-100">
+                  <td className="py-0.5 pr-2 text-slate-600">{c.ref}</td>
+                  <td className="py-0.5 pr-2 text-right">{formatEngineering(Math.max(0, i), 'A', 3)}</td>
+                  <td className={`py-0.5 text-right ${i > LED_MAX_CURRENT ? 'text-red-700' : 'text-slate-900'}`} data-led={c.ref}>
+                    {state}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

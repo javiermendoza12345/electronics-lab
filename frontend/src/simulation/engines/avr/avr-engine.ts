@@ -67,9 +67,7 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     const diagnostics: Diagnostic[] = [];
     const flashes = new Map<string, Uint8Array>();
     const mcus = input.circuit.mcus ?? [];
-    if (mcus.length === 0) {
-      return [{ source: 'circuit', severity: 'error', code: 'NO_BOARD', message: 'No hay ninguna placa con microcontrolador en el circuito.', targets: [] }];
-    }
+    // Sin placas también vale: el circuito corre en tiempo real con sus mandos (pulsadores, potenciómetros).
     for (const m of mcus) {
       const board = BOARDS[m.board];
       const text = input.programs[m.componentId];
