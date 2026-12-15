@@ -47,6 +47,17 @@ export class Atmega328 {
   readonly ports: Readonly<Record<'B' | 'C' | 'D', AVRIOPort>>;
   readonly usart: AVRUSART;
   readonly adc: AVRADC;
+  /**
+   * Periféricos que el programa usa solo a través de sus registros (avr8js los engancha a
+   * la CPU al crearlos); se guardan para que la placa los tenga a mano y no parezcan sobrantes.
+   */
+  readonly peripherals: {
+    readonly timers: readonly AVRTimer[];
+    readonly eeprom: AVREEPROM;
+    readonly spi: AVRSPI;
+    readonly twi: AVRTWI;
+    readonly watchdog: AVRWatchdog;
+  };
   readonly #rx: number[] = [];
 
   constructor(board: BoardSpec, flash: Uint8Array) {
@@ -56,15 +67,15 @@ export class Atmega328 {
     this.cpu = new CPU(program, board.sramBytes);
     this.ports = { B: new AVRIOPort(this.cpu, portBConfig), C: new AVRIOPort(this.cpu, portCConfig), D: new AVRIOPort(this.cpu, portDConfig) };
     const clock = new AVRClock(this.cpu, board.clockHz, clockConfig);
-    new AVRTimer(this.cpu, timer0Config);
-    new AVRTimer(this.cpu, timer1Config);
-    new AVRTimer(this.cpu, timer2Config);
     this.usart = new AVRUSART(this.cpu, usart0Config, board.clockHz);
     this.adc = new AVRADC(this.cpu, adcConfig);
-    new AVREEPROM(this.cpu, new EEPROMMemoryBackend(1024), eepromConfig);
-    new AVRSPI(this.cpu, spiConfig, board.clockHz);
-    new AVRTWI(this.cpu, twiConfig, board.clockHz);
-    new AVRWatchdog(this.cpu, watchdogConfig, clock);
+    this.peripherals = {
+      timers: [timer0Config, timer1Config, timer2Config].map((config) => new AVRTimer(this.cpu, config)),
+      eeprom: new AVREEPROM(this.cpu, new EEPROMMemoryBackend(1024), eepromConfig),
+      spi: new AVRSPI(this.cpu, spiConfig, board.clockHz),
+      twi: new AVRTWI(this.cpu, twiConfig, board.clockHz),
+      watchdog: new AVRWatchdog(this.cpu, watchdogConfig, clock),
+    };
     this.usart.onRxComplete = () => this.#feed();
   }
 

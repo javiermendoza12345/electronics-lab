@@ -1,9 +1,9 @@
-import { lowerToAnalog } from '@elab/analog';
+import { lowerToAnalog, type AnalogCircuit } from '@elab/analog';
 import { buildNetlist } from '@elab/netlist';
 import { useCallback, useEffect, useRef } from 'react';
 import { resolveType } from '../../app/catalog';
 import { realtimeSession } from '../../app/engines';
-import { RealtimeLoadError, type RealtimeSession } from '../../simulation';
+import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '../../simulation';
 import type { EditorStore } from '../../stores/editor-store';
 import type { Project } from '@elab/schema';
 import { HEX_FILE, boardProgram } from '../../stores/programs';
@@ -11,6 +11,40 @@ import { HEX_FILE, boardProgram } from '../../stores/programs';
 /** Programas cargados en las placas: editar el sketch no cambia lo que se ejecuta. */
 function hexSignature(project: Project): string {
   return (project.code ?? []).map((u) => `${u.boardComponentId}=${u.files[HEX_FILE] ?? ''}`).join('\u0000');
+}
+
+function programsOf(project: Project, circuit: AnalogCircuit): Record<string, string> {
+  const programs: Record<string, string> = {};
+  for (const m of circuit.mcus ?? []) {
+    const hex = boardProgram(project, m.componentId).hex;
+    if (hex !== null) programs[m.componentId] = hex;
+  }
+  return programs;
+}
+
+/** Lleva los fotogramas, el puerto serie y el final de una ejecución al estado del editor. */
+function runHandlers(store: EditorStore, circuit: AnalogCircuit, run: { readonly current: () => boolean; readonly release: () => void }): RealtimeHandlers {
+  const decoders = new Map<string, TextDecoder>();
+  return {
+    onFrame: (frame) => {
+      if (run.current()) store.getState().setLive({ status: 'running', frame: { ...frame, circuit } });
+    },
+    onSerial: (componentId, bytes) => {
+      let d = decoders.get(componentId);
+      if (!d) {
+        d = new TextDecoder('utf-8', { fatal: false });
+        decoders.set(componentId, d);
+      }
+      const text = d.decode(bytes, { stream: true });
+      if (text !== '') store.getState().appendSerial(componentId, text);
+    },
+    onEnd: (error) => {
+      run.release();
+      const now = store.getState();
+      if (error) now.setLive({ status: 'error', message: error.message, detail: error.detail, diagnostics: [] });
+      else if (now.live.status !== 'error') now.setLive({ status: 'idle' });
+    },
+  };
 }
 
 export interface RealtimeControls {
@@ -47,11 +81,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       });
       return;
     }
-    const programs: Record<string, string> = {};
-    for (const m of circuit.mcus ?? []) {
-      const hex = boardProgram(s.project, m.componentId).hex;
-      if (hex !== null) programs[m.componentId] = hex;
-    }
+    const programs = programsOf(s.project, circuit);
     const revision = s.circuitRevision;
     const programs0 = hexSignature(s.project);
     const run = realtimeSession();
@@ -78,36 +108,16 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       st.setLive({ status: 'idle' });
       return;
     }
-    const decoders = new Map<string, TextDecoder>();
     for (const m of circuit.mcus ?? []) st.clearSerial(m.componentId);
     st.setLive({ status: 'running', frame: null });
-    run.start({
-      onFrame: (frame) => {
-        if (session.current !== run) return;
-        store.getState().setLive({ status: 'running', frame: { ...frame, circuit } });
-      },
-      onSerial: (componentId, bytes) => {
-        let d = decoders.get(componentId);
-        if (!d) {
-          d = new TextDecoder('utf-8', { fatal: false });
-          decoders.set(componentId, d);
-        }
-        const text = d.decode(bytes, { stream: true });
-        if (text !== '') store.getState().appendSerial(componentId, text);
-      },
-      onEnd: (error) => {
-        if (session.current === run) session.current = null;
-        const now = store.getState();
-        if (error)
-          now.setLive({
-            status: 'error',
-            message: error.message,
-            detail: error.detail,
-            diagnostics: [],
-          });
-        else if (now.live.status !== 'error') now.setLive({ status: 'idle' });
-      },
-    });
+    run.start(
+      runHandlers(store, circuit, {
+        current: () => session.current === run,
+        release: () => {
+          if (session.current === run) session.current = null;
+        },
+      }),
+    );
   }, [store]);
 
   // Parar al cambiar el circuito o los programas, y al salir del editor.

@@ -63,7 +63,7 @@ export class RealtimeSolver {
 
   /** Avanza `h` segundos. */
   advance(h: number): void {
-    if (!(h > 0)) throw new MnaError('INVALID_ANALYSIS', 'El paso de tiempo debe ser positivo.');
+    if (h <= 0 || Number.isNaN(h)) throw new MnaError('INVALID_ANALYSIS', 'El paso de tiempo debe ser positivo.');
     const t = this.#t + h;
     if (this.#dynamic || this.#dirty) {
       this.#x = this.#solver.step(this.#x, t, h, 'be', this.#state);

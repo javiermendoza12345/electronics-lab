@@ -1,4 +1,4 @@
-import { MnaError, type AnalogCircuit } from '@elab/analog';
+import { MnaError, type AnalogCircuit, type McuBinding } from '@elab/analog';
 import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import type { InitOptions, InputValue, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
@@ -43,6 +43,22 @@ function defaultClock(): RealtimeClock {
   };
 }
 
+/** Imagen de la flash de una placa, o el diagnóstico de por qué no se puede cargar. */
+function programFlash(m: McuBinding, text: string | undefined): Uint8Array | Diagnostic {
+  const targets = [{ componentId: m.componentId }];
+  const board = BOARDS[m.board];
+  if (!board) return { source: 'circuit', severity: 'error', code: 'UNSUPPORTED_BOARD', message: `${m.ref}: placa no soportada.`, targets };
+  if (text === undefined || text.trim() === '') {
+    return { source: 'code', severity: 'error', code: 'NO_PROGRAM', message: `${m.ref}: no tiene programa. Elige un ejemplo o carga un archivo .hex.`, targets };
+  }
+  try {
+    return parseIntelHex(text, board.flashBytes);
+  } catch (e) {
+    if (!(e instanceof HexError)) throw e;
+    return { source: 'code', severity: 'error', code: 'BAD_HEX', message: `${m.ref}: el programa no es válido. ${e.message}`, targets };
+  }
+}
+
 /**
  * Co-simulación en tiempo real de placas Arduino (avr8js) con el circuito (solver MNA),
  * dentro de un Worker. Avanza el tiempo simulado al ritmo del reloj real; si el equipo no
@@ -69,26 +85,9 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     const mcus = input.circuit.mcus ?? [];
     // Sin placas también vale: el circuito corre en tiempo real con sus mandos (pulsadores, potenciómetros).
     for (const m of mcus) {
-      const board = BOARDS[m.board];
-      const text = input.programs[m.componentId];
-      if (!board) {
-        diagnostics.push({ source: 'circuit', severity: 'error', code: 'UNSUPPORTED_BOARD', message: `${m.ref}: placa no soportada.`, targets: [{ componentId: m.componentId }] });
-      } else if (text === undefined || text.trim() === '') {
-        diagnostics.push({
-          source: 'code',
-          severity: 'error',
-          code: 'NO_PROGRAM',
-          message: `${m.ref}: no tiene programa. Elige un ejemplo o carga un archivo .hex.`,
-          targets: [{ componentId: m.componentId }],
-        });
-      } else {
-        try {
-          flashes.set(m.componentId, parseIntelHex(text, board.flashBytes));
-        } catch (e) {
-          if (!(e instanceof HexError)) throw e;
-          diagnostics.push({ source: 'code', severity: 'error', code: 'BAD_HEX', message: `${m.ref}: el programa no es válido. ${e.message}`, targets: [{ componentId: m.componentId }] });
-        }
-      }
+      const flash = programFlash(m, input.programs[m.componentId]);
+      if (flash instanceof Uint8Array) flashes.set(m.componentId, flash);
+      else diagnostics.push(flash);
     }
     if (diagnostics.length > 0) return diagnostics;
     try {

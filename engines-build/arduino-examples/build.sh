@@ -17,7 +17,7 @@ trap 'rm -rf "$WORK"' EXIT
 avr-gcc --version | head -1 | grep -q ' 7\.3\.0' || { echo "Se necesita avr-gcc 7.3.0" >&2; exit 1; }
 
 git -c advice.detachedHead=false clone -q --depth 1 --branch "$CORE_TAG" https://github.com/arduino/ArduinoCore-avr.git "$WORK/core"
-test "$(git -C "$WORK/core" rev-parse HEAD)" = "$CORE_COMMIT" || { echo "Commit del núcleo inesperado" >&2; exit 1; }
+[[ "$(git -C "$WORK/core" rev-parse HEAD)" == "$CORE_COMMIT" ]] || { echo "Commit del núcleo inesperado" >&2; exit 1; }
 
 CORE="$WORK/core/cores/arduino"
 VARIANT="$WORK/core/variants/standard"
@@ -36,7 +36,7 @@ avr-gcc-ar rcs "$WORK/core.a" "$WORK"/obj/*.o
 for dir in "$EXAMPLES"/*/; do
   name="$(basename "$dir")"
   ino="$dir/$name.ino"
-  test -f "$ino" || continue
+  [[ -f "$ino" ]] || continue
   # Como el IDE: se antepone Arduino.h. Los ejemplos declaran sus funciones antes de usarlas,
   # así que no hace falta generar prototipos.
   { echo '#include <Arduino.h>'; echo "#line 1 \"$name.ino\""; cat "$ino"; } > "$WORK/$name.cpp"

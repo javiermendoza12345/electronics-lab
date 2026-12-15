@@ -1,6 +1,6 @@
 import type { AnalogCircuit } from '@elab/analog';
 import type { Diagnostic } from '@elab/netlist';
-import { DEFAULT_LIMITS, type WorkerLike } from '../core/engine';
+import { DEFAULT_LIMITS, type SimulationEvent, type WorkerLike } from '../core/engine';
 import { EngineClient, EngineClientError } from '../core/engine-client';
 import type { RealtimeFrame, RealtimeInput } from '../engines/avr/avr-engine';
 
@@ -10,6 +10,14 @@ export interface RealtimeHandlers {
   readonly onSerial: (componentId: string, bytes: Uint8Array) => void;
   /** La ejecución terminó: `error` es null si se detuvo a petición. */
   readonly onEnd: (error: { message: string; detail?: string } | null) => void;
+}
+
+type RunError = { readonly message: string; readonly detail?: string };
+
+/** Error de la ejecución para la interfaz; parar a petición no es un error. */
+function runError(e: { readonly code: string; readonly message: string; readonly detail?: string | undefined }): RunError | null {
+  if (e.code === 'ABORTED') return null;
+  return e.detail ? { message: e.message, detail: e.detail } : { message: e.message };
 }
 
 export class RealtimeLoadError extends Error {
@@ -55,21 +63,24 @@ export class RealtimeSession {
   start(handlers: RealtimeHandlers): void {
     this.#running = true;
     void (async () => {
-      let error: { message: string; detail?: string } | null = null;
+      let error: RunError | null = null;
       for await (const event of this.#client.run({ analysis: 'interactive' })) {
-        if (event.type === 'partial') handlers.onFrame(event.data);
-        else if (event.type === 'done') handlers.onFrame(event.result);
-        else if (event.type === 'serial') {
-          const id = this.#order[event.port];
-          if (id !== undefined) handlers.onSerial(id, event.bytes);
-        } else if (event.type === 'error') {
-          error = event.error.code === 'ABORTED' ? null : { message: event.error.message, ...(event.error.detail ? { detail: event.error.detail } : {}) };
-        }
+        if (event.type === 'error') error = runError(event.error);
+        else this.#deliver(event, handlers);
       }
       this.#running = false;
       this.dispose();
       handlers.onEnd(error);
     })();
+  }
+
+  #deliver(event: SimulationEvent<RealtimeFrame>, handlers: RealtimeHandlers): void {
+    if (event.type === 'partial') handlers.onFrame(event.data);
+    else if (event.type === 'done') handlers.onFrame(event.result);
+    else if (event.type === 'serial') {
+      const id = this.#order[event.port];
+      if (id !== undefined) handlers.onSerial(id, event.bytes);
+    }
   }
 
   press(componentId: string, closed: boolean): void {

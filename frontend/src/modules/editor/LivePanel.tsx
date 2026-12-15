@@ -39,9 +39,7 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
           <Play size={14} /> Ejecutar
         </button>
       )}
-      <span role="status" className="pb-1.5 font-mono text-xs text-slate-500">
-        {liveStatus(live)}
-      </span>
+      <output className="pb-1.5 font-mono text-xs text-slate-500">{liveStatus(live)}</output>
     </>
   );
 }
@@ -83,7 +81,18 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
   const [selected, setSelected] = useState<string | null>(null);
   const tab = tabs.find((t) => tabKey(t) === selected) ?? tabs[0] ?? { kind: 'controls' };
   const refOf = (id: string): string => components.find((c) => c.id === id)?.ref ?? id;
-  const label = (t: Tab): string => (t.kind === 'program' ? `Programa ${refOf(t.boardId)}` : t.kind === 'serial' ? `Monitor serie ${refOf(t.boardId)}` : t.kind === 'controls' ? 'Mandos' : 'Lecturas');
+  const label = (t: Tab): string => {
+    switch (t.kind) {
+      case 'program':
+        return `Programa ${refOf(t.boardId)}`;
+      case 'serial':
+        return `Monitor serie ${refOf(t.boardId)}`;
+      case 'controls':
+        return 'Mandos';
+      default:
+        return 'Lecturas';
+    }
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -124,8 +133,8 @@ function LiveError({ state }: { readonly state: Extract<LiveState, { status: 'er
       <p className="font-medium">{state.message}</p>
       {state.diagnostics.length > 0 ? (
         <ul className="mt-1 list-disc pl-5 text-xs">
-          {state.diagnostics.map((d, i) => (
-            <li key={i}>{d.message}</li>
+          {state.diagnostics.map((d) => (
+            <li key={`${d.code}:${d.message}`}>{d.message}</li>
           ))}
         </ul>
       ) : null}
@@ -206,11 +215,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
           </button>
         </div>
         <p data-testid="program-status" className={program.hex ? 'text-slate-700' : 'text-amber-800'}>
-          {program.hex === null
-            ? 'Sin programa: elige un ejemplo o carga un .hex.'
-            : program.origin?.kind === 'example'
-              ? `Programa cargado: ejemplo «${program.origin.name}».`
-              : `Programa cargado: ${program.origin?.name ?? 'archivo .hex'}.`}
+          {programStatus(program)}
         </p>
         {stale ? (
           <p role="note" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
@@ -402,7 +407,7 @@ function ReadingsTab() {
                 <span
                   key={k}
                   data-pin={`${ref}.${k.slice(id.length + 1)}`}
-                  className={`mr-1 inline-block rounded px-1 ${mode === 'high' ? 'bg-red-100 text-red-800' : mode === 'low' ? 'bg-slate-200 text-slate-700' : 'bg-white text-slate-500'}`}
+                  className={`mr-1 inline-block rounded px-1 ${PIN_STYLE[mode] ?? 'bg-white text-slate-500'}`}
                 >
                   {k.slice(id.length + 1)}:{PIN_LABEL[mode] ?? mode}
                 </span>
@@ -413,6 +418,20 @@ function ReadingsTab() {
       </div>
     </div>
   );
+}
+
+const PIN_STYLE: Readonly<Record<string, string>> = { high: 'bg-red-100 text-red-800', low: 'bg-slate-200 text-slate-700' };
+
+function programStatus(program: ReturnType<typeof boardProgram>): string {
+  if (program.hex === null) return 'Sin programa: elige un ejemplo o carga un .hex.';
+  if (program.origin?.kind === 'example') return `Programa cargado: ejemplo «${program.origin.name}».`;
+  return `Programa cargado: ${program.origin?.name ?? 'archivo .hex'}.`;
+}
+
+function ledState(current: number): string {
+  if (current > LED_MAX_CURRENT) return `¡sobrecorriente! (máx. ${formatEngineering(LED_MAX_CURRENT, 'A')})`;
+  const b = ledBrightness(current);
+  return b > 0 ? `encendido ${Math.round(b * 100)} %` : 'apagado';
 }
 
 const PIN_LABEL: Readonly<Record<string, string>> = {
@@ -435,8 +454,7 @@ export function LedTable({ leds, currentOf }: { readonly leds: readonly Componen
           <tbody>
             {leds.map((c) => {
               const i = get(c.id);
-              const b = ledBrightness(i);
-              const state = i > LED_MAX_CURRENT ? `¡sobrecorriente! (máx. ${formatEngineering(LED_MAX_CURRENT, 'A')})` : b > 0 ? `encendido ${Math.round(b * 100)} %` : 'apagado';
+              const state = ledState(i);
               return (
                 <tr key={c.id} className="border-b border-slate-100">
                   <td className="py-0.5 pr-2 text-slate-600">{c.ref}</td>

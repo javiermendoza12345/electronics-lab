@@ -9,6 +9,20 @@ export class HexError extends Error {
   }
 }
 
+/** Bytes de un registro (sin los dos puntos) tras comprobar formato, longitud y suma. */
+function recordBytes(raw: string, n: number): Uint8Array {
+  if (!/^:[0-9A-Fa-f]+$/.test(raw) || raw.length % 2 === 0 || raw.length < 11) {
+    throw new HexError('no es un registro Intel HEX válido.', n);
+  }
+  const bytes = new Uint8Array((raw.length - 1) / 2);
+  for (let b = 0; b < bytes.length; b++) bytes[b] = Number.parseInt(raw.slice(1 + 2 * b, 3 + 2 * b), 16);
+  if (bytes.length !== (bytes[0] ?? 0) + 5) throw new HexError('la longitud del registro no coincide.', n);
+  if (bytes.reduce((acc, v) => (acc + v) & 0xff, 0) !== 0) throw new HexError('suma de comprobación incorrecta.', n);
+  return bytes;
+}
+
+const word = (data: Uint8Array): number => ((data[0] ?? 0) << 8) | (data[1] ?? 0);
+
 /**
  * Lee un programa en formato Intel HEX (el que genera el IDE de Arduino) y devuelve la
  * imagen de la memoria flash. Comprueba la suma de cada registro y que el programa quepa.
@@ -24,16 +38,9 @@ export function parseIntelHex(text: string, flashBytes: number): Uint8Array {
     const n = i + 1;
     if (raw === '') continue;
     if (ended) throw new HexError('hay datos después del registro de fin.', n);
-    if (!raw.startsWith(':') || !/^:[0-9A-Fa-f]+$/.test(raw) || raw.length % 2 === 0 || raw.length < 11) {
-      throw new HexError('no es un registro Intel HEX válido.', n);
-    }
-    const bytes = new Uint8Array((raw.length - 1) / 2);
-    for (let b = 0; b < bytes.length; b++) bytes[b] = parseInt(raw.slice(1 + 2 * b, 3 + 2 * b), 16);
+    const bytes = recordBytes(raw, n);
     const count = bytes[0] ?? 0;
-    if (bytes.length !== count + 5) throw new HexError('la longitud del registro no coincide.', n);
-    const sum = bytes.reduce((acc, v) => (acc + v) & 0xff, 0);
-    if (sum !== 0) throw new HexError('suma de comprobación incorrecta.', n);
-    const address = ((bytes[1] ?? 0) << 8) | (bytes[2] ?? 0);
+    const address = word(bytes.subarray(1, 3));
     const type = bytes[3];
     const data = bytes.subarray(4, 4 + count);
     switch (type) {
@@ -48,10 +55,10 @@ export function parseIntelHex(text: string, flashBytes: number): Uint8Array {
         ended = true;
         break;
       case 0x02:
-        base = (((data[0] ?? 0) << 8) | (data[1] ?? 0)) * 16;
+        base = word(data) * 16;
         break;
       case 0x04:
-        base = (((data[0] ?? 0) << 8) | (data[1] ?? 0)) << 16;
+        base = word(data) << 16;
         break;
       case 0x03:
       case 0x05:

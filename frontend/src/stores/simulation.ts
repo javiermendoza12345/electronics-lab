@@ -150,6 +150,6 @@ export const LED_MAX_CURRENT = 0.03;
  * proporcional a la corriente; la raíz aproxima la respuesta del ojo para que 1 mA se vea.
  */
 export function ledBrightness(current: number): number {
-  if (!(current >= LED_VISIBLE_CURRENT)) return 0;
+  if (Number.isNaN(current) || current < LED_VISIBLE_CURRENT) return 0;
   return Math.min(1, Math.sqrt(current / LED_FULL_CURRENT));
 }
