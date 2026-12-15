@@ -1,0 +1,13 @@
+{
+  "name": "@elab/netlist",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@elab/component-sdk": "workspace:*",
+    "@elab/schema": "workspace:*"
+  }
+}

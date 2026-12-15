@@ -1,0 +1,33 @@
+{
+  "name": "electronics-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Laboratorio web de simulación electrónica y automatización industrial, 100 % en el navegador.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @elab/frontend dev",
+    "build": "pnpm --filter @elab/frontend build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "schema:generate": "pnpm --filter @elab/schema generate",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:licenses"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.8",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
+  }
+}

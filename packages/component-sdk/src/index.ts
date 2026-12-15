@@ -1,0 +1,3 @@
+export type * from './types.js';
+export { ComponentDefinitionError, checkPropertyValue, defaultProps, defineComponent, validateDefinition } from './define.js';
+export { ComponentRegistry } from './registry.js';

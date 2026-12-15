@@ -1,0 +1,13 @@
+--- a/src/spicelib/analysis/cktsopt.c	2026-12-15 21:35:13.720872802 +0000
++++ b/src/spicelib/analysis/cktsopt.c	2026-12-15 21:35:13.761052231 +0000
+@@ -250,10 +250,6 @@
+           fprintf(stderr, "WARNING - Rshunt option too small.  Ignored.\n");
+         }
+         break;
+-#else
+-    case OPT_ENH_RSHUNT:
+-        fprintf(stderr, "WARNING - Option Rshunt available only with XSPICE enabled.\n");
+-        break;
+ #endif
+ /* gtri - end - wbk - add new options */
+     default:
