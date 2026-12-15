@@ -1,0 +1,165 @@
+import type { Diagnostic } from '@elab/netlist';
+import { DEFAULT_LIMITS, type EngineError, type InitOptions, type ResourceLimits, type RunRequest, type SimulationEvent, type WorkerLike } from './engine';
+import { isEngineResponse, type EngineRequest, type EngineResponse } from './protocol';
+
+type Pending = {
+  onResponse: (r: EngineResponse) => void;
+  onAbort: (err: EngineError) => void;
+};
+
+export class EngineClientError extends Error {
+  constructor(readonly error: EngineError) {
+    super(error.message);
+    this.name = 'EngineClientError';
+  }
+}
+
+/**
+ * Proxy asíncrono de un motor que vive en un Worker. Aplica el límite de tiempo
+ * real: si una llamada lo supera, termina el Worker (corte duro que también libera
+ * la memoria WASM) y el cliente queda inutilizable; hay que crear otro.
+ */
+export class EngineClient<TInput, TResult> {
+  readonly #worker: WorkerLike;
+  readonly #pending = new Map<number, Pending>();
+  readonly #limits: ResourceLimits;
+  #nextId = 1;
+  #dead: EngineError | null = null;
+
+  constructor(worker: WorkerLike, limits: ResourceLimits = DEFAULT_LIMITS) {
+    this.#worker = worker;
+    this.#limits = limits;
+    worker.addEventListener('message', (ev: MessageEvent) => {
+      if (!isEngineResponse(ev.data)) return;
+      this.#pending.get(ev.data.id)?.onResponse(ev.data);
+    });
+    worker.addEventListener('error', (ev: ErrorEvent) => {
+      this.#kill({ code: 'CRASHED', message: 'El motor de simulación se detuvo por un error interno.', detail: ev.message });
+    });
+  }
+
+  get alive(): boolean {
+    return this.#dead === null;
+  }
+
+  async init(options: Omit<InitOptions, 'limits'> = {}): Promise<void> {
+    await this.#call({ id: 0, method: 'init', params: { ...options, limits: this.#limits } });
+  }
+
+  async load(input: TInput): Promise<readonly Diagnostic[]> {
+    return (await this.#call({ id: 0, method: 'load', params: input })) ?? [];
+  }
+
+  /** Ejecuta y entrega los eventos en orden. Termina con 'done' o 'error'. */
+  async *run(request: RunRequest): AsyncGenerator<SimulationEvent<TResult>> {
+    const id = this.#take();
+    const buffer: SimulationEvent<TResult>[] = [];
+    let finished = false;
+    let wake: (() => void) | null = null;
+    const notify = (): void => {
+      wake?.();
+      wake = null;
+    };
+
+    const timer = setTimeout(
+      () => this.#kill({ code: 'TIMEOUT', message: `La simulación superó el límite de ${this.#limits.maxWallTimeMs} ms y se detuvo.` }),
+      this.#limits.maxWallTimeMs,
+    );
+    this.#pending.set(id, {
+      onResponse: (r) => {
+        if (r.kind === 'event') buffer.push(r.event as SimulationEvent<TResult>);
+        else if (r.kind === 'fail') {
+          buffer.push({ type: 'error', error: { code: 'RUN_FAILED', message: r.message } });
+          finished = true;
+        } else if (r.kind === 'end') finished = true;
+        notify();
+      },
+      onAbort: (error) => {
+        buffer.push({ type: 'error', error });
+        finished = true;
+        notify();
+      },
+    });
+
+    try {
+      this.#send({ id, method: 'run', params: request });
+      while (true) {
+        const next = buffer.shift();
+        if (next) {
+          yield next;
+          continue;
+        }
+        if (finished) return;
+        await new Promise<void>((resolve) => (wake = resolve));
+      }
+    } finally {
+      clearTimeout(timer);
+      this.#pending.delete(id);
+    }
+  }
+
+  stop(): void {
+    if (this.#dead) return;
+    this.#worker.postMessage({ id: this.#take(), method: 'stop' } satisfies EngineRequest);
+  }
+
+  async dispose(): Promise<void> {
+    if (this.#dead) return;
+    try {
+      await this.#call({ id: 0, method: 'dispose' });
+    } finally {
+      this.#kill({ code: 'ABORTED', message: 'Motor liberado.' });
+    }
+  }
+
+  #take(): number {
+    return this.#nextId++;
+  }
+
+  #send(req: EngineRequest): void {
+    if (this.#dead) throw new EngineClientError(this.#dead);
+    this.#worker.postMessage(req);
+  }
+
+  #call(req: EngineRequest): Promise<readonly Diagnostic[] | undefined> {
+    const id = this.#take();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => this.#kill({ code: 'TIMEOUT', message: `El motor no respondió en ${this.#limits.maxWallTimeMs} ms.` }),
+        this.#limits.maxWallTimeMs,
+      );
+      const done = (): void => {
+        clearTimeout(timer);
+        this.#pending.delete(id);
+      };
+      this.#pending.set(id, {
+        onResponse: (r) => {
+          done();
+          if (r.kind === 'ok') resolve(r.value);
+          else if (r.kind === 'fail') {
+            const code = req.method === 'init' ? 'INIT_FAILED' : req.method === 'load' ? 'LOAD_FAILED' : 'RUN_FAILED';
+            reject(new EngineClientError({ code, message: r.message }));
+          }
+        },
+        onAbort: (err) => {
+          done();
+          reject(new EngineClientError(err));
+        },
+      });
+      try {
+        this.#send({ ...req, id } as EngineRequest);
+      } catch (e) {
+        done();
+        reject(e);
+      }
+    });
+  }
+
+  #kill(error: EngineError): void {
+    if (this.#dead) return;
+    this.#dead = error;
+    this.#worker.terminate();
+    for (const p of [...this.#pending.values()]) p.onAbort(error);
+    this.#pending.clear();
+  }
+}
