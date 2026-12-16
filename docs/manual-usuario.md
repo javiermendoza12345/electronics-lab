@@ -180,8 +180,8 @@ de verdad (avr8js), ciclo a ciclo, y su salida se resuelve junto al resto del ci
 
 Las pestañas del panel inferior son:
 
-- **Programa U1:** elige un **Ejemplo** y pulsa **Cargar**, o usa **Cargar .hex** para tu propio
-  programa. **Descargar .ino** guarda el código fuente del ejemplo.
+- **Programa U1:** escribe tu código y pulsa **Compilar**, elige un **Ejemplo** y pulsa
+  **Cargar**, o usa **Cargar .hex**. **Descargar .ino** guarda el código fuente.
 - **Monitor serie U1:** lo que el programa envía con `Serial.print`, y una caja para enviarle
   texto.
 - **Mandos:** pulsadores, interruptores, potenciómetros y sensores que puedes accionar mientras
@@ -200,12 +200,22 @@ WS2812.
 
 ### Usar tu propio código
 
-Esta versión todavía no compila código en el navegador. Para probar tu propio sketch:
+Escribe el sketch en el editor de la pestaña **Programa** y pulsa **Compilar**, o directamente
+**Ejecutar**: igual que «Subir» en el Arduino IDE, compila el código que ha cambiado antes de
+arrancar. El compilador es el mismo avr-gcc 7.3.0 del IDE de Arduino, con el núcleo Arduino
+1.8.6, convertido a WebAssembly: corre dentro de tu navegador, sin enviar el código a ningún
+servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexión.
 
-1. En el Arduino IDE, abre tu sketch y elige la placa (Uno o Nano).
-2. Usa **Programa → Exportar binario compilado**. El IDE deja un archivo `.hex` junto al sketch
-   (usa el que **no** termina en `with_bootloader`).
-3. En Electronics Lab, pestaña **Programa**, pulsa **Cargar .hex** y elige ese archivo.
+- Como en el IDE, puedes llamar a funciones que defines más abajo.
+- Si hay errores, se listan con su línea y una explicación en español (por ejemplo «Falta un
+  punto y coma»), y se marcan en el editor; pasa el ratón por la marca para leer el mensaje.
+- Tras compilar se ve cuánta memoria flash y RAM usa el programa.
+- **Bibliotecas disponibles:** Servo, LiquidCrystal_I2C, LiquidCrystal, Wire (I2C), SPI,
+  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22) y Adafruit_NeoPixel (WS2812). Basta con su
+  `#include`, como en el IDE.
+
+¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
+compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
 
 ## 7. Electrónica digital
 
@@ -356,8 +366,8 @@ o la red afectada. Lo más habitual es olvidar la **Tierra** o dejar un pin sin 
 **El LED no se enciende.** Comprueba la polaridad (el **+** es el ánodo y va hacia la tensión
 positiva) y que haya una resistencia en serie. En la pestaña **Lecturas** verás su corriente.
 
-**El Arduino no arranca.** La placa necesita un programa: carga un ejemplo o un `.hex` en la
-pestaña **Programa** y elige el análisis **Tiempo real**.
+**El Arduino no arranca.** Elige el análisis **Tiempo real** y mira la pestaña **Programa**:
+si el código no compila, allí se listan los errores con su línea.
 
 **La velocidad baja de 1.00×.** El equipo no llega a simular en tiempo real; el resultado sigue
 siendo correcto, solo va más lento. Cerrar otras pestañas ayuda.

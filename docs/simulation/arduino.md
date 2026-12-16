@@ -32,7 +32,7 @@ Las entradas del usuario (pulsar, mover un potenciómetro, escribir en el monito
 
 - Cada placa guarda en el proyecto `sketch.ino`, `programa.hex` y `programa.json` (origen del .hex y huella del sketch con el que se compiló).
 - **Ejemplos incluidos** (`packages/arduino/examples/`): parpadeo, pulsador y LED, eco serie y lectura analógica. Son sketches reales compilados con avr-gcc 7.3.0 y ArduinoCore-avr 1.8.6 con las mismas opciones que el IDE; `engines-build/arduino-examples/build.sh` los regenera.
-- **Programas propios**: esta versión aún no compila en el navegador. Se compila en el Arduino IDE (Programa → Exportar binario compilado) y se carga el `.hex` sin bootloader. Si el sketch cambia después de cargar el `.hex`, el panel avisa de que la placa ejecuta la versión anterior.
+- **Programas propios**: se compilan en el navegador (ver [avr-gcc-wasm.md](avr-gcc-wasm.md)). «Ejecutar» compila antes de arrancar las placas cuyo programa no corresponde al sketch (sin programa, o compilado de otra versión); un `.hex` cargado de un archivo se respeta. `programa.json` guarda `kind: "compiled"` y la huella del sketch compilado.
 - El editor de código es CodeMirror 6 dentro de un shadow root, para que sus estilos usen hojas construidas y no choquen con la CSP `style-src 'self'`.
 
 ## LED en el esquema
@@ -50,6 +50,5 @@ Las entradas del usuario (pulsar, mover un potenciómetro, escribir en el monito
 
 ## Límites
 
-- Sin compilador en el navegador.
 - Sin Arduino Mega, ESP32 ni Raspberry Pi Pico (ver ADR 0006).
 - Sin dispositivos SPI o I²C, pantallas ni sensores todavía.

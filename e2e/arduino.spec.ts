@@ -57,9 +57,10 @@ test('Arduino Uno: pulsador en D2 y LED en D13, pulsado desde el esquema', async
   await expect(page.getByText('Sin problemas de conexión.')).toBeVisible();
 
   await realtimeMode(page);
-  // Sin programa la placa no arranca, y lo dice.
-  await panel(page).getByRole('button', { name: 'Ejecutar' }).click();
-  await expect(panel(page).getByRole('alert')).toContainText('U1: no tiene programa');
+  // Sin programa, al ejecutar se compila el código del editor (el sketch vacío) y arranca.
+  await start(page);
+  await panel(page).getByRole('tab', { name: 'Programa U1' }).click();
+  await expect(panel(page).getByTestId('program-status')).toHaveText('Programa cargado: compilado del código.');
 
   await loadExample(page, 'U1', 'Pulsador y LED');
   // Escribir en el editor de código no debe disparar los atajos del esquema (Supr, Ctrl+Z…).

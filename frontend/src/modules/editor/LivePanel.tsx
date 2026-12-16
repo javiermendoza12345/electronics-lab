@@ -1,7 +1,7 @@
 import { BOARDS, HexError, parseIntelHex } from '@elab/arduino';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
-import { Download, Play, Square, Upload } from 'lucide-react';
+import { Download, Hammer, Play, Square, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ARDUINO_EXAMPLES } from '../../app/arduino-examples';
 import { resolveType } from '../../app/catalog';
@@ -9,7 +9,9 @@ import { CodeEditor } from '../../components/LazyCodeEditor';
 import { downloadText } from '../../storage';
 import type { DeviceState } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
-import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit } from '../../stores/programs';
+import { STAGE_LABEL, compileBoard, useBoardCompile, type BoardCompile } from '../../stores/compile';
+import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit, textHash } from '../../stores/programs';
+import type { CodeDiagnostic } from '../../components/CodeEditor';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
 import { useEditor, useEditorStore } from './editor-context';
 import type { RealtimeControls } from './useRealtime';
@@ -183,6 +185,10 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
   const [fileError, setFileError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const chosen = ARDUINO_EXAMPLES.find((e) => e.id === example);
+  const compile = useBoardCompile(boardId);
+  const compiling = compile?.status === 'compiling';
+  // Los errores se refieren al texto que se compiló: si ha cambiado, se ocultan.
+  const current = compile?.status === 'done' && compile.sketchHash === textHash(program.sketch);
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -201,7 +207,33 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
 
   return (
     <div className="flex h-full min-h-0 gap-3">
-      <div className="flex w-64 shrink-0 flex-col gap-2 text-xs">
+      <div className="flex min-h-0 w-64 shrink-0 flex-col gap-2 overflow-y-auto pr-1 text-xs *:shrink-0">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={compiling}
+            onClick={() => void compileBoard(store, boardId)}
+            className="btn btn-primary flex items-center gap-1 px-2 py-1 text-sm"
+            title="Compila el código con avr-gcc dentro del navegador y lo carga en la placa"
+          >
+            <Hammer size={12} /> {compiling ? 'Compilando…' : 'Compilar'}
+          </button>
+          {compiling ? <span className="text-slate-500">{STAGE_LABEL[compile.stage]}</span> : null}
+        </div>
+        <p data-testid="program-status" className={program.hex ? 'text-slate-700' : 'text-amber-800'}>
+          {programStatus(program)}
+        </p>
+        <CompileReport compile={compile} current={current} flashBytes={flashBytes} />
+        {stale && !compiling ? (
+          <p role="note" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
+            Has cambiado el código: la placa sigue ejecutando el programa anterior. Pulsa «Compilar» o inicia la simulación, que compila antes de arrancar.
+          </p>
+        ) : null}
+        {fileError ? (
+          <p role="alert" className="rounded bg-red-50 px-2 py-1 text-red-800">
+            {fileError}
+          </p>
+        ) : null}
         <div className="flex items-end gap-1">
           <label className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="font-medium text-slate-500">Ejemplo</span>
@@ -244,27 +276,16 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
             <Download size={12} /> Descargar .ino
           </button>
         </div>
-        <p data-testid="program-status" className={program.hex ? 'text-slate-700' : 'text-amber-800'}>
-          {programStatus(program)}
-        </p>
-        {stale ? (
-          <p role="note" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
-            Has cambiado el código: la placa sigue ejecutando el programa anterior.
-          </p>
-        ) : null}
-        {fileError ? (
-          <p role="alert" className="rounded bg-red-50 px-2 py-1 text-red-800">
-            {fileError}
-          </p>
-        ) : null}
         <p className="text-slate-500">
-          Esta versión aún no compila en el navegador. Para tu propio código: en el Arduino IDE usa «Programa → Exportar binario compilado» y carga aquí el .hex (sin «with_bootloader»).
+          El código se compila en tu navegador (avr-gcc 7.3.0, núcleo Arduino 1.8.6), sin servidor; la primera vez se descarga el compilador (unos {COMPILER_DOWNLOAD_MB} MB) y luego funciona sin conexión.
+          Bibliotecas: {AVAILABLE_LIBRARIES}.
         </p>
       </div>
       <div className="min-w-0 flex-1">
         <CodeEditor
           label={`Código de ${boardRef} (${SKETCH_FILE})`}
           value={program.sketch}
+          diagnostics={current ? editorDiagnostics(compile) : NO_DIAGNOSTICS}
           onChange={(sketch) => setCode(sketchUnit(boardId, boardProgram(store.getState().project, boardId), sketch))}
         />
       </div>
@@ -555,9 +576,66 @@ function ReadingsTab() {
 
 const PIN_STYLE: Readonly<Record<string, string>> = { high: 'bg-red-100 text-red-800', low: 'bg-slate-200 text-slate-700' };
 
+const COMPILER_DOWNLOAD_MB = 6;
+const AVAILABLE_LIBRARIES = 'Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT y Adafruit_NeoPixel';
+const NO_DIAGNOSTICS: readonly CodeDiagnostic[] = [];
+
+function editorDiagnostics(compile: BoardCompile | undefined): readonly CodeDiagnostic[] {
+  if (compile?.status !== 'done' || compile.result.ok) return NO_DIAGNOSTICS;
+  return compile.result.diagnostics
+    .filter((d) => d.line > 0 && d.severity !== 'note')
+    .map((d) => ({ line: d.line, column: d.column, severity: d.severity === 'error' ? 'error' : 'warning', message: d.hint ? `${d.hint}\n${d.message}` : d.message }));
+}
+
+function percent(used: number, total: number): string {
+  return `${Math.round((used / total) * 100)} %`;
+}
+
+/** Resultado de la última compilación: memoria usada o lista de errores. */
+function CompileReport({ compile, current, flashBytes }: { readonly compile: BoardCompile | undefined; readonly current: boolean; readonly flashBytes: number }) {
+  if (!compile || compile.status === 'compiling') return null;
+  if (compile.status === 'failed') {
+    return (
+      <p role="alert" className="rounded bg-red-50 px-2 py-1 text-red-800">
+        No se pudo usar el compilador: {compile.message}. Hace falta conexión a internet la primera vez.
+      </p>
+    );
+  }
+  const r = compile.result;
+  if (r.ok) {
+    // 0,5 KB de la flash del Uno son del cargador de arranque y 2 KB de RAM en total.
+    const flash = flashBytes - 512;
+    return (
+      <p data-testid="compile-result" className="rounded bg-emerald-50 px-2 py-1 text-emerald-800">
+        Compilado en {(compile.ms / 1000).toFixed(1)} s. Usa {r.size.flash.toLocaleString('es')} bytes ({percent(r.size.flash, flash)}) de la flash y {r.size.ram.toLocaleString('es')} bytes ({percent(r.size.ram, 2048)}) de RAM
+        {r.libraries.length > 0 ? `; bibliotecas: ${r.libraries.join(', ')}` : ''}.
+      </p>
+    );
+  }
+  const errors = r.diagnostics.filter((d) => d.severity === 'error');
+  return (
+    <div role="alert" data-testid="compile-errors" className="max-h-48 overflow-auto rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">
+      <p className="font-medium">
+        {errors.length === 1 ? 'Hay 1 error' : `Hay ${errors.length} errores`}
+        {current ? '' : ' (en una versión anterior del código)'}:
+      </p>
+      <ul className="mt-1 space-y-1">
+        {errors.slice(0, 8).map((d, i) => (
+          <li key={`${i}:${d.line}:${d.message}`}>
+            {d.line > 0 ? <span className="font-mono font-semibold">Línea {d.line}: </span> : null}
+            {d.hint ?? d.message}
+            {d.hint ? <span className="block font-mono text-[11px] text-red-700">{d.message}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function programStatus(program: ReturnType<typeof boardProgram>): string {
-  if (program.hex === null) return 'Sin programa: elige un ejemplo o carga un .hex.';
+  if (program.hex === null) return 'Sin programa: escribe el código y pulsa «Compilar», elige un ejemplo o carga un .hex.';
   if (program.origin?.kind === 'example') return `Programa cargado: ejemplo «${program.origin.name}».`;
+  if (program.origin?.kind === 'compiled') return 'Programa cargado: compilado del código.';
   return `Programa cargado: ${program.origin?.name ?? 'archivo .hex'}.`;
 }
 

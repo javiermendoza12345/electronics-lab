@@ -14,6 +14,31 @@ license are met. See the `COPYING` file of the ngspice distribution.
 Partes del núcleo incluidas bajo otras licencias permisivas: `src/maths/sparse`
 (MIT/Expat), `src/frontend/commands.c` y `src/spicelib/devices/dev.c` (PostgreSQL).
 
+## Compilador de Arduino (avr-gcc en WebAssembly)
+
+`frontend/public/engines/avr-gcc/` contiene avr-gcc 7.3.0 (`cc1plus`) y GNU binutils 2.26
+(`as`, `ld`, `objcopy`) de Atmel 3.7.0 compilados a WebAssembly, y un sysroot con avr-libc,
+libgcc, el núcleo de Arduino 1.8.6 y bibliotecas precompiladas. Se descargan aparte de la
+aplicación, la primera vez que se compila.
+
+| Parte | Licencia |
+| --- | --- |
+| GCC, GNU binutils | GPL-3.0-or-later; los programas compilados no quedan sujetos (GCC Runtime Library Exception 3.1) |
+| GMP, MPFR, MPC (dentro de `cc1plus`) | LGPL-3.0-or-later |
+| libgcc | GPL-3.0 con la GCC Runtime Library Exception |
+| avr-libc | BSD modificada |
+| ArduinoCore-avr 1.8.6, Wire, SPI, SoftwareSerial, EEPROM | LGPL-2.1-or-later |
+| Servo 1.3.0, LiquidCrystal 1.0.7, Stepper 1.1.3 (arduino-libraries) | LGPL-2.1-or-later |
+| Adafruit_NeoPixel 1.15.6 | LGPL-3.0-or-later |
+| DHT sensor library 1.4.7 (Adafruit) | MIT, Copyright (c) 2020 Adafruit Industries |
+| LiquidCrystal_I2C (propia, `engines-build/avr-gcc/libraries/`) | MIT |
+
+Los textos de las licencias están en `frontend/public/engines/avr-gcc/licenses/` y el aviso de
+dónde obtener el código fuente correspondiente en `frontend/public/engines/avr-gcc/README.txt`:
+los scripts de `engines-build/avr-gcc/` y los paquetes fuente de Ubuntu de `SOURCES`. El
+compilador es un programa aparte de la aplicación (agregado, GPL-3.0 §5); la aplicación sigue
+siendo MIT. Detalles en `docs/simulation/avr-gcc-wasm.md`.
+
 ## ArduinoCore-avr (ejemplos de Arduino)
 
 Los `.hex` de `packages/arduino/examples/` enlazan estáticamente el núcleo de Arduino
@@ -41,7 +66,7 @@ Incluidas en la aplicación publicada (Fase 2):
 | Lucide React | ISC | Iconos |
 | Workbox (vía vite-plugin-pwa) | MIT | Service worker para uso sin conexión |
 | avr8js | MIT | Emulador del ATmega328P (Fase 4) |
-| CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`) | MIT | Editor de código (Fase 4) |
+| CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`) | MIT | Editor de código (Fase 4); `@codemirror/lint` marca los errores de compilación |
 
 Solo de desarrollo: Vite, Tailwind CSS, TypeScript, ESLint, Vitest, fake-indexeddb
 (Apache-2.0) y Playwright (Apache-2.0).

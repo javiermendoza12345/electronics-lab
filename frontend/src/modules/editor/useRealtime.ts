@@ -6,7 +6,8 @@ import { realtimeSession } from '../../app/engines';
 import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '../../simulation';
 import type { EditorStore } from '../../stores/editor-store';
 import type { Project } from '@elab/schema';
-import { HEX_FILE, boardProgram } from '../../stores/programs';
+import { compileBoard } from '../../stores/compile';
+import { HEX_FILE, boardProgram, needsCompile } from '../../stores/programs';
 
 /** Programas cargados en las placas: editar el sketch no cambia lo que se ejecuta. */
 function hexSignature(project: Project): string {
@@ -82,9 +83,33 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       });
       return;
     }
-    const programs = programsOf(s.project, circuit);
+    // Como «Subir» en el IDE: antes de ejecutar se compila el código que ha cambiado.
+    const stale = (circuit.mcus ?? []).map((m) => m.componentId).filter((id) => needsCompile(boardProgram(s.project, id)));
+    if (stale.length > 0) {
+      s.setLive({ status: 'loading' });
+      for (const id of stale) {
+        const result = await compileBoard(store, id);
+        if (result?.ok) continue;
+        const ref = s.history.present.components.find((c) => c.id === id)?.ref ?? id;
+        const errors = result ? result.diagnostics.filter((d) => d.severity === 'error') : [];
+        store.getState().setLive({
+          status: 'error',
+          message: result ? `El programa de ${ref} no compila: revisa la pestaña de su código.` : `No se pudo compilar el programa de ${ref}.`,
+          detail: result
+            ? errors
+                .slice(0, 5)
+                .map((d) => `${d.line > 0 ? `Línea ${d.line}: ` : ''}${d.hint ?? d.message}`)
+                .join('\n')
+            : 'El compilador no está disponible: hace falta conexión la primera vez que se usa.',
+          diagnostics: [],
+        });
+        return;
+      }
+    }
+    const now = store.getState();
+    const programs = programsOf(now.project, circuit);
     const revision = s.circuitRevision;
-    const programs0 = hexSignature(s.project);
+    const programs0 = hexSignature(now.project);
     const run = realtimeSession();
     session.current = run;
     s.setLive({ status: 'loading' });

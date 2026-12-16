@@ -1,4 +1,4 @@
-import { AnalogSimulator, DigitalRunner, EngineRegistry, PlcSession, RealtimeSession, avrDescriptor, digitalDescriptor, mnaDescriptor, ngspiceDescriptor, plcDescriptor } from '../simulation';
+import { AnalogSimulator, createArduinoCompiler, DigitalRunner, type ArduinoCompiler, EngineRegistry, PlcSession, RealtimeSession, avrDescriptor, digitalDescriptor, mnaDescriptor, ngspiceDescriptor, plcDescriptor } from '../simulation';
 
 /** Punto único donde la aplicación registra los motores disponibles. */
 export const engineRegistry = new EngineRegistry();
@@ -32,4 +32,12 @@ export function digitalRunner(): DigitalRunner {
 /** Nueva ejecución del PLC (modo RUN) en su propio Worker. */
 export function plcSession(): PlcSession {
   return new PlcSession(() => plcDescriptor.createWorker());
+}
+
+let compiler: ArduinoCompiler | null = null;
+
+/** Compilador de Arduino (avr-gcc en WebAssembly) compartido: se descarga al primer uso. */
+export function arduinoCompiler(): ArduinoCompiler {
+  compiler ??= createArduinoCompiler();
+  return compiler;
 }

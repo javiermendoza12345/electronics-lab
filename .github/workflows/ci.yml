@@ -22,6 +22,9 @@ jobs:
       - name: Verificar artefactos ngspice WASM
         working-directory: frontend/public/engines/ngspice
         run: sha256sum -c SHA256SUMS
+      - name: Verificar artefactos avr-gcc WASM
+        working-directory: frontend/public/engines/avr-gcc
+        run: sha256sum -c SHA256SUMS
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
