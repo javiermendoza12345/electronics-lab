@@ -2,7 +2,7 @@ import { BOARD_LED } from '@elab/catalog';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Project } from '@elab/schema';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
 import { downloadText, exportFileName, projects } from '../../storage';
@@ -22,7 +22,14 @@ import { useShortcuts } from './useShortcuts';
 import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 
-type Loaded = { readonly state: 'loading' } | { readonly state: 'error'; readonly message: string } | { readonly state: 'ready'; readonly store: EditorStore };
+type Loaded =
+  | { readonly state: 'loading' }
+  | { readonly state: 'error'; readonly message: string }
+  | { readonly state: 'ready'; readonly store: EditorStore }
+  | { readonly state: 'plc'; readonly project: Project };
+
+// Los proyectos de PLC tienen su propio editor (Ladder, FBD, ST), que se carga aparte.
+const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 export function EditorPage({ projectId }: { readonly projectId: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
@@ -33,7 +40,9 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
       .load(projectId)
       .then((r) => {
         if (cancelled) return;
-        setLoaded(r.ok ? { state: 'ready', store: createEditorStore(r.project, editContext) } : { state: 'error', message: r.message });
+        if (!r.ok) setLoaded({ state: 'error', message: r.message });
+        else if (r.project.kind === 'plc') setLoaded({ state: 'plc', project: r.project });
+        else setLoaded({ state: 'ready', store: createEditorStore(r.project, editContext) });
       })
       .catch((e: unknown) => {
         if (!cancelled) setLoaded({ state: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -56,6 +65,13 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
       </div>
     );
   }
+  if (loaded.state === 'plc') {
+    return (
+      <Suspense fallback={<p className="p-8 text-slate-600">Cargando editor de PLC…</p>}>
+        <PlcPage project={loaded.project} />
+      </Suspense>
+    );
+  }
   return (
     <EditorContext.Provider value={loaded.store}>
       <Editor store={loaded.store} />
@@ -64,7 +80,7 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
 }
 
 function Editor({ store }: { readonly store: EditorStore }) {
-  const { status, flush } = useAutosave(store);
+  const { status, flush } = useAutosave(store, currentProject);
   const save = useCallback(() => void flush(), [flush]);
   useShortcuts(store, save);
   const circuit = useEditor((s) => s.history.present);

@@ -12,3 +12,7 @@ export type { RealtimeFrame } from './engines/avr/avr-engine';
 export { RealtimeLoadError, RealtimeSession, type RealtimeHandlers } from './realtime/session';
 export { digitalDescriptor } from './engines/digital/descriptor';
 export { DigitalRunner, type DigitalRun } from './digital/runner';
+export { plcDescriptor } from './engines/plc/descriptor';
+export type { PlcFrame, PlcWatch } from './engines/plc/plc-engine';
+export { compileDiagnostics } from './engines/plc/plc-engine';
+export { PlcLoadError, PlcSession, type PlcHandlers } from './plc/session';

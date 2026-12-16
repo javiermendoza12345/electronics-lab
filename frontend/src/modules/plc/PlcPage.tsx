@@ -1,0 +1,328 @@
+import { PLC_EXAMPLES, PROCESSES, type PlcDiagnostic } from '@elab/plc';
+import type { PlcProgram, Project } from '@elab/schema';
+import { ArrowLeft, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { CodeEditor } from '../../components/CodeEditor';
+import { dashboardHref } from '../../app/router';
+import { downloadText, exportFileName, projects } from '../../storage';
+import { createPlcStore, currentPlcProject, type PlcState, type PlcStore } from '../../stores/plc-store';
+import type { PlcFrame } from '../../simulation';
+import { useAutosave, type SaveStatus } from '../editor/useAutosave';
+import { FbdEditor, type SignalValue } from './FbdEditor';
+import { LadderEditor } from './LadderEditor';
+import { PlcContext, usePlc, usePlcStore } from './plc-context';
+import { ProcessPanel } from './ProcessPanel';
+import { usePlcRun, type PlcRunControls } from './usePlcRun';
+import { VariablesTable, WatchTable } from './VariablesTable';
+
+const LANGUAGES: readonly { readonly id: PlcProgram['language']; readonly label: string }[] = [
+  { id: 'ld', label: 'Ladder (LD)' },
+  { id: 'fbd', label: 'Bloques (FBD)' },
+  { id: 'st', label: 'Texto estructurado (ST)' },
+];
+
+/** Editor de un proyecto de PLC: programa en Ladder, FBD o ST, proceso visual y modo RUN. */
+export function PlcPage({ project }: { readonly project: Project }) {
+  const [store] = useState(() => createPlcStore(project));
+  return (
+    <PlcContext.Provider value={store}>
+      <PlcEditor store={store} />
+    </PlcContext.Provider>
+  );
+}
+
+function PlcEditor({ store }: { readonly store: PlcStore }) {
+  const { status, flush } = useAutosave(store, currentPlcProject);
+  const controls = usePlcRun(store);
+  const language = usePlc((s) => s.plc.language);
+  const run = usePlc((s) => s.run);
+  const diagnostics = usePlc((s) => s.diagnostics);
+  const frame = run.status === 'run' || run.status === 'fault' ? run.frame : null;
+
+  const highlight = useMemo(() => {
+    const set = new Set<string>();
+    for (const d of diagnostics) if (d.element) set.add(d.element);
+    if (run.status === 'fault' && run.element) set.add(run.element);
+    return set;
+  }, [diagnostics, run]);
+
+  const valueOf = useMemo((): SignalValue | null => (frame ? signalLookup(frame) : null), [frame]);
+
+  const onExport = useCallback(async () => {
+    await flush();
+    const p = currentPlcProject(store.getState());
+    downloadText(exportFileName(p.name), await projects().exportText(p));
+  }, [flush, store]);
+
+  return (
+    <div className="flex h-screen flex-col">
+      <Header status={status} controls={controls} onExport={() => void onExport()} />
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col" aria-label="Programa">
+          <LanguageTabs />
+          <div className="min-h-0 flex-1">
+            {language === 'ld' ? <LadderEditor power={frame?.power ?? null} highlight={highlight} /> : null}
+            {language === 'fbd' ? <FbdEditor valueOf={valueOf} highlight={highlight} /> : null}
+            {language === 'st' ? <StEditor /> : null}
+          </div>
+          <Problems diagnostics={diagnostics} language={language} />
+        </main>
+        <aside className="flex w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white" aria-label="Proceso y variables">
+          <Section title="Proceso">
+            <ProcessPanel frame={frame} operate={controls.operate} />
+          </Section>
+          {frame ? (
+            <Section title="Valores en vivo">
+              <WatchTable watch={frame.watch} />
+            </Section>
+          ) : null}
+          {language === 'st' ? null : (
+            <Section title="Variables">
+              <VariablesTable highlight={highlight} />
+            </Section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/** Valores de las señales de un fotograma: variables, «instancia.salida» y direcciones de E/S. */
+function signalLookup(frame: PlcFrame): SignalValue {
+  const byName = new Map(frame.watch.map((w) => [w.name.toUpperCase(), w.value]));
+  return (name) => {
+    const n = name.toUpperCase();
+    const io = /^%([IQ])X(\d)\.(\d)$/.exec(n);
+    if (io) {
+      const bit = Number(io[2]) * 8 + Number(io[3]);
+      return ((io[1] === 'I' ? frame.inputs : frame.outputs) >> bit) & 1;
+    }
+    if (n === 'TRUE') return 1;
+    if (n === 'FALSE') return 0;
+    return byName.get(n);
+  };
+}
+
+function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <section className="border-b border-slate-200 p-3" aria-label={title}>
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function LanguageTabs() {
+  const language = usePlc((s) => s.plc.language);
+  const store = usePlcStore();
+  return (
+    <div role="tablist" aria-label="Lenguaje" className="flex gap-1 border-b border-slate-200 bg-white px-2 pt-1.5">
+      {LANGUAGES.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          role="tab"
+          aria-selected={language === l.id}
+          onClick={() => store.getState().update((p) => (p.language === l.id ? p : { ...p, language: l.id }))}
+          className={`rounded-t border border-b-0 px-3 py-1 text-xs font-medium ${language === l.id ? 'border-slate-300 bg-slate-50 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+        >
+          {l.label}
+        </button>
+      ))}
+      <span className="ml-auto self-center pb-1 text-[11px] text-slate-500">Cada lenguaje guarda su propio programa; se ejecuta el de la pestaña activa.</span>
+    </div>
+  );
+}
+
+function StEditor() {
+  const st = usePlc((s) => s.plc.st);
+  const store = usePlcStore();
+  const onChange = useCallback((text: string) => store.getState().update((p) => (p.st === text ? p : { ...p, st: text })), [store]);
+  return (
+    <div className="h-full p-2">
+      <CodeEditor value={st} onChange={onChange} label="Programa en Texto Estructurado" language="st" />
+    </div>
+  );
+}
+
+function diagnosticWhere(d: PlcDiagnostic, language: PlcProgram['language']): string {
+  if (d.line) return `Línea ${d.line}`;
+  if (!d.element) return '';
+  if (d.element.startsWith('var:')) return `Variable ${d.element.slice(4)}`;
+  if (d.element.startsWith('b:')) return `Bloque ${d.element.slice(2)}`;
+  return language === 'ld' ? `Escalón ${d.element.split(':')[0] ?? ''}, celda ${d.element}` : d.element;
+}
+
+function Problems({ diagnostics, language }: { readonly diagnostics: readonly PlcDiagnostic[]; readonly language: PlcProgram['language'] }) {
+  const run = usePlc((s) => s.run);
+  return (
+    <div className="max-h-36 shrink-0 overflow-y-auto border-t border-slate-200 bg-white px-3 py-1.5 text-xs" aria-label="Problemas">
+      {run.status === 'fault' ? (
+        <p role="alert" className="mb-1 rounded bg-red-50 px-2 py-1 text-red-800">
+          PLC en STOP por un fallo: {run.message}
+          {run.element ? ` (${diagnosticWhere({ message: '', element: run.element }, language)})` : ''}
+        </p>
+      ) : null}
+      {run.status === 'error' ? (
+        <p role="alert" className="mb-1 rounded bg-red-50 px-2 py-1 text-red-800">
+          {run.message}
+        </p>
+      ) : null}
+      {diagnostics.length === 0 ? (
+        <p className="text-emerald-700">El programa compila sin errores.</p>
+      ) : (
+        <ul className="space-y-0.5 text-red-800" aria-label="Errores de compilación">
+          {diagnostics.map((d, i) => (
+            <li key={`${i}-${d.message}`}>
+              {diagnosticWhere(d, language) ? <span className="font-medium">{diagnosticWhere(d, language)}: </span> : null}
+              {d.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const saveText = (s: SaveStatus): string => {
+  switch (s.state) {
+    case 'saved':
+      return 'Guardado en este navegador';
+    case 'saving':
+      return 'Guardando…';
+    case 'pending':
+      return 'Cambios sin guardar…';
+    case 'error':
+      return `No se pudo guardar: ${s.message}`;
+  }
+};
+
+function Header({ status, controls, onExport }: { readonly status: SaveStatus; readonly controls: PlcRunControls; readonly onExport: () => void }) {
+  const name = usePlc((s) => s.project.name);
+  const store = usePlcStore();
+  const run = usePlc((s) => s.run);
+  const cycleMs = usePlc((s) => s.plc.cycleMs);
+  const process = usePlc((s) => s.plc.process);
+  const canUndo = usePlc((s) => s.past.length > 0);
+  const canRedo = usePlc((s) => s.future.length > 0);
+  const hasErrors = usePlc((s) => s.diagnostics.length > 0);
+  const changedWhileRunning = usePlc((s) => s.run.status === 'run' && s.revision !== s.runRevision);
+  const running = run.status === 'run' || run.status === 'loading';
+  const [example, setExample] = useState(PLC_EXAMPLES[0]?.id ?? '');
+
+  return (
+    <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
+      <a href={dashboardHref} className="flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+        <ArrowLeft size={16} /> Proyectos
+      </a>
+      <h1 className="font-semibold text-slate-900">{name}</h1>
+      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">PLC</span>
+      <HeaderButton label="Deshacer" disabled={!canUndo} onClick={() => store.getState().undo()}>
+        <Undo2 size={15} />
+      </HeaderButton>
+      <HeaderButton label="Rehacer" disabled={!canRedo} onClick={() => store.getState().redo()}>
+        <Redo2 size={15} />
+      </HeaderButton>
+      <label className="flex items-center gap-1 text-xs text-slate-600">
+        <span>Ejemplo</span>
+        <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs">
+          {PLC_EXAMPLES.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        disabled={running}
+        onClick={() => {
+          const ex = PLC_EXAMPLES.find((x) => x.id === example);
+          if (ex) store.getState().update((p) => ({ ...p, ...ex.program }));
+        }}
+        title="Sustituye el programa de los tres lenguajes por el del ejemplo (Deshacer lo recupera)"
+        className="rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-40"
+      >
+        Cargar ejemplo
+      </button>
+      <label className="flex items-center gap-1 text-xs text-slate-600">
+        <span>Proceso</span>
+        <select
+          value={process}
+          disabled={running}
+          onChange={(e) => store.getState().update((p) => ({ ...p, process: e.target.value as PlcProgram['process'] }))}
+          className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs disabled:opacity-60"
+        >
+          <option value="none">Ninguno (entradas manuales)</option>
+          {[...PROCESSES.values()].map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-1 text-xs text-slate-600">
+        <span>Ciclo (ms)</span>
+        <input
+          type="number"
+          min={1}
+          max={1000}
+          value={cycleMs}
+          disabled={running}
+          onChange={(e) => {
+            const v = Math.round(Number(e.target.value));
+            if (v >= 1 && v <= 1000) store.getState().update((p) => ({ ...p, cycleMs: v }));
+          }}
+          className="w-16 rounded border border-slate-300 px-1 py-0.5 text-xs disabled:opacity-60"
+        />
+      </label>
+      <div className="ml-auto flex items-center gap-2">
+        <RunStatus run={run} changed={changedWhileRunning} />
+        {running ? (
+          <button type="button" onClick={controls.stop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+            <Square size={14} /> STOP
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void controls.start()}
+            disabled={hasErrors}
+            title={hasErrors ? 'Corrige los errores de compilación para pasar a RUN.' : undefined}
+            className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <Play size={14} /> RUN
+          </button>
+        )}
+        <output className="text-xs text-slate-500">
+          {saveText(status)}
+        </output>
+        <button type="button" onClick={onExport} className="flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-sm hover:bg-slate-50">
+          <Download size={14} /> Exportar
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function HeaderButton({ label, disabled, onClick, children }: { readonly label: string; readonly disabled: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+      {children}
+    </button>
+  );
+}
+
+function RunStatus({ run, changed }: { readonly run: PlcState['run']; readonly changed: boolean }) {
+  let text = 'STOP';
+  if (run.status === 'loading') text = 'Cargando…';
+  else if (run.status === 'run') {
+    const f = run.frame;
+    text = f ? `RUN · t = ${(f.timeMs / 1000).toFixed(1)} s · ${f.scans.toLocaleString('es')} ciclos${f.speed > 0 && f.speed < 0.8 ? ` · ${Math.round(f.speed * 100)} % de la velocidad real` : ''}` : 'RUN';
+  } else if (run.status === 'fault') text = 'STOP por fallo';
+  return (
+    <output className={`text-xs ${run.status === 'run' ? 'font-medium text-emerald-700' : 'text-slate-600'}`} data-testid="plc-status">
+      {text}
+      {changed ? ' · el programa cambió: pulsa STOP y RUN para cargarlo' : ''}
+    </output>
+  );
+}

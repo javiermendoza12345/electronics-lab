@@ -97,13 +97,14 @@ export function Dashboard() {
 
 function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => void }) {
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<'analog' | 'plc'>('analog');
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
       void requestPersistentStorage();
-      const p = await projects().create(name || 'Nuevo circuito');
+      const p = await projects().create(name || (kind === 'plc' ? 'Nuevo programa PLC' : 'Nuevo circuito'), kind);
       onCreated(p.id);
     } finally {
       setBusy(false);
@@ -119,6 +120,10 @@ function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => voi
         maxLength={200}
         className="min-w-64 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
       />
+      <select value={kind} onChange={(e) => setKind(e.target.value === 'plc' ? 'plc' : 'analog')} aria-label="Tipo de proyecto" className="rounded border border-slate-300 bg-white px-2 py-2 text-sm">
+        <option value="analog">Circuito (analógico, Arduino, digital)</option>
+        <option value="plc">Programa de PLC (Ladder, FBD, ST)</option>
+      </select>
       <button type="submit" disabled={busy} className="flex items-center gap-2 rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
         <FilePlus2 size={16} /> Nuevo proyecto
       </button>
@@ -210,7 +215,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
       <a href={editorHref(project.id)} className="min-w-0 flex-1">
         <span className="block truncate font-medium text-slate-900">{project.name}</span>
         <span className="text-xs text-slate-500">
-          {project.componentCount} componentes · modificado {updated}
+          {project.kind === 'plc' ? 'Programa de PLC' : `${project.componentCount} componentes`} · modificado {updated}
         </span>
       </a>
       {mode === 'confirm-delete' ? (

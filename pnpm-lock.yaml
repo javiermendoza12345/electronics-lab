@@ -41,6 +41,9 @@ importers:
       '@codemirror/lang-cpp':
         specifier: ^6.0.3
         version: 6.0.3
+      '@codemirror/language':
+        specifier: ^6.13.1
+        version: 6.13.1
       '@codemirror/state':
         specifier: ^6.7.6
         version: 6.7.6
@@ -65,6 +68,9 @@ importers:
       '@elab/netlist':
         specifier: workspace:*
         version: link:../packages/netlist
+      '@elab/plc':
+        specifier: workspace:*
+        version: link:../packages/plc
       '@elab/schema':
         specifier: workspace:*
         version: link:../packages/schema
@@ -194,6 +200,12 @@ importers:
       '@elab/component-sdk':
         specifier: workspace:*
         version: link:../component-sdk
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
+
+  packages/plc:
+    dependencies:
       '@elab/schema':
         specifier: workspace:*
         version: link:../schema

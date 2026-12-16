@@ -455,6 +455,368 @@
             "additionalProperties": false
           }
         },
+        "plc": {
+          "type": "object",
+          "properties": {
+            "language": {
+              "type": "string",
+              "enum": [
+                "st",
+                "ld",
+                "fbd"
+              ]
+            },
+            "cycleMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "process": {
+              "type": "string",
+              "enum": [
+                "none",
+                "start-stop",
+                "traffic-light",
+                "tank"
+              ]
+            },
+            "st": {
+              "type": "string",
+              "maxLength": 200000
+            },
+            "variables": {
+              "maxItems": 256,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_]\\w{0,31}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "BOOL",
+                      "INT",
+                      "DINT",
+                      "REAL",
+                      "TIME"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 16
+                  },
+                  "initial": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name",
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "rungs": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "cells": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "wire"
+                                  }
+                                },
+                                "required": [
+                                  "kind"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "contact"
+                                  },
+                                  "operand": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "no",
+                                      "nc",
+                                      "p",
+                                      "n"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "operand",
+                                  "mode"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "coil"
+                                  },
+                                  "operand": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "normal",
+                                      "negated",
+                                      "set",
+                                      "reset"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "operand",
+                                  "mode"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "fb"
+                                  },
+                                  "instance": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z_]\\w{0,31}$"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "TON",
+                                      "TOF",
+                                      "TP",
+                                      "CTU",
+                                      "CTD"
+                                    ]
+                                  },
+                                  "preset": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "reset": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "instance",
+                                  "type",
+                                  "preset"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "links": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "minItems": 8,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "comment",
+                  "cells",
+                  "links"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "blocks": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "input",
+                      "output",
+                      "AND",
+                      "OR",
+                      "XOR",
+                      "NOT",
+                      "TON",
+                      "TOF",
+                      "TP",
+                      "CTU",
+                      "CTD",
+                      "R_TRIG",
+                      "F_TRIG",
+                      "SR",
+                      "RS",
+                      "GT",
+                      "GE",
+                      "LT",
+                      "LE",
+                      "EQ",
+                      "NE",
+                      "ADD",
+                      "SUB",
+                      "MUL",
+                      "DIV",
+                      "SEL"
+                    ]
+                  },
+                  "x": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "y": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "operand": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "instance": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_]\\w{0,31}$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "wires": {
+              "maxItems": 2000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "object",
+                    "properties": {
+                      "block": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "pin": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8
+                      }
+                    },
+                    "required": [
+                      "block",
+                      "pin"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "to": {
+                    "type": "object",
+                    "properties": {
+                      "block": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "pin": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8
+                      }
+                    },
+                    "required": [
+                      "block",
+                      "pin"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "language",
+            "cycleMs",
+            "process",
+            "st",
+            "variables",
+            "rungs",
+            "blocks",
+            "wires"
+          ],
+          "additionalProperties": false
+        },
         "simulation": {
           "type": "object",
           "properties": {

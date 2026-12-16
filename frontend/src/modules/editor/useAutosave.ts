@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { projects } from '../../storage';
-import { currentProject, type EditorStore } from '../../stores/editor-store';
+import type { Project } from '@elab/schema';
+import type { StoreApi } from 'zustand/vanilla';
 
 export type SaveStatus = { readonly state: 'saved' | 'pending' | 'saving' } | { readonly state: 'error'; readonly message: string };
 
@@ -10,7 +11,7 @@ const DELAY_MS = 600;
  * Guarda el proyecto en IndexedDB poco después de cada cambio, y de inmediato al salir
  * del editor o al ocultar la pestaña. Las escrituras se encadenan para no solaparse.
  */
-export function useAutosave(store: EditorStore): { status: SaveStatus; flush: () => Promise<void> } {
+export function useAutosave<S extends { readonly revision: number }>(store: StoreApi<S>, toProject: (state: S) => Project): { status: SaveStatus; flush: () => Promise<void> } {
   const [status, setStatus] = useState<SaveStatus>({ state: 'saved' });
   const savedRevision = useRef(store.getState().revision);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -27,7 +28,7 @@ export function useAutosave(store: EditorStore): { status: SaveStatus; flush: ()
       const revision = state.revision;
       setStatus({ state: 'saving' });
       try {
-        await projects().save(currentProject(state));
+        await projects().save(toProject(state));
         savedRevision.current = revision;
         setStatus(store.getState().revision === revision ? { state: 'saved' } : { state: 'pending' });
       } catch (e) {
@@ -35,7 +36,7 @@ export function useAutosave(store: EditorStore): { status: SaveStatus; flush: ()
       }
     });
     return chain.current;
-  }, [store]);
+  }, [store, toProject]);
 
   useEffect(() => {
     const unsubscribe = store.subscribe((s, prev) => {

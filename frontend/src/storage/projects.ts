@@ -1,3 +1,4 @@
+import { emptyPlcProgram } from '@elab/plc';
 import {
   Project as ProjectSchema,
   cloneWithNewIds,
@@ -54,13 +55,15 @@ export class ProjectRepository {
     return rows.map(({ id, name, kind, updatedAt, componentCount }) => ({ id, name, kind, updatedAt, componentCount }));
   }
 
-  async create(name: string): Promise<Project> {
+  /** Proyecto nuevo: un circuito, o un programa de PLC (Ladder vacío con el proceso de arranque-paro). */
+  async create(name: string, kind: 'analog' | 'plc' = 'analog'): Promise<Project> {
     const now = this.#now().toISOString();
     const project: Project = {
       id: this.#newId(),
       name: cleanName(name),
-      kind: 'analog',
+      kind,
       circuit: { components: [], wires: [], junctions: [], labels: [] },
+      ...(kind === 'plc' ? { plc: emptyPlcProgram() } : {}),
       simulation: { analysis: 'op' },
       createdAt: now,
       updatedAt: now,

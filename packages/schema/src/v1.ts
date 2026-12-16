@@ -78,6 +78,75 @@ export const SimulationConfig = z.strictObject({
   digital: z.strictObject({ stop: Finite.positive().max(10) }).optional(),
 });
 
+/** Columnas de un escalón de Ladder. */
+export const LADDER_COLUMNS = 8;
+/** Filas como máximo de un escalón (ramas en paralelo). */
+export const LADDER_MAX_ROWS = 8;
+
+const PlcIdent = z.string().regex(/^[A-Za-z_]\w{0,31}$/, 'nombre de variable inválido');
+/** Variable, miembro de un bloque (T1.Q) o dirección de E/S (%IX0.0). */
+const PlcOperand = z.string().max(64);
+
+export const PlcVariableDecl = z.strictObject({
+  name: PlcIdent,
+  type: z.enum(['BOOL', 'INT', 'DINT', 'REAL', 'TIME']),
+  address: z.string().max(16).optional(),
+  initial: z.string().max(64).optional(),
+  comment: z.string().max(200).optional(),
+});
+
+export const LadderCell = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('wire') }),
+  z.strictObject({ kind: z.literal('contact'), operand: PlcOperand, mode: z.enum(['no', 'nc', 'p', 'n']) }),
+  z.strictObject({ kind: z.literal('coil'), operand: PlcOperand, mode: z.enum(['normal', 'negated', 'set', 'reset']) }),
+  z.strictObject({
+    kind: z.literal('fb'),
+    instance: PlcIdent,
+    type: z.enum(['TON', 'TOF', 'TP', 'CTU', 'CTD']),
+    /** Tiempo (T#5s) o valor de preselección. */
+    preset: z.string().max(64),
+    /** Reset (CTU) o carga (CTD); vacío = FALSE. */
+    reset: PlcOperand.optional(),
+  }),
+]);
+
+export const LadderRung = z.strictObject({
+  comment: z.string().max(500),
+  /** Celdas por fila; null = vacía. */
+  cells: z.array(z.array(LadderCell.nullable()).length(LADDER_COLUMNS)).min(1).max(LADDER_MAX_ROWS),
+  /** links[r][c]: unión vertical entre la fila r y la r+1 en el borde izquierdo de la columna c. */
+  links: z.array(z.array(z.boolean()).length(LADDER_COLUMNS)).max(LADDER_MAX_ROWS),
+});
+
+export const FBD_BLOCK_TYPES = ['input', 'output', 'AND', 'OR', 'XOR', 'NOT', 'TON', 'TOF', 'TP', 'CTU', 'CTD', 'R_TRIG', 'F_TRIG', 'SR', 'RS', 'GT', 'GE', 'LT', 'LE', 'EQ', 'NE', 'ADD', 'SUB', 'MUL', 'DIV', 'SEL'] as const;
+
+export const FbdBlock = z.strictObject({
+  id: Id,
+  type: z.enum(FBD_BLOCK_TYPES),
+  x: z.number().int().min(0).max(200),
+  y: z.number().int().min(0).max(200),
+  /** input: variable, dirección o constante; output: variable o dirección de salida. */
+  operand: PlcOperand.optional(),
+  /** Bloques de función: nombre de la instancia. */
+  instance: PlcIdent.optional(),
+});
+
+export const FbdPinRef = z.strictObject({ block: Id, pin: z.string().min(1).max(8) });
+export const FbdWire = z.strictObject({ from: FbdPinRef, to: FbdPinRef });
+
+export const PlcProgram = z.strictObject({
+  language: z.enum(['st', 'ld', 'fbd']),
+  /** Periodo del ciclo de escaneo en ms. */
+  cycleMs: z.number().int().min(1).max(1000),
+  /** Proceso visual conectado a las E/S. */
+  process: z.enum(['none', 'start-stop', 'traffic-light', 'tank']),
+  st: z.string().max(200_000),
+  variables: z.array(PlcVariableDecl).max(256),
+  rungs: z.array(LadderRung).max(200),
+  blocks: z.array(FbdBlock).max(500),
+  wires: z.array(FbdWire).max(2_000),
+});
+
 export const ProjectKind = z.enum(['analog', 'digital', 'arduino', 'plc', 'mixed']);
 
 export const Project = z.strictObject({
@@ -86,6 +155,7 @@ export const Project = z.strictObject({
   kind: ProjectKind,
   circuit: Circuit,
   code: z.array(CodeUnit).max(16).optional(),
+  plc: PlcProgram.optional(),
   simulation: SimulationConfig,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -119,5 +189,13 @@ export type Circuit = z.infer<typeof Circuit>;
 export type CodeUnit = z.infer<typeof CodeUnit>;
 export type SimulationConfig = z.infer<typeof SimulationConfig>;
 export type ProjectKind = z.infer<typeof ProjectKind>;
+export type PlcVariableDecl = z.infer<typeof PlcVariableDecl>;
+export type LadderCell = z.infer<typeof LadderCell>;
+export type LadderRung = z.infer<typeof LadderRung>;
+export type FbdBlockType = (typeof FBD_BLOCK_TYPES)[number];
+export type FbdBlock = z.infer<typeof FbdBlock>;
+export type FbdPinRef = z.infer<typeof FbdPinRef>;
+export type FbdWire = z.infer<typeof FbdWire>;
+export type PlcProgram = z.infer<typeof PlcProgram>;
 export type Project = z.infer<typeof Project>;
 export type ProjectFileV1 = z.infer<typeof ProjectFileV1>;
