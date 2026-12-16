@@ -9,13 +9,13 @@ import {
   type AnalogCircuit,
   type AnalogResult,
 } from '@elab/analog';
-import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex } from '@elab/arduino';
+import { ArduinoSimulation, BOARDS, CosimError, HEX_FILE, HexError, parseIntelHex } from '@elab/arduino';
 import { formatEngineering } from '@elab/component-sdk';
 import { DigitalError, DigitalSimulator, LOGIC_TEXT, LZ, busValue, lowerToDigital, truthTable, valueAt, type DigitalCircuit, type DigitalResult, type Logic } from '@elab/digital';
 import { buildNetlist, type Diagnostic } from '@elab/netlist';
 import { PROCESSES, PlcCompileError, PlcRuntimeError, PlcRuntime, compilePlc } from '@elab/plc';
 import type { Project } from '@elab/schema';
-import { HEX_FILE, resolveType } from './builder.js';
+import { resolveType } from './builder.js';
 import type { ArduinoStep, Check, CheckResult, PlcStep, Range } from './model.js';
 
 /** Corriente a partir de la cual un LED se considera encendido. */

@@ -1,9 +1,8 @@
+import { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
 import type { CodeUnit, Project } from '@elab/schema';
 
-/** Archivos de la unidad de código de cada placa dentro del proyecto. */
-export const SKETCH_FILE = 'sketch.ino';
-export const HEX_FILE = 'programa.hex';
-export const META_FILE = 'programa.json';
+// Nombres de archivo y huella del sketch: compartidos con los proyectos de la Academia.
+export { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
 
 /** De dónde salió el .hex cargado y con qué versión del código fuente se corresponde. */
 export interface ProgramOrigin {
@@ -17,16 +16,6 @@ export interface BoardProgram {
   readonly sketch: string;
   readonly hex: string | null;
   readonly origin: ProgramOrigin | null;
-}
-
-/** Huella FNV-1a de 32 bits: basta para saber si el texto cambió. */
-export function textHash(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.codePointAt(i) ?? 0;
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
 }
 
 export const NEW_SKETCH = `void setup() {
