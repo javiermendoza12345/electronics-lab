@@ -2,6 +2,82 @@
 
 Laboratorio web de simulación electrónica y automatización industrial que funciona por completo en el navegador: sin cuentas, sin backend y con uso sin conexión (PWA).
 
+**Aplicación:** <https://javiermendoza12345.github.io/electronics-lab/> · **Manual de usuario:** [docs/manual-usuario.md](docs/manual-usuario.md)
+
+![Editor de circuitos en vista realista: un Arduino Uno hace parpadear un LED mientras el amperímetro mide la corriente](docs/img/editor-realista-arduino.png)
+
+## Qué es
+
+Electronics Lab reúne en una sola página web lo que normalmente piden varios programas de escritorio: un editor de esquemas, un simulador SPICE, un emulador de Arduino, un simulador de lógica digital y un PLC con sus tres lenguajes. Está pensado para aprender y enseñar, por eso trae una Academia con 27 tutoriales que se abren directamente en el simulador.
+
+Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegador (IndexedDB) y se pueden exportar a un archivo `.elab.json`.
+
+## Funciones
+
+### Editor de circuitos
+
+- Lienzo con rejilla, zoom y desplazamiento, cables ortogonales con codos redondeados y colores, uniones en T y etiquetas de red.
+- **Vista realista** (piezas como son, con polaridad marcada y LED que brillan) y **vista de esquema** con símbolos normalizados. Se cambia con un botón y el circuito no se toca.
+- 65 componentes: pasivos, semiconductores, fuentes y reguladores, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, lógica digital, protoboard y placas Arduino.
+- Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
+- Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
+- Exportar a imagen PNG o a SVG.
+
+<table>
+  <tr>
+    <td><img src="docs/img/editor-esquema-arduino.png" alt="El mismo circuito en vista de esquema"></td>
+    <td><img src="docs/img/editor-oscuro.png" alt="Editor con el tema oscuro"></td>
+  </tr>
+  <tr>
+    <td align="center">Vista de esquema</td>
+    <td align="center">Tema oscuro</td>
+  </tr>
+</table>
+
+### Simulación analógica
+
+- **ngspice** compilado a WebAssembly y un **solver MNA propio** más rápido para circuitos sencillos.
+- Punto de operación (DC), transitorio y respuesta en frecuencia (AC), con gráficas de señales y lecturas de los instrumentos sobre el lienzo.
+
+![Carga de un condensador en un análisis transitorio con ngspice](docs/img/analogico-transitorio.png)
+
+### Arduino Uno y Nano
+
+- ATmega328P emulado con **avr8js** y co-simulado en tiempo real con el circuito.
+- Carga de programas **.hex** compilados en el Arduino IDE, 10 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, HC-SR04, DHT11, LCD I2C, WS2812…) y editor CodeMirror.
+- **Monitor serie**, mandos (pulsadores, potenciómetros, sensores) y lecturas de pines y LED.
+
+![Monitor serie con el ejemplo «Eco serie»](docs/img/arduino-monitor-serie.png)
+
+### Electrónica digital
+
+- Motor por eventos con cuatro valores (0, 1, X, Z): compuertas, biestables D, T, JK y SR, contador, relojes, sondas y visualizador hexadecimal.
+- Cronogramas y tablas de verdad automáticas; las entradas se cambian con un clic en el lienzo.
+
+### PLC
+
+- Programación en **Ladder (LD)**, **bloques (FBD)** y **texto estructurado (ST)** según IEC 61131-3, con temporizadores, contadores y flancos.
+- Intérprete con ciclo determinista y perro guardián, valores en vivo y procesos animados: arranque y paro de un motor, semáforo con peatones y llenado de un depósito.
+
+![Programa de arranque y paro en Ladder con el PLC en RUN](docs/img/plc-ladder.png)
+
+### Academia
+
+- 27 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
+- Ejercicios corregidos por los mismos motores de simulación y evaluación final. El progreso se guarda en el navegador.
+
+![Lista de tutoriales de la Academia](docs/img/academia-lista.png)
+
+### Interfaz
+
+- Paneles plegables y **modo foco** con atajos: Ctrl+B (componentes), Ctrl+J (resultados), Ctrl+Alt+B (barra derecha) y Ctrl+Mayús+F (todo el lienzo). La disposición se recuerda.
+- Tema claro, oscuro o el del sistema.
+- **PWA:** funciona sin conexión desde la primera visita, se puede instalar y avisa cuando hay una versión nueva.
+
+![Modo foco: el lienzo ocupa toda la pantalla](docs/img/editor-modo-foco.png)
+
+El [manual de usuario](docs/manual-usuario.md) explica cada pantalla paso a paso.
+
 ## Estado
 
 | Fase | Alcance | Estado |
@@ -12,10 +88,15 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 | 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | Terminada |
 | 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | Terminada |
 | 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | Terminada |
-| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación; protoboard, transistores, operacional, sensores, actuadores y LM75 (I2C) | Terminada |
-| 8. PWA y optimización | Offline desde la primera visita, aviso de versión nueva, carga bajo demanda, despliegue en GitHub Pages | En revisión |
+| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | Terminada |
+| 8. PWA y optimización | Offline desde la primera visita, aviso de versión nueva, carga bajo demanda, despliegue en GitHub Pages | Terminada |
+| Interfaz | Tema oscuro, vista realista, 29 piezas nuevas, edición avanzada, paneles plegables y modo foco | Terminada |
 
 Ninguna fase avanza sin que la anterior pase sus criterios de salida en CI.
+
+## Tecnologías
+
+React 19 + TypeScript + Vite, Konva (lienzo), CodeMirror 6, ngspice (WebAssembly), avr8js, Dexie (IndexedDB), Zod, Tailwind CSS, vite-plugin-pwa (Workbox), Vitest y Playwright. Los motores de simulación corren en Web Workers para no bloquear la interfaz. La página se sirve con una CSP estricta.
 
 ## Estructura
 
@@ -30,39 +111,66 @@ packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
   component-sdk/     defineComponent(), registro de componentes, unidades SI
-  catalog/           Catálogo de componentes (13 analógicos, 3 instrumentos, 16 lógicos y 2 placas Arduino)
+  catalog/           Catálogo de componentes (65 piezas, incluidas 2 placas Arduino)
   analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
-  arduino/           ATmega328P (avr8js), co-simulación con el solver MNA y ejemplos compilados
+  arduino/           ATmega328P (avr8js), co-simulación con el solver MNA, periféricos y ejemplos compilados
   digital/           Motor digital por eventos (0/1/X/Z), tablas de verdad y cronogramas
   plc/               PLC: compilador de ST, Ladder y FBD, intérprete con ciclo determinista y procesos
   academy/           Formato de los tutoriales y corrección de resultados con los motores
 content/tutorials/   Tutoriales de la Academia como datos, verificados en CI
-engines-build/       Builds reproducibles de motores WASM (Docker)
+engines-build/       Builds reproducibles de motores WASM y de los ejemplos de Arduino
 e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción
-docs/                Arquitectura, ADRs, esquema JSON, motores
+docs/                Manual de usuario, arquitectura, ADRs, esquema JSON, motores y capturas (docs/img)
 ```
 
-## Desarrollo
+## Instalación y desarrollo
 
-Requisitos: Node 22 y pnpm 10.
+Requisitos: **Node 22** o superior y **pnpm 10** (`corepack enable` lo activa con la versión fijada en `package.json`).
 
 ```bash
+git clone https://github.com/javiermendoza12345/electronics-lab.git
+cd electronics-lab
 pnpm install
-pnpm dev          # servidor de desarrollo
-pnpm check        # lint + typecheck + pruebas + licencias
-pnpm build        # build de producción
-pnpm e2e          # pruebas E2E contra `vite preview` (PW_CHANNEL=chrome usa el Chrome instalado)
+pnpm dev          # servidor de desarrollo en http://localhost:5173
 ```
+
+### Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm dev` | Servidor de desarrollo con recarga en caliente |
+| `pnpm build` | Build de producción en `frontend/dist` |
+| `pnpm --filter @elab/frontend preview` | Sirve la build de producción en local (puerto 4173) |
+| `pnpm lint` | ESLint |
+| `pnpm typecheck` | Comprobación de tipos de todos los paquetes y de las E2E |
+| `pnpm test` | Pruebas unitarias y de integración (Vitest), incluidos los 27 tutoriales |
+| `pnpm check:licenses` | Verifica las licencias de las dependencias |
+| `pnpm check` | lint + typecheck + pruebas + licencias (lo mismo que CI) |
+| `pnpm e2e` | Pruebas E2E con Playwright contra `vite preview` |
+
+Para las E2E, la primera vez instala el navegador con `pnpm exec playwright install chromium`, o usa el Chrome del sistema con `PW_CHANNEL=chrome pnpm e2e`.
 
 Build para una subruta (la que usa GitHub Pages): `ELAB_BASE=/electronics-lab/ pnpm build`.
 
+### Motores y ejemplos
+
+- Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.
+- Regenerar los ejemplos de Arduino (requiere `gcc-avr`, `avr-libc` y `binutils-avr`): `engines-build/arduino-examples/build.sh`.
+
 ## Despliegue
 
-La aplicación es un sitio estático. el job `pages` de `.github/workflows/ci.yml` la publica en
-GitHub Pages cuando todas las comprobaciones pasan en un push a `main`. Ver `docs/architecture/adr/0014-pwa-y-despliegue.md`.
+La aplicación es un sitio estático. El job `pages` de `.github/workflows/ci.yml` la construye con `ELAB_BASE=/electronics-lab/` y la publica en GitHub Pages cuando todas las comprobaciones pasan en un push a `main`. Ver `docs/architecture/adr/0014-pwa-y-despliegue.md`.
 
-Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.
-Regenerar los ejemplos de Arduino (requiere `gcc-avr`, `avr-libc` y `binutils-avr`): `engines-build/arduino-examples/build.sh`.
+Para que el job pueda publicar, GitHub Pages debe estar activado una vez en el repositorio: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+Cualquier otro hosting estático sirve igual: basta con subir el contenido de `frontend/dist` (construido con el `ELAB_BASE` de la ruta donde vaya a vivir).
+
+## Documentación
+
+- [Manual de usuario](docs/manual-usuario.md)
+- [Visión general de la arquitectura](docs/architecture/overview.md) y [decisiones (ADR)](docs/architecture/adr)
+- Motores: [contrato](docs/simulation/engine-contract.md), [analógico](docs/simulation/analog.md), [ngspice WASM](docs/simulation/ngspice-wasm.md), [Arduino](docs/simulation/arduino.md), [digital](docs/simulation/digital.md), [PLC](docs/simulation/plc.md)
+- [Academia](docs/tutorials/academia.md) y [esquema del formato de proyecto](docs/schema/project-1.schema.json)
 
 ## Licencia
 
