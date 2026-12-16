@@ -25,7 +25,9 @@ export type ArduinoStep =
   | { readonly expectPin: string; readonly level: 'high' | 'low' }
   | { readonly expectLed: string; readonly lit: boolean }
   | { readonly expectReading: string; readonly range: Range }
-  | { readonly expectSerial: string };
+  | { readonly expectSerial: string }
+  /** El último número completo recibido por el puerto serie está en el intervalo. */
+  | { readonly expectSerialValue: Range };
 
 /** Paso de un guion del PLC con su proceso. Los tiempos van en milisegundos. */
 export type PlcStep =

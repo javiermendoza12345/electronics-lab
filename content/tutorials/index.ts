@@ -12,9 +12,17 @@ import { diodos } from './intermedio/03-diodos';
 import { electronicaDigital } from './intermedio/05-electronica-digital';
 import { arduino } from './intermedio/06-arduino';
 import { comunicacionSerial } from './intermedio/09-comunicacion-serial';
+import { electronicaAnalogica } from './avanzado/01-electronica-analogica';
+import { adcDac } from './avanzado/03-adc-dac';
+import { pwm } from './avanzado/04-pwm';
+import { programacionAvanzada } from './avanzado/06-programacion-avanzada';
+import { plc } from './avanzado/07-plc';
+import { ladder } from './avanzado/08-ladder';
+import { automatizacion } from './avanzado/09-automatizacion-industrial';
+import { sistemasControl } from './avanzado/10-sistemas-control';
 
 /** Tutoriales de la Academia, en orden de nivel y de posición. */
-export const TUTORIALS: readonly Tutorial[] = [introduccion, voltajeCorriente, leyOhm, serie, paralelo, multimetro, leds, capacitores, inductores, diodos, electronicaDigital, arduino, comunicacionSerial].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order);
+export const TUTORIALS: readonly Tutorial[] = [introduccion, voltajeCorriente, leyOhm, serie, paralelo, multimetro, leds, capacitores, inductores, diodos, electronicaDigital, arduino, comunicacionSerial, electronicaAnalogica, adcDac, pwm, programacionAvanzada, plc, ladder, automatizacion, sistemasControl].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order);
 
 export function tutorialById(id: string): Tutorial | undefined {
   return TUTORIALS.find((t) => t.id === id);

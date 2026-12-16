@@ -20,8 +20,10 @@ import type { ArduinoStep, Check, CheckResult, PlcStep, Range } from './model.js
 
 /** Corriente a partir de la cual un LED se considera encendido. */
 export const LED_ON_AMPS = 1e-3;
-/** Duración máxima de un guion (s): acota el tiempo de corrección en el navegador. */
+/** Duración máxima de un guion de Arduino (s): acota el tiempo de corrección en el navegador. */
 const MAX_SCRIPT_SECONDS = 30;
+/** Duración máxima de un guion de PLC (ms): un ciclo de escaneo cuesta mucho menos que la co-simulación. */
+const MAX_PLC_MS = 180_000;
 
 const inRange = (v: number, r: Range): boolean => v >= r.min && v <= r.max;
 
@@ -244,14 +246,25 @@ function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number }>)
     if (i > LED_ON_AMPS !== step.lit) return `A los ${formatEngineering(s.sim.time, 's', 3)}, el LED conduce ${formatEngineering(i, 'A', 3)}: se esperaba ${step.lit ? 'encendido' : 'apagado'}.`;
   } else if ('expectReading' in step) {
     const index = s.circuit.probes.findIndex((p) => p.componentId === step.expectReading);
+    if (index < 0) return `Falta el instrumento ${step.expectReading} o no está conectado.`;
     const v = s.sim.snapshot().probes[index] ?? Number.NaN;
     const unit = s.circuit.probes[index]?.kind === 'current' ? 'A' : 'V';
     if (!inRange(v, step.range)) return `El instrumento marca ${formatEngineering(v, unit, 3)}; se esperaba ${rangeText(step.range, unit)}.`;
   } else {
     for (const bytes of s.sim.takeSerial().values()) s.serial += new TextDecoder().decode(bytes);
+    if ('expectSerialValue' in step) return serialValue(s.serial, step.expectSerialValue);
     if (!s.serial.includes(step.expectSerial)) return `El monitor serie no muestra «${step.expectSerial.trim()}». Recibido: «${s.serial.trim().slice(-120)}».`;
   }
   return null;
+}
+
+/** Comprueba el último número que llegó en una línea completa del monitor serie. */
+function serialValue(serial: string, range: Range): string | null {
+  const lines = serial.split('\r\n').slice(0, -1);
+  const last = lines.findLast((l) => /-?\d+(\.\d+)?\s*$/.test(l));
+  const value = last === undefined ? Number.NaN : Number(/(-?\d+(?:\.\d+)?)\s*$/.exec(last)?.[1]);
+  if (Number.isNaN(value)) return 'El monitor serie no ha recibido ningún número.';
+  return inRange(value, range) ? null : `El monitor serie muestra ${value}; se esperaba entre ${range.min} y ${range.max}.`;
 }
 
 const levelText = (l: 'high' | 'low'): string => (l === 'high' ? 'alto (HIGH)' : 'bajo (LOW)');
@@ -262,6 +275,19 @@ function firstBoard(sim: ArduinoSimulation): string {
 }
 
 // ---------------------------------------------------------------- PLC
+
+/** Magnitudes de los procesos con su nombre y su unidad para el alumno. */
+const STATE_TEXT: Readonly<Record<string, { readonly name: string; readonly format: (v: number) => string }>> = {
+  level: { name: 'el nivel', format: (v) => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 1 })} %` },
+  speed: { name: 'la velocidad', format: (v) => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 0 })} % de la nominal` },
+  overflow: { name: 'el agua rebosada', format: (v) => `${v.toLocaleString('es', { maximumFractionDigits: 1 })} l` },
+  conflicts: { name: 'los conflictos de verdes', format: (v) => v.toLocaleString('es') },
+};
+
+function stateText(key: string, v: number, named = true): string {
+  const t = STATE_TEXT[key] ?? { name: key, format: (x: number) => x.toLocaleString('es') };
+  return named ? `${t.name} vale ${t.format(v)}` : t.format(v);
+}
 
 function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): CheckResult {
   const plc = project.plc;
@@ -279,7 +305,7 @@ function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): 
   try {
     for (const step of steps) {
       if ('run' in step) {
-        if (rt.time + step.run > MAX_SCRIPT_SECONDS * 1000) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        if (rt.time + step.run > MAX_PLC_MS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
         const end = rt.time + step.run;
         while (rt.time < end) {
           if (proc) {
@@ -296,7 +322,7 @@ function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): 
         if (on !== step.on) return { label, ok: false, detail: `A los ${rt.time} ms, %QX0.${step.expectOutput} está ${on ? 'activada' : 'desactivada'}; se esperaba ${step.on ? 'activada' : 'desactivada'}.` };
       } else {
         const v = proc?.state[step.expectState] ?? Number.NaN;
-        if (!inRange(v, step.range)) return { label, ok: false, detail: `A los ${rt.time} ms, «${step.expectState}» vale ${v.toFixed(1)}; se esperaba entre ${step.range.min} y ${step.range.max}.` };
+        if (!inRange(v, step.range)) return { label, ok: false, detail: `A los ${(rt.time / 1000).toLocaleString('es')} s, ${stateText(step.expectState, v)}; se esperaba entre ${stateText(step.expectState, step.range.min, false)} y ${stateText(step.expectState, step.range.max, false)}.` };
       }
     }
   } catch (e) {
