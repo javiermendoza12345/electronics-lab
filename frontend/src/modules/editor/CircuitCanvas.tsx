@@ -654,7 +654,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           />
         );
       })}
-      {circuit.components.map((inst) => (
+      {bySocketFirst(circuit.components).map((inst) => (
         <ComponentNode
           key={inst.id}
           inst={inst}
@@ -723,6 +723,12 @@ function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; read
   );
 }
 
+/** Las protoboards se dibujan debajo de todo: las piezas se pinchan encima de ellas. */
+function bySocketFirst(components: readonly ComponentInstance[]): readonly ComponentInstance[] {
+  if (!components.some((c) => resolveType(c.typeId)?.socket === true)) return components;
+  return [...components.filter((c) => resolveType(c.typeId)?.socket === true), ...components.filter((c) => resolveType(c.typeId)?.socket !== true)];
+}
+
 interface ComponentNodeProps {
   readonly inst: ComponentInstance;
   readonly selected: boolean;
@@ -750,6 +756,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
     );
   }
   const color = selected ? COLORS.selected : COLORS.ink;
+  const realisticArt = realistic && hasRealisticArt(def.typeId);
   const bounds = componentBounds(inst, def);
   const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
   const horizontal = bounds.width >= bounds.height;
@@ -804,9 +811,10 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
               x={world.x * GRID_PX}
               y={world.y * GRID_PX}
               radius={2.2}
-              fill={COLORS.holeFill}
+              // En la vista realista el dibujo ya tiene sus agujeros: el pin solo responde al ratón.
+              fill={realisticArt ? 'rgba(0,0,0,0)' : COLORS.holeFill}
               stroke={COLORS.holeStroke}
-              strokeWidth={0.8}
+              strokeWidth={realisticArt ? 0 : 0.8}
               hitFunc={pinHit}
               onMouseEnter={() => onHoverPin(k)}
               onMouseLeave={() => onHoverPin(null)}

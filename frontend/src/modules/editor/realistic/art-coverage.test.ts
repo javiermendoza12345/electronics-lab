@@ -2,12 +2,10 @@ import { ALL_COMPONENTS } from '@elab/catalog';
 import { describe, expect, it } from 'vitest';
 import { artBounds, hasRealisticArt } from './RealisticArt';
 
-/** La protoboard ya es su propio dibujo; el resto debe tener aspecto real. */
-const SYMBOL_ONLY = new Set(['board.breadboard']);
 
 describe('vista realista', () => {
   it('todas las piezas del catálogo tienen dibujo realista', () => {
-    const missing = ALL_COMPONENTS.filter((d) => !SYMBOL_ONLY.has(d.typeId) && !hasRealisticArt(d.typeId)).map((d) => d.typeId);
+    const missing = ALL_COMPONENTS.filter((d) => !hasRealisticArt(d.typeId)).map((d) => d.typeId);
     expect(missing).toEqual([]);
   });
 
