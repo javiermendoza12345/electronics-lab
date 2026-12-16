@@ -47,7 +47,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc binutils-avr
+      # El repositorio de Microsoft de la imagen del runner a veces responde 403 y tumba
+      # apt-get update; este trabajo no lo necesita.
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft* && sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc binutils-avr
       - name: Los .hex de los ejemplos salen de sus fuentes
         run: |
           engines-build/arduino-examples/build.sh

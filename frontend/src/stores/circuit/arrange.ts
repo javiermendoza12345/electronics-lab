@@ -36,43 +36,57 @@ function units(circuit: Circuit, ctx: EditContext, selection: Selection): Unit[]
   return [...byUnit.values()];
 }
 
+const cx = (r: Rect): number => r.x + r.width / 2;
+const cy = (r: Rect): number => r.y + r.height / 2;
+
+/** Desplazamientos para repartir las unidades con la misma separación (al menos tres). */
+function spreadMoves(list: readonly Unit[], all: Rect, horizontal: boolean): Map<Unit, { dx: number; dy: number }> {
+  const moves = new Map<Unit, { dx: number; dy: number }>();
+  if (list.length < 3) return moves;
+  const start = (r: Rect): number => (horizontal ? r.x : r.y);
+  const size = (r: Rect): number => (horizontal ? r.width : r.height);
+  const center = horizontal ? cx : cy;
+  const sorted = [...list].sort((a, b) => center(a.box) - center(b.box));
+  const total = sorted.reduce((s, u) => s + size(u.box), 0);
+  const gap = (size(all) - total) / (sorted.length - 1);
+  let at = start(all);
+  for (const u of sorted) {
+    const d = at - start(u.box);
+    moves.set(u, horizontal ? { dx: d, dy: 0 } : { dx: 0, dy: d });
+    at += size(u.box) + gap;
+  }
+  return moves;
+}
+
+/** Desplazamientos para alinear las unidades por un borde o por su centro. */
+function alignMoves(list: readonly Unit[], all: Rect, mode: Exclude<AlignMode, 'hspread' | 'vspread'>): Map<Unit, { dx: number; dy: number }> {
+  const moves = new Map<Unit, { dx: number; dy: number }>();
+  for (const u of list) {
+    const b = u.box;
+    const target: Record<typeof mode, { dx: number; dy: number }> = {
+      left: { dx: all.x - b.x, dy: 0 },
+      hcenter: { dx: cx(all) - cx(b), dy: 0 },
+      right: { dx: all.x + all.width - (b.x + b.width), dy: 0 },
+      top: { dx: 0, dy: all.y - b.y },
+      vcenter: { dx: 0, dy: cy(all) - cy(b) },
+      bottom: { dx: 0, dy: all.y + all.height - (b.y + b.height) },
+    };
+    moves.set(u, target[mode]);
+  }
+  return moves;
+}
+
 /**
  * Alinea los componentes seleccionados por sus bordes o sus centros, o los reparte con la
  * misma separación. Los cables que van de una pieza a otra se recolocan como al arrastrar.
  */
 export function alignItems(circuit: Circuit, ctx: EditContext, selection: Selection, mode: AlignMode): Circuit {
   const list = units(circuit, ctx, selection);
-  if (list.length < 2) return circuit;
-  const all = list.map((u) => u.box).reduce(union);
-  const moves = new Map<Unit, { dx: number; dy: number }>();
-  const cx = (r: Rect): number => r.x + r.width / 2;
-  const cy = (r: Rect): number => r.y + r.height / 2;
-  if (mode === 'hspread' || mode === 'vspread') {
-    if (list.length < 3) return circuit;
-    const horizontal = mode === 'hspread';
-    const sorted = [...list].sort((a, b) => (horizontal ? cx(a.box) - cx(b.box) : cy(a.box) - cy(b.box)));
-    const size = sorted.reduce((s, u) => s + (horizontal ? u.box.width : u.box.height), 0);
-    const gap = ((horizontal ? all.width : all.height) - size) / (sorted.length - 1);
-    let at = horizontal ? all.x : all.y;
-    for (const u of sorted) {
-      const d = at - (horizontal ? u.box.x : u.box.y);
-      moves.set(u, horizontal ? { dx: d, dy: 0 } : { dx: 0, dy: d });
-      at += (horizontal ? u.box.width : u.box.height) + gap;
-    }
-  } else {
-    for (const u of list) {
-      const b = u.box;
-      const target: Record<Exclude<AlignMode, 'hspread' | 'vspread'>, { dx: number; dy: number }> = {
-        left: { dx: all.x - b.x, dy: 0 },
-        hcenter: { dx: cx(all) - cx(b), dy: 0 },
-        right: { dx: all.x + all.width - (b.x + b.width), dy: 0 },
-        top: { dx: 0, dy: all.y - b.y },
-        vcenter: { dx: 0, dy: cy(all) - cy(b) },
-        bottom: { dx: 0, dy: all.y + all.height - (b.y + b.height) },
-      };
-      moves.set(u, target[mode]);
-    }
-  }
+  const [first, ...rest] = list;
+  if (!first || rest.length === 0) return circuit;
+  const all = rest.reduce((acc, u) => union(acc, u.box), first.box);
+  const moves = mode === 'hspread' || mode === 'vspread' ? spreadMoves(list, all, mode === 'hspread') : alignMoves(list, all, mode);
+  if (moves.size === 0) return circuit;
   let next = circuit;
   for (const [u, { dx, dy }] of moves) {
     // La posición de cada pieza queda en la rejilla.

@@ -37,6 +37,25 @@ function shapeSvg(shape: SymbolShape, px: number, ink: string): string {
   }
 }
 
+/** Símbolo orientado de un componente con su referencia y su valor. */
+function componentSvg(inst: ComponentInstance, def: ComponentDefinition, px: number, ink: string, valueInk: string): string[] {
+  const t = `translate(${n(inst.position.x * px)} ${n(inst.position.y * px)}) rotate(${inst.rotation})${inst.flipped ? ' scale(-1 1)' : ''}`;
+  const out = [`<g stroke="${ink}" transform="${t}">${def.symbol.shapes.map((s) => shapeSvg(s, px, ink)).join('')}</g>`];
+  if (def.typeId === 'power.ground') return out;
+  const box = componentBounds(inst, def);
+  const horizontal = box.width >= box.height;
+  const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
+  const lx = horizontal ? (box.x + box.width / 2) * px : (box.x + box.width) * px + 6;
+  const anchor = horizontal ? 'middle' : 'start';
+  const refY = horizontal ? box.y * px - 6 : (box.y + box.height / 2) * px - 4;
+  out.push(`<text x="${n(lx)}" y="${n(refY)}" font-size="11" font-weight="bold" fill="${ink}" stroke="none" text-anchor="${anchor}">${esc(inst.ref)}</text>`);
+  if (value) {
+    const valueY = horizontal ? (box.y + box.height) * px + 14 : (box.y + box.height / 2) * px + 11;
+    out.push(`<text x="${n(lx)}" y="${n(valueY)}" font-size="11" fill="${valueInk}" stroke="none" text-anchor="${anchor}">${esc(value)}</text>`);
+  }
+  return out;
+}
+
 /**
  * Esquema en SVG con los mismos símbolos, cables, uniones, etiquetas, referencias y valores
  * que el lienzo, en tinta oscura sobre blanco, listo para documentos e informes.
@@ -57,21 +76,7 @@ export function circuitSvg(circuit: Circuit, resolve: Resolver, px: number): str
   }
   for (const inst of circuit.components) {
     const def = resolve(inst.typeId);
-    if (!def) continue;
-    const t = `translate(${n(inst.position.x * px)} ${n(inst.position.y * px)}) rotate(${inst.rotation})${inst.flipped ? ' scale(-1 1)' : ''}`;
-    out.push(`<g stroke="${ink}" transform="${t}">${def.symbol.shapes.map((s) => shapeSvg(s, px, ink)).join('')}</g>`);
-    if (def.typeId === 'power.ground') continue;
-    const box = componentBounds(inst, def);
-    const horizontal = box.width >= box.height;
-    const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
-    const lx = horizontal ? (box.x + box.width / 2) * px : (box.x + box.width) * px + 6;
-    const anchor = horizontal ? 'middle' : 'start';
-    const refY = horizontal ? box.y * px - 6 : (box.y + box.height / 2) * px - 4;
-    out.push(`<text x="${n(lx)}" y="${n(refY)}" font-size="11" font-weight="bold" fill="${ink}" stroke="none" text-anchor="${anchor}">${esc(inst.ref)}</text>`);
-    if (value) {
-      const valueY = horizontal ? (box.y + box.height) * px + 14 : (box.y + box.height / 2) * px + 11;
-      out.push(`<text x="${n(lx)}" y="${n(valueY)}" font-size="11" fill="${valueInk}" stroke="none" text-anchor="${anchor}">${esc(value)}</text>`);
-    }
+    if (def) out.push(...componentSvg(inst, def, px, ink, valueInk));
   }
   for (const j of circuit.junctions) out.push(`<circle cx="${n(j.position.x * px)}" cy="${n(j.position.y * px)}" r="3.5" fill="${ink}" stroke="none"/>`);
   for (const l of circuit.labels) {
