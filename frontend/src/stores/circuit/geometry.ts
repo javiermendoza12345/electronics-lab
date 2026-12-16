@@ -1,4 +1,4 @@
-import type { ComponentDefinition, SymbolShape } from '@elab/component-sdk';
+import { orient, type ComponentDefinition, type SymbolShape } from '@elab/component-sdk';
 import type { Circuit, ComponentInstance, GridPoint, Wire, WireEnd } from '@elab/schema';
 
 /**
@@ -7,6 +7,7 @@ import type { Circuit, ComponentInstance, GridPoint, Wire, WireEnd } from '@elab
  */
 
 export type Rotation = ComponentInstance['rotation'];
+export { orient };
 
 export interface Point {
   readonly x: number;
@@ -21,22 +22,6 @@ export interface Rect {
 }
 
 export type Resolver = (typeId: string) => ComponentDefinition | undefined;
-
-/** Espejo horizontal (si `flipped`) y después giro horario de `rotation` grados (eje y hacia abajo). */
-export function orient(p: Point, rotation: Rotation, flipped: boolean): Point {
-  const x = flipped ? -p.x : p.x;
-  const { y } = p;
-  switch (rotation) {
-    case 0:
-      return { x: x + 0, y: y + 0 };
-    case 90:
-      return { x: -y + 0, y: x + 0 };
-    case 180:
-      return { x: -x + 0, y: -y + 0 };
-    case 270:
-      return { x: y + 0, y: -x + 0 };
-  }
-}
 
 /** Posición absoluta de un punto local del símbolo. (`+ 0` evita el -0 de JavaScript.) */
 export function toWorld(inst: Pick<ComponentInstance, 'position' | 'rotation' | 'flipped'>, local: Point): Point {

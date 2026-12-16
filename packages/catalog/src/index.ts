@@ -1,16 +1,20 @@
 import { ComponentRegistry, type ComponentCategory, type ComponentDefinition } from '@elab/component-sdk';
 import { ANALOG_COMPONENTS } from './analog.js';
 import { BOARDS } from './boards.js';
+import { breadboard } from './breadboard.js';
 import { DIGITAL_COMPONENTS } from './digital.js';
 import { INSTRUMENTS } from './instruments.js';
+import { PARTS } from './parts.js';
 
 export * from './analog.js';
 export * from './boards.js';
+export * from './breadboard.js';
 export * from './digital.js';
 export * from './instruments.js';
+export * from './parts.js';
 
 /** Catálogo completo disponible en esta versión. */
-export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS];
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard];
 
 /** Crea un registro con todo el catálogo. */
 export function createCatalog(): ComponentRegistry {

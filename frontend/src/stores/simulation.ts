@@ -1,4 +1,4 @@
-import { GROUND, diodeCurrent, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { GROUND, diodeCurrent, indicatorValue, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 
@@ -126,6 +126,15 @@ export function opDiodeCurrents(circuit: AnalogCircuit, result: AnalogResult): M
     const i = diodeCurrent(e.model, v(e.a) - v(e.k));
     if (Number.isFinite(i)) out.set(e.componentId, (out.get(e.componentId) ?? 0) + i);
   }
+  return out;
+}
+
+/** rpm de cada motor y tensión de cada zumbador en un punto de operación, por componente. */
+export function opIndicators(circuit: AnalogCircuit, result: AnalogResult): Map<string, number> {
+  const out = new Map<string, number>();
+  if (result.analysis !== 'op') return out;
+  const v = (net: string): number => (net === GROUND ? 0 : (result.voltages[net]?.[0] ?? Number.NaN));
+  for (const ind of circuit.indicators ?? []) out.set(ind.componentId, indicatorValue(ind, v(ind.plus) - v(ind.minus)));
   return out;
 }
 

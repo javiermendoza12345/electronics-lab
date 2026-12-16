@@ -4,7 +4,9 @@
  * la solución analítica.
  */
 import {
+  BJT_MODELS,
   DIODE_MODELS,
+  MOS_MODELS,
   GROUND,
   LED_MODELS,
   fromSpice,
@@ -170,5 +172,93 @@ describe('ngspice y MNA frente a la solución analítica', () => {
     const im = r.imag!.voltages['out']![0]!;
     expect(Math.hypot(re, im)).toBeCloseTo(Math.SQRT1_2, 4);
     expect((Math.atan2(im, re) * 180) / Math.PI).toBeCloseTo(-45, 2);
+  });
+
+  it.each([
+    ['2N2222 en emisor común', BJT_MODELS['2N2222']!, 5, 1],
+    ['2N3904 saturado', BJT_MODELS['2N3904']!, 5, 5],
+  ])('BJT %s (.op): MNA y ngspice difieren menos de 0,1 mV', async (_name, model, vcc, vin) => {
+    const c = circuit(['vcc', 'in', 'b', 'c'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vcc', n: GROUND, dc: vcc }),
+      el({ kind: 'V', name: 'V_V2', p: 'in', n: GROUND, dc: vin }),
+      el({ kind: 'R', name: 'R_RB', a: 'in', b: 'b', value: 47_000 }),
+      el({ kind: 'R', name: 'R_RC', a: 'vcc', b: 'c', value: 1000 }),
+      el({ kind: 'Q', name: 'Q_Q1', c: 'c', b: 'b', e: GROUND, model }),
+    ]);
+    const n = await ngspice(c, { kind: 'op' });
+    const m = mnaOperatingPoint(c);
+    for (const node of ['b', 'c']) expect(Math.abs(n.voltages[node]![0]! - m.voltages[node]![0]!)).toBeLessThan(1e-4);
+  });
+
+  // Saturado, el resultado de ngspice solo es exacto hasta su RELTOL (1e-3 sobre 9 V).
+  it('BJT PNP 2N3906 como interruptor de lado alto (.op): MNA y ngspice < 1 mV', async () => {
+    const c = circuit(['vcc', 'b', 'c'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vcc', n: GROUND, dc: 9 }),
+      el({ kind: 'R', name: 'R_RB', a: 'b', b: GROUND, value: 100_000 }),
+      el({ kind: 'R', name: 'R_RL', a: 'c', b: GROUND, value: 2200 }),
+      el({ kind: 'Q', name: 'Q_Q1', c: 'c', b: 'b', e: 'vcc', model: BJT_MODELS['2N3906']! }),
+    ]);
+    const n = await ngspice(c, { kind: 'op' });
+    const m = mnaOperatingPoint(c);
+    for (const node of ['b', 'c']) expect(Math.abs(n.voltages[node]![0]! - m.voltages[node]![0]!)).toBeLessThan(1e-3);
+  });
+
+  it.each([
+    ['2N7000 saturación', MOS_MODELS['2N7000']!, 3, 12, 'vdd'],
+    ['2N7000 óhmica', MOS_MODELS['2N7000']!, 5, 5, 'vdd'],
+    ['2N7000 cortado', MOS_MODELS['2N7000']!, 1, 5, 'vdd'],
+  ])('MOSFET %s (.op): MNA y ngspice < 0,1 mV', async (_name, model, vg, vdd) => {
+    const c = circuit(['vdd', 'g', 'd'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vdd', n: GROUND, dc: vdd }),
+      el({ kind: 'V', name: 'V_V2', p: 'g', n: GROUND, dc: vg }),
+      el({ kind: 'R', name: 'R_RD', a: 'vdd', b: 'd', value: 100 }),
+      el({ kind: 'M', name: 'M_M1', d: 'd', g: 'g', s: GROUND, model }),
+    ]);
+    const n = await ngspice(c, { kind: 'op' });
+    const m = mnaOperatingPoint(c);
+    expect(Math.abs(n.voltages['d']![0]! - m.voltages['d']![0]!)).toBeLessThan(1e-4);
+  });
+
+  it('MOSFET de canal P BS250 (.op): MNA y ngspice < 0,1 mV', async () => {
+    const c = circuit(['vdd', 'd'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vdd', n: GROUND, dc: 10 }),
+      el({ kind: 'R', name: 'R_RL', a: 'd', b: GROUND, value: 100 }),
+      el({ kind: 'M', name: 'M_M1', d: 'd', g: GROUND, s: 'vdd', model: MOS_MODELS['BS250']! }),
+    ]);
+    const n = await ngspice(c, { kind: 'op' });
+    const m = mnaOperatingPoint(c);
+    expect(Math.abs(n.voltages['d']![0]! - m.voltages['d']![0]!)).toBeLessThan(1e-4);
+  });
+
+  it.each([
+    ['inversor de ganancia −4,7', 0.5, 4700],
+    ['inversor saturado en el raíl', 3, 4700],
+  ])('operacional %s (.op): MNA y ngspice < 0,1 mV', async (_name, vin, rf) => {
+    const c = circuit(['vcc', 'vee', 'in', 'n', 'out'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vcc', n: GROUND, dc: 12 }),
+      el({ kind: 'V', name: 'V_V2', p: GROUND, n: 'vee', dc: 12 }),
+      el({ kind: 'V', name: 'V_V3', p: 'in', n: GROUND, dc: vin }),
+      el({ kind: 'R', name: 'R_R1', a: 'in', b: 'n', value: 1000 }),
+      el({ kind: 'R', name: 'R_R2', a: 'n', b: 'out', value: rf }),
+      el({ kind: 'OA', name: 'B_U1', p: GROUND, n: 'n', out: 'out', vcc: 'vcc', vee: 'vee', gain: 1e5 }),
+    ]);
+    const n = await ngspice(c, { kind: 'op' });
+    const m = mnaOperatingPoint(c);
+    expect(Math.abs(n.voltages['out']![0]! - m.voltages['out']![0]!)).toBeLessThan(1e-4);
+    const ideal = Math.max(-12, Math.min(12, (-vin * rf) / 1000));
+    expect(Math.abs(m.voltages['out']![0]! - ideal)).toBeLessThan(0.05 * Math.abs(ideal));
+  });
+
+  it('seguidor con operacional ante una senoide (.tran): MNA y ngspice < 1 mV', async () => {
+    const c = circuit(['vcc', 'in', 'out'], [
+      el({ kind: 'V', name: 'V_V1', p: 'vcc', n: GROUND, dc: 5 }),
+      el({ kind: 'V', name: 'V_V2', p: 'in', n: GROUND, dc: 2.5, sine: { offset: 2.5, amplitude: 1, frequency: 1000, phaseDeg: 0 } }),
+      el({ kind: 'OA', name: 'B_U1', p: 'in', n: 'out', out: 'out', vcc: 'vcc', vee: GROUND, gain: 1e5 }),
+      el({ kind: 'R', name: 'R_RL', a: 'out', b: GROUND, value: 10_000 }),
+    ]);
+    const analysis: Analysis = { kind: 'tran', step: 1e-5, stop: 2e-3 };
+    const n = await ngspice(c, analysis);
+    const m = mnaTransient(c, analysis.step, analysis.stop);
+    expect(maxTranDiff(n, m, 'out')).toBeLessThan(1e-3);
   });
 });

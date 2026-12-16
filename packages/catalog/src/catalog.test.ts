@@ -9,14 +9,14 @@ describe('catálogo', () => {
   });
 
   it('los componentes analógicos declaran el mismo elemento para ngspice y MNA', () => {
-    for (const def of ALL_COMPONENTS.filter((d) => d.category !== 'board' && d.models.digital === undefined)) {
+    for (const def of ALL_COMPONENTS.filter((d) => d.models.avr === undefined && d.models.digital === undefined)) {
       expect(def.models.ngspice?.kind, def.typeId).toBe('analog');
       expect(def.models.mna, def.typeId).toEqual(def.models.ngspice);
     }
   });
 
   it('las placas solo tienen modelo en MNA (co-simulación) y en el motor AVR', () => {
-    for (const def of ALL_COMPONENTS.filter((d) => d.category === 'board')) {
+    for (const def of ALL_COMPONENTS.filter((d) => d.models.avr !== undefined)) {
       expect(def.models.ngspice, def.typeId).toBeUndefined();
       expect(def.models.mna, def.typeId).toEqual({ kind: 'analog', element: 'MCU' });
       expect(def.models.avr?.kind, def.typeId).toBe('mcu');

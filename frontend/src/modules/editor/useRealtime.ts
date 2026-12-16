@@ -52,6 +52,7 @@ export interface RealtimeControls {
   readonly stop: () => void;
   readonly press: (componentId: string, down: boolean) => void;
   readonly setPot: (componentId: string, position: number) => void;
+  readonly setSensor: (componentId: string, value: number) => void;
   readonly sendSerial: (componentId: string, text: string) => void;
 }
 
@@ -144,5 +145,6 @@ export function useRealtime(store: EditorStore): RealtimeControls {
   const setPot = useCallback((componentId: string, position: number) => session.current?.setPot(componentId, position), []);
   const sendSerial = useCallback((componentId: string, text: string) => session.current?.sendSerial(componentId, text), []);
 
-  return { start, stop, press, setPot, sendSerial };
+  const setSensor = useCallback((componentId: string, value: number) => session.current?.setSensor(componentId, value), []);
+  return { start, stop, press, setPot, setSensor, sendSerial };
 }

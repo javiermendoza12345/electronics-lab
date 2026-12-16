@@ -1,0 +1,23 @@
+{
+  "name": "@elab/academy",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@elab/analog": "workspace:*",
+    "@elab/arduino": "workspace:*",
+    "@elab/catalog": "workspace:*",
+    "@elab/component-sdk": "workspace:*",
+    "@elab/digital": "workspace:*",
+    "@elab/netlist": "workspace:*",
+    "@elab/plc": "workspace:*",
+    "@elab/schema": "workspace:*"
+  }
+}

@@ -23,6 +23,33 @@ export interface DiodeModel {
   readonly rs: number;
 }
 
+/** Transistor bipolar: Ebers-Moll (Gummel-Poon sin efecto Early ni alta inyección). */
+export interface BjtModel {
+  readonly name: string;
+  readonly polarity: 'npn' | 'pnp';
+  /** Corriente de saturación (A). */
+  readonly is: number;
+  /** Ganancia de corriente directa e inversa. */
+  readonly bf: number;
+  readonly br: number;
+}
+
+/**
+ * MOSFET de nivel 1 (Shichman-Hodges) con W = L y el sustrato unido a la fuente.
+ * La unión sustrato-drenador usa IS como un diodo más.
+ */
+export interface MosModel {
+  readonly name: string;
+  readonly polarity: 'nmos' | 'pmos';
+  /** Tensión umbral (V), negativa en un canal P. */
+  readonly vto: number;
+  /** Transconductancia (A/V²). */
+  readonly kp: number;
+  /** Modulación de la longitud del canal (1/V). */
+  readonly lambda: number;
+  readonly is: number;
+}
+
 interface Base {
   /** Nombre único del elemento, derivado de la referencia del componente (R1, R1_a...). */
   readonly name: string;
@@ -45,6 +72,23 @@ export type Element =
     })
   | (Base & { readonly kind: 'I'; readonly p: string; readonly n: string; readonly dc: number })
   | (Base & { readonly kind: 'D'; readonly a: string; readonly k: string; readonly model: DiodeModel })
+  | (Base & { readonly kind: 'Q'; readonly c: string; readonly b: string; readonly e: string; readonly model: BjtModel })
+  | (Base & { readonly kind: 'M'; readonly d: string; readonly g: string; readonly s: string; readonly model: MosModel })
+  /**
+   * Amplificador operacional: salida ideal (fuente de tensión) que vale
+   * m + h·tanh(A·(v+ − v−)/h), con m el punto medio y h la mitad de la alimentación.
+   * Con realimentación negativa se comporta como un operacional de ganancia A; sin ella
+   * se satura suavemente en los raíles. Las entradas no consumen corriente.
+   */
+  | (Base & {
+      readonly kind: 'OA';
+      readonly p: string;
+      readonly n: string;
+      readonly out: string;
+      readonly vcc: string;
+      readonly vee: string;
+      readonly gain: number;
+    })
   /**
    * Pin de un microcontrolador: equivalente de Norton respecto a tierra cuyo estado
    * (conductancia y tensión) fija el MCU durante la simulación en tiempo real. Solo lo
@@ -65,7 +109,36 @@ export type Probe =
  */
 export type Control =
   | { readonly kind: 'button' | 'switch'; readonly componentId: string; readonly element: string; readonly closed: boolean }
+  /**
+   * Magnitud física de un sensor (iluminación en lx, temperatura en °C). Si el sensor es
+   * resistivo, `element` es su resistencia; un sensor I2C no tiene elemento.
+   */
+  | { readonly kind: 'sensor'; readonly componentId: string; readonly element?: string; readonly sensor: SensorModel; readonly value: number }
   | { readonly kind: 'pot'; readonly componentId: string; readonly elements: readonly [string, string]; readonly total: number; readonly position: number };
+
+/** Curva de un sensor resistivo, o un sensor sin resistencia (I2C). */
+export type SensorModel =
+  | { readonly kind: 'ldr'; readonly r10: number; readonly gamma: number }
+  | { readonly kind: 'ntc'; readonly r25: number; readonly beta: number }
+  | { readonly kind: 'i2c-temperature' };
+
+/**
+ * Actuador cuyo estado se deduce de las tensiones de dos redes: la velocidad de un motor
+ * (f.c.e.m. / Ke) o si un zumbador recibe su tensión mínima.
+ */
+export type Indicator =
+  | { readonly kind: 'motor'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly ke: number }
+  | { readonly kind: 'buzzer'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly minVoltage: number };
+
+/** Dispositivo I2C conectado por sus redes; lo atiende la co-simulación con el MCU. */
+export interface I2cBinding {
+  readonly componentId: string;
+  readonly ref: string;
+  readonly device: 'lm75';
+  readonly address: number;
+  readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
+  readonly temperature: number;
+}
 
 /** Placa con microcontrolador: red y elemento conductor de cada pin de E/S. */
 export interface McuBinding {
@@ -85,6 +158,8 @@ export interface AnalogCircuit {
   readonly probes: readonly Probe[];
   readonly controls?: readonly Control[];
   readonly mcus?: readonly McuBinding[];
+  readonly indicators?: readonly Indicator[];
+  readonly i2c?: readonly I2cBinding[];
 }
 
 export type Analysis =
@@ -101,7 +176,7 @@ export interface AnalogResult {
   readonly axis: Float64Array | null;
   /** Tensión de cada red respecto a tierra. */
   readonly voltages: Readonly<Record<string, Float64Array>>;
-  /** Corriente de cada fuente de tensión y bobina: entra por `p`/`a`, atraviesa el elemento. */
+  /** Corriente de cada fuente de tensión, bobina y salida de operacional: entra por `p`/`a`, atraviesa el elemento. */
   readonly currents: Readonly<Record<string, Float64Array>>;
   readonly imag?: {
     readonly voltages: Readonly<Record<string, Float64Array>>;

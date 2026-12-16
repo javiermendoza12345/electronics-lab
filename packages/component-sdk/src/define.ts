@@ -16,7 +16,7 @@ const IDENT = /^[A-Za-z0-9_+-]+$/;
 /** Devuelve la lista de problemas de una definición; vacía si es válida. */
 export function validateDefinition(def: ComponentDefinition): string[] {
   const pinIds = new Set(def.pins.map((p) => p.id));
-  return [...identityProblems(def), ...pinProblems(def), ...propertyProblems(def), ...ruleProblems(def, pinIds)];
+  return [...identityProblems(def), ...pinProblems(def), ...propertyProblems(def), ...ruleProblems(def, pinIds), ...busProblems(def, pinIds)];
 }
 
 function identityProblems(def: ComponentDefinition): string[] {
@@ -62,6 +62,20 @@ function ruleProblems(def: ComponentDefinition, pinIds: ReadonlySet<string>): st
   return (def.connectionRules ?? [])
     .filter((rule) => !pinIds.has(rule.pinId))
     .map((rule) => `regla de conexión sobre pin inexistente "${rule.pinId}"`);
+}
+
+function busProblems(def: ComponentDefinition, pinIds: ReadonlySet<string>): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  for (const bus of def.buses ?? []) {
+    if (bus.length < 2) problems.push('un bus debe unir al menos dos pines');
+    for (const pin of bus) {
+      if (!pinIds.has(pin)) problems.push(`bus con pin inexistente "${pin}"`);
+      if (seen.has(pin)) problems.push(`pin "${pin}" en más de un bus`);
+      seen.add(pin);
+    }
+  }
+  return problems;
 }
 
 /** Valida un valor frente a su definición de propiedad. Devuelve el error o null. */

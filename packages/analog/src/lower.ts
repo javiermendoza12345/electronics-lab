@@ -1,18 +1,24 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Control, type Element, type McuBinding, type Probe } from './ir.js';
-import { DIODE_MODELS, LED_MODELS } from './models.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type Probe, type SensorModel } from './ir.js';
+import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
 
 /**
  * Elementos analógicos que un componente del catálogo puede declarar en
  * `models.ngspice` / `models.mna` como `{ kind: 'analog', element }`.
  */
-export type AnalogElementKind = 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU';
+export type AnalogElementKind =
+  | 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU'
+  | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
+  'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
 ]);
+
+/** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
+const LM75_SUPPLY_OHMS = 20_000;
 
 /** Resistencia de un interruptor cerrado y mínima de cada mitad del potenciómetro. */
 export const R_CLOSED = 1e-3;
@@ -59,6 +65,8 @@ interface LowerContext {
     readonly probes: Probe[];
     readonly controls: Control[];
     readonly mcus: McuBinding[];
+    readonly indicators: Indicator[];
+    readonly i2c: I2cBinding[];
     readonly diagnostics: Diagnostic[];
   };
 }
@@ -143,6 +151,102 @@ function lowerMcu(c: LowerContext): void {
   c.out.mcus.push({ componentId: inst.id, ref: inst.ref, board: typeof board === 'string' ? board : def.typeId, nets, drivers });
 }
 
+function lowerBjt(c: LowerContext): void {
+  const model = BJT_MODELS[String(prop(c.def, c.inst, 'model'))];
+  if (!model) {
+    c.bad('modelo');
+    return;
+  }
+  c.out.elements.push({ ...c.base, kind: 'Q', name: c.name('Q', c.inst.ref), c: c.net('C'), b: c.net('B'), e: c.net('E'), model });
+}
+
+function lowerMos(c: LowerContext): void {
+  const model = MOS_MODELS[String(prop(c.def, c.inst, 'model'))];
+  if (!model) {
+    c.bad('modelo');
+    return;
+  }
+  c.out.elements.push({ ...c.base, kind: 'M', name: c.name('M', c.inst.ref), d: c.net('D'), g: c.net('G'), s: c.net('S'), model });
+}
+
+function lowerOpamp(c: LowerContext): void {
+  const gain = c.num('gain');
+  if (!(gain > 0)) c.bad('ganancia');
+  c.out.elements.push({
+    ...c.base,
+    kind: 'OA',
+    name: c.name('B', c.inst.ref),
+    p: c.net('IN+'),
+    n: c.net('IN-'),
+    out: c.net('OUT'),
+    vcc: c.net('V+'),
+    vee: c.net('V-'),
+    gain,
+  });
+}
+
+/** LDR y NTC: una resistencia que depende de la magnitud medida; en tiempo real, con mando. */
+function lowerSensor(c: LowerContext): void {
+  const ldr = c.kind === 'LDR';
+  const sensor: SensorModel = ldr ? { kind: 'ldr', r10: c.num('r10'), gamma: c.num('gamma') } : { kind: 'ntc', r25: c.num('r25'), beta: c.num('beta') };
+  const value = c.num(ldr ? 'lux' : 'temperature');
+  const r = sensorResistance(sensor, value);
+  if (!(r > 0) || !Number.isFinite(r)) {
+    c.bad(ldr ? 'iluminación' : 'temperatura');
+    return;
+  }
+  const name = c.name('R', c.inst.ref);
+  c.out.elements.push({ ...c.base, kind: 'R', name, a: c.net('1'), b: c.net('2'), value: r });
+  if (c.realtime) c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, element: name, sensor, value });
+}
+
+/**
+ * Motor de CC por su circuito equivalente: R y L del bobinado en serie con la f.c.e.m.,
+ * que se modela como un condensador J/Ke² (la inercia) en paralelo con Ke²/b (el
+ * rozamiento). Es exacto para un motor lineal: la tensión de ese paralelo es Ke·ω.
+ */
+function lowerMotor(c: LowerContext): void {
+  const [r, l, ke, j, b] = ['resistance', 'inductance', 'ke', 'inertia', 'friction'].map((k) => c.num(k)) as [number, number, number, number, number];
+  if (![r, l, ke, j, b].every((v) => v > 0)) {
+    c.bad('los parámetros del motor');
+    return;
+  }
+  const coil = `${c.inst.id}~bobinado`;
+  const emf = `${c.inst.id}~fcem`;
+  const ref = c.inst.ref;
+  c.out.elements.push(
+    { ...c.base, kind: 'R', name: c.name('R', `${ref}_bobinado`), a: c.net('+'), b: coil, value: r },
+    { ...c.base, kind: 'L', name: c.name('L', ref), a: coil, b: emf, value: l, ic: 0 },
+    { ...c.base, kind: 'C', name: c.name('C', `${ref}_inercia`), a: emf, b: c.net('-'), value: j / (ke * ke), ic: 0 },
+    { ...c.base, kind: 'R', name: c.name('R', `${ref}_rozamiento`), a: emf, b: c.net('-'), value: (ke * ke) / b },
+  );
+  c.out.indicators.push({ kind: 'motor', componentId: c.inst.id, plus: emf, minus: c.net('-'), ke });
+}
+
+function lowerBuzzer(c: LowerContext): void {
+  const r = c.num('resistance');
+  if (!(r > 0)) c.bad('resistencia');
+  c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', c.inst.ref), a: c.net('+'), b: c.net('-'), value: r });
+  c.out.indicators.push({ kind: 'buzzer', componentId: c.inst.id, plus: c.net('+'), minus: c.net('-'), minVoltage: c.num('minVoltage') });
+}
+
+function lowerI2c(c: LowerContext): void {
+  const address = Number.parseInt(String(prop(c.def, c.inst, 'address')), 16);
+  const temperature = c.num('temperature');
+  if (!Number.isInteger(address)) c.bad('dirección');
+  if (!Number.isFinite(temperature)) c.bad('temperatura');
+  c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', `${c.inst.ref}_consumo`), a: c.net('VCC'), b: c.net('GND'), value: LM75_SUPPLY_OHMS });
+  c.out.i2c.push({
+    componentId: c.inst.id,
+    ref: c.inst.ref,
+    device: 'lm75',
+    address,
+    nets: { SDA: c.net('SDA'), SCL: c.net('SCL'), VCC: c.net('VCC'), GND: c.net('GND') },
+    temperature,
+  });
+  if (c.realtime) c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, sensor: { kind: 'i2c-temperature' }, value: temperature });
+}
+
 /** Traducción de cada tipo de elemento analógico. */
 const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> = {
   R: (c) => {
@@ -186,6 +290,16 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
     for (const ch of ['CH1', 'CH2']) c.out.probes.push({ kind: 'voltage', componentId: c.inst.id, label: `${c.inst.ref} ${ch}`, plus: c.net(ch), minus: c.net('REF') });
   },
   GND: () => undefined,
+  // Las tiras de la protoboard ya las une la netlist; no añaden ningún elemento.
+  BUS: () => undefined,
+  BJT: lowerBjt,
+  MOS: lowerMos,
+  OPAMP: lowerOpamp,
+  LDR: lowerSensor,
+  NTC: lowerSensor,
+  MOTOR: lowerMotor,
+  BUZZER: lowerBuzzer,
+  I2C: lowerI2c,
 };
 
 /** Generador de nombres de elemento únicos (sin distinguir mayúsculas, como SPICE). */
@@ -206,7 +320,7 @@ function nameAllocator(): (letter: string, ref: string) => string {
  */
 export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
   const realtime = options.realtime === true;
-  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
+  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
   const name = nameAllocator();
 
   for (const inst of netlist.components) {
@@ -244,7 +358,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     });
   }
 
-  const { elements, probes, controls, mcus, diagnostics } = out;
+  const { elements, probes, controls, mcus, indicators, i2c, diagnostics } = out;
   if (elements.length === 0 && diagnostics.length === 0) {
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade fuentes y componentes.', targets: [] });
   }
@@ -252,7 +366,15 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
   const nodes = new Set<string>();
   for (const e of elements) for (const n of elementNodes(e)) if (n !== GROUND) nodes.add(n);
   for (const p of probes) if (p.kind === 'voltage') for (const n of [p.plus, p.minus]) if (n !== GROUND) nodes.add(n);
-  const circuit: AnalogCircuit = { nodes: [...nodes], elements, probes, ...(controls.length > 0 ? { controls } : {}), ...(mcus.length > 0 ? { mcus } : {}) };
+  const circuit: AnalogCircuit = {
+    nodes: [...nodes],
+    elements,
+    probes,
+    ...(controls.length > 0 ? { controls } : {}),
+    ...(mcus.length > 0 ? { mcus } : {}),
+    ...(indicators.length > 0 ? { indicators } : {}),
+    ...(i2c.length > 0 ? { i2c } : {}),
+  };
   return { circuit, diagnostics };
 }
 
@@ -263,6 +385,12 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.p, e.n];
     case 'D':
       return [e.a, e.k];
+    case 'Q':
+      return [e.c, e.b, e.e];
+    case 'M':
+      return [e.d, e.g, e.s];
+    case 'OA':
+      return [e.p, e.n, e.out, e.vcc, e.vee];
     case 'P':
       return [e.node];
     default:

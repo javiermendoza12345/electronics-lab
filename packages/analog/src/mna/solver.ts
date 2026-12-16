@@ -1,6 +1,7 @@
 import { GROUND, type AnalogCircuit, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
+import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval } from './devices.js';
 import { DenseSystem, SingularMatrixError } from './linear.js';
 
 /**
@@ -9,8 +10,11 @@ import { DenseSystem, SingularMatrixError } from './linear.js';
  * GMIN a tierra, mismo modelo de diodo (Shockley + RS + GMIN en paralelo con la unión) y
  * condiciones iniciales tipo `uic` en el transitorio.
  *
- * - Punto de operación: Newton-Raphson con limitación de la tensión de unión (pnjlim de
- *   SPICE) y, si no converge, escalado progresivo de las fuentes.
+ * - Transistores bipolares y MOSFET con las ecuaciones de ngspice (ver devices.ts) y el
+ *   operacional como fuente de tensión no lineal, igual que la fuente B de su netlist.
+ * - Punto de operación: Newton-Raphson con limitación de las tensiones de unión y de
+ *   puerta (pnjlim, fetlim y limvds de SPICE) y, si no converge, escalado progresivo de
+ *   las fuentes.
  * - Transitorio: paso fijo; el primer paso por Euler implícito y el resto por la regla
  *   trapezoidal (el mismo par de métodos que usa ngspice por defecto).
  */
@@ -34,8 +38,19 @@ export interface MnaOptions {
 
 const NODE_GMIN = 1 / GMIN_RESISTANCE;
 export const JUNCTION_GMIN = 1e-12; // GMIN de ngspice en paralelo con cada unión
-const RELTOL = 1e-9;
-const VNTOL = 1e-12;
+/**
+ * Tolerancias de convergencia. Se busca primero una solución mucho más precisa que la de
+ * ngspice; si el redondeo no deja bajar de ahí (circuitos con conductancias muy dispares,
+ * como la inercia de un motor), tras {@link STRICT_ITERATIONS} iteraciones basta con las
+ * tolerancias por defecto de ngspice (RELTOL = 1e-3, VNTOL = 1 µV).
+ */
+interface Tolerance {
+  readonly rel: number;
+  readonly abs: number;
+}
+const STRICT: Tolerance = { rel: 1e-9, abs: 1e-12 };
+const SPICE: Tolerance = { rel: 1e-3, abs: 1e-6 };
+const STRICT_ITERATIONS = 50;
 
 /** Pin de MCU visto desde el circuito: conductancia `g` (S) hacia una fuente de `v` voltios. */
 export interface PinDrive {
@@ -47,7 +62,7 @@ export interface Layout {
   readonly size: number;
   readonly nodeCount: number;
   readonly node: (id: string) => number;
-  /** Fila de la corriente de rama de cada fuente de tensión y bobina. */
+  /** Fila de la corriente de rama de cada fuente de tensión, bobina y salida de operacional. */
   readonly branch: ReadonlyMap<string, number>;
   /** Nodo interno ánodo-unión de cada diodo con RS > 0. */
   readonly internal: ReadonlyMap<string, number>;
@@ -61,7 +76,7 @@ function layout(c: AnalogCircuit): Layout {
   for (const e of c.elements) if (e.kind === 'D' && e.model.rs > 0) internal.set(e.name, next++);
   const nodeCount = next;
   const branch = new Map<string, number>();
-  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L') branch.set(e.name, next++);
+  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branch.set(e.name, next++);
   return { size: next, nodeCount, node: (id) => (id === GROUND ? -1 : (index.get(id) ?? -1)), branch, internal };
 }
 
@@ -115,6 +130,40 @@ export function pnjlim(vnew: number, vold: number, vt: number, vcr: number): num
   return vnew;
 }
 
+/** Tensión de control de un dispositivo: t·(V(plus) − V(minus)), ya limitada. */
+interface ControlVoltage {
+  readonly plus: number;
+  readonly minus: number;
+  readonly v: number;
+}
+
+/**
+ * Estampa las corrientes que entran en un dispositivo por cada terminal, linealizadas
+ * respecto a sus tensiones de control: I_k ≈ I_k0 + Σ dI_k/dv_m·(v_m − v_m0), con
+ * v_m = t·(V(plus) − V(minus)) y t la polaridad (+1 o −1).
+ */
+function stampLinearized(
+  sys: DenseSystem,
+  terminals: readonly number[],
+  currents: readonly number[],
+  deriv: readonly (readonly number[])[],
+  controls: readonly ControlVoltage[],
+  t: number,
+): void {
+  terminals.forEach((k, i) => {
+    let rhs = currents[i] ?? 0;
+    controls.forEach((c, m) => {
+      const g = deriv[i]?.[m] ?? 0;
+      sys.add(k, c.plus, g * t);
+      sys.add(k, c.minus, -g * t);
+      rhs -= g * c.v;
+    });
+    sys.addRhs(k, -rhs);
+  });
+}
+
+const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA']);
+
 export class Solver {
   readonly #c: AnalogCircuit;
   readonly #l: Layout;
@@ -122,6 +171,8 @@ export class Solver {
   readonly #maxIter: number;
   /** Tensión de unión de cada diodo en la última linealización. */
   readonly #vd = new Map<string, number>();
+  /** Tensiones de control limitadas de transistores: [vbe, vbc] o [vgs, vds]. */
+  readonly #lim = new Map<string, readonly [number, number]>();
   /** Resistencias cambiadas en tiempo real (pulsadores, potenciómetros). */
   readonly #resistance = new Map<string, number>();
   /** Estado de cada pin de MCU: conductancia a su tensión de Thevenin. */
@@ -233,30 +284,132 @@ export class Solver {
           stampCurrent(sys, ai, k, id - gd * vd);
           break;
         }
+        case 'Q':
+          this.#stampBjt(x, e);
+          break;
+        case 'M':
+          this.#stampMos(x, e);
+          break;
+        case 'OA': {
+          const k = branch.get(e.name) ?? -1;
+          const out = node(e.out);
+          sys.add(out, k, 1);
+          sys.add(k, out, 1);
+          const pins = [node(e.p), node(e.n), node(e.vcc), node(e.vee)];
+          const v = pins.map((i) => at(x, i));
+          const f = opampEval(e.gain, v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0);
+          let rhs = f.v;
+          pins.forEach((i, j) => {
+            const d = f.d[j] ?? 0;
+            sys.add(k, i, -d);
+            rhs -= d * (v[j] ?? 0);
+          });
+          sys.addRhs(k, rhs);
+          break;
+        }
       }
     }
+  }
+
+  /** Tensiones de control de un transistor calculadas a partir de la solución `x`. */
+  #controls(x: Float64Array, e: Extract<Element, { kind: 'Q' | 'M' }>): [number, number] {
+    const { node } = this.#l;
+    const v = (id: string): number => at(x, node(id));
+    if (e.kind === 'Q') {
+      const t = e.model.polarity === 'npn' ? 1 : -1;
+      return [t * (v(e.b) - v(e.e)), t * (v(e.b) - v(e.c))];
+    }
+    const t = e.model.polarity === 'nmos' ? 1 : -1;
+    return [t * (v(e.g) - v(e.s)), t * (v(e.d) - v(e.s))];
+  }
+
+  #stampBjt(x: Float64Array, e: Extract<Element, { kind: 'Q' }>): void {
+    const { node } = this.#l;
+    const t = e.model.polarity === 'npn' ? 1 : -1;
+    const [vbeNew, vbcNew] = this.#controls(x, e);
+    const [vbeOld, vbcOld] = this.#lim.get(e.name) ?? [0, 0];
+    const vcrit = bjtVcrit(e.model);
+    const vbe = pnjlim(vbeNew, vbeOld, VT, vcrit);
+    const vbc = pnjlim(vbcNew, vbcOld, VT, vcrit);
+    this.#lim.set(e.name, [vbe, vbc]);
+    const q = bjtEval(e.model, vbe, vbc);
+    const [c, b, em] = [node(e.c), node(e.b), node(e.e)];
+    stampLinearized(
+      this.#sys,
+      [c, b, em],
+      [t * q.ic, t * q.ib, -t * (q.ic + q.ib)],
+      [q.dic.map((d) => t * d), q.dib.map((d) => t * d), q.dic.map((d, i) => -t * (d + (q.dib[i] ?? 0)))],
+      [
+        { plus: b, minus: em, v: vbe },
+        { plus: b, minus: c, v: vbc },
+      ],
+      t,
+    );
+  }
+
+  #stampMos(x: Float64Array, e: Extract<Element, { kind: 'M' }>): void {
+    const { node } = this.#l;
+    const t = e.model.polarity === 'nmos' ? 1 : -1;
+    const [vgsNew, vdsNew] = this.#controls(x, e);
+    const old = this.#lim.get(e.name);
+    let vgs = vgsNew;
+    let vds = vdsNew;
+    if (old) {
+      // Igual que mos1load.c: se limita la puerta respecto al terminal que hace de fuente.
+      const von = mosVon(e.model);
+      if (old[1] >= 0) {
+        vgs = fetlim(vgsNew, old[0], von);
+        vds = limvds(vgs - (vgsNew - vdsNew), old[1]);
+      } else {
+        const vgd = fetlim(vgsNew - vdsNew, old[0] - old[1], von);
+        vds = -limvds(-(vgsNew - vgd), -old[1]);
+        vgs = vgd + vds;
+      }
+    }
+    this.#lim.set(e.name, [vgs, vds]);
+    const m = mosEval(e.model, vgs, vds);
+    const [d, g, src] = [node(e.d), node(e.g), node(e.s)];
+    stampLinearized(
+      this.#sys,
+      [d, src],
+      [t * m.id, -t * m.id],
+      [m.did.map((v) => t * v), m.did.map((v) => -t * v)],
+      [
+        { plus: g, minus: src, v: vgs },
+        { plus: d, minus: src, v: vds },
+      ],
+      t,
+    );
   }
 
   /** Newton-Raphson desde `x0`. Devuelve null si no converge. */
   #newton(x0: Float64Array, mode: Mode): Float64Array | null {
     let x = x0;
-    const hasDiodes = this.#c.elements.some((e) => e.kind === 'D');
+    const nonlinear = this.#c.elements.some((e) => NONLINEAR.has(e.kind));
     for (let it = 0; it < this.#maxIter; it++) {
       this.#stamp(x, mode);
       const next = this.#solveLinear();
-      if (!hasDiodes) return next;
-      if (it > 0 && converged(x, next) && this.#junctionsSettled(next)) return next;
+      if (!nonlinear) return next;
+      const tol = it < STRICT_ITERATIONS ? STRICT : SPICE;
+      if (it > 0 && converged(x, next, tol) && this.#junctionsSettled(next, tol)) return next;
       x = next;
     }
     return null;
   }
 
-  #junctionsSettled(x: Float64Array): boolean {
+  #junctionsSettled(x: Float64Array, tol: Tolerance): boolean {
+    const close = (v: number, old: number): boolean => Math.abs(v - old) <= tol.abs + tol.rel * Math.abs(v);
     for (const e of this.#c.elements) {
+      if (e.kind === 'Q' || e.kind === 'M') {
+        const old = this.#lim.get(e.name) ?? [0, 0];
+        const [a, b] = this.#controls(x, e);
+        if (!close(a, old[0]) || !close(b, old[1])) return false;
+        continue;
+      }
       if (e.kind !== 'D') continue;
       const ai = this.#l.internal.get(e.name) ?? this.#l.node(e.a);
       const vd = at(x, ai) - at(x, this.#l.node(e.k));
-      if (Math.abs(vd - (this.#vd.get(e.name) ?? 0)) > VNTOL + RELTOL * Math.abs(vd)) return false;
+      if (!close(vd, this.#vd.get(e.name) ?? 0)) return false;
     }
     return true;
   }
@@ -278,11 +431,13 @@ export class Solver {
   operatingPoint(): Float64Array {
     const zero: Float64Array = new Float64Array(this.#l.size);
     this.#vd.clear();
+    this.#lim.clear();
     const direct = this.#newton(zero, { kind: 'dc', scale: 1 });
     if (direct) return direct;
     // Escalado de fuentes: se sube la excitación poco a poco reutilizando cada solución.
     let x: Float64Array = zero;
     this.#vd.clear();
+    this.#lim.clear();
     for (let s = 1; s <= 20; s++) {
       const next = this.#newton(x, { kind: 'dc', scale: s / 20 });
       if (!next) throw new MnaError('NO_CONVERGENCE', 'El punto de operación no converge.');
@@ -317,11 +472,11 @@ export class Solver {
   }
 }
 
-function converged(a: Float64Array, b: Float64Array): boolean {
+function converged(a: Float64Array, b: Float64Array, tol: Tolerance): boolean {
   for (let i = 0; i < a.length; i++) {
     const x = a[i] ?? 0;
     const y = b[i] ?? 0;
-    if (Math.abs(x - y) > VNTOL + RELTOL * Math.max(Math.abs(x), Math.abs(y))) return false;
+    if (Math.abs(x - y) > tol.abs + tol.rel * Math.max(Math.abs(x), Math.abs(y))) return false;
   }
   return true;
 }

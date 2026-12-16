@@ -91,6 +91,11 @@ export class RealtimeSession {
     this.#client.setInput(`pot:${componentId}`, position);
   }
 
+  /** Magnitud que mide un sensor: lx de una LDR o °C de un termistor o un LM75. */
+  setSensor(componentId: string, value: number): void {
+    this.#client.setInput(`sensor:${componentId}`, value);
+  }
+
   sendSerial(componentId: string, text: string): void {
     this.#client.setInput(`serial:${componentId}`, text);
   }

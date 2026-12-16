@@ -14,6 +14,8 @@ import {
   probeValues,
   sampleAt,
   toSpice,
+  indicatorValue,
+  sensorResistance,
   type AnalogCircuit,
   type Element,
 } from './index.js';
@@ -268,5 +270,144 @@ describe('netlist SPICE', () => {
     ]);
     expect(deck.nodeOf.get('n_vout_2')).toBe('vout');
     expect(deck.branchOf.get('v_v1#branch')).toBe('V_V1');
+  });
+});
+
+describe('transistores, operacional, sensores y actuadores del catálogo', () => {
+  const solve = (c: Circuit) => {
+    const nl = buildNetlist(c, { resolve });
+    const { circuit, diagnostics } = lowerToAnalog(nl, resolve);
+    expect(diagnostics).toEqual([]);
+    return { nl, circuit, r: mnaOperatingPoint(circuit) };
+  };
+
+  it('NPN como interruptor: con 4,7 kΩ en la base el LED del colector lleva la corriente que fija su resistencia', () => {
+    const { nl, r } = solve(
+      schematic(
+        [['v', 'power.dc-voltage', { voltage: 5 }], ['g', 'power.ground'], ['rb', 'passive.resistor', { resistance: 4700 }], ['rc', 'passive.resistor', { resistance: 220 }], ['d', 'semiconductor.led'], ['q', 'semiconductor.npn']],
+        [['v', '+', 'rb', '1'], ['rb', '2', 'q', 'B'], ['v', '+', 'rc', '1'], ['rc', '2', 'd', 'A'], ['d', 'K', 'q', 'C'], ['q', 'E', 'g', 'G'], ['v', '-', 'g', 'G']],
+      ),
+    );
+    const v = (pin: string) => r.voltages[nl.netOfPin.get(pin)!]![0]!;
+    expect(v('q:B')).toBeGreaterThan(0.6);
+    expect(v('q:B')).toBeLessThan(0.85);
+    expect(v('q:C')).toBeLessThan(0.2); // saturado
+    const ic = (5 - v('d:A')) / 220;
+    expect(ic).toBeGreaterThan(0.012);
+    expect(ic).toBeLessThan(0.0145);
+  });
+
+  it('MOSFET de canal N: 5 V en la puerta lo hace conducir con RDS(on) ≈ 1,7 Ω', () => {
+    const { nl, r } = solve(
+      schematic(
+        [['v', 'power.dc-voltage', { voltage: 5 }], ['g', 'power.ground'], ['rd', 'passive.resistor', { resistance: 100 }], ['m', 'semiconductor.nmos']],
+        [['v', '+', 'rd', '1'], ['rd', '2', 'm', 'D'], ['v', '+', 'm', 'G'], ['m', 'S', 'g', 'G'], ['v', '-', 'g', 'G']],
+      ),
+    );
+    const vd = r.voltages[nl.netOfPin.get('m:D')!]![0]!;
+    const id = (5 - vd) / 100;
+    expect(vd / id).toBeGreaterThan(1.5);
+    expect(vd / id).toBeLessThan(1.9);
+  });
+
+  it('operacional no inversor: ganancia 1 + R2/R1 con alimentación simétrica y saturación en el raíl', () => {
+    const make = (vin: number) =>
+      schematic(
+        [['vp', 'power.dc-voltage', { voltage: 12 }], ['vn', 'power.dc-voltage', { voltage: 12 }], ['vi', 'power.dc-voltage', { voltage: vin }], ['g', 'power.ground'], ['u', 'analog.opamp'], ['r1', 'passive.resistor', { resistance: 1000 }], ['r2', 'passive.resistor', { resistance: 9000 }]],
+        [['vp', '-', 'g', 'G'], ['vp', '+', 'u', 'V+'], ['vn', '+', 'g', 'G'], ['vn', '-', 'u', 'V-'], ['vi', '-', 'g', 'G'], ['vi', '+', 'u', 'IN+'], ['u', 'OUT', 'r2', '1'], ['r2', '2', 'u', 'IN-'], ['u', 'IN-', 'r1', '1'], ['r1', '2', 'g', 'G']],
+      );
+    const out = (vin: number) => {
+      const { nl, r } = solve(make(vin));
+      return r.voltages[nl.netOfPin.get('u:OUT')!]![0]!;
+    };
+    expect(out(0.5)).toBeCloseTo(5, 2);
+    expect(out(-0.3)).toBeCloseTo(-3, 2);
+    expect(out(2)).toBeGreaterThan(11.9);
+  });
+
+  it('LDR y NTC siguen sus curvas y el motor sin carga gira a Ke·ω = V·Req/(R + Req)', () => {
+    expect(sensorResistance({ kind: 'ldr', r10: 20_000, gamma: 0.7 }, 10)).toBeCloseTo(20_000, 6);
+    expect(sensorResistance({ kind: 'ldr', r10: 20_000, gamma: 0.7 }, 1000)).toBeCloseTo(20_000 * 100 ** -0.7, 6);
+    expect(sensorResistance({ kind: 'ntc', r25: 10_000, beta: 3950 }, 25)).toBeCloseTo(10_000, 6);
+    expect(sensorResistance({ kind: 'ntc', r25: 10_000, beta: 3950 }, 50)).toBeCloseTo(3588, 0);
+
+    const { circuit, r } = solve(
+      schematic(
+        [['v', 'power.dc-voltage', { voltage: 5 }], ['g', 'power.ground'], ['m', 'actuator.dc-motor'], ['bz', 'actuator.buzzer']],
+        [['v', '+', 'm', '+'], ['m', '-', 'g', 'G'], ['v', '+', 'bz', '+'], ['bz', '-', 'g', 'G'], ['v', '-', 'g', 'G']],
+      ),
+    );
+    const [motor, buzzer] = circuit.indicators!;
+    const volts = (ind: typeof motor) => r.voltages[ind!.plus]![0]! - r.voltages[ind!.minus]![0]!;
+    // R = 5 Ω, Req = Ke²/b = 25 Ω: f.c.e.m. = 5·25/30 V; ω = f.c.e.m./Ke.
+    const rpm = (((5 * 25) / 30 / 0.005) * 60) / (2 * Math.PI);
+    expect(indicatorValue(motor!, volts(motor))).toBeCloseTo(rpm, 0);
+    expect(indicatorValue(buzzer!, volts(buzzer))).toBeCloseTo(5, 6);
+  });
+
+  it('motor (.tran): arranca con la constante de tiempo mecánica (R‖Req)·J/Ke²', () => {
+    const { circuit } = solve(
+      schematic([['v', 'power.dc-voltage', { voltage: 5 }], ['g', 'power.ground'], ['m', 'actuator.dc-motor']], [['v', '+', 'm', '+'], ['m', '-', 'g', 'G'], ['v', '-', 'g', 'G']]),
+    );
+    const tau = ((5 * 25) / 30) * (1e-6 / 0.005 ** 2);
+    const r = mnaTransient(circuit, 1e-4, 5 * tau);
+    const ind = circuit.indicators![0]!;
+    const emf = (t: number) => sampleAt(r.axis!, r.voltages[ind.plus]!, t);
+    const final = (5 * 25) / 30;
+    // La inductancia (0,2 ms) es despreciable frente a τ ≈ 0,17 s: respuesta de primer orden.
+    expect(emf(tau) / final).toBeCloseTo(1 - Math.exp(-1), 2);
+    expect(emf(5 * tau) / final).toBeGreaterThan(0.99);
+  });
+});
+
+describe('protoboard', () => {
+  const at = (id: string, typeId: string, x: number, y: number, props: Record<string, number | string | boolean> = {}): ComponentInstance => ({
+    id,
+    typeId,
+    typeVersion: 1,
+    ref: id.toUpperCase(),
+    position: { x, y },
+    rotation: 0,
+    flipped: false,
+    props,
+  });
+  const end = (c: string, p: string): WireEnd => ({ componentId: c, pinId: p });
+  /** Resistencia en a3–a9 y LED en b9–b15, alimentados desde los agujeros c3 y e15. */
+  const board = (ledX: number): Circuit => ({
+    components: [
+      at('pb', 'board.breadboard', 0, 0),
+      at('r', 'passive.resistor', 2, 3, { resistance: 1000 }),
+      at('d', 'semiconductor.led', ledX, 4),
+      at('v', 'power.dc-voltage', -10, 0, { voltage: 5 }),
+      at('g', 'power.ground', -10, 8),
+    ],
+    wires: [
+      { id: 'w1', from: end('v', '+'), to: end('pb', 'c3'), points: [] },
+      { id: 'w2', from: end('v', '-'), to: end('pb', 'e15'), points: [] },
+      { id: 'w3', from: end('v', '-'), to: end('g', 'G'), points: [] },
+    ],
+    junctions: [],
+    labels: [],
+  });
+
+  it('las patas sobre los agujeros se conectan por las tiras de cada columna', () => {
+    const nl = buildNetlist(board(8), { resolve });
+    expect(nl.netOfPin.get('r:2')).toBe(nl.netOfPin.get('d:A'));
+    expect(nl.netOfPin.get('r:1')).toBe(nl.netOfPin.get('pb:e3'));
+    expect(nl.netOfPin.get('d:K')).toBe(GROUND);
+    expect(nl.netOfPin.get('pb:a3')).not.toBe(nl.netOfPin.get('pb:f3'));
+    const { circuit, diagnostics } = lowerToAnalog(nl, resolve);
+    expect(diagnostics).toEqual([]);
+    const r = mnaOperatingPoint(circuit);
+    const i = -r.currents['V_V']![0]!;
+    expect(i).toBeGreaterThan(2.8e-3);
+    expect(i).toBeLessThan(3.4e-3);
+  });
+
+  it('un LED desplazado una columna no queda en serie y no se enciende', () => {
+    const nl = buildNetlist(board(9), { resolve });
+    expect(nl.netOfPin.get('r:2')).not.toBe(nl.netOfPin.get('d:A'));
+    const { circuit } = lowerToAnalog(nl, resolve);
+    expect(-mnaOperatingPoint(circuit).currents['V_V']![0]!).toBeLessThan(1e-9);
   });
 });

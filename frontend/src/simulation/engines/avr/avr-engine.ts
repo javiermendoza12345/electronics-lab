@@ -137,7 +137,8 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
 
   /**
    * Entradas: `press:<id>` (pulsador o interruptor, booleano), `pot:<id>` (posición de 0 a
-   * 1) y `serial:<id>` (texto para el puerto serie de la placa).
+   * 1), `sensor:<id>` (lx o °C que mide un sensor) y `serial:<id>` (texto para el puerto
+   * serie de la placa).
    */
   setInput(signal: string, value: InputValue): void {
     const sim = this.#sim;
@@ -147,6 +148,7 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     const id = signal.slice(sep + 1);
     if (kind === 'press' && typeof value === 'boolean') sim.setClosed(id, value);
     else if (kind === 'pot' && typeof value === 'number') sim.setPosition(id, value);
+    else if (kind === 'sensor' && typeof value === 'number') sim.setSensor(id, value);
     else if (kind === 'serial' && typeof value === 'string') sim.serialWrite(id, new TextEncoder().encode(value));
   }
 

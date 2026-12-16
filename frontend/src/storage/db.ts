@@ -14,7 +14,22 @@ export interface StoredProject {
   readonly project: Project;
 }
 
-export type ElabDatabase = Dexie & { projects: EntityTable<StoredProject, 'id'> };
+/** Progreso del alumno en un tutorial de la Academia. */
+export interface TutorialProgress {
+  readonly tutorialId: string;
+  /** Copia del proyecto del tutorial que el alumno abrió en el simulador. */
+  readonly projectId?: string;
+  /** Ejercicios superados (por id). */
+  readonly exercises: readonly string[];
+  /** Mejor resultado de la evaluación. */
+  readonly quiz?: { readonly correct: number; readonly total: number; readonly passed: boolean };
+  readonly updatedAt: string;
+}
+
+export type ElabDatabase = Dexie & {
+  projects: EntityTable<StoredProject, 'id'>;
+  academy: EntityTable<TutorialProgress, 'tutorialId'>;
+};
 
 export const DATABASE_NAME = 'electronics-lab';
 
@@ -22,5 +37,7 @@ export const DATABASE_NAME = 'electronics-lab';
 export function openDatabase(name: string = DATABASE_NAME): ElabDatabase {
   const db = new Dexie(name) as ElabDatabase;
   db.version(1).stores({ projects: 'id, updatedAt, name' });
+  // Versión 2 (Fase 7): progreso de la Academia. Los proyectos no cambian.
+  db.version(2).stores({ projects: 'id, updatedAt, name', academy: 'tutorialId' });
   return db;
 }
