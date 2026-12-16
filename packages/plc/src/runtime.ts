@@ -44,7 +44,7 @@ export class PlcRuntime {
   #scans = 0;
 
   constructor(program: CompiledProgram, options: RuntimeOptions) {
-    if (!(options.cycleMs > 0)) throw new RangeError('El periodo del ciclo tiene que ser positivo.');
+    if (Number.isNaN(options.cycleMs) || options.cycleMs <= 0) throw new RangeError('El periodo del ciclo tiene que ser positivo.');
     this.#program = program;
     this.#mem = Float64Array.from(program.initial);
     this.#fbs = program.instances.map((i) => FB_TYPES.get(i.type) as FbType);

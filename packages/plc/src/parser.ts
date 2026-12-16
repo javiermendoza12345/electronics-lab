@@ -1,5 +1,7 @@
 import type { BinaryOp, CaseLabel, Declaration, Expr, FbArg, ProgramAst, Stmt, Target } from './ast.js';
-import { fail, type SourcePos } from './diagnostics.js';
+import { fail } from './diagnostics.js';
+
+export type { SourcePos } from './diagnostics.js';
 import { tokenize, type Token } from './lexer.js';
 
 const DECL_SECTIONS = new Set(['VAR', 'VAR_INPUT', 'VAR_OUTPUT', 'VAR_GLOBAL']);
@@ -347,4 +349,3 @@ function describe(t: Token): string {
   return `«${t.text}»`;
 }
 
-export type { SourcePos };

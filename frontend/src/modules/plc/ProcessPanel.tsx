@@ -28,11 +28,11 @@ export function ProcessPanel({ frame, operate }: { readonly frame: PlcFrame | nu
 function Controls({ def, operator, operate }: { readonly def: ProcessDefinition; readonly operator: ReadonlySet<number>; readonly operate: (bit: number, on: boolean) => void }) {
   const manual = def.inputs.filter((i) => i.kind !== 'sensor' && i.kind !== 'analog');
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Mandos del operador">
+    <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Mandos del operador">
       {manual.map((i) => (
         <OperatorControl key={i.address} input={i} on={operator.has(i.index)} operate={operate} />
       ))}
-    </div>
+    </fieldset>
   );
 }
 
@@ -74,13 +74,13 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
 /** Sin proceso: un interruptor por entrada %IX0.0 … %IX0.7. */
 function FreeInputs({ operator, operate }: { readonly operator: ReadonlySet<number>; readonly operate: (bit: number, on: boolean) => void }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Entradas manuales">
+    <fieldset className="flex min-w-0 flex-wrap gap-1.5" aria-label="Entradas manuales">
       {Array.from({ length: 8 }, (_, i) => (
         <button key={i} type="button" role="switch" aria-checked={operator.has(i)} aria-label={`Entrada ${bitAddress('I', i)}`} onClick={() => operate(i, !operator.has(i))} className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${operator.has(i) ? 'border-emerald-600 bg-emerald-100' : 'border-slate-300 bg-white'}`}>
           {bitAddress('I', i)}
         </button>
       ))}
-    </div>
+    </fieldset>
   );
 }
 

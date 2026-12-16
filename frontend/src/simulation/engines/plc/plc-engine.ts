@@ -159,7 +159,7 @@ export class PlcEngine implements SimulationEngine<PlcInput, PlcFrame> {
     }
     let inputs = 0;
     for (let i = 0; i < 16; i++) if (rt.read(i) === 1) inputs |= 1 << i;
-    return { timeMs: rt.time, scans: rt.scans, inputs, outputs: rt.outputMask(), watch, power, process: { ...(this.#process?.state ?? {}) }, speed, fault };
+    return { timeMs: rt.time, scans: rt.scans, inputs, outputs: rt.outputMask(), watch, power, process: { ...this.#process?.state }, speed, fault };
   }
 
   /** Entradas: `op:<bit>` con el estado del mando del operador (pulsado o interruptor cerrado). */

@@ -293,9 +293,9 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
             <Play size={14} /> RUN
           </button>
         )}
-        <span className="text-xs text-slate-500" role="status">
+        <output className="text-xs text-slate-500">
           {saveText(status)}
-        </span>
+        </output>
         <button type="button" onClick={onExport} className="flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-sm hover:bg-slate-50">
           <Download size={14} /> Exportar
         </button>

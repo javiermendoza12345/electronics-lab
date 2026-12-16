@@ -24,7 +24,7 @@ const UNIT_MS: Readonly<Record<string, number>> = { D: 86_400_000, H: 3_600_000,
 
 /** Convierte «1h2m3s500ms» o «2.5s» en milisegundos. */
 export function parseDuration(body: string): number | null {
-  const re = /(\d+(?:\.\d+)?)(MS|D|H|M|S)/gy;
+  const re = /(\d+(?:\.\d+)?)(MS|D|H|M|S)/y;
   const text = body.replaceAll('_', '').toUpperCase();
   let total = 0;
   let consumed = 0;
@@ -79,7 +79,7 @@ export function tokenize(source: string): Token[] {
     const start = pos();
     const rest = source.slice(i);
 
-    const time = /^(?:T|TIME)#(-?)([\d._a-zA-Z]+)/i.exec(rest);
+    const time = /^(?:T|TIME)#(-?)([\d._a-z]+)/i.exec(rest);
     if (time) {
       const ms = parseDuration(time[2] ?? '');
       if (ms === null) fail(`Literal de tiempo no válido: «${time[0]}» (ejemplos: T#500ms, T#2s, T#1m30s).`, start);

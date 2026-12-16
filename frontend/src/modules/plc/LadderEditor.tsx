@@ -136,9 +136,9 @@ function Rung({ index, rung, sel, power, highlight, count, update }: RungProps) 
       </header>
       <div className="flex px-1 py-1">
         <div className="w-1 shrink-0 bg-slate-700" aria-hidden="true" />
-        <div role="grid" aria-label={`Celdas del escalón ${index + 1}`} className="grid min-w-0 flex-1" style={{ gridTemplateColumns: `repeat(${LADDER_COLUMNS}, minmax(72px, 1fr))` }}>
+        <fieldset aria-label={`Celdas del escalón ${index + 1}`} className="grid min-w-0 flex-1" style={{ gridTemplateColumns: `repeat(${LADDER_COLUMNS}, minmax(72px, 1fr))` }}>
           {rung.cells.map((row, ri) => (
-            <div key={ri} role="row" className="contents">
+            <div key={ri} className="contents">
               {row.map((cell, ci) => {
                 const id = cellId(index, ri, ci);
                 const isSel = sel?.rung === index && sel.row === ri && sel.col === ci;
@@ -158,7 +158,7 @@ function Rung({ index, rung, sel, power, highlight, count, update }: RungProps) 
               })}
             </div>
           ))}
-        </div>
+        </fieldset>
         <div className="w-1 shrink-0 bg-slate-700" aria-hidden="true" />
       </div>
     </section>
@@ -205,17 +205,17 @@ function CellView({ id, cell, selected, energized, error, linkUp, linkDown, onSe
   if (error) ring = 'border-red-500 bg-red-50';
   else if (selected) ring = 'border-blue-500 bg-blue-50';
   return (
-    <button type="button" role="gridcell" aria-selected={selected} aria-label={`Celda ${id}: ${cellLabel(cell)}`} data-cell={id} data-power={energized === null ? undefined : String(energized)} onClick={onSelect} className={`relative h-14 border ${ring} hover:bg-slate-50`}>
+    <button type="button" aria-pressed={selected} aria-label={`Celda ${id}: ${cellLabel(cell)}`} data-cell={id} data-power={energized === null ? undefined : String(energized)} onClick={onSelect} className={`relative h-14 border ${ring} hover:bg-slate-50`}>
       <svg viewBox="0 0 100 60" className="absolute inset-0 h-full w-full" aria-hidden="true">
         {linkUp ? <line x1="1" y1="0" x2="1" y2="30" stroke="#334155" strokeWidth="2.5" /> : null}
         {linkDown ? <line x1="1" y1="30" x2="1" y2="60" stroke="#334155" strokeWidth="2.5" /> : null}
-        {cell ? <Symbol cell={cell} stroke={stroke} /> : <line x1="0" y1="30" x2="100" y2="30" stroke="#e2e8f0" strokeDasharray="3 4" />}
+        {cell ? <CellSymbol cell={cell} stroke={stroke} /> : <line x1="0" y1="30" x2="100" y2="30" stroke="#e2e8f0" strokeDasharray="3 4" />}
       </svg>
     </button>
   );
 }
 
-function Symbol({ cell, stroke }: { readonly cell: LadderCell; readonly stroke: string }) {
+function CellSymbol({ cell, stroke }: { readonly cell: LadderCell; readonly stroke: string }) {
   const sw = 2;
   switch (cell.kind) {
     case 'wire':

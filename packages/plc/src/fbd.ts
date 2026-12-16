@@ -172,7 +172,7 @@ function executionOrder(blocks: readonly FbdBlock[], sources: ReadonlyMap<string
   const pending = [...statements].sort(layout);
   while (pending.length > 0) {
     const ready = pending.findIndex((s) => [...(deps.get(s.id) ?? [])].every((d) => done.has(d)));
-    const [next] = pending.splice(ready < 0 ? 0 : ready, 1);
+    const [next] = pending.splice(Math.max(ready, 0), 1);
     if (!next) break;
     done.add(next.id);
     order.push(next);
