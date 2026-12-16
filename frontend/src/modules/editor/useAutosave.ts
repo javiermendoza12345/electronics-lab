@@ -28,7 +28,7 @@ export interface Autosave {
 const DELAY_MS = 600;
 
 let originCounter = 0;
-const newOrigin = (): string => `${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}-${++originCounter}`;
+const newOrigin = (): string => `${globalThis.crypto.randomUUID()}-${++originCounter}`;
 
 /**
  * Huella del contenido de un proyecto sin el nombre ni la fecha, con las claves ordenadas:

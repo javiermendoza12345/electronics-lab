@@ -24,10 +24,12 @@ export class ProjectEvents {
   constructor(channelName: string | null = PROJECT_CHANNEL) {
     this.#channel = channelName !== null && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(channelName) : null;
     if (this.#channel) {
-      this.#channel.onmessage = (e: MessageEvent<unknown>) => {
+      this.#channel.addEventListener('message', (e: MessageEvent<unknown>) => {
+        // BroadcastChannel solo une pestañas del mismo origen; se comprueba igualmente.
+        if (!sameOrigin(e.origin)) return;
         const change = asChange(e.data);
         if (change) this.#dispatch(change);
-      };
+      });
     }
   }
 
@@ -49,6 +51,12 @@ export class ProjectEvents {
   #dispatch(change: ProjectChange): void {
     for (const l of [...this.#listeners]) l(change);
   }
+}
+
+/** Origen del mensaje: el de esta aplicación (en Node, sin `location`, no hay otro). */
+export function sameOrigin(origin: string): boolean {
+  const own = typeof location === 'undefined' ? null : location.origin;
+  return own === null || origin === '' || origin === own;
 }
 
 const KINDS: ReadonlySet<ProjectKind> = new Set(['analog', 'digital', 'arduino', 'plc', 'mixed']);
