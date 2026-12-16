@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Dashboard } from '../modules/dashboard/Dashboard';
 import { useRoute } from './router';
+import { UpdateBanner } from './UpdateBanner';
 
 // El editor (Konva) y la Academia se cargan aparte para que el panel principal abra rápido.
 const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
@@ -10,6 +11,15 @@ const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
 
 export function App() {
+  return (
+    <>
+      <Page />
+      <UpdateBanner />
+    </>
+  );
+}
+
+function Page() {
   const route = useRoute();
   if (route.page === 'editor') {
     return (

@@ -36,8 +36,11 @@ function contentSecurityPolicy(): Plugin {
  * que la aplicación abra sin conexión tras la primera visita. Sin CDN ni recursos externos.
  */
 const pwa = VitePWA({
-  registerType: 'autoUpdate',
+  // Una versión nueva espera a que se acepte (ver src/app/pwa.ts).
+  registerType: 'prompt',
   injectRegister: false,
+  // Los iconos ya entran por globPatterns; así no aparecen dos veces en el precache.
+  includeManifestIcons: false,
   manifest: {
     name: 'Electronics Lab',
     short_name: 'Electronics Lab',
@@ -60,6 +63,10 @@ const pwa = VitePWA({
     maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
     navigateFallback: 'index.html',
     cleanupOutdatedCaches: true,
+    // Sin clientsClaim, la pestaña de la primera visita no queda controlada por el service
+    // worker hasta recargar: si se pierde la conexión antes, los módulos que se cargan bajo
+    // demanda (Academia, editor, PLC) no se pueden abrir.
+    clientsClaim: true,
   },
 });
 
