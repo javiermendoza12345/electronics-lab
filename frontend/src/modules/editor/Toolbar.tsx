@@ -134,10 +134,10 @@ function SaveIndicator({ status }: { readonly status: SaveStatus }) {
     error: 'Error al guardar',
   }[status.state];
   return (
-    <span role="status" title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+    <output title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
       {text}
-    </span>
+    </output>
   );
 }
 

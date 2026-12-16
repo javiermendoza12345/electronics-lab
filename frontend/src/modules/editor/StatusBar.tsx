@@ -40,7 +40,7 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
 
   return (
     <footer className="flex h-8 shrink-0 items-center gap-2 border-t border-slate-200 bg-slate-50 px-2 text-xs text-slate-600" aria-label="Barra de estado">
-      <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-surface p-0.5 shadow-panel" role="group" aria-label="Mandos de la simulación">
+      <fieldset className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-surface p-0.5 shadow-panel" aria-label="Mandos de la simulación">
         <button
           type="button"
           onClick={play}
@@ -61,7 +61,7 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
         >
           <Square size={14} className="fill-current" />
         </button>
-      </div>
+      </fieldset>
       <span className="flex items-center gap-1.5">
         <CircleDot size={12} className={light} aria-hidden="true" />
         <span className="font-medium text-slate-700">{MODE_LABELS[analysis] ?? analysis}</span>

@@ -102,6 +102,21 @@ const PALETTES: Readonly<Record<Theme, CanvasColors>> = {
 };
 
 const CanvasColorsContext = createContext<CanvasColors>(PALETTES.light);
+
+/** Relleno de una unión: llena si es una derivación o está seleccionada. */
+function junctionFill(colors: CanvasColors, degree: number, selected: boolean, highlighted: boolean): string {
+  if (selected) return colors.selected;
+  if (degree < 3) return colors.paper;
+  return highlighted ? colors.highlight : colors.wire;
+}
+
+/** Relleno de un pin según su estado, de mayor a menor prioridad. */
+function pinFill(colors: CanvasColors, state: { readonly hl: boolean; readonly hover: boolean; readonly many: boolean; readonly connected: boolean }): string {
+  if (state.hl) return colors.highlight;
+  if (state.hover) return colors.selected;
+  if (state.many) return colors.wire;
+  return state.connected ? colors.ink : colors.paper;
+}
 const useColors = (): CanvasColors => useContext(CanvasColorsContext);
 
 /** Elemento bajo el cursor, identificado por el `name` del nodo Konva. */
@@ -592,7 +607,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
             x={j.position.x * GRID_PX}
             y={j.position.y * GRID_PX}
             radius={deg >= 3 ? 4 : 3}
-            fill={deg >= 3 || sel ? (sel ? COLORS.selected : hl ? COLORS.highlight : COLORS.wire) : COLORS.paper}
+            fill={junctionFill(COLORS, deg, sel, hl)}
             stroke={sel ? COLORS.selected : COLORS.wire}
             strokeWidth={deg >= 3 ? 0 : 1.5}
             hitStrokeWidth={10}
@@ -707,7 +722,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
             x={world.x * GRID_PX}
             y={world.y * GRID_PX}
             radius={hover || hl ? 4.5 : many ? 4 : 2.5}
-            fill={hl ? COLORS.highlight : hover ? COLORS.selected : many ? COLORS.wire : connected ? COLORS.ink : COLORS.paper}
+            fill={pinFill(COLORS, { hl, hover, many, connected })}
             stroke={hover ? COLORS.selected : connected ? COLORS.ink : COLORS.pinFree}
             strokeWidth={connected && !hover ? 0 : 1.5}
             hitFunc={pinHit}

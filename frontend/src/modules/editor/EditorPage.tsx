@@ -190,9 +190,9 @@ function ToolHint() {
   else if (tool.kind === 'place') text = `Clic para colocar ${resolveType(tool.typeId)?.name ?? ''} · Mayús: colocar varios · Esc: terminar`;
   if (!text) return null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 animate-fade-in rounded-full bg-console/90 px-3 py-1 text-xs text-console-fg shadow-pop" role="status">
+    <output className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 animate-fade-in rounded-full bg-console/90 px-3 py-1 text-xs text-console-fg shadow-pop">
       {text}
-    </div>
+    </output>
   );
 }
 

@@ -7,11 +7,13 @@ const LABELS: Record<ThemePreference, string> = {
   system: 'Tema del sistema',
 };
 
+const ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
+
 /** Botón de tema: claro → oscuro → sistema. El título dice el actual y el siguiente. */
 export function ThemeToggle() {
   const preference = useThemePreference();
   const next = nextPreference(preference);
-  const Icon = preference === 'light' ? Sun : preference === 'dark' ? Moon : Monitor;
+  const Icon = ICONS[preference];
   const label = `${LABELS[preference]} (cambiar a ${LABELS[next].toLowerCase()})`;
   return (
     <button type="button" title={label} aria-label={label} onClick={() => setThemePreference(next)} className="tool-btn">

@@ -216,9 +216,10 @@ function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<
 }
 
 function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; readonly onClose: () => void }) {
+  const Box = notice.kind === 'error' ? 'div' : 'output';
   const style = notice.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900';
   return (
-    <div role={notice.kind === 'error' ? 'alert' : 'status'} className={`flex animate-pop-in items-start justify-between gap-3 rounded-lg border p-3 text-sm ${style}`}>
+    <Box role={notice.kind === 'error' ? 'alert' : undefined} className={`flex animate-pop-in items-start justify-between gap-3 rounded-lg border p-3 text-sm ${style}`}>
       <ul className="space-y-0.5">
         {notice.lines.map((l, i) => (
           <li key={i}>{l}</li>
@@ -227,7 +228,7 @@ function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; 
       <button type="button" onClick={onClose} className="text-xs underline">
         Cerrar
       </button>
-    </div>
+    </Box>
   );
 }
 
@@ -273,7 +274,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
       </a>
       {mode === 'confirm-delete' ? (
         <span className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm">
-          ¿Eliminar definitivamente?
+          <span>¿Eliminar definitivamente?</span>
           <button type="button" onClick={() => void run(() => projects().remove(project.id))} className="btn bg-red-600 px-2 py-1 text-white hover:bg-red-700">
             Eliminar
           </button>

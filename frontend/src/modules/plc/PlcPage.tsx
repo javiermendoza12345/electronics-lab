@@ -329,6 +329,14 @@ function HeaderButton({ label, disabled, onClick, children }: { readonly label: 
   );
 }
 
+const RUN_TONE = {
+  run: { box: 'border-emerald-300 bg-emerald-50 font-medium text-emerald-800', dot: 'animate-pulse bg-emerald-500' },
+  fault: { box: 'border-red-300 bg-red-50 text-red-800', dot: 'bg-red-500' },
+  idle: { box: 'border-slate-200 bg-surface text-slate-600', dot: 'bg-slate-400' },
+} as const;
+
+const toneOf = (status: PlcState['run']['status']): keyof typeof RUN_TONE => (status === 'run' || status === 'fault' ? status : 'idle');
+
 function RunStatus({ run, changed }: { readonly run: PlcState['run']; readonly changed: boolean }) {
   let text = 'STOP';
   if (run.status === 'loading') text = 'Cargando…';
@@ -337,8 +345,8 @@ function RunStatus({ run, changed }: { readonly run: PlcState['run']; readonly c
     text = f ? `RUN · t = ${(f.timeMs / 1000).toFixed(1)} s · ${f.scans.toLocaleString('es')} ciclos${f.speed > 0 && f.speed < 0.8 ? ` · ${Math.round(f.speed * 100)} % de la velocidad real` : ''}` : 'RUN';
   } else if (run.status === 'fault') text = 'STOP por fallo';
   return (
-    <output className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs ${run.status === 'run' ? 'border-emerald-300 bg-emerald-50 font-medium text-emerald-800' : run.status === 'fault' ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-200 bg-surface text-slate-600'}`} data-testid="plc-status">
-      <span className={`size-2 rounded-full ${run.status === 'run' ? 'animate-pulse bg-emerald-500' : run.status === 'fault' ? 'bg-red-500' : 'bg-slate-400'}`} aria-hidden="true" />
+    <output className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs ${RUN_TONE[toneOf(run.status)].box}`} data-testid="plc-status">
+      <span className={`size-2 rounded-full ${RUN_TONE[toneOf(run.status)].dot}`} aria-hidden="true" />
       {text}
       {changed ? ' · el programa cambió: pulsa STOP y RUN para cargarlo' : ''}
     </output>
