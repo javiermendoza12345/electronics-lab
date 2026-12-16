@@ -21,6 +21,8 @@ import type { AlignMode } from '../../stores/circuit/arrange';
 import { describeChange } from '../../stores/circuit/history-labels';
 import { idsOf } from '../../stores/circuit/selection';
 import { useEditor, useEditorStore } from './editor-context';
+import { useViewMode } from '../../app/view-mode';
+import { withArtBounds } from './realistic/RealisticArt';
 
 /** Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc. */
 function Menu({ label, icon, disabled = false, children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly children: (close: () => void) => ReactNode }) {
@@ -105,6 +107,7 @@ export function ArrangeMenu() {
     const ids = idsOf(s.selection, 'c');
     return s.history.present.components.some((c) => ids.has(c.id) && c.group !== undefined);
   });
+  const view = useViewMode();
   const s = store.getState();
   return (
     <Menu label="Organizar" icon={<LayoutGrid size={18} />} disabled={count === 0}>
@@ -117,7 +120,8 @@ export function ArrangeMenu() {
               icon={a.icon}
               disabled={count < (a.mode.endsWith('spread') ? 3 : 2)}
               onClick={() => {
-                s.align(a.mode);
+                // En la vista realista se mide el dibujo, que ocupa más que el símbolo.
+                s.align(a.mode, view === 'realistic' ? { measure: withArtBounds } : undefined);
                 close();
               }}
             />

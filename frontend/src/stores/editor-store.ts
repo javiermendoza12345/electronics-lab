@@ -6,7 +6,7 @@ import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { orthogonalPath } from './circuit/geometry';
-import { alignItems, expandGroups, groupItems, setWireColor, ungroupItems, type AlignMode } from './circuit/arrange';
+import { alignItems, expandGroups, groupItems, setWireColor, ungroupItems, type AlignMode, type AlignOptions } from './circuit/arrange';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
 import {
   EditError,
@@ -150,7 +150,7 @@ export interface EditorActions {
   redo(): void;
   /** Avanza (positivo) o retrocede (negativo) varios pasos del historial. */
   jumpHistory(steps: number): void;
-  align(mode: AlignMode): void;
+  align(mode: AlignMode, options?: AlignOptions): void;
   group(): void;
   ungroup(): void;
   /** Color de los cables seleccionados; `null` vuelve al automático. */
@@ -371,8 +371,8 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
           set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
         }
       },
-      align: (mode) => {
-        edit((c) => alignItems(c, ctx, get().selection, mode));
+      align: (mode, options) => {
+        edit((c) => alignItems(c, ctx, get().selection, mode, options));
       },
       group: () => {
         edit((c) => groupItems(c, ctx, get().selection));

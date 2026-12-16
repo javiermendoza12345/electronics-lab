@@ -3,7 +3,8 @@ import { buildNetlist } from '@elab/netlist';
 import { Circuit as CircuitSchema, type Circuit } from '@elab/schema';
 import { describe, expect, it } from 'vitest';
 import { circuitSvg } from '../../modules/editor/export-image';
-import { alignItems, deselectWithGroup, expandGroups, groupItems, setWireColor, ungroupItems } from './arrange';
+import { withArtBounds } from '../../modules/editor/realistic/RealisticArt';
+import { ARRANGE_GAP, alignItems, deselectWithGroup, footprint, expandGroups, groupItems, setWireColor, ungroupItems } from './arrange';
 import { componentBounds } from './geometry';
 import { describeChange } from './history-labels';
 import { EMPTY_CIRCUIT, addComponent, addWire, deleteItems, moveItems, pasteFragment, extractFragment, pinEnd, setProperty, type EditContext } from './operations';
@@ -77,6 +78,88 @@ describe('organizar componentes', () => {
     const ungrouped = ungroupItems(grouped, sel(ids));
     expect(ungrouped.components.every((c) => !('group' in c))).toBe(true);
     expect(CircuitSchema.safeParse(grouped).success).toBe(true);
+  });
+});
+
+/** Circuito de la captura del fallo: piezas horizontales y verticales en dos columnas. */
+function mixedColumns(): { circuit: Circuit; ctx: EditContext; ids: string[] } {
+  const ctx = context();
+  let circuit = EMPTY_CIRCUIT;
+  const ids: string[] = [];
+  for (const [type, x, y, rotation] of [
+    ['semiconductor.led', 0, 0, 0],
+    ['passive.resistor', 9, 1, 0],
+    ['electromechanical.switch-spst', 2, 6, 90],
+    ['power.dc-voltage', 10, 6, 0],
+    ['semiconductor.led', 0, 16, 0],
+    ['passive.resistor', 10, 15, 90],
+    ['electromechanical.switch-spst', 1, 24, 0],
+  ] as const) {
+    const r = addComponent(circuit, ctx, type, { x, y });
+    circuit = r.circuit;
+    if (rotation) circuit = { ...circuit, components: circuit.components.map((c) => (c.id === r.id ? { ...c, rotation } : c)) };
+    ids.push(r.id);
+  }
+  return { circuit, ctx, ids };
+}
+
+const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+function expectNoOverlap(circuit: Circuit, measure: (d: NonNullable<ReturnType<typeof resolve>>) => NonNullable<ReturnType<typeof resolve>> = (d) => d): void {
+  const boxes = circuit.components.map((c) => footprint(c, measure(resolve(c.typeId)!)));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      expect(overlaps(boxes[i]!, boxes[j]!), `${circuit.components[i]!.ref} y ${circuit.components[j]!.ref}`).toBe(false);
+    }
+  }
+}
+
+describe('alinear sin amontonar', () => {
+  for (const mode of ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'hspread', 'vspread'] as const) {
+    for (const realistic of [false, true]) {
+      it(`${mode} (${realistic ? 'realista' : 'esquema'}): ninguna pieza ni rótulo queda encima de otra`, () => {
+        const { circuit, ctx, ids } = mixedColumns();
+        const measure = realistic ? withArtBounds : undefined;
+        const out = alignItems(circuit, ctx, sel(ids), mode, measure ? { measure } : {});
+        expectNoOverlap(out, measure);
+        expect(out.components.every((c) => Number.isInteger(c.position.x) && Number.isInteger(c.position.y))).toBe(true);
+      });
+    }
+  }
+
+  it('alinear a la izquierda deja el mismo borde y apila en el orden original', () => {
+    const { circuit, ctx, ids } = mixedColumns();
+    const out = alignItems(circuit, ctx, sel(ids), 'left', { measure: withArtBounds });
+    const boxes = out.components.map((c) => footprint(c, withArtBounds(resolve(c.typeId)!)));
+    // Las piezas quedan en la rejilla, así que el borde coincide con menos de media celda de error.
+    const xs = boxes.map((b) => b.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(0.5);
+    // El orden de arriba abajo se conserva y entre piezas queda al menos la separación mínima.
+    const before = circuit.components.map((c) => footprint(c, withArtBounds(resolve(c.typeId)!)).y);
+    const order = (ys: number[]) => ys.map((y, i) => [y, i] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([, i]) => i);
+    const sorted = [...boxes].sort((a, b) => a.y - b.y);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i]!.y - (sorted[i - 1]!.y + sorted[i - 1]!.height)).toBeGreaterThanOrEqual(ARRANGE_GAP - 1e-9);
+    expect(order(boxes.map((b) => b.y))).toEqual(order(before));
+  });
+
+  it('las piezas que ya no chocan no se mueven en el otro eje', () => {
+    const { circuit, ctx, ids } = threeResistors();
+    const out = alignItems(circuit, ctx, sel(ids), 'top');
+    expect(out.components.map((c) => c.position.x)).toEqual(circuit.components.map((c) => c.position.x));
+  });
+
+  it('repartir sin sitio separa lo mínimo en vez de solapar', () => {
+    const ctx = context();
+    let circuit = EMPTY_CIRCUIT;
+    const ids: string[] = [];
+    for (const x of [0, 1, 2]) {
+      const r = addComponent(circuit, ctx, 'passive.resistor', { x, y: 0 });
+      circuit = r.circuit;
+      ids.push(r.id);
+    }
+    const out = alignItems(circuit, ctx, sel(ids), 'hspread');
+    expectNoOverlap(out);
   });
 });
 
