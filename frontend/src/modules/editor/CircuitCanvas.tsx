@@ -9,6 +9,7 @@ import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useViewMode } from '../../app/view-mode';
+import type { ArtLive } from './realistic/art-kit';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import {
@@ -122,6 +123,8 @@ function pinFill(colors: CanvasColors, state: { readonly hl: boolean; readonly h
 const useColors = (): CanvasColors => useContext(CanvasColorsContext);
 /** Vista realista activa: las piezas con dibujo propio no usan su símbolo. */
 const RealisticContext = createContext(false);
+const NO_ART_LIVE: ReadonlyMap<string, ArtLive> = new Map();
+const ArtLiveContext = createContext(NO_ART_LIVE);
 
 /** Elemento bajo el cursor, identificado por el `name` del nodo Konva. */
 type Target =
@@ -163,6 +166,8 @@ export interface CanvasProps {
   readonly onPress?: (componentId: string, down: boolean) => void;
   /** En el análisis digital: un clic sobre una entrada lógica cambia su valor, en vez de seleccionarla. */
   readonly onToggle?: (componentId: string) => void;
+  /** Lo que cada pieza realista dibuja sobre sí misma (segmentos encendidos, relé activado…). */
+  readonly artLive?: ReadonlyMap<string, ArtLive>;
 }
 
 export interface LiveOverlayState {
@@ -179,7 +184,7 @@ const NO_READINGS: ReadonlyMap<string, string> = new Map();
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -435,6 +440,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       >
         <CanvasColorsContext.Provider value={COLORS}>
         <RealisticContext.Provider value={viewMode === 'realistic'}>
+        <ArtLiveContext.Provider value={artLive}>
         <Layer listening={false}>
           <GridDots viewport={viewport} width={size.width} height={size.height} />
         </Layer>
@@ -481,6 +487,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             </Group>
           ) : null}
         </Layer>
+        </ArtLiveContext.Provider>
         </RealisticContext.Provider>
         </CanvasColorsContext.Provider>
       </Stage>
@@ -840,6 +847,7 @@ function ComponentSymbol({ inst, def, color, hitArea = false, selected = false }
   const b = localBounds(def);
   const pad = 0.5;
   const realistic = useContext(RealisticContext) && hasRealisticArt(def.typeId);
+  const live = useContext(ArtLiveContext).get(inst.id);
   return (
     <Group x={inst.position.x * GRID_PX} y={inst.position.y * GRID_PX} rotation={inst.rotation} scaleX={inst.flipped ? -1 : 1}>
       {hitArea ? (
@@ -853,7 +861,7 @@ function ComponentSymbol({ inst, def, color, hitArea = false, selected = false }
       ) : null}
       {realistic ? (
         <>
-          <RealisticArt inst={inst} def={def} u={GRID_PX} />
+          <RealisticArt inst={inst} def={def} u={GRID_PX} live={live} />
           {selected ? (
             <Rect
               x={(b.x - 0.3) * GRID_PX}

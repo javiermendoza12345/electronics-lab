@@ -124,7 +124,9 @@ export function opDiodeCurrents(circuit: AnalogCircuit, result: AnalogResult): M
   for (const e of circuit.elements) {
     if (e.kind !== 'D') continue;
     const i = diodeCurrent(e.model, v(e.a) - v(e.k));
-    if (Number.isFinite(i)) out.set(e.componentId, (out.get(e.componentId) ?? 0) + i);
+    if (!Number.isFinite(i)) continue;
+    out.set(e.componentId, (out.get(e.componentId) ?? 0) + i);
+    if (e.part !== undefined) out.set(`${e.componentId}:${e.part}`, i);
   }
   return out;
 }

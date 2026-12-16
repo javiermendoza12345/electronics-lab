@@ -125,19 +125,25 @@ function readingCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Ex
 }
 
 /** Texto de la medida de un actuador: rpm de un motor o voltios de un zumbador. */
-function actuatorText(kind: 'motor' | 'buzzer', v: number): string {
-  return kind === 'motor' ? `${Math.round(v).toLocaleString('es')} rpm` : formatEngineering(v, 'V', 3);
+type ActuatorKind = 'motor' | 'buzzer' | 'relay';
+
+function actuatorText(kind: ActuatorKind, v: number): string {
+  if (kind === 'motor') return `${Math.round(v).toLocaleString('es')} rpm`;
+  return formatEngineering(v, kind === 'relay' ? 'A' : 'V', 3);
 }
 
-function actuatorRange(kind: 'motor' | 'buzzer', r: Range): string {
-  return kind === 'motor' ? `entre ${r.min.toLocaleString('es')} y ${r.max.toLocaleString('es')} rpm` : rangeText(r, 'V');
+function actuatorRange(kind: ActuatorKind, r: Range): string {
+  return kind === 'motor' ? `entre ${r.min.toLocaleString('es')} y ${r.max.toLocaleString('es')} rpm` : rangeText(r, kind === 'relay' ? 'A' : 'V');
 }
+
+const ACTUATOR_VERB: Readonly<Record<ActuatorKind, string>> = { motor: 'el motor gira a', buzzer: 'el zumbador recibe', relay: 'la bobina del relé conduce' };
 
 function actuatorCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'actuator' }>): CheckResult {
   const ind = circuit.indicators?.find((i) => i.componentId === c.component);
   if (!ind || !result) return { label: c.label, ok: false, detail: `No se encuentra el actuador ${c.component}.` };
   const v = indicatorValue(ind, (result.voltages[ind.plus]?.[0] ?? 0) - (result.voltages[ind.minus]?.[0] ?? 0));
-  const what = ind.kind === 'motor' ? 'El motor gira a' : 'El zumbador recibe';
+  const verb = ACTUATOR_VERB[ind.kind];
+  const what = verb.charAt(0).toUpperCase() + verb.slice(1);
   return { label: c.label, ok: inRange(v, c.range), detail: `${what} ${actuatorText(ind.kind, v)}; se espera ${actuatorRange(ind.kind, c.range)}.` };
 }
 
@@ -270,7 +276,7 @@ function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number }>)
     const ind = s.circuit.indicators?.find((i) => i.componentId === step.expectActuator);
     if (!ind) return `No se encuentra el actuador ${step.expectActuator}.`;
     const v = s.sim.snapshot().indicators[step.expectActuator] ?? Number.NaN;
-    if (!inRange(v, step.range)) return `A los ${formatEngineering(s.sim.time, 's', 3)}, ${ind.kind === 'motor' ? 'el motor gira a' : 'el zumbador recibe'} ${actuatorText(ind.kind, v)}; se esperaba ${actuatorRange(ind.kind, step.range)}.`;
+    if (!inRange(v, step.range)) return `A los ${formatEngineering(s.sim.time, 's', 3)}, ${ACTUATOR_VERB[ind.kind]} ${actuatorText(ind.kind, v)}; se esperaba ${actuatorRange(ind.kind, step.range)}.`;
   } else if ('expectReading' in step) {
     const index = s.circuit.probes.findIndex((p) => p.componentId === step.expectReading);
     if (index < 0) return `Falta el instrumento ${step.expectReading} o no está conectado.`;

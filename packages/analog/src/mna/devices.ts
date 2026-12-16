@@ -146,3 +146,21 @@ export function opampEval(gain: number, vp: number, vn: number, vcc: number, vee
   const dHalf = rawHalf > OPAMP_MIN_HALF ? th - u * sech2 : 0;
   return { v: mid + half * th, d: [dIn, -dIn, 0.5 + 0.5 * dHalf, 0.5 - 0.5 * dHalf] };
 }
+
+/** Argumento máximo de la sigmoide de un contacto controlado (igual en la fuente B de ngspice). */
+export const SWITCH_ARG_LIMIT = 40;
+
+/** Corriente de una conductancia controlada (elemento G) y sus derivadas respecto a vab y vc. */
+export interface SwitchPoint {
+  readonly i: number;
+  readonly d: readonly [number, number];
+}
+
+export function switchEval(e: { readonly gOn: number; readonly gOff: number; readonly vth: number; readonly width: number }, vab: number, vc: number): SwitchPoint {
+  const raw = (vc - e.vth) / e.width;
+  const u = Math.max(-SWITCH_ARG_LIMIT, Math.min(SWITCH_ARG_LIMIT, raw));
+  const s = 1 / (1 + Math.exp(-u));
+  const g = e.gOff + (e.gOn - e.gOff) * s;
+  const ds = Math.abs(raw) < SWITCH_ARG_LIMIT ? (s * (1 - s)) / e.width : 0;
+  return { i: g * vab, d: [g, vab * (e.gOn - e.gOff) * ds] };
+}

@@ -4,6 +4,7 @@ import type { ComponentInstance } from '@elab/schema';
 import type { ReactNode } from 'react';
 import { Circle, Ellipse, Group, Line, Path, Rect, Text } from 'react-konva';
 import { resistorBands } from './color-code';
+import type { ArtLive } from './art-kit';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 
 /**
@@ -18,6 +19,8 @@ interface ArtProps {
   readonly def: ComponentDefinition;
   /** Píxeles por unidad de rejilla. */
   readonly u: number;
+  /** Estado de la simulación que la pieza dibuja (luz de segmentos, relé activado…). */
+  readonly live?: ArtLive | undefined;
 }
 
 type Art = (props: ArtProps) => ReactNode;

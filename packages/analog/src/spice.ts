@@ -1,5 +1,5 @@
 import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
-import { OPAMP_MIN_HALF } from './mna/devices.js';
+import { OPAMP_MIN_HALF, SWITCH_ARG_LIMIT } from './mna/devices.js';
 
 /**
  * Generación de la netlist SPICE para ngspice y lectura de sus resultados.
@@ -51,6 +51,7 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
     const model = modelLine(e);
     if (model) models.set(model[0], model[1]);
     if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
+    if (e.kind === 'XF') branchOf.set(`v${e.name.toLowerCase()}_s#branch`, e.name);
   }
   lines.push(...models.values());
   circuit.nodes.forEach((id, i) => lines.push(`R__gmin${i + 1} ${node(id)} 0 ${num(GMIN_RESISTANCE)}`));
@@ -76,6 +77,24 @@ function opampExpression(e: Extract<Element, { kind: 'OA' }>, node: (id: string)
   const v = (id: string): string => (node(id) === '0' ? '0' : `v(${node(id)})`);
   const half = `max((${v(e.vcc)}-${v(e.vee)})/2,${num(OPAMP_MIN_HALF)})`;
   return `(${v(e.vcc)}+${v(e.vee)})/2+${half}*tanh(${num(e.gain)}*(${v(e.p)}-${v(e.n)})/${half})`;
+}
+
+/** Contacto controlado: corriente (v(a) − v(b))·g(v(cp) − v(cn)), igual que switchEval. */
+function switchExpression(e: Extract<Element, { kind: 'G' }>, node: (id: string) => string): string {
+  const v = (id: string): string => (node(id) === '0' ? '0' : `v(${node(id)})`);
+  const lim = num(SWITCH_ARG_LIMIT);
+  const u = `min(max((${v(e.cp)}-${v(e.cn)}-${num(e.vth)})/${num(e.width)},-${lim}),${lim})`;
+  return `(${v(e.a)}-${v(e.b)})*(${num(e.gOff)}+${num(e.gOn - e.gOff)}/(1+exp(-${u})))`;
+}
+
+/** Transformador ideal: fuente E en el secundario, sensor de corriente y fuente F en el primario. */
+function transformerLines(e: Extract<Element, { kind: 'XF' }>, node: (id: string) => string): string {
+  const mid = `${e.name.toLowerCase()}_m`;
+  return [
+    `E${e.name} ${node(e.p2)} ${mid} ${node(e.p1)} ${node(e.n1)} ${num(1 / e.ratio)}`,
+    `V${e.name}_s ${mid} ${node(e.n2)} DC 0`,
+    `F${e.name} ${node(e.p1)} ${node(e.n1)} V${e.name}_s ${num(-1 / e.ratio)}`,
+  ].join('\n');
 }
 
 function elementLine(e: Element, node: (id: string) => string): string {
@@ -105,6 +124,10 @@ function elementLine(e: Element, node: (id: string) => string): string {
       }
       return parts.join(' ');
     }
+    case 'G':
+      return `${e.name} ${node(e.a)} ${node(e.b)} I=${switchExpression(e, node)}`;
+    case 'XF':
+      return transformerLines(e, node);
     case 'P':
       throw new RangeError(`${e.name}: los pines de un microcontrolador solo se simulan en tiempo real (solver MNA).`);
   }

@@ -3,6 +3,7 @@ import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
 import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type Probe, type SensorModel } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
+import { EXTRA_LOWERERS } from './lower-extra.js';
 
 /**
  * Elementos analógicos que un componente del catálogo puede declarar en
@@ -10,11 +11,13 @@ import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } fr
  */
 export type AnalogElementKind =
   | 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU'
-  | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C';
+  | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
+  | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
   'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
+  'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
 ]);
 
 /** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
@@ -49,7 +52,7 @@ export function analogKind(def: ComponentDefinition): AnalogElementKind | undefi
 }
 
 /** Lo que necesita la traducción de un componente concreto. */
-interface LowerContext {
+export interface LowerContext {
   readonly inst: Netlist['components'][number];
   readonly def: ComponentDefinition;
   readonly kind: AnalogElementKind;
@@ -71,7 +74,7 @@ interface LowerContext {
   };
 }
 
-function lowerPot(c: LowerContext): void {
+export function lowerPot(c: LowerContext): void {
   const r = c.num('resistance');
   const pos = Math.min(100, Math.max(0, c.num('position'))) / 100;
   if (!(r > 0)) c.bad('resistencia');
@@ -300,6 +303,7 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
   MOTOR: lowerMotor,
   BUZZER: lowerBuzzer,
   I2C: lowerI2c,
+  ...EXTRA_LOWERERS,
 };
 
 /** Generador de nombres de elemento únicos (sin distinguir mayúsculas, como SPICE). */
@@ -393,12 +397,16 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.p, e.n, e.out, e.vcc, e.vee];
     case 'P':
       return [e.node];
+    case 'G':
+      return [e.a, e.b, e.cp, e.cn];
+    case 'XF':
+      return [e.p1, e.n1, e.p2, e.n2];
     default:
       return [e.a, e.b];
   }
 }
 
-function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {
+export function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {
   return inst.props[key] ?? def.properties.find((p) => p.key === key)?.default;
 }
 

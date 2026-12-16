@@ -10,6 +10,7 @@ import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
+import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, type LiveOverlayState } from './CircuitCanvas';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
@@ -125,6 +126,17 @@ function Editor({ store }: { readonly store: EditorStore }) {
     if (output && fresh) return { ledCurrents: opDiodeCurrents(output.circuit, output.result), litBoards: new Set(), pressed: new Set(), litProbes: new Set() };
     return undefined;
   }, [liveFrame, live.status, pressed, shownDigital, output, fresh]);
+  const liveTraces = useLiveTraces(liveFrame);
+  const artLive = useMemo(() => {
+    const op = output && fresh ? output : null;
+    return buildArtLive({
+      overlay,
+      readings,
+      circuit: liveFrame?.circuit ?? op?.circuit ?? null,
+      indicators: (id) => (liveFrame ? liveFrame.indicators[id] : op ? opIndicator(op.circuit, op.result, id) : undefined),
+      traces: liveFrame ? liveTraces : op ? transientTraces(op.circuit, op.result) : new Map(),
+    });
+  }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
   const liveRunning = live.status === 'running';
   // En el análisis digital, un clic sobre una entrada lógica cambia su valor y vuelve a simular.
   const toggleInput = useCallback(
@@ -157,6 +169,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
               highlightPins={highlightPins}
               {...(readings ? { readings } : {})}
               {...(overlay ? { live: overlay } : {})}
+              artLive={artLive}
               {...(liveRunning ? { onPress: realtime.press } : {})}
               {...(digitalMode ? { onToggle: toggleInput } : {})}
             />

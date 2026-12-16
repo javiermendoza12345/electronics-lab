@@ -99,5 +99,7 @@ export function sensorResistance(model: SensorModel, value: number): number {
  * (ω = f.c.e.m. / Ke) o la tensión de un zumbador.
  */
 export function indicatorValue(ind: Indicator, volts: number): number {
-  return ind.kind === 'motor' ? ((volts / ind.ke) * 60) / (2 * Math.PI) : volts;
+  if (ind.kind === 'motor') return ((volts / ind.ke) * 60) / (2 * Math.PI);
+  if (ind.kind === 'relay') return volts / ind.ohms;
+  return volts;
 }

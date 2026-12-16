@@ -1,4 +1,4 @@
-import { R_CLOSED, R_OPEN, RealtimeSolver, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
+import { R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
 import { BOARDS } from './boards.js';
 import { I2cBus, Lm75 } from './i2c.js';
 import { Atmega328, type PinMode } from './mcu.js';
@@ -64,7 +64,7 @@ export class ArduinoSimulation {
   readonly #sync: number;
   readonly #controls: ReadonlyMap<string, Control>;
   readonly #serialOut = new Map<string, number[]>();
-  readonly #diodes: readonly { name: string; componentId: string }[];
+  readonly #diodes: readonly { name: string; componentId: string; part?: string }[];
   #time = 0;
   /** Algún puerto cambió desde la última vez que se aplicaron los pines. */
   #portsDirty = true;
@@ -83,8 +83,8 @@ export class ArduinoSimulation {
     this.#circuit = circuit;
     this.#sync = options.syncSeconds ?? 20e-6;
     this.#solver = new RealtimeSolver(circuit);
-    this.#controls = new Map((circuit.controls ?? []).map((c) => [c.componentId, c]));
-    this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId }] : []));
+    this.#controls = new Map((circuit.controls ?? []).map((c) => [controlKey(c), c]));
+    this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId, ...(e.part === undefined ? {} : { part: e.part }) }] : []));
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
     for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#lm75(dev));
@@ -138,7 +138,7 @@ export class ArduinoSimulation {
     }
   }
 
-  /** Pulsa o suelta un pulsador; abre o cierra un interruptor. */
+  /** Pulsa o suelta un pulsador; abre o cierra un interruptor. `componentId` puede ser `id:parte`. */
   setClosed(componentId: string, closed: boolean): void {
     const c = this.#controls.get(componentId);
     if (c?.kind !== 'button' && c?.kind !== 'switch') return;
@@ -181,6 +181,7 @@ export class ArduinoSimulation {
     for (const d of this.#diodes) {
       const avg = span > 0 ? (this.#accDiode.get(d.name) ?? 0) / span : this.#solver.diodeCurrent(d.name);
       diodeCurrents[d.componentId] = (diodeCurrents[d.componentId] ?? 0) + avg;
+      if (d.part !== undefined) diodeCurrents[`${d.componentId}:${d.part}`] = avg;
     }
     const probes = this.#circuit.probes.map((p, i) => (span > 0 ? (this.#accProbe[i] ?? 0) / span : this.#probe(p)));
     const indicators: Record<string, number> = {};

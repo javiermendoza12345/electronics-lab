@@ -16,6 +16,7 @@ import type { RealtimeControls } from './useRealtime';
 const LED_TYPE = 'semiconductor.led';
 const MOTOR_TYPE = 'actuator.dc-motor';
 const BUZZER_TYPE = 'actuator.buzzer';
+const RELAY_TYPES: ReadonlySet<string> = new Set(['electromechanical.relay', 'electromechanical.relay-module']);
 
 /** Mando de cada sensor en tiempo real: propiedad que fija su valor inicial y escala del deslizador. */
 const SENSORS: Readonly<Record<string, { readonly prop: string; readonly unit: string; readonly min: number; readonly max: number; readonly log: boolean }>> = {
@@ -24,7 +25,9 @@ const SENSORS: Readonly<Record<string, { readonly prop: string; readonly unit: s
   'sensor.lm75': { prop: 'temperature', unit: '°C', min: -20, max: 100, log: false },
 };
 
-const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer', ...Object.keys(SENSORS)]);
+const JOYSTICK_TYPE = 'sensor.joystick';
+const PIR_TYPE = 'sensor.pir';
+const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer', 'passive.slide-potentiometer', JOYSTICK_TYPE, PIR_TYPE, ...Object.keys(SENSORS)]);
 
 /** Placa Arduino del circuito, si el componente lo es. */
 function boardOf(inst: ComponentInstance): { readonly name: string; readonly flashBytes: number } | null {
@@ -379,6 +382,70 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
               </li>
             );
           }
+          if (c.typeId === JOYSTICK_TYPE) {
+            const axis = (part: 'x' | 'y') => {
+              const key = `${c.id}:${part}`;
+              const value = pots[key] ?? (typeof c.props[part] === 'number' ? c.props[part] : 50);
+              return (
+                <label className="flex items-center gap-1.5">
+                  {part.toUpperCase()}
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    disabled={!running}
+                    value={value}
+                    data-axis={`${c.ref}.${part}`}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setPots({ ...pots, [key]: v });
+                      controls.setPot(key, v / 100);
+                    }}
+                  />
+                </label>
+              );
+            };
+            const swKey = `${c.id}:sw`;
+            const down = pressed.has(swKey);
+            return (
+              <li key={c.id} className="flex items-center gap-2">
+                <span>{c.ref}</span>
+                {axis('x')}
+                {axis('y')}
+                <button
+                  type="button"
+                  disabled={!running}
+                  aria-pressed={down}
+                  onPointerDown={() => controls.press(swKey, true)}
+                  onPointerUp={() => down && controls.press(swKey, false)}
+                  onPointerLeave={() => down && controls.press(swKey, false)}
+                  className={`rounded border px-2 py-1 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}
+                >
+                  SW
+                </button>
+              </li>
+            );
+          }
+          if (c.typeId === PIR_TYPE) {
+            const motion = switches[c.id] ?? c.props['motion'] === true;
+            return (
+              <li key={c.id}>
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    disabled={!running}
+                    checked={motion}
+                    onChange={(e) => {
+                      setSwitches({ ...switches, [c.id]: e.target.checked });
+                      controls.press(c.id, e.target.checked);
+                    }}
+                  />
+                  {c.ref} movimiento
+                </label>
+              </li>
+            );
+          }
           if (c.typeId === 'electromechanical.switch-spst') {
             const closed = switches[c.id] ?? c.props['closed'] === true;
             return (
@@ -433,7 +500,7 @@ function ReadingsTab() {
   const frame: LiveFrame | null = live.status === 'running' ? live.frame : null;
   if (!frame) return <p className="text-sm text-slate-500">Pulsa Ejecutar para ver los LED y los pines de las placas.</p>;
   const leds = components.filter((c) => c.typeId === LED_TYPE);
-  const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE);
+  const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE || RELAY_TYPES.has(c.typeId));
   const boards = (frame.circuit.mcus ?? []).map((m) => m.componentId);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -489,6 +556,16 @@ const PIN_LABEL: Readonly<Record<string, string>> = {
 /** Estado de un motor (rpm) o un zumbador (suena si recibe su tensión mínima). */
 export function actuatorState(inst: ComponentInstance, value: number): string {
   if (inst.typeId === MOTOR_TYPE) return `${Math.round(value)} rpm`;
+  if (RELAY_TYPES.has(inst.typeId)) {
+    const props = resolveType(inst.typeId)?.properties ?? [];
+    const num = (key: string): number => {
+      const v = inst.props[key] ?? props.find((p) => p.key === key)?.default;
+      return typeof v === 'number' ? v : Number.NaN;
+    };
+    // Mismo umbral que el modelo: el 75 % de la corriente nominal de la bobina.
+    const on = value >= (0.75 * num('coilVoltage')) / num('coilResistance');
+    return `${on ? 'activado' : 'en reposo'} (${formatEngineering(value, 'A', 3)})`;
+  }
   const def = resolveType(inst.typeId)?.properties.find((p) => p.key === 'minVoltage')?.default;
   const min = typeof inst.props['minVoltage'] === 'number' ? inst.props['minVoltage'] : typeof def === 'number' ? def : 0;
   return value >= min ? `suena (${value.toFixed(2)} V)` : `en silencio (${value.toFixed(2)} V)`;
