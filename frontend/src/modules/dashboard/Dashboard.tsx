@@ -1,8 +1,8 @@
-import { Copy, Download, FilePlus2, FolderOpen, Pencil, Trash2, Upload } from 'lucide-react';
+import { Copy, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EngineSelfTest } from '../../app/EngineSelfTest';
 import { useOfflineReady } from '../../app/pwa';
-import { editorHref, navigate } from '../../app/router';
+import { academyHref, editorHref, navigate } from '../../app/router';
 import { downloadText, exportFileName, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 
 type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[] } | null;
@@ -55,6 +55,14 @@ export function Dashboard() {
         </div>
         {offlineReady ? <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Disponible sin conexión</span> : null}
       </header>
+
+      <a href={academyHref} className="flex items-center gap-3 rounded border border-blue-200 bg-blue-50 p-3 hover:border-blue-400">
+        <GraduationCap size={28} className="shrink-0 text-blue-700" />
+        <span>
+          <span className="block font-semibold text-slate-900">Academia</span>
+          <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
+        </span>
+      </a>
 
       <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
       <ImportButton

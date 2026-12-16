@@ -1,16 +1,29 @@
 import { resolvePins } from '../app/catalog';
-import { openDatabase } from './db';
+import { AcademyRepository } from './academy';
+import { openDatabase, type ElabDatabase } from './db';
 import { ProjectRepository } from './projects';
+
+export type { TutorialProgress } from './academy';
 
 export { exportFileName, type ProjectSummary } from './projects';
 export type { ProjectRepository } from './projects';
 
+let db: ElabDatabase | null = null;
 let instance: ProjectRepository | null = null;
+let academyInstance: AcademyRepository | null = null;
+
+const database = (): ElabDatabase => (db ??= openDatabase());
 
 /** Repositorio de la aplicación sobre la base de datos IndexedDB del navegador. */
 export function projects(): ProjectRepository {
-  instance ??= new ProjectRepository(openDatabase(), { resolvePins });
+  instance ??= new ProjectRepository(database(), { resolvePins });
   return instance;
+}
+
+/** Progreso de la Academia en el mismo almacenamiento local. */
+export function academy(): AcademyRepository {
+  academyInstance ??= new AcademyRepository(database(), projects());
+  return academyInstance;
 }
 
 /** Pide al navegador que no borre los datos locales por falta de espacio. */
