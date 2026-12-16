@@ -62,7 +62,10 @@ describe('RealtimeSession (Worker en memoria, reloj real)', () => {
     const last = frames.at(-1)!;
     expect(last.time).toBeGreaterThan(0.2);
     expect(frames.some((f) => f.speed > 0.3)).toBe(true);
-  });
+    // Cada espera tiene su propio límite de 5 s; el de la prueba cubre la suma. Con el límite
+    // por defecto (5 s en total) fallaba en un runner de CI cargado (5,9 s) sin que nada
+    // estuviera mal.
+  }, 30_000);
 
   it('sin programa o con un .hex dañado no arranca y explica por qué', async () => {
     await expect(session().load(ledButton, {})).rejects.toThrow(/no tiene programa/);
