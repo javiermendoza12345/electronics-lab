@@ -59,6 +59,9 @@ importers:
       '@elab/component-sdk':
         specifier: workspace:*
         version: link:../packages/component-sdk
+      '@elab/digital':
+        specifier: workspace:*
+        version: link:../packages/digital
       '@elab/netlist':
         specifier: workspace:*
         version: link:../packages/netlist

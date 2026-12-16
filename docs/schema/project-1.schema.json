@@ -464,7 +464,8 @@
                 "op",
                 "tran",
                 "ac",
-                "interactive"
+                "interactive",
+                "digital"
               ]
             },
             "tran": {
@@ -515,6 +516,20 @@
                 "points",
                 "fStart",
                 "fStop"
+              ],
+              "additionalProperties": false
+            },
+            "digital": {
+              "type": "object",
+              "properties": {
+                "stop": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "stop"
               ],
               "additionalProperties": false
             }

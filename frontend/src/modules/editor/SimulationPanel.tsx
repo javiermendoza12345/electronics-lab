@@ -1,21 +1,24 @@
-import { formatEngineering, parseEngineering } from '@elab/component-sdk';
+import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 import { Play, Square } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
-import type { SimulationOutput, SimulationState } from '../../stores/editor-store';
-import { DEFAULT_AC, DEFAULT_TRAN, bode, opDiodeCurrents, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import type { SimulationOutput } from '../../stores/editor-store';
+import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
 import { useEditor } from './editor-context';
+import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
+import { Labeled, NumberField, SimulationError } from './fields';
 import { LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
 
-type AnalysisChoice = 'op' | 'tran' | 'ac' | 'interactive';
+type AnalysisChoice = 'op' | 'tran' | 'ac' | 'interactive' | 'digital';
 
 const ANALYSIS_LABELS: Record<AnalysisChoice, string> = {
   op: 'Punto de operación (DC)',
   tran: 'Transitorio',
   ac: 'Respuesta en frecuencia (AC)',
   interactive: 'Tiempo real (Arduino y mandos)',
+  digital: 'Digital: cronograma y tabla de verdad',
 };
 
 /** Panel inferior: configuración del análisis, ejecución y resultados. */
@@ -28,7 +31,7 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const interactive = choice === 'interactive';
 
   return (
-    <section className={`flex ${interactive ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-white`} aria-label="Simulación">
+    <section className={`flex ${interactive || choice === 'digital' ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-white`} aria-label="Simulación">
       <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 px-3 py-2">
         <Labeled label="Análisis">
           {(id) => (
@@ -49,16 +52,36 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
         </Labeled>
         {choice === 'tran' ? <TranParams config={config} onChange={setConfig} /> : null}
         {choice === 'ac' ? <AcParams config={config} onChange={setConfig} /> : null}
-        {interactive ? <LiveBar controls={realtime} /> : <AnalogBar ac={choice === 'ac'} onRun={onRun} onStop={onStop} />}
+        {choice === 'digital' ? <DigitalParams config={config} onChange={setConfig} /> : null}
+        <PanelBar choice={choice} realtime={realtime} onRun={onRun} onStop={onStop} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">{interactive ? <LiveBody controls={realtime} /> : <AnalogBody />}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        <PanelBody choice={choice} realtime={realtime} />
+      </div>
     </section>
   );
 }
 
+interface PanelProps {
+  readonly choice: AnalysisChoice;
+  readonly realtime: RealtimeControls;
+}
+
+function PanelBar({ choice, realtime, onRun, onStop }: PanelProps & { readonly onRun: () => void; readonly onStop: () => void }) {
+  if (choice === 'interactive') return <LiveBar controls={realtime} />;
+  if (choice === 'digital') return <DigitalBar onRun={onRun} onStop={onStop} />;
+  return <AnalogBar ac={choice === 'ac'} onRun={onRun} onStop={onStop} />;
+}
+
+function PanelBody({ choice, realtime }: PanelProps) {
+  if (choice === 'interactive') return <LiveBody controls={realtime} />;
+  if (choice === 'digital') return <DigitalBody />;
+  return <AnalogBody />;
+}
+
 function choiceOf(config: SimulationConfig): AnalysisChoice {
   const a = config.analysis;
-  return a === 'tran' || a === 'ac' || a === 'interactive' ? a : 'op';
+  return a === 'tran' || a === 'ac' || a === 'interactive' || a === 'digital' ? a : 'op';
 }
 
 const engineName = (engine: string): string => (engine === 'mna' ? 'MNA' : 'ngspice');
@@ -125,55 +148,8 @@ function AnalogBody() {
 function withAnalysis(config: SimulationConfig, analysis: AnalysisChoice): SimulationConfig {
   if (analysis === 'tran') return { ...config, analysis, tran: config.tran ?? { ...DEFAULT_TRAN } };
   if (analysis === 'ac') return { ...config, analysis, ac: config.ac ?? { ...DEFAULT_AC } };
+  if (analysis === 'digital') return { ...config, analysis, digital: config.digital ?? { ...DEFAULT_DIGITAL } };
   return { ...config, analysis };
-}
-
-let labeledCounter = 0;
-
-function Labeled({ label, children }: { readonly label: string; readonly children: (id: string) => ReactNode }) {
-  const [id] = useState(() => `sim-field-${++labeledCounter}`);
-  return (
-    <div className="flex flex-col gap-0.5">
-      <label htmlFor={id} className="text-[11px] font-medium text-slate-500">
-        {label}
-      </label>
-      {children(id)}
-    </div>
-  );
-}
-
-/** Campo numérico con prefijos SI; confirma con Intro o al salir. */
-function NumberField({ label, value, unit, onCommit }: { readonly label: string; readonly value: number; readonly unit: string; readonly onCommit: (v: number) => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
-  const commit = () => {
-    if (draft === null) return;
-    const v = parseEngineering(draft, unit);
-    if (v === null || !(v > 0)) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    setDraft(null);
-    onCommit(v);
-  };
-  return (
-    <Labeled label={label}>
-      {(id) => (
-        <input
-          id={id}
-          value={draft ?? formatEngineering(value, unit)}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') commit();
-          }}
-          aria-invalid={invalid || undefined}
-          className={`w-28 rounded border px-2 py-1 font-mono text-sm ${invalid ? 'border-red-500' : 'border-slate-300'}`}
-        />
-      )}
-    </Labeled>
-  );
 }
 
 function TranParams({ config, onChange }: { readonly config: SimulationConfig; readonly onChange: (c: SimulationConfig) => void }) {
@@ -194,22 +170,6 @@ function AcParams({ config, onChange }: { readonly config: SimulationConfig; rea
       <NumberField label="Frecuencia final" value={ac.fStop} unit="Hz" onCommit={(fStop) => onChange({ ...config, ac: { ...ac, fStop } })} />
       <NumberField label="Puntos por década" value={ac.points} unit="" onCommit={(points) => onChange({ ...config, ac: { ...ac, sweep: 'dec', points: Math.min(1000, Math.round(points)) } })} />
     </>
-  );
-}
-
-function SimulationError({ state }: { readonly state: Extract<SimulationState, { status: 'error' }> }) {
-  return (
-    <div role="alert" className="mb-2 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-900">
-      <p className="font-medium">{state.message}</p>
-      {state.diagnostics.length > 0 ? (
-        <ul className="mt-1 list-disc pl-5 text-xs">
-          {state.diagnostics.map((d, i) => (
-            <li key={i}>{d.message}</li>
-          ))}
-        </ul>
-      ) : null}
-      {state.detail ? <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap text-xs text-red-800">{state.detail}</pre> : null}
-    </div>
   );
 }
 

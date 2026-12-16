@@ -18,6 +18,7 @@
     "@elab/arduino": "workspace:*",
     "@elab/catalog": "workspace:*",
     "@elab/component-sdk": "workspace:*",
+    "@elab/digital": "workspace:*",
     "@elab/netlist": "workspace:*",
     "@elab/schema": "workspace:*",
     "codemirror": "^6.0.2",
