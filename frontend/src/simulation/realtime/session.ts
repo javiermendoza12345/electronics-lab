@@ -100,6 +100,25 @@ export class RealtimeSession {
     this.#client.setInput(`serial:${componentId}`, text);
   }
 
+  /** Congela el tiempo simulado; las entradas se aplican al reanudar o al dar un paso. */
+  pause(): void {
+    this.#client.setInput('control:pause', true);
+  }
+
+  resume(): void {
+    this.#client.setInput('control:pause', false);
+  }
+
+  /** Avanza `seconds` de tiempo simulado y se queda en pausa. */
+  step(seconds: number): void {
+    this.#client.setInput('control:step', seconds);
+  }
+
+  /** Velocidad pedida: 1 = tiempo real, 0.1 = diez veces más despacio. */
+  setRate(rate: number): void {
+    this.#client.setInput('control:rate', rate);
+  }
+
   stop(): void {
     this.#client.stop();
   }

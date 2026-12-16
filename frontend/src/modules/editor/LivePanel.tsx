@@ -13,6 +13,7 @@ import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sk
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
 import { useEditor, useEditorStore } from './editor-context';
 import type { RealtimeControls } from './useRealtime';
+import { formatRate, formatSimTime } from './sim-time';
 
 const LED_TYPE = 'semiconductor.led';
 const MOTOR_TYPE = 'actuator.dc-motor';
@@ -79,9 +80,10 @@ function liveStatus(live: LiveState): string | null {
   if (live.status === 'error') return 'La ejecución se detuvo.';
   if (live.status !== 'running') return null;
   if (!live.frame) return 'En marcha…';
-  const speed = live.frame.speed;
-  const slow = speed > 0 && speed < 0.95 ? ' (el equipo no llega a tiempo real)' : '';
-  return `En marcha · t = ${live.frame.time.toFixed(2)} s · ${speed.toFixed(2)}×${slow}`;
+  const { speed, rate, paused, time } = live.frame;
+  if (paused) return `En pausa · t = ${formatSimTime(time)}`;
+  const slow = speed > 0 && speed < rate * 0.95 ? ' (el equipo no llega a la velocidad pedida)' : '';
+  return `En marcha · t = ${formatSimTime(time)} · ${formatRate(speed)}${slow}`;
 }
 
 type Tab = { readonly kind: 'program' | 'serial'; readonly boardId: string } | { readonly kind: 'controls' } | { readonly kind: 'readings' };

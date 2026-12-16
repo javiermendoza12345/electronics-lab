@@ -139,3 +139,37 @@ test('LED con resistencia: el punto de operación lo enciende según su corrient
   await page.screenshot({ path: 'test-results/led-punto-de-operacion.png' });
   expect(problems).toEqual([]);
 });
+
+test('Tiempo real: pausa, paso a paso y cámara lenta desde la barra de estado', async ({ page }) => {
+  const problems = watchConsole(page);
+  const { place } = await newProject(page, 'Pausa');
+  await place('Arduino Uno', -14, -6);
+  await page.keyboard.press('Escape');
+  await realtimeMode(page);
+  await loadExample(page, 'U1', 'Eco serie');
+  const bar = page.getByRole('contentinfo', { name: 'Barra de estado' });
+  await bar.getByLabel('Velocidad de la simulación').selectOption({ label: '0,1×' });
+  await bar.getByRole('button', { name: 'Iniciar simulación' }).click();
+  const status = panel(page).getByRole('status');
+  await expect(status).toContainText(/En marcha · t = \d/, { timeout: 15_000 });
+
+  await bar.getByRole('button', { name: 'Pausar simulación' }).click();
+  await expect(status).toContainText('En pausa');
+  await expect(bar.getByRole('button', { name: 'Reanudar simulación' })).toBeEnabled();
+  await expect(bar.getByRole('button', { name: 'Pausar simulación' })).toBeDisabled();
+  const time = async () => Number(/t = ([\d.]+) ms/.exec(await status.innerText())?.[1]);
+  const t0 = await time();
+  await page.waitForTimeout(700);
+  expect(await time()).toBe(t0);
+
+  await bar.getByLabel('Duración del paso').selectOption({ label: 'paso 10 ms' });
+  await bar.getByRole('button', { name: 'Avanzar un paso' }).click();
+  await expect.poll(time).toBeCloseTo(t0 + 10, 0);
+  await expect(status).toContainText('En pausa');
+
+  await bar.getByRole('button', { name: 'Reanudar simulación' }).click();
+  await expect(status).toContainText('En marcha');
+  await bar.getByRole('button', { name: 'Parar simulación' }).click();
+  await expect(bar.getByRole('button', { name: 'Iniciar simulación' })).toBeEnabled();
+  expect(problems).toEqual([]);
+});

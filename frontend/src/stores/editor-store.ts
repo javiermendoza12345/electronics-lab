@@ -80,6 +80,9 @@ export type LiveState =
 export interface LiveFrame {
   readonly time: number;
   readonly speed: number;
+  /** Velocidad pedida (1 = tiempo real) y si la ejecución está en pausa. */
+  readonly rate: number;
+  readonly paused: boolean;
   readonly pins: Readonly<Record<string, string>>;
   readonly diodeCurrents: Readonly<Record<string, number>>;
   readonly probes: readonly number[];

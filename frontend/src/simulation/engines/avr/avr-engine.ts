@@ -14,13 +14,25 @@ export interface RealtimeInput {
 export interface RealtimeFrame extends CosimSnapshot {
   /** Segundos simulados por segundo real en el último intervalo (1 = tiempo real). */
   readonly speed: number;
+  /** Velocidad pedida por el usuario (1 = tiempo real, 0.1 = cámara lenta ×10). */
+  readonly rate: number;
+  /** En pausa: el tiempo simulado no avanza salvo con un paso. */
+  readonly paused: boolean;
 }
+
+/** Límites de la velocidad pedida: de cámara lenta ×1000 a ×10 más rápido que el real. */
+export const MIN_RATE = 0.001;
+export const MAX_RATE = 10;
+/** Paso más largo que se puede pedir de una vez. */
+export const MAX_STEP_S = 1;
 
 const FRAME_MS = 33;
 /** Tiempo de CPU máximo por vuelta antes de ceder el control. */
 const SLICE_MS = 12;
 /** Si el motor se retrasa más que esto, deja de intentar recuperarlo y lo indica. */
 const MAX_LAG_S = 0.25;
+/** En pausa se manda un fotograma de vez en cuando para que el cliente sepa que el motor vive. */
+const PAUSED_FRAME_MS = 500;
 
 /** Imagen de la flash de una placa, o el diagnóstico de por qué no se puede cargar. */
 function programFlash(m: McuBinding, text: string | undefined): Uint8Array | Diagnostic {
@@ -48,6 +60,14 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
   #sim: ArduinoSimulation | null = null;
   #mcuOrder: readonly string[] = [];
   #stopped = false;
+  #paused = false;
+  #rate = 1;
+  /** Segundos simulados que quedan por avanzar del paso pedido en pausa. */
+  #stepLeft = 0;
+  /** Hay que reanclar el reloj: cambió la velocidad o se salió de la pausa. */
+  #reanchor = false;
+  /** Hay un fotograma pendiente de mandar ya (al pausar o al acabar un paso). */
+  #frameDue = false;
 
   constructor(clock: () => RealtimeClock = defaultClock) {
     this.#clock = clock;
@@ -100,8 +120,35 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     try {
       while (!this.#stopped) {
         const start = clock.now();
-        let target = sim0 + (start - wall0) / 1000;
-        if (target - sim.time > MAX_LAG_S) {
+        if (this.#reanchor) {
+          this.#reanchor = false;
+          wall0 = start;
+          sim0 = sim.time;
+          frameWall = start;
+          frameSim = sim.time;
+        }
+        if (this.#paused) {
+          // Solo avanza lo que quede del paso pedido, sin mirar el reloj.
+          while (this.#stepLeft > 1e-12 && clock.now() - start < SLICE_MS && !this.#stopped) {
+            const dt = Math.min(0.002, this.#stepLeft);
+            const before = sim.time;
+            sim.run(dt);
+            this.#stepLeft = Math.max(0, this.#stepLeft - (sim.time - before || dt));
+            if (this.#stepLeft <= 1e-12) this.#frameDue = true;
+          }
+          const now = clock.now();
+          if (this.#frameDue || now - frameWall >= PAUSED_FRAME_MS) {
+            this.#frameDue = false;
+            yield* this.#emit(sim, 0);
+            frameWall = now;
+            frameSim = sim.time;
+          }
+          if (this.#stepLeft > 1e-12) await clock.yieldNow();
+          else await clock.sleep(8);
+          continue;
+        }
+        let target = sim0 + ((start - wall0) / 1000) * this.#rate;
+        if (target - sim.time > MAX_LAG_S * Math.max(1, this.#rate)) {
           // El equipo no llega: se reancla el reloj y se sigue a la velocidad posible.
           wall0 = start;
           sim0 = sim.time;
@@ -111,8 +158,9 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
           sim.run(Math.min(0.002, target - sim.time));
         }
         const now = clock.now();
-        if (now - frameWall >= FRAME_MS) {
-          yield* this.#emit(sim, (sim.time - frameSim) / ((now - frameWall) / 1000));
+        if (this.#frameDue || now - frameWall >= FRAME_MS) {
+          this.#frameDue = false;
+          yield* this.#emit(sim, now > frameWall ? (sim.time - frameSim) / ((now - frameWall) / 1000) : 0);
           frameWall = now;
           frameSim = sim.time;
         }
@@ -131,25 +179,51 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
 
   *#emit(sim: ArduinoSimulation, speed: number, final = false): Generator<SimulationEvent<RealtimeFrame>> {
     for (const [id, bytes] of sim.takeSerial()) yield { type: 'serial', port: this.#mcuOrder.indexOf(id), bytes };
-    const frame: RealtimeFrame = { ...sim.snapshot(), speed };
+    const frame: RealtimeFrame = { ...sim.snapshot(), speed, rate: this.#rate, paused: this.#paused };
     yield final ? { type: 'done', result: frame } : { type: 'partial', data: frame };
   }
 
   /**
    * Entradas: `press:<id>` (pulsador o interruptor, booleano), `pot:<id>` (posición de 0 a
    * 1), `sensor:<id>` (lx o °C que mide un sensor) y `serial:<id>` (texto para el puerto
-   * serie de la placa).
+   * serie de la placa). Mandos de la ejecución: `control:pause` (booleano),
+   * `control:rate` (velocidad, 1 = tiempo real) y `control:step` (segundos que avanzar; si
+   * corría, se pausa antes).
    */
   setInput(signal: string, value: InputValue): void {
-    const sim = this.#sim;
-    if (!sim) return;
     const sep = signal.indexOf(':');
     const kind = signal.slice(0, sep);
     const id = signal.slice(sep + 1);
+    if (kind === 'control') {
+      this.#control(id, value);
+      return;
+    }
+    const sim = this.#sim;
+    if (!sim) return;
     if (kind === 'press' && typeof value === 'boolean') sim.setClosed(id, value);
     else if (kind === 'pot' && typeof value === 'number') sim.setPosition(id, value);
     else if (kind === 'sensor' && typeof value === 'number') sim.setSensor(id, value);
     else if (kind === 'serial' && typeof value === 'string') sim.serialWrite(id, new TextEncoder().encode(value));
+  }
+
+  #control(command: string, value: InputValue): void {
+    if (command === 'pause' && typeof value === 'boolean') {
+      if (value === this.#paused) return;
+      this.#paused = value;
+      this.#stepLeft = 0;
+      this.#reanchor = true;
+      this.#frameDue = true;
+    } else if (command === 'rate' && typeof value === 'number' && Number.isFinite(value)) {
+      this.#rate = Math.min(MAX_RATE, Math.max(MIN_RATE, value));
+      this.#reanchor = true;
+      this.#frameDue = true;
+    } else if (command === 'step' && typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      if (!this.#paused) {
+        this.#paused = true;
+        this.#reanchor = true;
+      }
+      this.#stepLeft = Math.min(MAX_STEP_S, this.#stepLeft + value);
+    }
   }
 
   stop(): void {
