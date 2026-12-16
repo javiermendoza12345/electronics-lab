@@ -214,6 +214,8 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
       if ('run' in step) {
         elapsed += step.run;
         if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        // Las lecturas son medias desde la instantánea anterior: cada tramo se mide aparte.
+        sim.snapshot();
         sim.run(step.run);
         continue;
       }

@@ -6,9 +6,15 @@ import { serie } from './principiante/04-serie';
 import { paralelo } from './principiante/05-paralelo';
 import { multimetro } from './principiante/06-multimetro';
 import { leds } from './principiante/08-leds';
+import { capacitores } from './intermedio/01-capacitores';
+import { inductores } from './intermedio/02-inductores';
+import { diodos } from './intermedio/03-diodos';
+import { electronicaDigital } from './intermedio/05-electronica-digital';
+import { arduino } from './intermedio/06-arduino';
+import { comunicacionSerial } from './intermedio/09-comunicacion-serial';
 
 /** Tutoriales de la Academia, en orden de nivel y de posición. */
-export const TUTORIALS: readonly Tutorial[] = [introduccion, voltajeCorriente, leyOhm, serie, paralelo, multimetro, leds].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order);
+export const TUTORIALS: readonly Tutorial[] = [introduccion, voltajeCorriente, leyOhm, serie, paralelo, multimetro, leds, capacitores, inductores, diodos, electronicaDigital, arduino, comunicacionSerial].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order);
 
 export function tutorialById(id: string): Tutorial | undefined {
   return TUTORIALS.find((t) => t.id === id);
