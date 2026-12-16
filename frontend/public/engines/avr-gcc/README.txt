@@ -22,6 +22,6 @@ Repositorio: https://github.com/javiermendoza12345/electronics-lab
   (LIBRARIES).
 - Fuentes de GCC, binutils, GMP, MPFR, MPC y avr-libc: paquetes fuente de Ubuntu 24.04
   (gcc-avr 7.3.0+Atmel3.7.0-1, binutils-avr 2.26.20160125+Atmel3.7.0-2, gmp 6.3.0, mpfr4 4.2.1,
-  mpclib3 1.3.1, avr-libc 2.0.0+Atmel3.7.0-1) en http://archive.ubuntu.com/ubuntu/pool/
+  mpclib3 1.3.1, avr-libc 2.0.0+Atmel3.7.0-1) en https://archive.ubuntu.com/ubuntu/pool/
   con los parches de Debian que se aplican.
 - Núcleo de Arduino: https://github.com/arduino/ArduinoCore-avr, etiqueta 1.8.6.
