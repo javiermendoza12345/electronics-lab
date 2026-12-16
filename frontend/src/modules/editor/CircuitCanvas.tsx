@@ -10,6 +10,7 @@ import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useViewMode } from '../../app/view-mode';
 import type { ArtLive } from './realistic/art-kit';
+import { terminalColor } from './realistic/terminal';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import { deselectWithGroup } from '../../stores/circuit/arrange';
@@ -680,6 +681,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
       })}
       {circuit.labels.map((l) => {
         const sel = selection.has(key('l', l.id));
+        if (realistic) return <TerminalLabel key={l.id} id={l.id} name={l.name} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX} selected={sel} />;
         const width = l.name.length * 7 + 12;
         return (
           <Group key={l.id} name={`l:${l.id}`} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX}>
@@ -692,6 +694,28 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
     </>
   );
 });
+
+/**
+ * Etiqueta de red en la vista realista: un terminal redondo (borne con tornillo) en el
+ * punto de conexión y el nombre al lado, como los conectores de las fuentes de laboratorio.
+ */
+function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; readonly name: string; readonly x: number; readonly y: number; readonly selected: boolean }) {
+  const COLORS = useColors();
+  const color = terminalColor(name);
+  const r = 0.55 * GRID_PX;
+  const width = name.length * 7 + 12;
+  return (
+    <Group name={`l:${id}`} x={x} y={y}>
+      {selected ? <Circle radius={r + 4} stroke={COLORS.selected} strokeWidth={2} dash={[4, 3]} /> : null}
+      {/* Anillo de color, cuerpo metálico y ranura del tornillo. */}
+      <Circle radius={r} fill={color} stroke={shade(color)} strokeWidth={1.2} shadowColor="#000000" shadowBlur={3} shadowOpacity={0.35} shadowOffsetY={1} />
+      <Circle radius={r * 0.58} fillRadialGradientStartPoint={{ x: -2, y: -2 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={r * 0.6} fillRadialGradientColorStops={[0, '#f8fafc', 1, '#94a3b8']} stroke="#475569" strokeWidth={0.8} listening={false} />
+      <Line points={[-r * 0.38, r * 0.38, r * 0.38, -r * 0.38]} stroke="#334155" strokeWidth={1.4} lineCap="round" listening={false} />
+      <Rect x={r + 3} y={-8} width={width} height={16} cornerRadius={8} fill={selected ? COLORS.labelSelectedFill : COLORS.labelFill} stroke={selected ? COLORS.selected : color} strokeWidth={1.2} />
+      <Text x={r + 9} y={-5} text={name} fontSize={11} fontStyle="bold" fontFamily="ui-monospace, monospace" fill={COLORS.ink} listening={false} />
+    </Group>
+  );
+}
 
 interface ComponentNodeProps {
   readonly inst: ComponentInstance;
