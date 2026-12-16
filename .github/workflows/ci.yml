@@ -42,3 +42,14 @@ jobs:
       - run: pnpm build
       - name: Pruebas E2E sobre la build de producción
         run: pnpm e2e
+
+  arduino-examples:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: sudo apt-get update && sudo apt-get install -y gcc-avr avr-libc binutils-avr
+      - name: Los .hex de los ejemplos salen de sus fuentes
+        run: |
+          engines-build/arduino-examples/build.sh
+          git status --porcelain packages/arduino/examples
+          git diff --exit-code packages/arduino/examples

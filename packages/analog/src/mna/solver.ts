@@ -33,11 +33,17 @@ export interface MnaOptions {
 }
 
 const NODE_GMIN = 1 / GMIN_RESISTANCE;
-const JUNCTION_GMIN = 1e-12; // GMIN de ngspice en paralelo con cada unión
+export const JUNCTION_GMIN = 1e-12; // GMIN de ngspice en paralelo con cada unión
 const RELTOL = 1e-9;
 const VNTOL = 1e-12;
 
-interface Layout {
+/** Pin de MCU visto desde el circuito: conductancia `g` (S) hacia una fuente de `v` voltios. */
+export interface PinDrive {
+  readonly g: number;
+  readonly v: number;
+}
+
+export interface Layout {
   readonly size: number;
   readonly nodeCount: number;
   readonly node: (id: string) => number;
@@ -59,10 +65,10 @@ function layout(c: AnalogCircuit): Layout {
   return { size: next, nodeCount, node: (id) => (id === GROUND ? -1 : (index.get(id) ?? -1)), branch, internal };
 }
 
-type Method = 'be' | 'trap';
+export type Method = 'be' | 'trap';
 
 /** Estado dinámico entre pasos de tiempo. */
-interface Dynamic {
+export interface Dynamic {
   readonly vC: Map<string, number>;
   readonly iC: Map<string, number>;
   readonly vL: Map<string, number>;
@@ -73,7 +79,7 @@ type Mode =
   | { readonly kind: 'dc'; readonly scale: number }
   | { readonly kind: 'tran'; readonly t: number; readonly h: number; readonly method: Method; readonly state: Dynamic };
 
-const at = (x: Float64Array, i: number): number => (i < 0 ? 0 : (x[i] ?? 0));
+export const at = (x: Float64Array, i: number): number => (i < 0 ? 0 : (x[i] ?? 0));
 
 function stampConductance(sys: DenseSystem, a: number, b: number, g: number): void {
   sys.add(a, a, g);
@@ -109,13 +115,17 @@ export function pnjlim(vnew: number, vold: number, vt: number, vcr: number): num
   return vnew;
 }
 
-class Solver {
+export class Solver {
   readonly #c: AnalogCircuit;
   readonly #l: Layout;
   readonly #sys: DenseSystem;
   readonly #maxIter: number;
   /** Tensión de unión de cada diodo en la última linealización. */
   readonly #vd = new Map<string, number>();
+  /** Resistencias cambiadas en tiempo real (pulsadores, potenciómetros). */
+  readonly #resistance = new Map<string, number>();
+  /** Estado de cada pin de MCU: conductancia a su tensión de Thevenin. */
+  readonly #pins = new Map<string, PinDrive>();
 
   constructor(circuit: AnalogCircuit, options: MnaOptions) {
     this.#c = circuit;
@@ -128,6 +138,24 @@ class Solver {
     return this.#l;
   }
 
+  get circuit(): AnalogCircuit {
+    return this.#c;
+  }
+
+  /** Cambia el valor de una resistencia R del circuito (no su topología). */
+  setResistance(name: string, ohms: number): void {
+    this.#resistance.set(name, ohms);
+  }
+
+  setPin(name: string, drive: PinDrive): void {
+    this.#pins.set(name, drive);
+  }
+
+  /** Tensión de unión con la que se linealizó por última vez cada diodo. */
+  junctionVoltage(name: string): number {
+    return this.#vd.get(name) ?? 0;
+  }
+
   #stamp(x: Float64Array, mode: Mode): void {
     const sys = this.#sys;
     const { node, branch, internal } = this.#l;
@@ -137,8 +165,17 @@ class Solver {
     for (const e of this.#c.elements) {
       switch (e.kind) {
         case 'R':
-          stampConductance(sys, node(e.a), node(e.b), 1 / e.value);
+          stampConductance(sys, node(e.a), node(e.b), 1 / (this.#resistance.get(e.name) ?? e.value));
           break;
+        case 'P': {
+          const d = this.#pins.get(e.name);
+          if (d && d.g > 0) {
+            const k = node(e.node);
+            sys.add(k, k, d.g);
+            sys.addRhs(k, d.g * d.v);
+          }
+          break;
+        }
         case 'C': {
           if (mode.kind === 'dc') break;
           const v0 = mode.state.vC.get(e.name) ?? 0;

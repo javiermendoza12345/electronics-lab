@@ -1,3 +1,4 @@
+import { BOARD_LED } from '@elab/catalog';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Project } from '@elab/schema';
 import { X } from 'lucide-react';
@@ -6,9 +7,9 @@ import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
-import { instrumentReadings, netVoltages } from '../../stores/simulation';
+import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
-import { CircuitCanvas } from './CircuitCanvas';
+import { CircuitCanvas, type LiveOverlayState } from './CircuitCanvas';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel } from './NetlistPanel';
@@ -17,6 +18,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { Toolbar } from './Toolbar';
 import { useAutosave } from './useAutosave';
 import { useShortcuts } from './useShortcuts';
+import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 
 type Loaded = { readonly state: 'loading' } | { readonly state: 'error'; readonly message: string } | { readonly state: 'ready'; readonly store: EditorStore };
@@ -69,6 +71,10 @@ function Editor({ store }: { readonly store: EditorStore }) {
   const output = useEditor((s) => s.output);
   const fresh = useEditor((s) => s.output !== null && s.output.circuitRevision === s.circuitRevision);
   const { run, stop } = useSimulation(store);
+  const realtime = useRealtime(store);
+  const live = useEditor((s) => s.live);
+  const pressed = useEditor((s) => s.pressed);
+  const liveFrame = live.status === 'running' ? live.frame : null;
 
   const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
   const conn = useMemo(() => connectivity(circuit, netlist), [circuit, netlist]);
@@ -78,7 +84,21 @@ function Editor({ store }: { readonly store: EditorStore }) {
   }, [netlist, highlightNet]);
 
   // Las lecturas solo se muestran mientras correspondan al circuito actual.
-  const readings = useMemo(() => (output && fresh ? instrumentReadings(output.circuit, output.result) : undefined), [output, fresh]);
+  // En tiempo real mandan los fotogramas del motor; si no, el último punto de operación.
+  const readings = useMemo(() => {
+    if (liveFrame) return probeReadings(liveFrame.circuit, (i) => liveFrame.probes[i]);
+    return output && fresh ? instrumentReadings(output.circuit, output.result) : undefined;
+  }, [liveFrame, output, fresh]);
+  const overlay = useMemo((): LiveOverlayState | undefined => {
+    if (liveFrame) {
+      const lit = (liveFrame.circuit.mcus ?? []).filter((m) => liveFrame.pins[`${m.componentId}:${BOARD_LED.pin}`] === 'high');
+      return { ledCurrents: new Map(Object.entries(liveFrame.diodeCurrents)), litBoards: new Set(lit.map((m) => m.componentId)), pressed };
+    }
+    if (live.status === 'running' || live.status === 'loading') return { ledCurrents: new Map(), litBoards: new Set(), pressed };
+    if (output && fresh) return { ledCurrents: opDiodeCurrents(output.circuit, output.result), litBoards: new Set(), pressed: new Set() };
+    return undefined;
+  }, [liveFrame, live.status, pressed, output, fresh]);
+  const liveRunning = live.status === 'running';
   const voltages = useMemo(() => (output && fresh ? netVoltages(output.result) : undefined), [output, fresh]);
 
   const onExport = useCallback(async () => {
@@ -94,11 +114,17 @@ function Editor({ store }: { readonly store: EditorStore }) {
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">
-            <CircuitCanvas connectivity={conn} highlightPins={highlightPins} {...(readings ? { readings } : {})} />
+            <CircuitCanvas
+              connectivity={conn}
+              highlightPins={highlightPins}
+              {...(readings ? { readings } : {})}
+              {...(overlay ? { live: overlay } : {})}
+              {...(liveRunning ? { onPress: realtime.press } : {})}
+            />
             <ToolHint />
             <ErrorToast />
           </div>
-          <SimulationPanel onRun={() => void run()} onStop={stop} />
+          <SimulationPanel onRun={() => void run()} onStop={stop} realtime={realtime} />
         </main>
         <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white" aria-label="Propiedades y netlist">
           <div className="max-h-[55%] overflow-y-auto">

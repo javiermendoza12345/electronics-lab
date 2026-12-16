@@ -32,3 +32,34 @@ export const LED_MODELS: Readonly<Record<string, DiodeModel>> = {
 };
 
 export { VT };
+
+/** GMIN que ngspice pone en paralelo con cada unión (igual que el solver MNA). */
+const JUNCTION_GMIN = 1e-12;
+
+/**
+ * Corriente de un diodo dada la tensión entre sus terminales (ánodo menos cátodo),
+ * resolviendo la resistencia serie: v = vd + RS·I(vd), con I(vd) = IS·(e^(vd/NVt) − 1) + GMIN·vd.
+ * Así se obtiene la corriente de un LED a partir de las tensiones de red de cualquiera de
+ * los dos motores.
+ */
+export function diodeCurrent(model: DiodeModel, v: number): number {
+  const nvt = model.n * VT;
+  const id = (vd: number): number => model.is * Math.expm1(Math.min(vd / nvt, 700)) + JUNCTION_GMIN * vd;
+  if (model.rs === 0) return id(v);
+  // f(vd) = vd + RS·I(vd) − v es monótona creciente: Newton con salvaguarda de bisección.
+  let lo = Math.min(0, v);
+  let hi = Math.max(0, v);
+  let vd = Math.min(v, hi);
+  for (let i = 0; i < 100; i++) {
+    const f = vd + model.rs * id(vd) - v;
+    if (Math.abs(f) < 1e-12) break;
+    if (f > 0) hi = vd;
+    else lo = vd;
+    const df = 1 + model.rs * ((model.is * Math.exp(Math.min(vd / nvt, 700))) / nvt + JUNCTION_GMIN);
+    let next = vd - f / df;
+    if (!(next > lo && next < hi)) next = (lo + hi) / 2;
+    if (Math.abs(next - vd) < 1e-15) break;
+    vd = next;
+  }
+  return id(vd);
+}

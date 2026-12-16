@@ -21,7 +21,10 @@ export interface EngineCapabilities {
 }
 
 export interface ResourceLimits {
-  /** Tiempo real máximo de una ejecución; al superarlo se aborta el Worker. */
+  /**
+   * Tiempo real máximo de una ejecución; al superarlo se aborta el Worker. En las
+   * ejecuciones interactivas (sin fin) es el tiempo máximo sin recibir ningún evento.
+   */
   readonly maxWallTimeMs: number;
   /** Memoria máxima del motor (por ejemplo, del heap WASM). */
   readonly maxMemoryMB: number;
@@ -39,6 +42,8 @@ export interface InitOptions {
 export interface RunRequest {
   readonly analysis: AnalysisKind;
 }
+
+export type InputValue = number | boolean | string;
 
 /** Estado observable para la UI: tensiones de nodo, estado de pines, LEDs, bobinas... */
 export interface StateSnapshot {
@@ -69,8 +74,11 @@ export interface SimulationEngine<TInput, TResult> {
   load(input: TInput): Promise<readonly Diagnostic[]>;
   run(request: RunRequest): AsyncIterable<SimulationEvent<TResult>>;
   step?(dtSeconds: number): Promise<StateSnapshot>;
-  /** `signal` identifica una entrada del motor, por ejemplo `U1.D2` o `I0.0`. */
-  setInput?(signal: string, value: number | boolean): void;
+  /**
+   * Cambia una entrada mientras el motor corre (pulsador, potenciómetro, bytes del
+   * monitor serie...). `signal` la identifica, por ejemplo `press:<componente>`.
+   */
+  setInput?(signal: string, value: InputValue): void;
   stop(): void;
   dispose(): Promise<void>;
 }

@@ -1,0 +1,105 @@
+import type { AnalogCircuit } from '@elab/analog';
+import type { Diagnostic } from '@elab/netlist';
+import { DEFAULT_LIMITS, type SimulationEvent, type WorkerLike } from '../core/engine';
+import { EngineClient, EngineClientError } from '../core/engine-client';
+import type { RealtimeFrame, RealtimeInput } from '../engines/avr/avr-engine';
+
+export interface RealtimeHandlers {
+  readonly onFrame: (frame: RealtimeFrame) => void;
+  /** Bytes que una placa envió por el puerto serie. */
+  readonly onSerial: (componentId: string, bytes: Uint8Array) => void;
+  /** La ejecución terminó: `error` es null si se detuvo a petición. */
+  readonly onEnd: (error: { message: string; detail?: string } | null) => void;
+}
+
+type RunError = { readonly message: string; readonly detail?: string };
+
+/** Error de la ejecución para la interfaz; parar a petición no es un error. */
+function runError(e: { readonly code: string; readonly message: string; readonly detail?: string | undefined }): RunError | null {
+  if (e.code === 'ABORTED') return null;
+  return e.detail ? { message: e.message, detail: e.detail } : { message: e.message };
+}
+
+export class RealtimeLoadError extends Error {
+  constructor(readonly diagnostics: readonly Diagnostic[]) {
+    super(diagnostics[0]?.message ?? 'No se pudo preparar la simulación.');
+    this.name = 'RealtimeLoadError';
+  }
+}
+
+/**
+ * Una ejecución en tiempo real de placas Arduino con su circuito. Crea su propio Worker
+ * (avr8js + MNA) y lo libera al terminar; las entradas del usuario llegan sin esperar.
+ */
+export class RealtimeSession {
+  readonly #client: EngineClient<RealtimeInput, RealtimeFrame>;
+  #order: readonly string[] = [];
+  #running = false;
+
+  constructor(createWorker: () => WorkerLike) {
+    // 10 s sin ningún fotograma = motor colgado (un bucle infinito en el Worker, por ejemplo).
+    this.#client = new EngineClient(createWorker(), { ...DEFAULT_LIMITS, maxWallTimeMs: 10_000 });
+  }
+
+  get running(): boolean {
+    return this.#running;
+  }
+
+  /** Prepara el circuito y los programas; lanza RealtimeLoadError con los diagnósticos. */
+  async load(circuit: AnalogCircuit, programs: Readonly<Record<string, string>>): Promise<void> {
+    try {
+      await this.#client.init();
+      const diagnostics = await this.#client.load({ circuit, programs });
+      if (diagnostics.some((d) => d.severity === 'error')) throw new RealtimeLoadError(diagnostics);
+    } catch (e) {
+      this.dispose();
+      if (e instanceof EngineClientError) throw new RealtimeLoadError([{ source: 'engine', severity: 'error', code: e.error.code, message: e.message, targets: [] }]);
+      throw e;
+    }
+    this.#order = (circuit.mcus ?? []).map((m) => m.componentId);
+  }
+
+  /** Arranca y entrega fotogramas hasta stop(); no espera a que termine. */
+  start(handlers: RealtimeHandlers): void {
+    this.#running = true;
+    void (async () => {
+      let error: RunError | null = null;
+      for await (const event of this.#client.run({ analysis: 'interactive' })) {
+        if (event.type === 'error') error = runError(event.error);
+        else this.#deliver(event, handlers);
+      }
+      this.#running = false;
+      this.dispose();
+      handlers.onEnd(error);
+    })();
+  }
+
+  #deliver(event: SimulationEvent<RealtimeFrame>, handlers: RealtimeHandlers): void {
+    if (event.type === 'partial') handlers.onFrame(event.data);
+    else if (event.type === 'done') handlers.onFrame(event.result);
+    else if (event.type === 'serial') {
+      const id = this.#order[event.port];
+      if (id !== undefined) handlers.onSerial(id, event.bytes);
+    }
+  }
+
+  press(componentId: string, closed: boolean): void {
+    this.#client.setInput(`press:${componentId}`, closed);
+  }
+
+  setPot(componentId: string, position: number): void {
+    this.#client.setInput(`pot:${componentId}`, position);
+  }
+
+  sendSerial(componentId: string, text: string): void {
+    this.#client.setInput(`serial:${componentId}`, text);
+  }
+
+  stop(): void {
+    this.#client.stop();
+  }
+
+  dispose(): void {
+    if (this.#client.alive) this.#client.abort('Simulación en tiempo real terminada.');
+  }
+}

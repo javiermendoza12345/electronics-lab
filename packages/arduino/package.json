@@ -1,0 +1,24 @@
+{
+  "name": "@elab/arduino",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./examples/*": "./examples/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@elab/analog": "workspace:*",
+    "@elab/component-sdk": "workspace:*",
+    "@elab/netlist": "workspace:*",
+    "@elab/schema": "workspace:*",
+    "avr8js": "0.21.1"
+  },
+  "devDependencies": {
+    "@elab/catalog": "workspace:*"
+  }
+}

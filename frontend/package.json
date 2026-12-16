@@ -11,11 +11,16 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@codemirror/lang-cpp": "^6.0.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@elab/analog": "workspace:*",
+    "@elab/arduino": "workspace:*",
     "@elab/catalog": "workspace:*",
     "@elab/component-sdk": "workspace:*",
     "@elab/netlist": "workspace:*",
     "@elab/schema": "workspace:*",
+    "codemirror": "^6.0.2",
     "dexie": "^4.4.7",
     "konva": "^10.14.0",
     "lucide-react": "^1.92.0",

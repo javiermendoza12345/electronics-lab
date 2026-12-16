@@ -1,4 +1,4 @@
-import type { InitOptions, RunRequest, SimulationEvent } from './engine';
+import type { InitOptions, InputValue, RunRequest, SimulationEvent } from './engine';
 import type { Diagnostic } from '@elab/netlist';
 
 /** Mensajes hilo principal -> Worker. */
@@ -7,6 +7,7 @@ export type EngineRequest =
   | { readonly id: number; readonly method: 'load'; readonly params: unknown }
   | { readonly id: number; readonly method: 'run'; readonly params: RunRequest }
   | { readonly id: number; readonly method: 'stop' }
+  | { readonly id: number; readonly method: 'input'; readonly params: { readonly signal: string; readonly value: InputValue } }
   | { readonly id: number; readonly method: 'dispose' };
 
 /** Mensajes Worker -> hilo principal. */

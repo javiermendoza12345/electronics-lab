@@ -4,39 +4,40 @@ import { Play, Square } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput, SimulationState } from '../../stores/editor-store';
-import { DEFAULT_AC, DEFAULT_TRAN, bode, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { DEFAULT_AC, DEFAULT_TRAN, bode, opDiodeCurrents, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
 import { useEditor } from './editor-context';
+import { LedTable, LiveBar, LiveBody } from './LivePanel';
+import type { RealtimeControls } from './useRealtime';
 
-type AnalysisChoice = 'op' | 'tran' | 'ac';
+type AnalysisChoice = 'op' | 'tran' | 'ac' | 'interactive';
 
 const ANALYSIS_LABELS: Record<AnalysisChoice, string> = {
   op: 'Punto de operación (DC)',
   tran: 'Transitorio',
   ac: 'Respuesta en frecuencia (AC)',
+  interactive: 'Tiempo real (Arduino y mandos)',
 };
 
 /** Panel inferior: configuración del análisis, ejecución y resultados. */
-export function SimulationPanel({ onRun, onStop }: { readonly onRun: () => void; readonly onStop: () => void }) {
+export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: () => void; readonly onStop: () => void; readonly realtime: RealtimeControls }) {
   const config = useEditor((s) => s.project.simulation);
   const setConfig = useEditor((s) => s.setSimulationConfig);
-  const engine = useEditor((s) => s.engine);
-  const setEngine = useEditor((s) => s.setEngine);
-  const sim = useEditor((s) => s.simulation);
-  const output = useEditor((s) => s.output);
-  const stale = useEditor((s) => s.output !== null && s.output.circuitRevision !== s.circuitRevision);
-  const choice: AnalysisChoice = config.analysis === 'tran' || config.analysis === 'ac' ? config.analysis : 'op';
-  const running = sim.status === 'running';
+  const running = useEditor((s) => s.simulation.status === 'running');
+  const liveBusy = useEditor((s) => s.live.status === 'running' || s.live.status === 'loading');
+  const choice = choiceOf(config);
+  const interactive = choice === 'interactive';
 
   return (
-    <section className="flex h-72 shrink-0 flex-col border-t border-slate-200 bg-white" aria-label="Simulación">
+    <section className={`flex ${interactive ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-white`} aria-label="Simulación">
       <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 px-3 py-2">
         <Labeled label="Análisis">
           {(id) => (
             <select
               id={id}
               value={choice}
+              disabled={liveBusy || running}
               onChange={(e) => setConfig(withAnalysis(config, e.target.value as AnalysisChoice))}
-              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm"
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
             >
               {(Object.keys(ANALYSIS_LABELS) as AnalysisChoice[]).map((k) => (
                 <option key={k} value={k}>
@@ -48,40 +49,76 @@ export function SimulationPanel({ onRun, onStop }: { readonly onRun: () => void;
         </Labeled>
         {choice === 'tran' ? <TranParams config={config} onChange={setConfig} /> : null}
         {choice === 'ac' ? <AcParams config={config} onChange={setConfig} /> : null}
-        <Labeled label="Motor">
-          {(id) => (
-            <select
-              id={id}
-              value={choice === 'ac' ? 'ngspice' : engine}
-              disabled={choice === 'ac'}
-              onChange={(e) => setEngine(e.target.value === 'mna' ? 'mna' : 'ngspice')}
-              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
-              title={choice === 'ac' ? 'El análisis AC solo está disponible con ngspice.' : undefined}
-            >
-              <option value="ngspice">ngspice</option>
-              <option value="mna">MNA propio (rápido)</option>
-            </select>
-          )}
-        </Labeled>
-        {running ? (
-          <button type="button" onClick={onStop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
-            <Square size={14} /> Detener
-          </button>
-        ) : (
-          <button type="button" onClick={onRun} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
-            <Play size={14} /> Simular
-          </button>
-        )}
-        <span role="status" className="pb-1.5 text-xs text-slate-500">
-          {running ? `Simulando con ${sim.engine === 'mna' ? 'MNA' : 'ngspice'}…` : sim.status === 'error' ? 'La simulación no se completó.' : output ? `${output.engine === 'mna' ? 'MNA' : 'ngspice'} · ${Math.round(output.elapsedMs)} ms` : null}
-        </span>
+        {interactive ? <LiveBar controls={realtime} /> : <AnalogBar ac={choice === 'ac'} onRun={onRun} onStop={onStop} />}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-        {sim.status === 'error' ? <SimulationError state={sim} /> : null}
-        {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">El circuito cambió desde la última simulación: los resultados están desactualizados.</p> : null}
-        {output ? <Results output={output} dimmed={stale} /> : sim.status === 'idle' ? <p className="text-sm text-slate-500">Elige el análisis y pulsa Simular.</p> : null}
-      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">{interactive ? <LiveBody controls={realtime} /> : <AnalogBody />}</div>
     </section>
+  );
+}
+
+function choiceOf(config: SimulationConfig): AnalysisChoice {
+  const a = config.analysis;
+  return a === 'tran' || a === 'ac' || a === 'interactive' ? a : 'op';
+}
+
+const engineName = (engine: string): string => (engine === 'mna' ? 'MNA' : 'ngspice');
+
+/** Motor, botón Simular y estado de los análisis analógicos. */
+function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun: () => void; readonly onStop: () => void }) {
+  const engine = useEditor((s) => s.engine);
+  const setEngine = useEditor((s) => s.setEngine);
+  const sim = useEditor((s) => s.simulation);
+  const output = useEditor((s) => s.output);
+  const running = sim.status === 'running';
+  let status: string | null = null;
+  if (running) status = `Simulando con ${engineName(sim.engine)}…`;
+  else if (sim.status === 'error') status = 'La simulación no se completó.';
+  else if (output) status = `${engineName(output.engine)} · ${Math.round(output.elapsedMs)} ms`;
+  return (
+    <>
+      <Labeled label="Motor">
+        {(id) => (
+          <select
+            id={id}
+            value={ac ? 'ngspice' : engine}
+            disabled={ac}
+            onChange={(e) => setEngine(e.target.value === 'mna' ? 'mna' : 'ngspice')}
+            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
+            title={ac ? 'El análisis AC solo está disponible con ngspice.' : undefined}
+          >
+            <option value="ngspice">ngspice</option>
+            <option value="mna">MNA propio (rápido)</option>
+          </select>
+        )}
+      </Labeled>
+      {running ? (
+        <button type="button" onClick={onStop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+          <Square size={14} /> Detener
+        </button>
+      ) : (
+        <button type="button" onClick={onRun} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+          <Play size={14} /> Simular
+        </button>
+      )}
+      <span role="status" className="pb-1.5 text-xs text-slate-500">
+        {status}
+      </span>
+    </>
+  );
+}
+
+/** Errores y resultados del último análisis analógico. */
+function AnalogBody() {
+  const sim = useEditor((s) => s.simulation);
+  const output = useEditor((s) => s.output);
+  const stale = useEditor((s) => s.output !== null && s.output.circuitRevision !== s.circuitRevision);
+  return (
+    <>
+      {sim.status === 'error' ? <SimulationError state={sim} /> : null}
+      {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">El circuito cambió desde la última simulación: los resultados están desactualizados.</p> : null}
+      {output ? <Results output={output} dimmed={stale} /> : null}
+      {!output && sim.status === 'idle' ? <p className="text-sm text-slate-500">Elige el análisis y pulsa Simular.</p> : null}
+    </>
   );
 }
 
@@ -193,8 +230,12 @@ function Results({ output, dimmed }: { readonly output: SimulationOutput; readon
 function OperatingPoint({ output }: { readonly output: SimulationOutput }) {
   const signals = signalsOf(output.circuit);
   const currents = Object.entries(output.result.currents);
+  const components = useEditor((s) => s.history.present.components);
+  const leds = components.filter((c) => c.typeId === 'semiconductor.led');
+  const diodes = opDiodeCurrents(output.circuit, output.result);
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div className={`grid grid-cols-1 gap-4 ${leds.length > 0 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
+      {leds.length > 0 ? <LedTable leds={leds} currentOf={(id) => diodes.get(id) ?? 0} /> : null}
       <ValueTable title="Instrumentos" rows={signals.filter((s) => s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, s.unit, 5)])} empty="Sin instrumentos: añade un voltímetro o un amperímetro." />
       <ValueTable title="Tensiones de red" rows={signals.filter((s) => !s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, 'V', 5)])} empty="—" />
       <ValueTable title="Corrientes de rama" rows={currents.map(([name, v]) => [`I(${name.replace(/^[A-Z]_/, '')})`, formatEngineering(v[0] ?? Number.NaN, 'A', 5)])} empty="—" />

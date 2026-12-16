@@ -8,10 +8,19 @@ describe('catálogo', () => {
     expect(createCatalog().list()).toHaveLength(ALL_COMPONENTS.length);
   });
 
-  it('todos declaran el mismo elemento analógico para ngspice y MNA', () => {
-    for (const def of ALL_COMPONENTS) {
+  it('los componentes analógicos declaran el mismo elemento para ngspice y MNA', () => {
+    for (const def of ALL_COMPONENTS.filter((d) => d.category !== 'board')) {
       expect(def.models.ngspice?.kind, def.typeId).toBe('analog');
       expect(def.models.mna, def.typeId).toEqual(def.models.ngspice);
+    }
+  });
+
+  it('las placas solo tienen modelo en MNA (co-simulación) y en el motor AVR', () => {
+    for (const def of ALL_COMPONENTS.filter((d) => d.category === 'board')) {
+      expect(def.models.ngspice, def.typeId).toBeUndefined();
+      expect(def.models.mna, def.typeId).toEqual({ kind: 'analog', element: 'MCU' });
+      expect(def.models.avr?.kind, def.typeId).toBe('mcu');
+      expect(def.pins.filter((p) => p.ground === true).map((p) => p.id), def.typeId).toEqual(['GND2', 'GND']);
     }
   });
 

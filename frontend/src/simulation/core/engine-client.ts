@@ -1,5 +1,5 @@
 import type { Diagnostic } from '@elab/netlist';
-import { DEFAULT_LIMITS, type EngineError, type InitOptions, type ResourceLimits, type RunRequest, type SimulationEvent, type WorkerLike } from './engine';
+import { DEFAULT_LIMITS, type EngineError, type InitOptions, type InputValue, type ResourceLimits, type RunRequest, type SimulationEvent, type WorkerLike } from './engine';
 import { isEngineResponse, type EngineRequest, type EngineResponse } from './protocol';
 
 type Pending = {
@@ -67,12 +67,22 @@ export class EngineClient<TInput, TResult> {
       wake = null;
     };
 
-    const timer = setTimeout(
-      () => this.#kill({ code: 'TIMEOUT', message: `La simulación superó el límite de ${this.#limits.maxWallTimeMs} ms y se detuvo.` }),
-      this.#limits.maxWallTimeMs,
-    );
+    // Una ejecución normal tiene un tiempo máximo total; una interactiva no termina sola,
+    // así que el límite se aplica al silencio: si el motor deja de emitir, está colgado.
+    const interactive = request.analysis === 'interactive';
+    const expire = (): void =>
+      this.#kill(
+        interactive
+          ? { code: 'TIMEOUT', message: `El motor dejó de responder durante ${this.#limits.maxWallTimeMs} ms y se detuvo.` }
+          : { code: 'TIMEOUT', message: `La simulación superó el límite de ${this.#limits.maxWallTimeMs} ms y se detuvo.` },
+      );
+    let timer = setTimeout(expire, this.#limits.maxWallTimeMs);
     this.#pending.set(id, {
       onResponse: (r) => {
+        if (interactive) {
+          clearTimeout(timer);
+          timer = setTimeout(expire, this.#limits.maxWallTimeMs);
+        }
         if (r.kind === 'event') buffer.push(r.event as SimulationEvent<TResult>);
         else if (r.kind === 'fail') {
           buffer.push({ type: 'error', error: { code: 'RUN_FAILED', message: r.message } });
@@ -102,6 +112,12 @@ export class EngineClient<TInput, TResult> {
       clearTimeout(timer);
       this.#pending.delete(id);
     }
+  }
+
+  /** Cambia una entrada del motor durante una ejecución interactiva. */
+  setInput(signal: string, value: InputValue): void {
+    if (this.#dead) return;
+    this.#worker.postMessage({ id: this.#take(), method: 'input', params: { signal, value } } satisfies EngineRequest);
   }
 
   stop(): void {

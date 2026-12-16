@@ -1,4 +1,4 @@
-import { GROUND, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { GROUND, diodeCurrent, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 
@@ -91,17 +91,39 @@ export function bode(re: Float64Array, im: Float64Array): { db: Float64Array; ph
  * (una línea por sonda), para dibujarlas junto al símbolo.
  */
 export function instrumentReadings(circuit: AnalogCircuit, result: AnalogResult): Map<string, string> {
+  if (result.analysis !== 'op') return new Map();
+  return probeReadings(circuit, (i) => signalValues(circuit, result, `probe:${i}`)?.[0]);
+}
+
+/** Texto de cada instrumento (por id de componente) a partir del valor de cada sonda. */
+export function probeReadings(circuit: AnalogCircuit, valueOf: (probeIndex: number) => number | undefined): Map<string, string> {
   const out = new Map<string, string>();
-  if (result.analysis !== 'op') return out;
   circuit.probes.forEach((p, i) => {
-    const v = signalValues(circuit, result, `probe:${i}`)?.[0];
-    if (v === undefined) return;
+    const v = valueOf(i);
+    if (v === undefined || !Number.isFinite(v)) return;
     const text = formatEngineering(v, p.kind === 'current' ? 'A' : 'V', 4);
     const channel = / (CH\d)$/.exec(p.label)?.[1];
     const line = channel ? `${channel}: ${text}` : text;
     const prev = out.get(p.componentId);
     out.set(p.componentId, prev ? `${prev}\n${line}` : line);
   });
+  return out;
+}
+
+/**
+ * Corriente directa (ánodo a cátodo) de cada diodo en un punto de operación, por id de
+ * componente. Se recalcula con el mismo modelo que usó el simulador a partir de la
+ * tensión entre sus redes.
+ */
+export function opDiodeCurrents(circuit: AnalogCircuit, result: AnalogResult): Map<string, number> {
+  const out = new Map<string, number>();
+  if (result.analysis !== 'op') return out;
+  const v = (net: string): number => (net === GROUND ? 0 : (result.voltages[net]?.[0] ?? Number.NaN));
+  for (const e of circuit.elements) {
+    if (e.kind !== 'D') continue;
+    const i = diodeCurrent(e.model, v(e.a) - v(e.k));
+    if (Number.isFinite(i)) out.set(e.componentId, (out.get(e.componentId) ?? 0) + i);
+  }
   return out;
 }
 
@@ -114,4 +136,20 @@ export function netVoltages(result: AnalogResult): Map<string, number> {
     if (x !== undefined) out.set(net, x);
   }
   return out;
+}
+
+/** Corriente con la que un LED da su brillo nominal. */
+export const LED_FULL_CURRENT = 0.02;
+/** Por debajo de esta corriente el LED se considera apagado. */
+export const LED_VISIBLE_CURRENT = 1e-4;
+/** Corriente máxima continua de un LED de 5 mm típico. */
+export const LED_MAX_CURRENT = 0.03;
+
+/**
+ * Brillo relativo (0 a 1) de un LED según su corriente directa. La luz emitida es casi
+ * proporcional a la corriente; la raíz aproxima la respuesta del ojo para que 1 mA se vea.
+ */
+export function ledBrightness(current: number): number {
+  if (Number.isNaN(current) || current < LED_VISIBLE_CURRENT) return 0;
+  return Math.min(1, Math.sqrt(current / LED_FULL_CURRENT));
 }

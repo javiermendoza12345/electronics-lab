@@ -74,6 +74,8 @@ function elementLine(e: Element, node: (id: string) => string): string {
       }
       return parts.join(' ');
     }
+    case 'P':
+      throw new RangeError(`${e.name}: los pines de un microcontrolador solo se simulan en tiempo real (solver MNA).`);
   }
 }
 

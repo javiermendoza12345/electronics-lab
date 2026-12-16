@@ -1,9 +1,10 @@
-import { AnalogSimulator, EngineRegistry, mnaDescriptor, ngspiceDescriptor } from '../simulation';
+import { AnalogSimulator, EngineRegistry, RealtimeSession, avrDescriptor, mnaDescriptor, ngspiceDescriptor } from '../simulation';
 
 /** Punto único donde la aplicación registra los motores disponibles. */
 export const engineRegistry = new EngineRegistry();
 engineRegistry.register(ngspiceDescriptor);
 engineRegistry.register(mnaDescriptor);
+engineRegistry.register(avrDescriptor);
 
 let simulator: AnalogSimulator | null = null;
 
@@ -11,4 +12,9 @@ let simulator: AnalogSimulator | null = null;
 export function analogSimulator(): AnalogSimulator {
   simulator ??= new AnalogSimulator();
   return simulator;
+}
+
+/** Nueva ejecución en tiempo real (Arduino + circuito) en su propio Worker. */
+export function realtimeSession(): RealtimeSession {
+  return new RealtimeSession(() => avrDescriptor.createWorker());
 }
