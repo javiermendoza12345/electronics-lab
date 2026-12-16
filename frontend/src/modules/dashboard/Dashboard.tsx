@@ -4,7 +4,8 @@ import { EngineSelfTest } from '../../app/EngineSelfTest';
 import { AppHeader } from '../../components/AppHeader';
 import { useOfflineReady } from '../../app/pwa';
 import { academyHref, editorHref, navigate } from '../../app/router';
-import { downloadText, exportFileName, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
+import { closeTab } from '../../app/tabs';
+import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 
 type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[] } | null;
 
@@ -35,6 +36,19 @@ export function Dashboard() {
       });
     return () => {
       cancelled = true;
+    };
+  }, [refresh]);
+
+  // La lista se mantiene al día con lo que cambien otras pestañas del navegador.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = projectEvents().subscribe(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void refresh(), 250);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
     };
   }, [refresh]);
 
@@ -275,7 +289,13 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
       {mode === 'confirm-delete' ? (
         <span className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm">
           <span>¿Eliminar definitivamente?</span>
-          <button type="button" onClick={() => void run(() => projects().remove(project.id))} className="btn bg-red-600 px-2 py-1 text-white hover:bg-red-700">
+          <button type="button" onClick={() =>
+              void run(async () => {
+                // Primero se cierra su pestaña, si estaba abierta, para no volver a guardarlo.
+                closeTab(project.id);
+                await projects().remove(project.id);
+              })
+            } className="btn bg-red-600 px-2 py-1 text-white hover:bg-red-700">
             Eliminar
           </button>
           <button type="button" onClick={() => setMode('view')} className="rounded px-2 py-1 text-slate-600">

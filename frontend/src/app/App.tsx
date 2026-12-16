@@ -1,20 +1,33 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Dashboard } from '../modules/dashboard/Dashboard';
 import { useRoute } from './router';
+import { openTab, restoreTabs, useTabs } from './tabs';
 import { UpdateBanner } from './UpdateBanner';
+import { Workspace } from './Workspace';
 
-// El editor (Konva) y la Academia se cargan aparte para que el panel principal abra rápido.
-const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
+// La Academia y los enlaces compartidos se cargan aparte para que el panel principal abra rápido.
+// El editor (Konva) también: el área de pestañas lo importa solo al abrir un proyecto.
 const AcademyPage = lazy(() => import('../modules/academy/AcademyPage').then((m) => ({ default: m.AcademyPage })));
 const SharedProject = lazy(() => import('../modules/dashboard/SharedProject').then((m) => ({ default: m.SharedProject })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
 
+restoreTabs();
+
 export function App() {
+  const route = useRoute();
+  const tabs = useTabs();
+  const activeId = route.page === 'editor' ? route.projectId : null;
+  useEffect(() => {
+    if (activeId) openTab(activeId);
+  }, [activeId]);
+  // Los editores abiertos siguen montados (ocultos) al ir al panel o a la Academia.
+  const workspace = activeId !== null || tabs.length > 0;
   return (
     <>
-      <Page />
+      {workspace ? <Workspace activeId={activeId} /> : null}
+      {activeId === null ? <Page /> : null}
       <UpdateBanner />
     </>
   );
@@ -22,13 +35,6 @@ export function App() {
 
 function Page() {
   const route = useRoute();
-  if (route.page === 'editor') {
-    return (
-      <Suspense fallback={loading('editor')}>
-        <EditorPage key={route.projectId} projectId={route.projectId} />
-      </Suspense>
-    );
-  }
   if (route.page === 'academy') {
     return (
       <Suspense fallback={loading('la Academia')}>

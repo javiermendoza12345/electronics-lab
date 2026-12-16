@@ -1,9 +1,11 @@
 import { PLC_EXAMPLES, PROCESSES, type PlcDiagnostic } from '@elab/plc';
 import type { PlcProgram, Project } from '@elab/schema';
 import { ArrowLeft, Cpu, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CodeEditor } from '../../components/LazyCodeEditor';
 import { dashboardHref } from '../../app/router';
+import { updateTab } from '../../app/tabs';
+import { SyncBanner, type SyncActions } from '../editor/SyncBanner';
 import { BrandMark } from '../../components/BrandMark';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { downloadText, exportFileName, projects } from '../../storage';
@@ -24,17 +26,20 @@ const LANGUAGES: readonly { readonly id: PlcProgram['language']; readonly label:
 ];
 
 /** Editor de un proyecto de PLC: programa en Ladder, FBD o ST, proceso visual y modo RUN. */
-export function PlcPage({ project }: { readonly project: Project }) {
+export function PlcPage({ project, sync }: { readonly project: Project; readonly sync: SyncActions }) {
   const [store] = useState(() => createPlcStore(project));
   return (
     <PlcContext.Provider value={store}>
-      <PlcEditor store={store} />
+      <PlcEditor store={store} sync={sync} />
     </PlcContext.Provider>
   );
 }
 
-function PlcEditor({ store }: { readonly store: PlcStore }) {
-  const { status, flush } = useAutosave(store, currentPlcProject);
+function PlcEditor({ store, sync }: { readonly store: PlcStore; readonly sync: SyncActions }) {
+  const onRename = useCallback((name: string) => store.getState().rename(name), [store]);
+  const { status, flush, keepMine } = useAutosave(store, currentPlcProject, { onRename });
+  const projectName = usePlc((s) => s.project.name);
+  useEffect(() => updateTab(store.getState().project.id, { name: projectName }), [store, projectName]);
   const controls = usePlcRun(store);
   const language = usePlc((s) => s.plc.language);
   const run = usePlc((s) => s.run);
@@ -57,7 +62,8 @@ function PlcEditor({ store }: { readonly store: PlcStore }) {
   }, [flush, store]);
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-full flex-col">
+      <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
       <Header status={status} controls={controls} onExport={() => void onExport()} />
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col" aria-label="Programa">
@@ -196,6 +202,8 @@ const saveText = (s: SaveStatus): string => {
       return 'Cambios sin guardar…';
     case 'error':
       return `No se pudo guardar: ${s.message}`;
+    case 'conflict':
+      return 'Guardado en pausa';
   }
 };
 
@@ -233,8 +241,8 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         </HeaderButton>
       </div>
       <div className="flex-1" />
-      <output className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
-        <span className={`size-1.5 rounded-full ${{ saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500' }[status.state]}`} aria-hidden="true" />
+      <output className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' || status.state === 'conflict' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+        <span className={`size-1.5 rounded-full ${{ saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500', conflict: 'bg-red-500' }[status.state]}`} aria-hidden="true" />
         {saveText(status)}
       </output>
       <ThemeToggle />

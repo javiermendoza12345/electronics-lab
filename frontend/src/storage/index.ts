@@ -1,22 +1,31 @@
 import { resolvePins } from '../app/catalog';
 import { AcademyRepository } from './academy';
 import { openDatabase, type ElabDatabase } from './db';
+import { ProjectEvents } from './events';
 import { ProjectRepository } from './projects';
 
 export type { TutorialProgress } from './academy';
 
-export { exportFileName, type ProjectSummary } from './projects';
+export { exportFileName, type ProjectSummary, type SaveOutcome } from './projects';
+export type { ProjectChange } from './events';
 export type { ProjectRepository } from './projects';
 
 let db: ElabDatabase | null = null;
 let instance: ProjectRepository | null = null;
 let academyInstance: AcademyRepository | null = null;
+let events: ProjectEvents | null = null;
 
 const database = (): ElabDatabase => (db ??= openDatabase());
 
+/** Avisos de cambios en los proyectos (esta pestaña y las demás del navegador). */
+export function projectEvents(): ProjectEvents {
+  events ??= new ProjectEvents();
+  return events;
+}
+
 /** Repositorio de la aplicación sobre la base de datos IndexedDB del navegador. */
 export function projects(): ProjectRepository {
-  instance ??= new ProjectRepository(database(), { resolvePins });
+  instance ??= new ProjectRepository(database(), { resolvePins, onChange: (change) => projectEvents().emit(change) });
   return instance;
 }
 

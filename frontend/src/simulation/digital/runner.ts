@@ -14,13 +14,21 @@ export class DigitalRunner {
   readonly #limits: ResourceLimits;
   readonly #factory: () => WorkerLike;
   #client: EngineClient<DigitalInput, DigitalRunResult> | null = null;
+  /** Varias pestañas del editor comparten el Worker: las ejecuciones van de una en una. */
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(options: { limits?: ResourceLimits; factory?: () => WorkerLike } = {}) {
     this.#limits = options.limits ?? DEFAULT_LIMITS;
     this.#factory = options.factory ?? digitalDescriptor.createWorker;
   }
 
-  async run(circuit: DigitalCircuit, stopNs: number): Promise<DigitalRun> {
+  run(circuit: DigitalCircuit, stopNs: number): Promise<DigitalRun> {
+    const next = this.#queue.then(() => this.#run(circuit, stopNs));
+    this.#queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async #run(circuit: DigitalCircuit, stopNs: number): Promise<DigitalRun> {
     const t0 = performance.now();
     try {
       const client = await this.#ready();

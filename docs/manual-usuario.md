@@ -78,6 +78,24 @@ El editor tiene cinco zonas:
 La **barra de estado** inferior muestra el análisis elegido, su estado y el número de
 componentes y cables. Sus botones ▶ y ■ inician y paran la simulación desde cualquier sitio.
 
+### Varios proyectos en pestañas
+
+Encima del editor hay una fila de **pestañas**, como en un navegador o en un IDE. Cada proyecto
+que abres (desde el panel, desde la Academia o con el botón **+**) se queda en su pestaña, y
+puedes pasar de uno a otro sin perder nada: cada pestaña conserva su **historial de deshacer**,
+el zoom y el encuadre, la selección, los resultados y la **simulación en marcha** (un Arduino
+sigue ejecutándose mientras trabajas en otro circuito).
+
+- **+** abre un proyecto guardado en una pestaña nueva, o crea un circuito o un programa de PLC.
+- Para **cerrar** una pestaña, pulsa su ✕ o haz clic con la rueda del ratón. Lo pendiente se
+  guarda antes.
+- **Arrastra** una pestaña para cambiar el orden. Con el teclado: ← y → para moverte entre
+  pestañas, **Supr** para cerrar la seleccionada.
+- Las pestañas abiertas **se recuerdan al recargar**. Ir al panel de proyectos o a la Academia no
+  las cierra: el enlace **Pestañas** de la cabecera te devuelve a ellas.
+- Hay un máximo de 12 pestañas; al abrir la decimotercera se cierra la que llevas más tiempo
+  sin usar.
+
 ### Vista realista y vista de esquema
 
 El selector **Esquema / Realista** de la barra superior cambia el dibujo de las piezas sin
@@ -343,6 +361,10 @@ El botón de tema alterna **claro → oscuro → sistema**:
   enlaces largos: si un programa de mensajería los corta, envía el archivo exportado.
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
   esquema, para informes y presentaciones.
+- **Varias pestañas o ventanas del navegador.** Puedes abrir la aplicación en más de una
+  pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
+  la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
+  versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
 
 > Si borras los datos del navegador, también se borran tus proyectos. Exporta los importantes.
 

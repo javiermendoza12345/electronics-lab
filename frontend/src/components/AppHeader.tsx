@@ -1,6 +1,7 @@
-import { BookOpen, FolderOpen } from 'lucide-react';
+import { BookOpen, FolderOpen, PanelsTopLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { academyHref, dashboardHref } from '../app/router';
+import { academyHref, dashboardHref, editorHref } from '../app/router';
+import { lastUsedTab, useTabs } from '../app/tabs';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -8,6 +9,8 @@ type Section = 'projects' | 'academy';
 
 /** Cabecera común del panel principal y de la Academia: marca, secciones y tema. */
 export function AppHeader({ section, children }: { readonly section: Section; readonly children?: ReactNode }) {
+  const tabs = useTabs();
+  const last = tabs.length > 0 ? lastUsedTab() : null;
   const link = (s: Section, href: string, label: string, icon: ReactNode) => (
     <a
       href={href}
@@ -30,6 +33,13 @@ export function AppHeader({ section, children }: { readonly section: Section; re
         <nav aria-label="Secciones" className="flex items-center gap-1">
           {link('projects', dashboardHref, 'Proyectos', <FolderOpen size={16} />)}
           {link('academy', academyHref, 'Academia', <BookOpen size={16} />)}
+          {last ? (
+            <a href={editorHref(last)} title="Volver a los proyectos abiertos en pestañas" className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+              <PanelsTopLeft size={16} />
+              Pestañas
+              <span className="rounded-full bg-blue-100 px-1.5 text-[11px] font-semibold text-blue-800">{tabs.length}</span>
+            </a>
+          ) : null}
         </nav>
         <div className="flex-1" />
         {children}

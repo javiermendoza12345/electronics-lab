@@ -41,6 +41,8 @@ export class AnalogSimulator {
   #ngspice: EngineClient<SpiceInput, SpiceResult> | null = null;
   #mna: EngineClient<MnaInput, AnalogResult> | null = null;
   #running: EngineClient<unknown, unknown> | null = null;
+  /** Las ejecuciones (de varias pestañas del editor) comparten Worker: van de una en una. */
+  #queue: Promise<unknown> = Promise.resolve();
 
   constructor(options: { limits?: ResourceLimits; factories?: Partial<Record<AnalogEngineId, Factory>> } = {}) {
     this.#limits = options.limits ?? DEFAULT_LIMITS;
@@ -50,7 +52,13 @@ export class AnalogSimulator {
     };
   }
 
-  async run(circuit: AnalogCircuit, analysis: Analysis, engine: AnalogEngineId): Promise<AnalogRun> {
+  run(circuit: AnalogCircuit, analysis: Analysis, engine: AnalogEngineId): Promise<AnalogRun> {
+    const next = this.#queue.then(() => this.#run(circuit, analysis, engine));
+    this.#queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async #run(circuit: AnalogCircuit, analysis: Analysis, engine: AnalogEngineId): Promise<AnalogRun> {
     const t0 = performance.now();
     try {
       if (engine === 'ngspice') {

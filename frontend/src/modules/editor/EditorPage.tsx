@@ -6,7 +6,8 @@ import type Konva from 'konva';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
-import { dashboardHref } from '../../app/router';
+import { dashboardHref, navigate } from '../../app/router';
+import { updateTab } from '../../app/tabs';
 import { useTheme } from '../../app/theme';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
@@ -28,6 +29,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
 import { useAutosave } from './useAutosave';
+import { SyncBanner, type SyncActions } from './SyncBanner';
 import { useShortcuts } from './useShortcuts';
 import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
@@ -41,8 +43,17 @@ type Loaded =
 // Los proyectos de PLC tienen su propio editor (Ladder, FBD, ST), que se carga aparte.
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
-export function EditorPage({ projectId }: { readonly projectId: string }) {
+/**
+ * Un proyecto abierto en su pestaña. `onClose` cierra la pestaña; recargar (al elegir la
+ * versión guardada en otra pestaña del navegador) vuelve a leerlo del almacén.
+ */
+export function EditorPage({ projectId, onClose }: { readonly projectId: string; readonly onClose?: () => void }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [generation, setGeneration] = useState(0);
+  const reload = useCallback(() => {
+    setLoaded({ state: 'loading' });
+    setGeneration((g) => g + 1);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +64,7 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
         if (!r.ok) setLoaded({ state: 'error', message: r.message });
         else if (r.project.kind === 'plc') setLoaded({ state: 'plc', project: r.project });
         else setLoaded({ state: 'ready', store: createEditorStore(r.project, editContext) });
+        if (r.ok) updateTab(projectId, { name: r.project.name, plc: r.project.kind === 'plc' });
       })
       .catch((e: unknown) => {
         if (!cancelled) setLoaded({ state: 'error', message: e instanceof Error ? e.message : String(e) });
@@ -60,7 +72,8 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, generation]);
+  const sync: SyncActions = { reload, close: onClose ?? (() => navigate(dashboardHref)) };
 
   if (loaded.state === 'loading') return <p className="p-8 text-slate-600">Abriendo proyecto…</p>;
   if (loaded.state === 'error') {
@@ -69,29 +82,39 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
         <p role="alert" className="text-red-800">
           {loaded.message}
         </p>
-        <a href={dashboardHref} className="text-blue-800 underline">
-          Volver a mis proyectos
-        </a>
+        <div className="flex gap-3">
+          <a href={dashboardHref} className="text-blue-800 underline">
+            Volver a mis proyectos
+          </a>
+          {onClose ? (
+            <button type="button" onClick={onClose} className="text-blue-800 underline">
+              Cerrar pestaña
+            </button>
+          ) : null}
+        </div>
       </div>
     );
   }
   if (loaded.state === 'plc') {
     return (
       <Suspense fallback={<p className="p-8 text-slate-600">Cargando editor de PLC…</p>}>
-        <PlcPage project={loaded.project} />
+        <PlcPage key={generation} project={loaded.project} sync={sync} />
       </Suspense>
     );
   }
   return (
     <EditorContext.Provider value={loaded.store}>
-      <Editor store={loaded.store} />
+      <Editor store={loaded.store} sync={sync} />
     </EditorContext.Provider>
   );
 }
 
-function Editor({ store }: { readonly store: EditorStore }) {
-  const { status, flush } = useAutosave(store, currentProject);
+function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: SyncActions }) {
+  const onRename = useCallback((name: string) => store.getState().renameProject(name), [store]);
+  const { status, flush, keepMine } = useAutosave(store, currentProject, { onRename });
   const save = useCallback(() => void flush(), [flush]);
+  const projectName = useEditor((s) => s.project.name);
+  useEffect(() => updateTab(store.getState().project.id, { name: projectName }), [store, projectName]);
   useShortcuts(store, save);
   const circuit = useEditor((s) => s.history.present);
   const highlightNet = useEditor((s) => s.highlightNet);
@@ -191,7 +214,8 @@ function Editor({ store }: { readonly store: EditorStore }) {
   const onSvg = () => downloadText(imageName('svg'), circuitSvg(store.getState().history.present, resolveType, GRID_PX), 'image/svg+xml');
 
   return (
-    <div className="flex h-screen flex-col bg-slate-50">
+    <div className="flex h-full flex-col bg-slate-50">
+      <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
       <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
