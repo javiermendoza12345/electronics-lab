@@ -3,14 +3,20 @@ import type { ComponentCategory, ComponentDefinition } from '@elab/component-sdk
 import { ChevronDown, Layers, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { catalog } from '../../app/catalog';
+import { useViewMode } from '../../app/view-mode';
 import { SymbolIcon } from '../../components/SymbolIcon';
 import { LIBRARY_MIME } from './CircuitCanvas';
 import { useEditor } from './editor-context';
+import { ICON_PX, useRealisticIcons } from './realistic/palette-icons';
+
+const ALL_DEFS = catalog.list();
 
 /** Biblioteca: clic para colocar con el ratón, o arrastrar al lienzo. */
 export function ComponentLibrary() {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
+  const realistic = useViewMode() === 'realistic';
+  const icons = useRealisticIcons(ALL_DEFS);
   const [query, setQuery] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<ComponentCategory>>(new Set());
   const toggle = (c: ComponentCategory) =>
@@ -23,7 +29,7 @@ export function ComponentLibrary() {
   const groups = useMemo(() => {
     const q = normalize(query);
     const byCategory = new Map<ComponentCategory, ComponentDefinition[]>();
-    for (const def of catalog.list()) {
+    for (const def of ALL_DEFS) {
       if (q && !normalize(`${def.name} ${def.typeId} ${def.refPrefix}`).includes(q)) continue;
       const list = byCategory.get(def.category) ?? [];
       list.push(def);
@@ -92,7 +98,13 @@ export function ComponentLibrary() {
                         active ? 'border-blue-500 bg-blue-50 text-blue-800 shadow-panel' : 'border-slate-200 bg-surface text-slate-700 hover:-translate-y-px hover:border-slate-400 hover:shadow-panel'
                       }`}
                     >
-                      <SymbolIcon def={def} size={36} />
+                      <span className="flex h-11 items-center justify-center">
+                        {realistic && icons.has(def.typeId) ? (
+                          <img src={icons.get(def.typeId)} width={ICON_PX} height={ICON_PX} alt="" draggable={false} className="pointer-events-none drop-shadow-sm dark:drop-shadow-[0_0_3px_rgba(255,255,255,0.18)]" />
+                        ) : (
+                          <SymbolIcon def={def} size={36} />
+                        )}
+                      </span>
                       <span>{def.name}</span>
                     </button>
                   </li>
