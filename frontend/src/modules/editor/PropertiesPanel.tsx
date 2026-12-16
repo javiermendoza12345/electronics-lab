@@ -142,6 +142,12 @@ function NothingSelected() {
         <dd>Desplazar · zoom</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Espacio+arrastrar</dt>
         <dd>Mover la vista</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+B · Ctrl+J</dt>
+        <dd>Ocultar biblioteca o resultados</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Alt+B</dt>
+        <dd>Ocultar barra derecha</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Mayús+F</dt>
+        <dd>Modo foco (todo el lienzo)</dd>
       </dl>
     </Section>
   );

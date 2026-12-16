@@ -1,13 +1,15 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
-import { Activity, Play, Square } from 'lucide-react';
+import { Activity, PanelBottomClose, PanelBottomOpen, Play, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
 import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
 import { useEditor } from './editor-context';
 import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
 import { Labeled, NumberField, SimulationError } from './fields';
+import { PanelButton } from './PanelToggle';
 import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
 
@@ -29,9 +31,12 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const liveBusy = useEditor((s) => s.live.status === 'running' || s.live.status === 'loading');
   const choice = choiceOf(config);
   const interactive = choice === 'interactive';
+  // Contraído (Ctrl+J) solo queda la barra de análisis: se puede seguir lanzando y parando.
+  const collapsed = usePanelLayout().simulation;
+  const height = collapsed ? '' : interactive || choice === 'digital' ? 'h-80' : 'h-72';
 
   return (
-    <section className={`flex ${interactive || choice === 'digital' ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label="Simulación">
+    <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label="Simulación">
       <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <p className="panel-title self-center pr-1">
           <Activity size={13} /> Simulación
@@ -57,8 +62,18 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
         {choice === 'ac' ? <AcParams config={config} onChange={setConfig} /> : null}
         {choice === 'digital' ? <DigitalParams config={config} onChange={setConfig} /> : null}
         <PanelBar choice={choice} realtime={realtime} onRun={onRun} onStop={onStop} />
+        <span className="ml-auto self-center">
+          <PanelButton
+            label={collapsed ? 'Mostrar resultados (Ctrl+J)' : 'Ocultar resultados (Ctrl+J)'}
+            expanded={!collapsed}
+            controls="simulation-results"
+            onClick={() => togglePanelLayout('simulation')}
+          >
+            {collapsed ? <PanelBottomOpen size={16} /> : <PanelBottomClose size={16} />}
+          </PanelButton>
+        </span>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+      <div id="simulation-results" hidden={collapsed} className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
         <PanelBody choice={choice} realtime={realtime} />
       </div>
     </section>

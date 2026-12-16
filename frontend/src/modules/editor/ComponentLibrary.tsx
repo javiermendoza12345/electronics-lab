@@ -1,18 +1,37 @@
 import { CATEGORY_LABELS } from '@elab/catalog';
 import type { ComponentCategory, ComponentDefinition } from '@elab/component-sdk';
-import { ChevronDown, Layers, Search } from 'lucide-react';
+import { ChevronDown, Layers, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { catalog } from '../../app/catalog';
+import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { useViewMode } from '../../app/view-mode';
 import { SymbolIcon } from '../../components/SymbolIcon';
 import { LIBRARY_MIME } from './CircuitCanvas';
+import { CollapsedRail, PanelButton } from './PanelToggle';
 import { useEditor } from './editor-context';
 import { ICON_PX, useRealisticIcons } from './realistic/palette-icons';
 
 const ALL_DEFS = catalog.list();
 
-/** Biblioteca: clic para colocar con el ratón, o arrastrar al lienzo. */
+/** Biblioteca: clic para colocar con el ratón, o arrastrar al lienzo. Se contrae con Ctrl+B. */
 export function ComponentLibrary() {
+  const collapsed = usePanelLayout().library;
+  if (collapsed) {
+    return (
+      <CollapsedRail
+        side="left"
+        ariaLabel="Biblioteca de componentes"
+        title="Mostrar componentes (Ctrl+B)"
+        label="Componentes"
+        icon={<PanelLeftOpen size={16} />}
+        onExpand={() => togglePanelLayout('library')}
+      />
+    );
+  }
+  return <Library />;
+}
+
+function Library() {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const realistic = useViewMode() === 'realistic';
@@ -46,7 +65,12 @@ export function ComponentLibrary() {
           <span className="flex items-center gap-1.5">
             <Layers size={13} /> Componentes
           </span>
-          <span className="font-normal normal-case tracking-normal">{found}</span>
+          <span className="flex items-center gap-1 font-normal normal-case tracking-normal">
+            {found}
+            <PanelButton label="Ocultar componentes (Ctrl+B)" expanded onClick={() => togglePanelLayout('library')}>
+              <PanelLeftClose size={14} />
+            </PanelButton>
+          </span>
         </h2>
         <label className="relative block">
           <Search size={14} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-slate-400" aria-hidden="true" />

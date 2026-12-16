@@ -1,13 +1,24 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { Diagnostic, Netlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
-import { AlertTriangle, CircleAlert, Info, Network } from 'lucide-react';
+import { AlertTriangle, ChevronDown, CircleAlert, Info, Network } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
 import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
 
 /** Redes eléctricas derivadas del esquema y diagnósticos del circuito. */
-export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages?: ReadonlyMap<string, number> | undefined }) {
+export function NetlistPanel({
+  netlist,
+  voltages,
+  collapsed = false,
+  onToggle,
+}: {
+  readonly netlist: Netlist;
+  readonly voltages?: ReadonlyMap<string, number> | undefined;
+  readonly collapsed?: boolean;
+  readonly onToggle?: () => void;
+}) {
   const circuit = useEditor((s) => s.history.present);
   const highlightNet = useEditor((s) => s.highlightNet);
   const setHighlightNet = useEditor((s) => s.setHighlightNet);
@@ -32,14 +43,13 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
   });
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-t border-slate-200" aria-label="Netlist">
-      <h2 className="panel-title justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
-        <span className="flex items-center gap-1.5">
-          <Network size={13} /> Netlist
-        </span>
-        <span className="font-normal tracking-normal normal-case">{nets.length} redes</span>
+    <section className={`flex min-h-0 flex-col border-t border-slate-200 ${collapsed ? 'shrink-0' : 'flex-1'}`} aria-label="Netlist">
+      <h2 className="border-b border-slate-200 bg-slate-50">
+        <SectionToggle label="Netlist" icon={<Network size={13} />} collapsed={collapsed} controls="netlist-body" {...(onToggle ? { onToggle } : {})}>
+          {nets.length} redes
+        </SectionToggle>
       </h2>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      <div id="netlist-body" hidden={collapsed} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {netlist.diagnostics.length > 0 ? (
           <ul className="space-y-1" aria-label="Diagnósticos del circuito">
             {netlist.diagnostics.map((d, i) => (
@@ -100,4 +110,49 @@ function diagnosticSelection(circuit: Circuit, d: Diagnostic): Set<ItemKey> {
     if (t.wireId) out.add(key('w', t.wireId));
   }
   return out;
+}
+
+/**
+ * Cabecera de una sección de la barra derecha. Con onToggle, toda la cabecera es un
+ * botón que contrae o despliega la sección (como los acordeones de KiCad).
+ */
+export function SectionToggle({
+  label,
+  icon,
+  collapsed,
+  controls,
+  onToggle,
+  children,
+}: {
+  readonly label: string;
+  readonly icon: ReactNode;
+  readonly collapsed: boolean;
+  readonly controls: string;
+  readonly onToggle?: () => void;
+  readonly children?: ReactNode;
+}) {
+  const content = (
+    <>
+      <span className="flex items-center gap-1.5">
+        {icon} {label}
+      </span>
+      <span className="flex items-center gap-1 font-normal tracking-normal normal-case">
+        {children}
+        {onToggle ? <ChevronDown size={13} aria-hidden="true" className={`transition-transform ${collapsed ? '-rotate-90' : ''}`} /> : null}
+      </span>
+    </>
+  );
+  if (!onToggle) return <span className="panel-title justify-between px-3 py-2">{content}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      aria-controls={controls}
+      title={collapsed ? `Desplegar ${label.toLowerCase()}` : `Contraer ${label.toLowerCase()}`}
+      className="panel-title w-full justify-between px-3 py-2 hover:bg-slate-100 hover:text-slate-700"
+    >
+      {content}
+    </button>
+  );
 }
