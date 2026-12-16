@@ -1,6 +1,7 @@
-import { Copy, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Trash2, Upload } from 'lucide-react';
+import { Activity, CircuitBoard, Copy, Cpu, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Stethoscope, Trash2, Upload, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EngineSelfTest } from '../../app/EngineSelfTest';
+import { AppHeader } from '../../components/AppHeader';
 import { useOfflineReady } from '../../app/pwa';
 import { academyHref, editorHref, navigate } from '../../app/router';
 import { downloadText, exportFileName, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
@@ -47,59 +48,98 @@ export function Dashboard() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Electronics Lab</h1>
-          <p className="text-sm text-slate-600">Tus proyectos se guardan solo en este navegador. Exporta un archivo para llevarlos a otro equipo.</p>
-        </div>
-        {offlineReady ? <span className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Disponible sin conexión</span> : null}
-      </header>
-
-      <a href={academyHref} className="flex items-center gap-3 rounded border border-blue-200 bg-blue-50 p-3 hover:border-blue-400">
-        <GraduationCap size={28} className="shrink-0 text-blue-700" />
-        <span>
-          <span className="block font-semibold text-slate-900">Academia</span>
-          <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
-        </span>
-      </a>
-
-      <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
-      <ImportButton
-        onResult={async (n) => {
-          setNotice(n);
-          await refresh();
-        }}
-      />
-      {notice ? <NoticeBox notice={notice} onClose={() => setNotice(null)} /> : null}
-
-      <section aria-label="Mis proyectos" className="space-y-2">
-        <h2 className="text-lg font-semibold text-slate-800">Mis proyectos</h2>
-        {list === null ? <p className="text-sm text-slate-500">Cargando…</p> : null}
-        {list?.length === 0 ? <p className="text-sm text-slate-500">Todavía no hay proyectos. Crea uno o importa un archivo .elab.json.</p> : null}
-        <ul className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
-          {list?.map((p) => (
-            <ProjectRow key={p.id} project={p} run={run} />
-          ))}
-        </ul>
-      </section>
-
-      <details className="rounded border border-slate-200 bg-white p-3">
-        <summary className="cursor-pointer text-sm font-medium text-slate-700">Diagnóstico del motor de simulación</summary>
-        <div className="mt-3">
-          <EngineSelfTest />
-        </div>
-      </details>
-
-      <footer className="text-xs text-slate-500">
-        Software libre con licencia MIT.{' '}
-        {import.meta.env.PROD ? (
-          <a href={`${import.meta.env.BASE_URL}third-party-licenses.txt`} className="underline">
-            Licencias de terceros
-          </a>
+    <div className="min-h-screen">
+      <AppHeader section="projects">
+        {offlineReady ? (
+          <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+            <WifiOff size={12} /> Disponible sin conexión
+          </span>
         ) : null}
-      </footer>
+      </AppHeader>
+      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+        <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+          <div className="card animate-slide-up overflow-hidden">
+            <div className="border-b border-slate-200 bg-gradient-to-br from-blue-50 to-transparent p-6">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Electronics Lab</h1>
+              <p className="mt-1 max-w-2xl text-sm text-slate-600">
+                Diseña esquemas, simula circuitos analógicos y digitales, programa Arduino y PLC. Tus proyectos se guardan solo en este navegador; exporta un archivo para llevarlos a otro equipo.
+              </p>
+              <ul className="mt-4 flex flex-wrap gap-2 text-xs text-slate-600">
+                <Feature icon={<Activity size={13} />}>ngspice y MNA</Feature>
+                <Feature icon={<Cpu size={13} />}>Arduino Uno y Nano</Feature>
+                <Feature icon={<CircuitBoard size={13} />}>Lógica digital</Feature>
+                <Feature icon={<FolderOpen size={13} />}>PLC: Ladder, FBD y ST</Feature>
+              </ul>
+            </div>
+            <div className="space-y-3 p-6">
+              <h2 className="panel-title">
+                <FilePlus2 size={13} /> Nuevo proyecto
+              </h2>
+              <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
+              <ImportButton
+                onResult={async (n) => {
+                  setNotice(n);
+                  await refresh();
+                }}
+              />
+            </div>
+          </div>
+          <a href={academyHref} className="card group flex animate-slide-up flex-col gap-3 p-6 hover:border-blue-400">
+            <span className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-800 transition-transform group-hover:scale-105">
+              <GraduationCap size={24} />
+            </span>
+            <span className="block text-lg font-semibold text-slate-900">Academia</span>
+            <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
+            <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Empezar a aprender →</span>
+          </a>
+        </section>
+
+        {notice ? <NoticeBox notice={notice} onClose={() => setNotice(null)} /> : null}
+
+        <section aria-label="Mis proyectos" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold text-slate-800">Mis proyectos</h2>
+            {list && list.length > 0 ? <span className="text-xs text-slate-500">{list.length} en este navegador</span> : null}
+          </div>
+          {list === null ? <p className="text-sm text-slate-500">Cargando…</p> : null}
+          {list?.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Todavía no hay proyectos. Crea uno o importa un archivo .elab.json.</p>
+          ) : null}
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {list?.map((p) => (
+              <ProjectRow key={p.id} project={p} run={run} />
+            ))}
+          </ul>
+        </section>
+
+        <details className="card p-4">
+          <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+            <Stethoscope size={16} className="text-slate-500" /> Diagnóstico del motor de simulación
+          </summary>
+          <div className="mt-3">
+            <EngineSelfTest />
+          </div>
+        </details>
+
+        <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500">
+          Software libre con licencia MIT.{' '}
+          {import.meta.env.PROD ? (
+            <a href={`${import.meta.env.BASE_URL}third-party-licenses.txt`} className="underline hover:text-slate-800">
+              Licencias de terceros
+            </a>
+          ) : null}
+        </footer>
+      </main>
     </div>
+  );
+}
+
+function Feature({ icon, children }: { readonly icon: ReactNode; readonly children: ReactNode }) {
+  return (
+    <li className="flex items-center gap-1 rounded-full border border-slate-200 bg-surface px-2.5 py-1">
+      {icon}
+      {children}
+    </li>
   );
 }
 
@@ -126,13 +166,13 @@ function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => voi
         placeholder="Nombre del nuevo circuito"
         aria-label="Nombre del nuevo circuito"
         maxLength={200}
-        className="min-w-64 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
+        className="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
       />
-      <select value={kind} onChange={(e) => setKind(e.target.value === 'plc' ? 'plc' : 'analog')} aria-label="Tipo de proyecto" className="rounded border border-slate-300 bg-white px-2 py-2 text-sm">
+      <select value={kind} onChange={(e) => setKind(e.target.value === 'plc' ? 'plc' : 'analog')} aria-label="Tipo de proyecto" className="rounded-md border border-slate-300 bg-surface px-2 py-2 text-sm">
         <option value="analog">Circuito (analógico, Arduino, digital)</option>
         <option value="plc">Programa de PLC (Ladder, FBD, ST)</option>
       </select>
-      <button type="submit" disabled={busy} className="flex items-center gap-2 rounded bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">
+      <button type="submit" disabled={busy} className="btn-primary py-2">
         <FilePlus2 size={16} /> Nuevo proyecto
       </button>
     </form>
@@ -168,7 +208,7 @@ function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<
         }}
         data-testid="import-input"
       />
-      <button type="button" onClick={() => input.current?.click()} className="flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-100">
+      <button type="button" onClick={() => input.current?.click()} className="btn-ghost px-2">
         <Upload size={16} /> Importar archivo .elab.json
       </button>
     </div>
@@ -176,9 +216,10 @@ function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<
 }
 
 function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; readonly onClose: () => void }) {
+  const Box = notice.kind === 'error' ? 'div' : 'output';
   const style = notice.kind === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-900';
   return (
-    <div role={notice.kind === 'error' ? 'alert' : 'status'} className={`flex items-start justify-between gap-3 rounded border p-3 text-sm ${style}`}>
+    <Box role={notice.kind === 'error' ? 'alert' : undefined} className={`flex animate-pop-in items-start justify-between gap-3 rounded-lg border p-3 text-sm ${style}`}>
       <ul className="space-y-0.5">
         {notice.lines.map((l, i) => (
           <li key={i}>{l}</li>
@@ -187,7 +228,7 @@ function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; 
       <button type="button" onClick={onClose} className="text-xs underline">
         Cerrar
       </button>
-    </div>
+    </Box>
   );
 }
 
@@ -198,7 +239,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
 
   if (mode === 'rename') {
     return (
-      <li className="p-3">
+      <li className="card p-3">
         <form
           className="flex gap-2"
           onSubmit={(e) => {
@@ -206,8 +247,8 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
             void run(() => projects().rename(project.id, name)).then(() => setMode('view'));
           }}
         >
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nuevo nombre" maxLength={200} autoFocus className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm" />
-          <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm text-white">
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nuevo nombre" maxLength={200} autoFocus className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+          <button type="submit" className="btn-primary py-1">
             Guardar
           </button>
           <button type="button" onClick={() => setMode('view')} className="rounded px-3 py-1 text-sm text-slate-600">
@@ -219,17 +260,22 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-3 p-3">
-      <a href={editorHref(project.id)} className="min-w-0 flex-1">
-        <span className="block truncate font-medium text-slate-900">{project.name}</span>
-        <span className="text-xs text-slate-500">
-          {project.kind === 'plc' ? 'Programa de PLC' : `${project.componentCount} componentes`} · modificado {updated}
+    <li className="card group flex animate-fade-in flex-col gap-3 p-4 hover:border-slate-300 hover:shadow-pop">
+      <a href={editorHref(project.id)} className="flex min-w-0 items-start gap-3">
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${project.kind === 'plc' ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-800'}`}>
+          {project.kind === 'plc' ? <Cpu size={20} /> : <CircuitBoard size={20} />}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate font-medium text-slate-900 group-hover:text-blue-800">{project.name}</span>
+          <span className="block text-xs text-slate-500">
+            {project.kind === 'plc' ? 'Programa de PLC' : `${project.componentCount} componentes`} · modificado {updated}
+          </span>
         </span>
       </a>
       {mode === 'confirm-delete' ? (
-        <span className="flex items-center gap-2 text-sm">
-          ¿Eliminar definitivamente?
-          <button type="button" onClick={() => void run(() => projects().remove(project.id))} className="rounded bg-red-600 px-2 py-1 text-white">
+        <span className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm">
+          <span>¿Eliminar definitivamente?</span>
+          <button type="button" onClick={() => void run(() => projects().remove(project.id))} className="btn bg-red-600 px-2 py-1 text-white hover:bg-red-700">
             Eliminar
           </button>
           <button type="button" onClick={() => setMode('view')} className="rounded px-2 py-1 text-slate-600">
@@ -237,7 +283,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
           </button>
         </span>
       ) : (
-        <span className="flex gap-1">
+        <span className="flex gap-1 border-t border-slate-100 pt-2">
           <RowButton label="Abrir" onClick={() => navigate(editorHref(project.id))}>
             <FolderOpen size={16} />
           </RowButton>
@@ -270,7 +316,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
 
 function RowButton({ label, onClick, children }: { readonly label: string; readonly onClick: () => void; readonly children: ReactNode }) {
   return (
-    <button type="button" title={label} aria-label={label} onClick={onClick} className="rounded p-1.5 text-slate-600 hover:bg-slate-100">
+    <button type="button" title={label} aria-label={label} onClick={onClick} className="tool-btn">
       {children}
     </button>
   );

@@ -62,7 +62,7 @@ export function EngineSelfTest() {
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-6">
+    <section className="rounded-lg border border-slate-200 bg-surface p-6">
       <h2 className="text-lg font-semibold">Autoprueba del motor analógico (ngspice WASM)</h2>
       <p className="mt-1 text-sm text-slate-600">
         Divisor de tensión: fuente de 9 V, R1 = 1 kΩ, R2 = 2 kΩ. Valor esperado en el punto medio: {EXPECTED_MID} V.
@@ -87,7 +87,7 @@ export function EngineSelfTest() {
         </dl>
       )}
       {state.status === 'fail' && (
-        <p role="alert" className="mt-4 whitespace-pre-wrap text-sm text-red-600">
+        <p role="alert" className="mt-4 whitespace-pre-wrap text-sm text-red-800">
           Error del motor: {state.message}
         </p>
       )}

@@ -46,10 +46,10 @@ function describeEnd(circuit: Circuit, end: WireEnd): string {
 
 function Section({ title, subtitle, actions, children }: { readonly title: string; readonly subtitle?: string; readonly actions?: ReactNode; readonly children: ReactNode }) {
   return (
-    <section className="space-y-3 p-3">
+    <section className="animate-fade-in space-y-3 p-3">
       <header className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-slate-800">{title}</h2>
+          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
           {subtitle ? <p className="text-xs text-slate-500">{subtitle}</p> : null}
         </div>
         <div className="flex gap-1">{actions}</div>
@@ -61,7 +61,7 @@ function Section({ title, subtitle, actions, children }: { readonly title: strin
 
 function IconButton({ label, onClick, children }: { readonly label: string; readonly onClick: () => void; readonly children: ReactNode }) {
   return (
-    <button type="button" title={label} aria-label={label} onClick={onClick} className="rounded p-1 text-slate-600 hover:bg-slate-200">
+    <button type="button" title={label} aria-label={label} onClick={onClick} className="tool-btn p-1">
       {children}
     </button>
   );
@@ -94,22 +94,22 @@ function NothingSelected() {
       <p className="text-sm text-slate-600">
         {circuit.components.length} componentes · {circuit.wires.length} cables · {circuit.labels.length} etiquetas
       </p>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-slate-600">
-        <dt className="font-mono">Clic en un pin</dt>
+      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Clic en un pin</dt>
         <dd>Empezar un cable</dd>
-        <dt className="font-mono">Clic / doble clic</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Clic / doble clic</dt>
         <dd>Codo / terminar en el vacío</dd>
-        <dt className="font-mono">W · L · Esc</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">W · L · Esc</dt>
         <dd>Cable · etiqueta · cancelar</dd>
-        <dt className="font-mono">R · F · Supr</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">R · F · Supr</dt>
         <dd>Girar · reflejar · borrar</dd>
-        <dt className="font-mono">Ctrl+Z · Ctrl+Y</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Z · Ctrl+Y</dt>
         <dd>Deshacer · rehacer</dd>
-        <dt className="font-mono">Ctrl+C · Ctrl+V</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+C · Ctrl+V</dt>
         <dd>Copiar · pegar</dd>
-        <dt className="font-mono">Rueda · Ctrl+rueda</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Rueda · Ctrl+rueda</dt>
         <dd>Desplazar · zoom</dd>
-        <dt className="font-mono">Espacio+arrastrar</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Espacio+arrastrar</dt>
         <dd>Mover la vista</dd>
       </dl>
     </Section>
@@ -150,7 +150,7 @@ function ComponentProperties({ id }: { readonly id: string }) {
   if (!def) {
     return (
       <Section title={inst.ref} subtitle={inst.typeId} actions={<DeleteButton />}>
-        <p className="text-sm text-red-700">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar.</p>
+        <p className="text-sm text-red-800">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar.</p>
       </Section>
     );
   }
@@ -214,7 +214,7 @@ function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; 
       return (
         <Field label={prop.label}>
           {(fieldId) => (
-            <select id={fieldId} value={String(value)} onChange={(e) => onCommit(e.target.value)} className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm">
+            <select id={fieldId} value={String(value)} onChange={(e) => onCommit(e.target.value)} className="w-full rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm">
               {prop.options.map((o) => (
                 <option key={o} value={o}>
                   {o}
@@ -247,7 +247,7 @@ function Field({ label, error, hint, children }: { readonly label: string; reado
       </label>
       {children(fieldId)}
       {error ? (
-        <p role="alert" className="text-xs text-red-700">
+        <p role="alert" className="text-xs text-red-800">
           {error}
         </p>
       ) : hint ? (

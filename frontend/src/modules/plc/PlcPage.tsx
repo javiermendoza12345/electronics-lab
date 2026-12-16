@@ -1,9 +1,11 @@
 import { PLC_EXAMPLES, PROCESSES, type PlcDiagnostic } from '@elab/plc';
 import type { PlcProgram, Project } from '@elab/schema';
-import { ArrowLeft, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
+import { ArrowLeft, Cpu, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { CodeEditor } from '../../components/LazyCodeEditor';
 import { dashboardHref } from '../../app/router';
+import { BrandMark } from '../../components/BrandMark';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { createPlcStore, currentPlcProject, type PlcState, type PlcStore } from '../../stores/plc-store';
 import type { PlcFrame } from '../../simulation';
@@ -60,14 +62,14 @@ function PlcEditor({ store }: { readonly store: PlcStore }) {
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col" aria-label="Programa">
           <LanguageTabs />
-          <div className="min-h-0 flex-1">
+          <div className="paper min-h-0 flex-1 bg-surface">
             {language === 'ld' ? <LadderEditor power={frame?.power ?? null} highlight={highlight} /> : null}
             {language === 'fbd' ? <FbdEditor valueOf={valueOf} highlight={highlight} /> : null}
             {language === 'st' ? <StEditor /> : null}
           </div>
           <Problems diagnostics={diagnostics} language={language} />
         </main>
-        <aside className="flex w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white" aria-label="Proceso y variables">
+        <aside className="flex w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-surface" aria-label="Proceso y variables">
           <Section title="Proceso">
             <ProcessPanel frame={frame} operate={controls.operate} />
           </Section>
@@ -106,7 +108,7 @@ function signalLookup(frame: PlcFrame): SignalValue {
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="border-b border-slate-200 p-3" aria-label={title}>
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+      <h2 className="panel-title mb-2">{title}</h2>
       {children}
     </section>
   );
@@ -116,7 +118,7 @@ function LanguageTabs() {
   const language = usePlc((s) => s.plc.language);
   const store = usePlcStore();
   return (
-    <div role="tablist" aria-label="Lenguaje" className="flex gap-1 border-b border-slate-200 bg-white px-2 pt-1.5">
+    <div role="tablist" aria-label="Lenguaje" className="flex gap-1 border-b border-slate-200 bg-surface px-2 pt-1.5">
       {LANGUAGES.map((l) => (
         <button
           key={l.id}
@@ -124,7 +126,7 @@ function LanguageTabs() {
           role="tab"
           aria-selected={language === l.id}
           onClick={() => store.getState().update((p) => (p.language === l.id ? p : { ...p, language: l.id }))}
-          className={`rounded-t border border-b-0 px-3 py-1 text-xs font-medium ${language === l.id ? 'border-slate-300 bg-slate-50 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+          className={`-mb-px rounded-t-md border border-b-0 px-3 py-1.5 text-xs font-medium ${language === l.id ? 'border-slate-200 bg-slate-50 text-slate-900 shadow-[inset_0_2px_0_var(--color-blue-500)]' : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}
         >
           {l.label}
         </button>
@@ -156,7 +158,7 @@ function diagnosticWhere(d: PlcDiagnostic, language: PlcProgram['language']): st
 function Problems({ diagnostics, language }: { readonly diagnostics: readonly PlcDiagnostic[]; readonly language: PlcProgram['language'] }) {
   const run = usePlc((s) => s.run);
   return (
-    <div className="max-h-36 shrink-0 overflow-y-auto border-t border-slate-200 bg-white px-3 py-1.5 text-xs" aria-label="Problemas">
+    <div className="max-h-36 shrink-0 overflow-y-auto border-t border-slate-200 bg-surface px-3 py-1.5 text-xs" aria-label="Problemas">
       {run.status === 'fault' ? (
         <p role="alert" className="mb-1 rounded bg-red-50 px-2 py-1 text-red-800">
           PLC en STOP por un fallo: {run.message}
@@ -169,7 +171,7 @@ function Problems({ diagnostics, language }: { readonly diagnostics: readonly Pl
         </p>
       ) : null}
       {diagnostics.length === 0 ? (
-        <p className="text-emerald-700">El programa compila sin errores.</p>
+        <p className="text-emerald-800">El programa compila sin errores.</p>
       ) : (
         <ul className="space-y-0.5 text-red-800" aria-label="Errores de compilación">
           {diagnostics.map((d, i) => (
@@ -211,21 +213,40 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
   const [example, setExample] = useState(PLC_EXAMPLES[0]?.id ?? '');
 
   return (
-    <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2">
-      <a href={dashboardHref} className="flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
-        <ArrowLeft size={16} /> Proyectos
+    <header className="shrink-0 border-b border-slate-200 bg-surface shadow-panel">
+      <div className="flex h-12 items-center gap-2 border-b border-slate-100 px-2">
+      <a href={dashboardHref} className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
+        <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
+        <BrandMark size={22} />
+        <span className="sr-only sm:not-sr-only">Proyectos</span>
       </a>
-      <h1 className="font-semibold text-slate-900">{name}</h1>
-      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">PLC</span>
-      <HeaderButton label="Deshacer" disabled={!canUndo} onClick={() => store.getState().undo()}>
-        <Undo2 size={15} />
-      </HeaderButton>
-      <HeaderButton label="Rehacer" disabled={!canRedo} onClick={() => store.getState().redo()}>
-        <Redo2 size={15} />
-      </HeaderButton>
+      <h1 className="truncate px-1 text-sm font-semibold text-slate-900">{name}</h1>
+      <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+        <Cpu size={11} /> PLC
+      </span>
+      <div className="mx-1 flex items-center gap-0.5 rounded-lg bg-slate-50 p-0.5">
+        <HeaderButton label="Deshacer" disabled={!canUndo} onClick={() => store.getState().undo()}>
+          <Undo2 size={17} />
+        </HeaderButton>
+        <HeaderButton label="Rehacer" disabled={!canRedo} onClick={() => store.getState().redo()}>
+          <Redo2 size={17} />
+        </HeaderButton>
+      </div>
+      <div className="flex-1" />
+      <output className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+        <span className={`size-1.5 rounded-full ${{ saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500' }[status.state]}`} aria-hidden="true" />
+        {saveText(status)}
+      </output>
+      <ThemeToggle />
+      <button type="button" onClick={onExport} className="btn-secondary ml-1 px-2.5 py-1">
+        <Download size={16} /> Exportar
+      </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-slate-50 px-3 py-1.5">
+      <div className="flex items-center gap-1.5">
       <label className="flex items-center gap-1 text-xs text-slate-600">
         <span>Ejemplo</span>
-        <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs">
+        <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded-md border border-slate-300 bg-surface px-1 py-0.5 text-xs">
           {PLC_EXAMPLES.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
@@ -241,17 +262,18 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
           if (ex) store.getState().update((p) => ({ ...p, ...ex.program }));
         }}
         title="Sustituye el programa de los tres lenguajes por el del ejemplo (Deshacer lo recupera)"
-        className="rounded border border-slate-300 px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-40"
+        className="rounded-md border border-slate-300 bg-surface px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-100 disabled:opacity-40"
       >
         Cargar ejemplo
       </button>
+      </div>
       <label className="flex items-center gap-1 text-xs text-slate-600">
         <span>Proceso</span>
         <select
           value={process}
           disabled={running}
           onChange={(e) => store.getState().update((p) => ({ ...p, process: e.target.value as PlcProgram['process'] }))}
-          className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs disabled:opacity-60"
+          className="rounded-md border border-slate-300 bg-surface px-1 py-0.5 text-xs disabled:opacity-60"
         >
           <option value="none">Ninguno (entradas manuales)</option>
           {[...PROCESSES.values()].map((p) => (
@@ -273,13 +295,13 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
             const v = Math.round(Number(e.target.value));
             if (v >= 1 && v <= 1000) store.getState().update((p) => ({ ...p, cycleMs: v }));
           }}
-          className="w-16 rounded border border-slate-300 px-1 py-0.5 text-xs disabled:opacity-60"
+          className="w-16 rounded-md border border-slate-300 px-1 py-0.5 text-xs disabled:opacity-60"
         />
       </label>
       <div className="ml-auto flex items-center gap-2">
         <RunStatus run={run} changed={changedWhileRunning} />
         {running ? (
-          <button type="button" onClick={controls.stop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+          <button type="button" onClick={controls.stop} className="btn bg-red-600 py-1 font-semibold tracking-wide text-white shadow-sm hover:bg-red-700">
             <Square size={14} /> STOP
           </button>
         ) : (
@@ -288,17 +310,12 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
             onClick={() => void controls.start()}
             disabled={hasErrors}
             title={hasErrors ? 'Corrige los errores de compilación para pasar a RUN.' : undefined}
-            className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="btn bg-emerald-600 py-1 font-semibold tracking-wide text-white shadow-sm hover:bg-emerald-700"
           >
             <Play size={14} /> RUN
           </button>
         )}
-        <output className="text-xs text-slate-500">
-          {saveText(status)}
-        </output>
-        <button type="button" onClick={onExport} className="flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-sm hover:bg-slate-50">
-          <Download size={14} /> Exportar
-        </button>
+      </div>
       </div>
     </header>
   );
@@ -306,11 +323,19 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
 
 function HeaderButton({ label, disabled, onClick, children }: { readonly label: string; readonly disabled: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="rounded p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-30">
+    <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className="tool-btn">
       {children}
     </button>
   );
 }
+
+const RUN_TONE = {
+  run: { box: 'border-emerald-300 bg-emerald-50 font-medium text-emerald-800', dot: 'animate-pulse bg-emerald-500' },
+  fault: { box: 'border-red-300 bg-red-50 text-red-800', dot: 'bg-red-500' },
+  idle: { box: 'border-slate-200 bg-surface text-slate-600', dot: 'bg-slate-400' },
+} as const;
+
+const toneOf = (status: PlcState['run']['status']): keyof typeof RUN_TONE => (status === 'run' || status === 'fault' ? status : 'idle');
 
 function RunStatus({ run, changed }: { readonly run: PlcState['run']; readonly changed: boolean }) {
   let text = 'STOP';
@@ -320,7 +345,8 @@ function RunStatus({ run, changed }: { readonly run: PlcState['run']; readonly c
     text = f ? `RUN · t = ${(f.timeMs / 1000).toFixed(1)} s · ${f.scans.toLocaleString('es')} ciclos${f.speed > 0 && f.speed < 0.8 ? ` · ${Math.round(f.speed * 100)} % de la velocidad real` : ''}` : 'RUN';
   } else if (run.status === 'fault') text = 'STOP por fallo';
   return (
-    <output className={`text-xs ${run.status === 'run' ? 'font-medium text-emerald-700' : 'text-slate-600'}`} data-testid="plc-status">
+    <output className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-xs ${RUN_TONE[toneOf(run.status)].box}`} data-testid="plc-status">
+      <span className={`size-2 rounded-full ${RUN_TONE[toneOf(run.status)].dot}`} aria-hidden="true" />
       {text}
       {changed ? ' · el programa cambió: pulsa STOP y RUN para cargarlo' : ''}
     </output>

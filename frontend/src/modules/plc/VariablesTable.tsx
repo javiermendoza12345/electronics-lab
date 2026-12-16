@@ -99,7 +99,7 @@ export function WatchTable({ watch }: { readonly watch: readonly PlcWatch[] }) {
         {watch.map((w) => (
           <tr key={w.name} className="border-b border-slate-100">
             <td className="py-0.5 pr-2 text-slate-600">{w.name}</td>
-            <td className={`py-0.5 text-right ${w.type === 'BOOL' && w.value ? 'font-semibold text-emerald-700' : 'text-slate-900'}`} data-watch={w.name}>
+            <td className={`py-0.5 text-right ${w.type === 'BOOL' && w.value ? 'font-semibold text-emerald-800' : 'text-slate-900'}`} data-watch={w.name}>
               {formatValue(w.type, w.value)}
             </td>
           </tr>

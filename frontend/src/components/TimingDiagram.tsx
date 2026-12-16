@@ -113,7 +113,7 @@ export function TimingDiagram({ signals, waves, stop, label }: TimingDiagramProp
   const readout = hover === null ? null : signals.map((s) => ({ label: s.label, text: signalText(s, waves, hover) }));
 
   return (
-    <div ref={wrap} className="relative w-full" aria-label={label} role="img">
+    <div ref={wrap} className="paper relative w-full rounded-md bg-surface" aria-label={label} role="img">
       <canvas
         ref={canvas}
         style={{ width, height }}
@@ -124,7 +124,7 @@ export function TimingDiagram({ signals, waves, stop, label }: TimingDiagramProp
         onMouseLeave={() => setHover(null)}
       />
       {readout ? (
-        <div className="pointer-events-none absolute right-3 top-1 rounded bg-white/95 px-2 py-1 font-mono text-[11px] shadow">
+        <div className="pointer-events-none absolute right-3 top-1 rounded bg-surface/95 px-2 py-1 font-mono text-[11px] shadow">
           <div className="text-slate-500">{formatEngineering((hover ?? 0) / 1e9, 's', 5)}</div>
           {readout.map((r) => (
             <div key={r.label}>

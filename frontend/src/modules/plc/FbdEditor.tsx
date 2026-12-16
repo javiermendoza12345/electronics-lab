@@ -78,12 +78,12 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
     <div className="flex h-full min-h-0 flex-col">
       <div role="toolbar" aria-label="Bloques de FBD" className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
         {FBD_BLOCK_TYPES.map((t) => (
-          <button key={t} type="button" title={BLOCK_HELP[t]} aria-label={`Añadir bloque ${BLOCK_HELP[t]}`} onClick={() => add(t)} className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50">
+          <button key={t} type="button" title={BLOCK_HELP[t]} aria-label={`Añadir bloque ${BLOCK_HELP[t]}`} onClick={() => add(t)} className="rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50">
             {BLOCK_LABEL[t]}
           </button>
         ))}
         <span className="mx-1 h-5 w-px bg-slate-300" />
-        <button type="button" disabled={!selection} onClick={removeSelection} aria-label="Borrar la selección" className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] hover:bg-red-50 disabled:opacity-40">
+        <button type="button" disabled={!selection} onClick={removeSelection} aria-label="Borrar la selección" className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-[11px] hover:bg-red-50 disabled:opacity-40">
           <Trash2 size={12} /> Borrar
         </button>
       </div>
@@ -91,7 +91,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
       <p className="border-b border-slate-100 px-2 py-1 text-[11px] text-slate-500">
         {pending ? 'Ahora haz clic en el pin que quieres unir (Esc: cancelar).' : 'Arrastra los bloques para moverlos. Para cablear, haz clic en un pin de salida (derecha) y luego en uno de entrada (izquierda).'}
       </p>
-      <div className="min-h-0 flex-1 overflow-auto bg-white">
+      <div className="min-h-0 flex-1 overflow-auto bg-surface">
         <svg
           ref={svg}
           width={Math.min(GRID, extent.x) * UNIT}
@@ -256,9 +256,9 @@ function Pin({ cx, cy, active, label, onClick }: { readonly cx: number; readonly
 }
 
 function BlockProperties({ block, onChange }: { readonly block: FbdBlock; readonly onChange: (b: FbdBlock) => void }) {
-  const field = 'rounded border border-slate-300 px-1.5 py-0.5 font-mono text-xs';
+  const field = 'rounded-md border border-slate-300 px-1.5 py-0.5 font-mono text-xs';
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5 text-xs" aria-label="Propiedades del bloque">
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-surface px-2 py-1.5 text-xs" aria-label="Propiedades del bloque">
       <span className="text-slate-500">
         {BLOCK_HELP[block.type]} ({block.id})
       </span>

@@ -1,7 +1,7 @@
 import { BOARD_LED } from '@elab/catalog';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Project } from '@elab/schema';
-import { X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
@@ -16,6 +16,7 @@ import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel } from './NetlistPanel';
 import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
+import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
 import { useAutosave } from './useAutosave';
 import { useShortcuts } from './useShortcuts';
@@ -56,10 +57,10 @@ export function EditorPage({ projectId }: { readonly projectId: string }) {
   if (loaded.state === 'error') {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-8">
-        <p role="alert" className="text-red-700">
+        <p role="alert" className="text-red-800">
           {loaded.message}
         </p>
-        <a href={dashboardHref} className="text-blue-700 underline">
+        <a href={dashboardHref} className="text-blue-800 underline">
           Volver a mis proyectos
         </a>
       </div>
@@ -145,7 +146,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
   }, [flush, store]);
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col bg-slate-50">
       <Toolbar status={status} onExport={() => void onExport()} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
@@ -164,13 +165,17 @@ function Editor({ store }: { readonly store: EditorStore }) {
           </div>
           <SimulationPanel onRun={() => void run()} onStop={stop} realtime={realtime} />
         </main>
-        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-white" aria-label="Propiedades y netlist">
+        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label="Propiedades y netlist">
+          <p className="panel-title border-b border-slate-200 bg-slate-50 px-3 py-2">
+            <SlidersHorizontal size={13} /> Propiedades
+          </p>
           <div className="max-h-[55%] overflow-y-auto">
             <PropertiesPanel />
           </div>
           <NetlistPanel netlist={netlist} voltages={voltages} />
         </aside>
       </div>
+      <StatusBar onRun={() => void run()} onStop={stop} realtime={realtime} />
     </div>
   );
 }
@@ -185,9 +190,9 @@ function ToolHint() {
   else if (tool.kind === 'place') text = `Clic para colocar ${resolveType(tool.typeId)?.name ?? ''} · Mayús: colocar varios · Esc: terminar`;
   if (!text) return null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded bg-slate-800/90 px-3 py-1 text-xs text-white shadow" role="status">
+    <output className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 animate-fade-in rounded-full bg-console/90 px-3 py-1 text-xs text-console-fg shadow-pop">
       {text}
-    </div>
+    </output>
   );
 }
 
@@ -201,7 +206,7 @@ function ErrorToast() {
   }, [error, clear]);
   if (!error) return null;
   return (
-    <div role="alert" className="absolute bottom-10 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow">
+    <div role="alert" className="absolute bottom-10 left-1/2 flex -translate-x-1/2 animate-pop-in items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow-pop">
       {error}
       <button type="button" aria-label="Cerrar" onClick={clear} className="rounded p-0.5 hover:bg-red-100">
         <X size={14} />
