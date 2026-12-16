@@ -17,6 +17,9 @@ export function useShortcuts(store: EditorStore, onSave: () => void): void {
       else if (mod && k === 'x') s.cut();
       else if (mod && k === 'v') s.paste();
       else if (mod && k === 'a') s.selectAll();
+      else if (mod && k === 'd') s.duplicate();
+      else if (mod && k === 'g' && e.shiftKey) s.ungroup();
+      else if (mod && k === 'g') s.group();
       else if (mod && k === 's') onSave();
       else if (mod || e.altKey) handled = false;
       else if (k === 'delete' || k === 'backspace') s.deleteSelection();

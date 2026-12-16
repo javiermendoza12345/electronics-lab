@@ -26,9 +26,10 @@ import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type Tool } from '../../stores/editor-store';
 import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
 import { useEditor, useEditorStore } from './editor-context';
+import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
 
-export function Toolbar({ status, onExport }: { readonly status: SaveStatus; readonly onExport: () => void }) {
+export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onPng: () => void; readonly onSvg: () => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -76,12 +77,23 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
       </ToolButton>
       </Group>
       <Group>
+      <ClipboardButtons
+        button={(label, disabled, onClick, icon) => (
+          <ToolButton key={label} label={label} disabled={disabled} onClick={onClick}>
+            {icon}
+          </ToolButton>
+        )}
+      />
+      <ArrangeMenu />
+      </Group>
+      <Group>
       <ToolButton label="Deshacer (Ctrl+Z)" disabled={!undoable} onClick={s.undo}>
         <Undo2 size={18} />
       </ToolButton>
       <ToolButton label="Rehacer (Ctrl+Y)" disabled={!redoable} onClick={s.redo}>
         <Redo2 size={18} />
       </ToolButton>
+      <HistoryMenu />
       </Group>
       <Group>
       <ToolButton label="Alejar" onClick={() => zoom(1 / 1.25)}>
@@ -98,6 +110,7 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
       <div className="flex-1" />
       <SaveIndicator status={status} />
       <ThemeToggle />
+      <ImageMenu onPng={onPng} onSvg={onSvg} />
       <button type="button" onClick={onExport} className="btn-secondary ml-1 px-2.5 py-1">
         <Download size={16} /> Exportar
       </button>

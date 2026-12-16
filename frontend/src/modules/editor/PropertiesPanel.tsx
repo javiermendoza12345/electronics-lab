@@ -3,6 +3,7 @@ import type { Circuit, WireEnd } from '@elab/schema';
 import { FlipHorizontal2, RotateCw, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
+import { WIRE_COLORS } from '../../stores/circuit/wire-style';
 import { useEditor } from './editor-context';
 
 export function PropertiesPanel() {
@@ -25,6 +26,7 @@ export function PropertiesPanel() {
           <p className="text-sm text-slate-600">
             De {describeEnd(circuit, wire.from)} a {describeEnd(circuit, wire.to)}.
           </p>
+          <WireColorPicker current={wire.color ?? null} />
         </Section>
       ) : null;
     }
@@ -35,6 +37,35 @@ export function PropertiesPanel() {
         </Section>
       );
   }
+}
+
+/** Muestras de color para los cables seleccionados; «Auto» deja el color según la red. */
+function WireColorPicker({ current }: { readonly current: string | null | undefined }) {
+  const setWireColor = useEditor((s) => s.setWireColor);
+  const swatch = 'h-6 w-6 rounded-full border-2 transition-transform hover:scale-110';
+  return (
+    <fieldset>
+      <legend className="mb-1 text-xs font-medium text-slate-600">Color del cable</legend>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" aria-pressed={current === null} title="Automático (según la red)" onClick={() => setWireColor(null)} className={`btn-ghost h-6 rounded-full px-2 text-xs ${current === null ? 'ring-2 ring-blue-500' : ''}`}>
+          Auto
+        </button>
+        {WIRE_COLORS.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            title={c.name}
+            aria-label={`Color ${c.name.toLowerCase()}`}
+            aria-pressed={current === c.value}
+            onClick={() => setWireColor(c.value)}
+            className={`${swatch} ${current === c.value ? 'border-blue-500 ring-2 ring-blue-300' : 'border-slate-300'}`}
+            style={{ backgroundColor: c.value }}
+          />
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">En la vista realista, Auto pinta de negro la tierra, de rojo la alimentación y de otro color cada señal.</p>
+    </fieldset>
+  );
 }
 
 function describeEnd(circuit: Circuit, end: WireEnd): string {
@@ -117,6 +148,7 @@ function NothingSelected() {
 }
 
 function MultiSelection({ count }: { readonly count: number }) {
+  const hasWires = useEditor((s) => [...s.selection].some((k) => k.startsWith('w:')));
   const rotate = useEditor((s) => s.rotate);
   const flip = useEditor((s) => s.flip);
   return (
@@ -134,7 +166,8 @@ function MultiSelection({ count }: { readonly count: number }) {
         </>
       }
     >
-      <p className="text-sm text-slate-600">Arrastra cualquiera de ellos para mover el grupo.</p>
+      <p className="text-sm text-slate-600">Arrastra cualquiera de ellos para mover el grupo. En Organizar (barra superior) puedes alinearlos, repartirlos y agruparlos.</p>
+      {hasWires ? <WireColorPicker current={undefined} /> : null}
     </Section>
   );
 }

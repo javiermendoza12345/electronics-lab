@@ -203,9 +203,9 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
     <div className="flex h-full min-h-0 gap-3">
       <div className="flex w-64 shrink-0 flex-col gap-2 text-xs">
         <div className="flex items-end gap-1">
-          <label className="flex flex-1 flex-col gap-0.5">
+          <label className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="font-medium text-slate-500">Ejemplo</span>
-            <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded-md border border-slate-300 bg-surface px-1 py-1 text-sm">
+            <select value={example} onChange={(e) => setExample(e.target.value)} className="w-full min-w-0 rounded-md border border-slate-300 bg-surface px-1 py-1 text-sm">
               {ARDUINO_EXAMPLES.map((ex) => (
                 <option key={ex.id} value={ex.id}>
                   {ex.name}

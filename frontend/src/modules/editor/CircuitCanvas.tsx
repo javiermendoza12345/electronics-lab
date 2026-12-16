@@ -4,7 +4,7 @@ import { pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva';
+import { Circle, Group, Layer, Line, Path, Rect, Shape, Stage, Text } from 'react-konva';
 import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
@@ -12,6 +12,8 @@ import { useViewMode } from '../../app/view-mode';
 import type { ArtLive } from './realistic/art-kit';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
 import type { Connectivity } from '../../stores/circuit/connectivity';
+import { deselectWithGroup } from '../../stores/circuit/arrange';
+import { roundedPath } from '../../stores/circuit/wire-style';
 import {
   circuitBounds,
   componentBounds,
@@ -168,6 +170,10 @@ export interface CanvasProps {
   readonly onToggle?: (componentId: string) => void;
   /** Lo que cada pieza realista dibuja sobre sí misma (segmentos encendidos, relé activado…). */
   readonly artLive?: ReadonlyMap<string, ArtLive>;
+  /** Recibe el escenario de Konva (para guardar el lienzo como imagen). */
+  readonly onStage?: (stage: Konva.Stage | null) => void;
+  /** Lecturas de la sonda al pasar el ratón por un cable (tensión de la red, corrientes). */
+  readonly probe?: (wireId: string) => readonly string[] | null;
 }
 
 export interface LiveOverlayState {
@@ -184,7 +190,7 @@ const NO_READINGS: ReadonlyMap<string, string> = new Map();
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -197,6 +203,10 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
+  useEffect(() => {
+    onStage?.(stageRef.current);
+    return () => onStage?.(null);
+  }, [onStage]);
   const gesture = useRef<Gesture | null>(null);
   const spaceDown = useRef(false);
   const fitted = useRef(false);
@@ -205,6 +215,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   const [dragDelta, setDragDelta] = useState<GridPoint | null>(null);
   const [band, setBand] = useState<GridRect | null>(null);
   const [hoverPin, setHoverPin] = useState<string | null>(null);
+  const [hoverWire, setHoverWire] = useState<string | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -319,7 +330,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     }
     const item = key(target.kind, target.id);
     if (e.evt.shiftKey) {
-      s.select(toggle(s.selection, item));
+      s.select(s.selection.has(item) ? deselectWithGroup(s.history.present, s.selection, item) : toggle(s.selection, item));
       return;
     }
     if (!s.selection.has(item)) s.select(new Set([item]));
@@ -441,7 +452,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         <CanvasColorsContext.Provider value={COLORS}>
         <RealisticContext.Provider value={viewMode === 'realistic'}>
         <ArtLiveContext.Provider value={artLive}>
-        <Layer listening={false}>
+        <Layer name="grid" listening={false}>
           <GridDots viewport={viewport} width={size.width} height={size.height} />
         </Layer>
         <Layer>
@@ -453,6 +464,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             highlightPins={highlightPins}
             hoverPin={hoverPin}
             onHoverPin={setHoverPin}
+            onHoverWire={setHoverWire}
             readings={readings}
           />
         </Layer>
@@ -492,6 +504,19 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         </CanvasColorsContext.Provider>
       </Stage>
       <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
+      {probe && hoverWire && cursor && !draft ? <ProbeTip lines={probe(hoverWire)} x={cursor.x * GRID_PX * viewport.scale + viewport.x} y={cursor.y * GRID_PX * viewport.scale + viewport.y} /> : null}
+    </div>
+  );
+}
+
+/** Sonda junto al puntero: lo que mediría un polímetro en ese cable. */
+function ProbeTip({ lines, x, y }: { readonly lines: readonly string[] | null; readonly x: number; readonly y: number }) {
+  if (!lines || lines.length === 0) return null;
+  return (
+    <div role="status" data-wire-probe className="animate-fade-in pointer-events-none absolute z-20 rounded-md border border-slate-300 bg-surface/95 px-2 py-1 font-mono text-[11px] leading-4 text-slate-700 shadow-panel" style={{ left: x + 14, top: y + 14 }}>
+      {lines.map((l) => (
+        <div key={l}>{l}</div>
+      ))}
     </div>
   );
 }
@@ -520,6 +545,14 @@ export function zoomAround(v: Viewport, ptr: Point, scale: number): Viewport {
 }
 
 const toPx = (pts: readonly Point[]): number[] => pts.flatMap((p) => [p.x * GRID_PX, p.y * GRID_PX]);
+
+/** Tono más oscuro de un color #rrggbb, para el borde del aislante de un cable. */
+function shade(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  if (!/^#[0-9a-f]{6}$/i.test(hex) || Number.isNaN(n)) return hex;
+  const f = (v: number): string => Math.round(v * 0.6).toString(16).padStart(2, '0');
+  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
+}
 
 /** Elementos completamente dentro del rectángulo de selección. */
 function itemsInRect(c: Circuit, r: GridRect): Set<ItemKey> {
@@ -572,12 +605,14 @@ interface CircuitLayerProps {
   readonly highlightPins: ReadonlySet<string>;
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
+  readonly onHoverWire: (wire: string | null) => void;
   readonly readings: ReadonlyMap<string, string>;
 }
 
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
   const COLORS = useColors();
-  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, readings } = props;
+  const realistic = useContext(RealisticContext);
+  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings } = props;
   return (
     <>
       {circuit.wires.map((w) => {
@@ -585,6 +620,19 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
         if (!path) return null;
         const sel = selection.has(key('w', w.id));
         const hl = highlightNet !== null && connectivity.netOfWire.get(w.id) === highlightNet;
+        if (realistic) {
+          // Vista realista: cable con aislante de color, brillo y esquinas curvas.
+          const color = w.color ?? connectivity.autoColor.get(w.id) ?? COLORS.wire;
+          const data = roundedPath(toPx(path), GRID_PX * 1.2);
+          return (
+            <Group key={w.id}>
+              {sel || hl ? <Path data={data} stroke={sel ? COLORS.selected : COLORS.highlight} strokeWidth={7} lineCap="round" lineJoin="round" opacity={0.55} listening={false} /> : null}
+              <Path name={`w:${w.id}`} data={data} stroke={shade(color)} strokeWidth={4.2} hitStrokeWidth={12} lineCap="round" lineJoin="round" onMouseEnter={() => onHoverWire(w.id)} onMouseLeave={() => onHoverWire(null)} />
+              <Path data={data} stroke={color} strokeWidth={3} lineCap="round" lineJoin="round" listening={false} />
+              <Path data={data} stroke="rgba(255,255,255,0.35)" strokeWidth={0.9} lineCap="round" lineJoin="round" listening={false} />
+            </Group>
+          );
+        }
         return (
           <Line
             key={w.id}
@@ -595,6 +643,8 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
             hitStrokeWidth={12}
             lineCap="round"
             lineJoin="round"
+            onMouseEnter={() => onHoverWire(w.id)}
+            onMouseLeave={() => onHoverWire(null)}
           />
         );
       })}

@@ -308,7 +308,7 @@ export function pasteFragment(
     const prefix = ctx.resolve(c.typeId)?.refPrefix ?? c.ref.replace(/\d+$/, '');
     const ref = nextRef(circuit, prefix, taken);
     taken.add(ref);
-    return { ...c, id: remap('c', c.id), ref, position: shift(c.position), props: { ...c.props } };
+    return { ...c, id: remap('c', c.id), ref, position: shift(c.position), props: { ...c.props }, ...(c.group ? { group: remap('g', c.group) } : {}) };
   });
   const junctions = fragment.junctions.map((j) => ({ id: remap('j', j.id), position: shift(j.position) }));
   const wires = fragment.wires.map((w) => ({ ...w, id: remap('w', w.id), from: end(w.from), to: end(w.to), points: w.points.map(shift) }));

@@ -1,0 +1,88 @@
+import { expect, test, type Page } from '@playwright/test';
+import { newProject, watchConsole } from './helpers';
+
+/**
+ * Componentes y herramientas nuevas en el navegador: la pantalla LCD I2C con su ejemplo,
+ * el historial de cambios, organizar, el color de los cables y guardar el esquema como imagen.
+ */
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Simulación' });
+
+test('LCD 16×2 I2C: el ejemplo escribe el saludo y la cuenta de segundos', async ({ page }) => {
+  const problems = watchConsole(page);
+  const { click, place } = await newProject(page, 'Pantalla LCD');
+  await place('Arduino Uno', -14, -4); // 5V (-12,10), GND2 (-14,-4), A4 (2,10), A5 (4,10)
+  await place('Pantalla LCD', 20, -2); // GND (20,-2), VCC (20,0), SDA (20,2), SCL (20,4)
+  await page.keyboard.press('Escape');
+
+  for (const path of [
+    [[2, 10], [2, 12], [18, 12], [18, 2], [20, 2]], // A4 → SDA
+    [[4, 10], [4, 13], [19, 13], [19, 4], [20, 4]], // A5 → SCL
+    [[-12, 10], [-12, 14], [21, 14], [21, 0], [20, 0]], // 5V → VCC
+    [[-14, -4], [-14, -6], [20, -6], [20, -2]], // GND → GND
+  ] as const) {
+    for (const [x, y] of path) await click(x, y);
+  }
+  await expect(page.getByText('Sin problemas de conexión.')).toBeVisible();
+
+  await panel(page).getByLabel('Análisis').selectOption('interactive');
+  await panel(page).getByRole('tab', { name: 'Programa U1' }).click();
+  await panel(page).getByLabel('Ejemplo').selectOption({ label: 'Pantalla LCD I2C' });
+  await panel(page).getByRole('button', { name: 'Cargar', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel(page).getByRole('status')).toContainText(/En marcha · t = \d/, { timeout: 15_000 });
+  await panel(page).getByRole('tab', { name: 'Lecturas' }).click();
+  await expect(panel(page).locator('[data-device="LCD1"]')).toContainText('«Hola, mundo!»', { timeout: 10_000 });
+  await expect(panel(page).locator('[data-device="LCD1"]')).toContainText(/Segundos: [1-9]/, { timeout: 10_000 });
+  await panel(page).getByRole('button', { name: 'Detener' }).click();
+  expect(problems).toEqual([]);
+});
+
+test('historial, organizar, color de cable e imagen del esquema', async ({ page }) => {
+  const problems = watchConsole(page);
+  const { click, place } = await newProject(page, 'Herramientas');
+  await place('Resistencia', -10, 0);
+  await place('Resistencia', 0, 3);
+  await page.keyboard.press('Escape');
+
+  // Historial: dos piezas añadidas; volver al estado inicial y rehacer desde la lista.
+  await page.getByRole('button', { name: 'Historial de cambios' }).click();
+  const history = page.getByRole('menu', { name: 'Historial de cambios' });
+  await expect(history.getByRole('menuitem')).toHaveText(['Añadir R2', 'Añadir R1', 'Estado inicial']);
+  await history.getByRole('menuitem', { name: 'Estado inicial' }).click();
+  await expect(page.getByText('0 componentes ·')).toBeVisible();
+  await page.getByRole('button', { name: 'Historial de cambios' }).click();
+  await history.getByRole('menuitem', { name: 'Añadir R2' }).click();
+  await expect(page.getByText('2 componentes ·')).toBeVisible();
+
+  // Organizar: alinear arriba las dos resistencias y agruparlas.
+  await page.keyboard.press('Control+a');
+  await page.getByRole('button', { name: 'Organizar' }).click();
+  await page.getByRole('menuitem', { name: 'Alinear arriba' }).click();
+  await page.getByRole('button', { name: 'Organizar' }).click();
+  await page.getByRole('menuitem', { name: /^Agrupar/ }).click();
+  await page.getByRole('button', { name: 'Historial de cambios' }).click();
+  await expect(history.getByRole('menuitem').first()).toHaveText('Agrupar R1, R2');
+  await expect(history.getByRole('menuitem').nth(1)).toHaveText('Mover R2');
+  await page.keyboard.press('Escape');
+
+  // Un cable entre las dos, en azul.
+  await page.keyboard.press('Escape');
+  await click(-4, 0);
+  await click(0, 0);
+  await page.keyboard.press('Escape');
+  await click(-2, 0);
+  await page.getByRole('button', { name: 'Color azul' }).click();
+  await expect(page.getByRole('button', { name: 'Color azul' })).toHaveAttribute('aria-pressed', 'true');
+
+  // Guardar como SVG y como PNG.
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  const [svg] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /SVG/ }).click()]);
+  expect(svg.suggestedFilename()).toMatch(/\.svg$/);
+  const text = await (await svg.createReadStream()).toArray();
+  expect(Buffer.concat(text).toString()).toContain('stroke="#2563eb"');
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /PNG/ }).click()]);
+  expect(png.suggestedFilename()).toMatch(/\.png$/);
+  expect(problems).toEqual([]);
+});
