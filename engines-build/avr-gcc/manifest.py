@@ -1,18 +1,10 @@
 """Escribe manifest.json del sysroot: bibliotecas, sus cabeceras y su archivo .a."""
 import json, os, sys, tempfile
 
-# Solo se leen rutas dentro de la carpeta temporal de assets.sh (mktemp -d).
-BASE = os.path.realpath(tempfile.gettempdir())
-
-
-def inside_base(path: str) -> str:
-    real = os.path.realpath(path)
-    if os.path.commonpath([BASE, real]) != BASE:
-        sys.exit(f"Ruta fuera de {BASE}: {path}")
-    return real
-
-
-tsv, root = inside_base(sys.argv[1]), inside_base(sys.argv[2])
+# Carpeta de trabajo de assets.sh (fija, ver allí); no se aceptan rutas por argumento.
+WORK = os.path.join(tempfile.gettempdir(), "elab-avr-gcc-assets")
+tsv = os.path.join(WORK, "libraries.tsv")
+root = os.path.join(WORK, "sysroot")
 libs = []
 for line in open(tsv, encoding="utf-8"):
     name, version, license, origin, deps = line.rstrip("\n").split("\t")

@@ -12,7 +12,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/frontend/public/engines/avr-gcc"
 # Carpeta fija: los objetos guardan la ruta de su fuente, así el resultado no depende de
 # dónde está el repositorio ni de un nombre temporal aleatorio (build reproducible).
-WORK="${TMPDIR:-/tmp}/elab-avr-gcc-assets"
+WORK="$(python3 -c "import tempfile; print(tempfile.gettempdir())")/elab-avr-gcc-assets"  # = manifest.py
 rm -rf "$WORK" && mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 CORE_TAG=1.8.6
@@ -103,7 +103,7 @@ done
 cp -r "$HERE/libraries/LiquidCrystal_I2C" "$WORK/lib-LiquidCrystal_I2C"
 add_lib LiquidCrystal_I2C "$WORK/lib-LiquidCrystal_I2C" 1.0.0 MIT "electronics-lab" Wire
 
-python3 "$HERE/manifest.py" "$MANIFEST" "$S" > "$S/manifest.json"
+python3 "$HERE/manifest.py" > "$S/manifest.json"
 mkdir -p "$OUT"
 # tar reproducible: orden, fechas y dueños fijos.
 tar --sort=name --mtime='2026-01-01 00:00Z' --owner=0 --group=0 --numeric-owner -C "$S" -cf - . | gzip -9n > "$OUT/sysroot.tar.gzip"
