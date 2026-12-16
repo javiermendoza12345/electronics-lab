@@ -1,3 +1,4 @@
+import type { DeviceState } from '@elab/arduino';
 import type { ComponentDefinition } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import type { ReactNode } from 'react';
@@ -14,6 +15,8 @@ export interface ArtLive {
   readonly active?: boolean;
   /** Muestras recientes (osciloscopio): una serie por canal. */
   readonly traces?: readonly (readonly number[])[];
+  /** Estado de un periférico de Arduino: ángulo del servo, texto de la pantalla, color de cada LED… */
+  readonly device?: DeviceState;
 }
 
 export interface ArtProps {

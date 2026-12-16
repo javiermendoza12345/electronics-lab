@@ -3,6 +3,7 @@ import { ANALOG_COMPONENTS } from './analog.js';
 import { BOARDS } from './boards.js';
 import { breadboard } from './breadboard.js';
 import { DIGITAL_COMPONENTS } from './digital.js';
+import { ARDUINO_PARTS } from './arduino-parts.js';
 import { EXTRA_COMPONENTS } from './extra.js';
 import { INSTRUMENTS } from './instruments.js';
 import { PARTS } from './parts.js';
@@ -12,11 +13,12 @@ export * from './boards.js';
 export * from './breadboard.js';
 export * from './digital.js';
 export * from './extra.js';
+export * from './arduino-parts.js';
 export * from './instruments.js';
 export * from './parts.js';
 
 /** Catálogo completo disponible en esta versión. */
-export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard];
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...ARDUINO_PARTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard];
 
 /** Crea un registro con todo el catálogo. */
 export function createCatalog(): ComponentRegistry {

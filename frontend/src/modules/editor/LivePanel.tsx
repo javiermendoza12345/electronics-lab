@@ -7,6 +7,7 @@ import { ARDUINO_EXAMPLES } from '../../app/arduino-examples';
 import { resolveType } from '../../app/catalog';
 import { CodeEditor } from '../../components/LazyCodeEditor';
 import { downloadText } from '../../storage';
+import type { DeviceState } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit } from '../../stores/programs';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
@@ -19,10 +20,26 @@ const BUZZER_TYPE = 'actuator.buzzer';
 const RELAY_TYPES: ReadonlySet<string> = new Set(['electromechanical.relay', 'electromechanical.relay-module']);
 
 /** Mando de cada sensor en tiempo real: propiedad que fija su valor inicial y escala del deslizador. */
-const SENSORS: Readonly<Record<string, { readonly prop: string; readonly unit: string; readonly min: number; readonly max: number; readonly log: boolean }>> = {
-  'sensor.ldr': { prop: 'lux', unit: 'lx', min: 1, max: 100_000, log: true },
-  'sensor.ntc': { prop: 'temperature', unit: '°C', min: -20, max: 100, log: false },
-  'sensor.lm75': { prop: 'temperature', unit: '°C', min: -20, max: 100, log: false },
+interface SensorChannel {
+  readonly prop: string;
+  readonly unit: string;
+  readonly min: number;
+  readonly max: number;
+  readonly log: boolean;
+  /** Parte del componente (sensores con varias magnitudes, como el DHT11). */
+  readonly part?: string;
+  readonly step?: number;
+}
+
+const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
+  'sensor.ldr': [{ prop: 'lux', unit: 'lx', min: 1, max: 100_000, log: true }],
+  'sensor.ntc': [{ prop: 'temperature', unit: '°C', min: -20, max: 100, log: false }],
+  'sensor.lm75': [{ prop: 'temperature', unit: '°C', min: -20, max: 100, log: false }],
+  'sensor.ultrasonic': [{ prop: 'distance', unit: 'cm', min: 2, max: 400, log: false, step: 1 }],
+  'sensor.dht11': [
+    { prop: 'temperature', unit: '°C', min: 0, max: 50, log: false, part: 't', step: 1 },
+    { prop: 'humidity', unit: '%', min: 20, max: 90, log: false, part: 'h', step: 1 },
+  ],
 };
 
 const JOYSTICK_TYPE = 'sensor.joystick';
@@ -323,37 +340,40 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
       {!running ? <p className="text-xs text-slate-500">Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.</p> : null}
       <ul className="flex flex-wrap gap-3">
         {items.map((c) => {
-          const sensor = SENSORS[c.typeId];
-          if (sensor) {
-            const initial = typeof c.props[sensor.prop] === 'number' ? c.props[sensor.prop] : resolveType(c.typeId)?.properties.find((p) => p.key === sensor.prop)?.default;
-            const value = sensors[c.id] ?? (typeof initial === 'number' ? initial : sensor.min);
-            // Escala logarítmica para la luz: de 1 lx (noche) a 100 000 lx (sol directo).
-            const toSlider = (v: number): number => (sensor.log ? Math.log10(Math.max(v, sensor.min)) : v);
-            const fromSlider = (s: number): number => (sensor.log ? Math.round(10 ** s) : s);
-            return (
-              <li key={c.id}>
-                <label className="flex items-center gap-1.5">
-                  <span>{c.ref}</span>
-                  <input
-                    type="range"
-                    min={toSlider(sensor.min)}
-                    max={toSlider(sensor.max)}
-                    step={sensor.log ? 0.05 : 0.5}
-                    disabled={!running}
-                    value={toSlider(value)}
-                    data-sensor={c.ref}
-                    onChange={(e) => {
-                      const v = fromSlider(Number(e.target.value));
-                      setSensors({ ...sensors, [c.id]: v });
-                      controls.setSensor(c.id, v);
-                    }}
-                  />
-                  <span className="w-20 font-mono text-xs">
-                    {sensor.log ? formatEngineering(value, sensor.unit, 3) : `${value.toFixed(1)} ${sensor.unit}`}
-                  </span>
-                </label>
-              </li>
-            );
+          const channels = SENSORS[c.typeId];
+          if (channels) {
+            return channels.map((sensor) => {
+              const key = sensor.part ? `${c.id}:${sensor.part}` : c.id;
+              const initial = typeof c.props[sensor.prop] === 'number' ? c.props[sensor.prop] : resolveType(c.typeId)?.properties.find((p) => p.key === sensor.prop)?.default;
+              const value = sensors[key] ?? (typeof initial === 'number' ? initial : sensor.min);
+              // Escala logarítmica para la luz: de 1 lx (noche) a 100 000 lx (sol directo).
+              const toSlider = (v: number): number => (sensor.log ? Math.log10(Math.max(v, sensor.min)) : v);
+              const fromSlider = (v: number): number => (sensor.log ? Math.round(10 ** v) : v);
+              return (
+                <li key={key}>
+                  <label className="flex items-center gap-1.5">
+                    <span>{channels.length > 1 ? `${c.ref} ${sensor.unit}` : c.ref}</span>
+                    <input
+                      type="range"
+                      min={toSlider(sensor.min)}
+                      max={toSlider(sensor.max)}
+                      step={sensor.log ? 0.05 : (sensor.step ?? 0.5)}
+                      disabled={!running}
+                      value={toSlider(value)}
+                      data-sensor={sensor.part ? `${c.ref}:${sensor.part}` : c.ref}
+                      onChange={(e) => {
+                        const v = fromSlider(Number(e.target.value));
+                        setSensors({ ...sensors, [key]: v });
+                        controls.setSensor(key, v);
+                      }}
+                    />
+                    <span className="w-20 font-mono text-xs">
+                      {sensor.log ? formatEngineering(value, sensor.unit, 3) : `${value.toFixed(sensor.step === 1 ? 0 : 1)} ${sensor.unit}`}
+                    </span>
+                  </label>
+                </li>
+              );
+            });
           }
           if (c.typeId === 'electromechanical.pushbutton') {
             const down = pressed.has(c.id);
@@ -506,6 +526,7 @@ function ReadingsTab() {
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <LedTable leds={leds} currentOf={(id) => frame.diodeCurrents[id] ?? 0} />
       {actuators.length > 0 ? <ActuatorTable actuators={actuators} valueOf={(id) => frame.indicators[id] ?? 0} /> : null}
+      <DeviceTable components={components} devices={frame.devices} />
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Pines de las placas</h3>
         {boards.length === 0 ? <p className="text-xs text-slate-500">Sin placas.</p> : null}
@@ -569,6 +590,42 @@ export function actuatorState(inst: ComponentInstance, value: number): string {
   const def = resolveType(inst.typeId)?.properties.find((p) => p.key === 'minVoltage')?.default;
   const min = typeof inst.props['minVoltage'] === 'number' ? inst.props['minVoltage'] : typeof def === 'number' ? def : 0;
   return value >= min ? `suena (${value.toFixed(2)} V)` : `en silencio (${value.toFixed(2)} V)`;
+}
+
+/** Resumen del estado de un periférico de Arduino. */
+export function deviceSummary(d: DeviceState): string {
+  if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : ' (sin luz)');
+  if (d.pixels) return d.pixels.slice(0, 8).join(' ') + (d.pixels.length > 8 ? ' …' : '');
+  if (d.coils) return `${Math.round(d.angle ?? 0)}° · bobinas ${d.coils.map((on) => (on ? '1' : '0')).join('')}`;
+  if (d.angle !== undefined) return `${Math.round(d.angle)}°`;
+  return d.value === undefined ? '' : String(d.value);
+}
+
+/** Servos, motores paso a paso, pantallas y tiras de LED controlados por el Arduino. */
+function DeviceTable({ components, devices }: { readonly components: readonly ComponentInstance[]; readonly devices: Readonly<Record<string, DeviceState>> }) {
+  const rows = components.flatMap((c) => {
+    const d = devices[c.id];
+    const text = d ? deviceSummary(d) : '';
+    return text ? [{ c, text }] : [];
+  });
+  if (rows.length === 0) return null;
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Periféricos</h3>
+      <table className="w-full font-mono text-xs">
+        <tbody>
+          {rows.map(({ c, text }) => (
+            <tr key={c.id} className="border-b border-slate-100">
+              <td className="py-0.5 pr-2 text-slate-600">{c.ref}</td>
+              <td className="whitespace-pre py-0.5 text-right" data-device={c.ref}>
+                {text}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /** Tabla de motores y zumbadores. */

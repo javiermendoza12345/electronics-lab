@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Circle, Group, Line, Path, Rect } from 'react-konva';
 import { CHIP_BODY, Chip, Label, Lead, PIN_METAL, prop, verticalGradient, type Art, type Bounds, type ChipSpec } from './art-kit';
 import { EXTRA_ARTS, EXTRA_BOUNDS } from './ExtraArt';
+import { PERIPHERAL_ARTS, PERIPHERAL_BOUNDS } from './PeripheralArt';
 
 /**
  * Segunda tanda de piezas realistas: transistores, circuitos integrados, instrumentos,
@@ -379,6 +380,7 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
   'logic.probe': LogicProbe,
   'logic.hex-display': HexDisplay,
   ...EXTRA_ARTS,
+  ...PERIPHERAL_ARTS,
 };
 
 export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
@@ -412,4 +414,5 @@ export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
   'logic.probe': [0, -1, 3, 2],
   'logic.hex-display': [0, -1, 6, 8],
   ...EXTRA_BOUNDS,
+  ...PERIPHERAL_BOUNDS,
 };

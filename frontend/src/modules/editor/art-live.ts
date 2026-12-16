@@ -1,3 +1,4 @@
+import type { DeviceState } from '@elab/arduino';
 import { indicatorValue, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { useState } from 'react';
 import type { LiveFrame } from '../../stores/editor-store';
@@ -18,6 +19,7 @@ export function buildArtLive(input: {
   readonly circuit: AnalogCircuit | null;
   readonly indicators: (componentId: string) => number | undefined;
   readonly traces: ReadonlyMap<string, readonly (readonly number[])[]>;
+  readonly devices?: Readonly<Record<string, DeviceState>> | undefined;
 }): Map<string, ArtLive> {
   const parts = new Map<string, Map<string, number>>();
   for (const [key, amps] of input.overlay?.ledCurrents ?? []) {
@@ -28,7 +30,7 @@ export function buildArtLive(input: {
     map.set(key.slice(at + 1), ledBrightness(amps));
     parts.set(id, map);
   }
-  const ids = new Set([...parts.keys(), ...(input.readings?.keys() ?? []), ...input.traces.keys()]);
+  const ids = new Set([...parts.keys(), ...(input.readings?.keys() ?? []), ...input.traces.keys(), ...Object.keys(input.devices ?? {})]);
   const relays = (input.circuit?.indicators ?? []).filter((i) => i.kind === 'relay');
   for (const r of relays) ids.add(r.componentId);
   const out = new Map<string, ArtLive>();
@@ -38,11 +40,13 @@ export function buildArtLive(input: {
     const reading = input.readings?.get(id);
     const traces = input.traces.get(id);
     const p = parts.get(id);
+    const device = input.devices?.[id];
     out.set(id, {
       ...(p ? { parts: p } : {}),
       ...(reading === undefined ? {} : { reading }),
       ...(relay && coil !== undefined ? { active: coil >= relay.pickup } : {}),
       ...(traces ? { traces } : {}),
+      ...(device ? { device } : {}),
     });
   }
   return out;

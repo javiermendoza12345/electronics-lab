@@ -148,7 +148,9 @@ export const controlKey = (c: { readonly componentId: string; readonly part?: st
 export type SensorModel =
   | { readonly kind: 'ldr'; readonly r10: number; readonly gamma: number }
   | { readonly kind: 'ntc'; readonly r25: number; readonly beta: number }
-  | { readonly kind: 'i2c-temperature' };
+  | { readonly kind: 'i2c-temperature' }
+  /** Magnitudes de los periféricos de Arduino que no son resistencias. */
+  | { readonly kind: 'distance' | 'dht-temperature' | 'dht-humidity' };
 
 /**
  * Actuador cuyo estado se deduce de las tensiones de dos redes: la velocidad de un motor
@@ -164,7 +166,7 @@ export type Indicator =
 export interface I2cBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'lm75';
+  readonly device: 'lm75' | 'lcd1602';
   readonly address: number;
   readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
   readonly temperature: number;
@@ -181,6 +183,22 @@ export interface McuBinding {
   readonly drivers: Readonly<Record<string, string>>;
 }
 
+/**
+ * Periférico digital de un Arduino que la co-simulación atiende por tiempos de los pines
+ * (servo, motor paso a paso, sensor de distancia, DHT11, tira de LED direccionables).
+ */
+export interface PeripheralBinding {
+  readonly componentId: string;
+  readonly ref: string;
+  readonly device: 'servo' | 'stepper' | 'sonar' | 'dht11' | 'ws2812';
+  /** Pin del periférico -> red. */
+  readonly nets: Readonly<Record<string, string>>;
+  /** Pin de salida del periférico -> elemento `P` que lo conduce. */
+  readonly drivers: Readonly<Record<string, string>>;
+  /** Parámetros iniciales (distancia en cm, °C, %HR, número de LED…). */
+  readonly params: Readonly<Record<string, number>>;
+}
+
 export interface AnalogCircuit {
   /** Redes distintas de tierra, en orden estable. */
   readonly nodes: readonly string[];
@@ -190,6 +208,7 @@ export interface AnalogCircuit {
   readonly mcus?: readonly McuBinding[];
   readonly indicators?: readonly Indicator[];
   readonly i2c?: readonly I2cBinding[];
+  readonly peripherals?: readonly PeripheralBinding[];
 }
 
 export type Analysis =

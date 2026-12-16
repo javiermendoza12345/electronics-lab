@@ -1,6 +1,7 @@
 import { R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
 import { BOARDS } from './boards.js';
-import { I2cBus, Lm75 } from './i2c.js';
+import { I2cBus, Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { createPeripheral, type DeviceState, type Peripheral, type PeripheralHost } from './peripherals.js';
 import { Atmega328, type PinMode } from './mcu.js';
 
 /**
@@ -42,6 +43,8 @@ export interface CosimSnapshot {
   readonly probes: readonly number[];
   /** componentId del actuador -> valor medio (rpm de un motor, voltios de un zumbador). */
   readonly indicators: Readonly<Record<string, number>>;
+  /** Estado de los periféricos (servo, paso a paso, LCD, tira de LED…) por componentId. */
+  readonly devices: Readonly<Record<string, DeviceState>>;
 }
 
 interface Mcu {
@@ -77,7 +80,8 @@ export class ArduinoSimulation {
   readonly #accDiode = new Map<string, number>();
   #accProbe: number[];
   #accIndicator: number[];
-  readonly #i2c = new Map<string, Lm75>();
+  readonly #i2c = new Map<string, I2cDevice>();
+  readonly #peripherals: Peripheral[] = [];
 
   constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
     this.#circuit = circuit;
@@ -87,7 +91,7 @@ export class ArduinoSimulation {
     this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId, ...(e.part === undefined ? {} : { part: e.part }) }] : []));
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
-    for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#lm75(dev));
+    for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev));
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
       const board = BOARDS[binding.board];
       if (!board) throw new CosimError(`${binding.ref}: la placa «${binding.board}» no está soportada.`);
@@ -106,7 +110,31 @@ export class ArduinoSimulation {
       chip.peripherals.twi.eventHandler = new I2cBus(chip.peripherals.twi, devices);
       return { binding, chip, modes: new Map(), levels: new Map() };
     });
+    for (const binding of circuit.peripherals ?? []) this.#peripherals.push(createPeripheral(binding, this.#host(binding)));
     this.#applyPins();
+  }
+
+  /** Acceso de un periférico a sus redes: pin de placa en la misma red, tensión y conducción. */
+  #host(binding: NonNullable<AnalogCircuit['peripherals']>[number]): PeripheralHost {
+    return {
+      link: (pin) => {
+        const net = binding.nets[pin];
+        if (net === undefined) return undefined;
+        for (const m of this.#mcus) {
+          const boardPin = Object.entries(m.binding.nets).find(([, n]) => n === net)?.[0];
+          if (boardPin !== undefined && m.chip.pinMode(boardPin) !== undefined) return { chip: m.chip, pin: boardPin };
+        }
+        return undefined;
+      },
+      volts: (pin) => {
+        const net = binding.nets[pin];
+        return net === undefined ? 0 : this.#solver.voltage(net);
+      },
+      drive: (pin, drive) => {
+        const element = binding.drivers[pin];
+        if (element !== undefined) this.#solver.setPin(element, drive);
+      },
+    };
   }
 
   get time(): number {
@@ -133,6 +161,7 @@ export class ArduinoSimulation {
         this.#readBack();
         this.#refreshReadings();
       }
+      for (const p of this.#peripherals) p.sync?.();
       for (const m of this.#mcus) m.chip.pump();
       this.#accumulate(dt);
     }
@@ -155,8 +184,10 @@ export class ArduinoSimulation {
   setSensor(componentId: string, value: number): void {
     const c = this.#controls.get(componentId);
     if (c?.kind !== 'sensor') return;
-    const lm75 = this.#i2c.get(componentId);
-    if (lm75) lm75.temperature = value;
+    const lm75 = this.#i2c.get(c.componentId);
+    const device = this.#peripherals.find((p) => p.componentId === c.componentId);
+    if (lm75 instanceof Lm75) lm75.temperature = value;
+    else if (device?.setValue) device.setValue(c.part, value);
     else if (c.element !== undefined) this.#solver.setResistance(c.element, sensorResistance(c.sensor, value));
   }
 
@@ -192,7 +223,10 @@ export class ArduinoSimulation {
     this.#accDiode.clear();
     this.#accProbe = this.#circuit.probes.map(() => 0);
     this.#accIndicator = this.#accIndicator.map(() => 0);
-    return { time: this.#time, pins, diodeCurrents, probes, indicators };
+    const devices: Record<string, DeviceState> = {};
+    for (const p of this.#peripherals) devices[p.componentId] = p.state();
+    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602) devices[id] = dev.view();
+    return { time: this.#time, pins, diodeCurrents, probes, indicators, devices };
   }
 
   /** Tensión instantánea de una red (para pruebas e inspección). */
@@ -250,8 +284,9 @@ export class ArduinoSimulation {
     return indicatorValue(ind, this.#solver.voltage(ind.plus) - this.#solver.voltage(ind.minus));
   }
 
-  #lm75(dev: I2cBinding): Lm75 {
-    return new Lm75(dev.address, dev.temperature, () => this.#solver.voltage(dev.nets.VCC) - this.#solver.voltage(dev.nets.GND) >= LM75_MIN_SUPPLY);
+  #i2cDevice(dev: I2cBinding): I2cDevice {
+    const powered = () => this.#solver.voltage(dev.nets.VCC) - this.#solver.voltage(dev.nets.GND) >= LM75_MIN_SUPPLY;
+    return dev.device === 'lcd1602' ? new Lcd1602(dev.address, powered) : new Lm75(dev.address, dev.temperature, powered);
   }
 
   #refreshReadings(): void {

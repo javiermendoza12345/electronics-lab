@@ -1,5 +1,6 @@
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { DeviceState } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
@@ -83,6 +84,8 @@ export interface LiveFrame {
   readonly probes: readonly number[];
   /** rpm de cada motor y tensión de cada zumbador, por componentId. */
   readonly indicators: Readonly<Record<string, number>>;
+  /** Estado de los periféricos (servos, pantallas, tiras de LED…), por componentId. */
+  readonly devices: Readonly<Record<string, DeviceState>>;
   readonly circuit: AnalogCircuit;
 }
 

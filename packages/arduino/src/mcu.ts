@@ -109,6 +109,29 @@ export class Atmega328 {
     if (p?.port !== undefined && p.bit !== undefined) this.ports[p.port].setPin(p.bit, high);
   }
 
+  /**
+   * Llama a `listener` cada vez que cambia el estado del pin (salida alta o baja, entrada,
+   * pull-up), en el ciclo exacto en que el programa escribe el puerto. Devuelve false si el
+   * pin no es digital.
+   */
+  watchPin(pin: string, listener: (mode: PinMode, cycles: number) => void): boolean {
+    const p = this.board.pins[pin];
+    if (p?.port === undefined || p.bit === undefined) return false;
+    let last = this.pinMode(pin);
+    this.ports[p.port].addListener(() => {
+      const mode = this.pinMode(pin);
+      if (mode === last || mode === undefined) return;
+      last = mode;
+      listener(mode, this.cpu.cycles);
+    });
+    return true;
+  }
+
+  /** Programa una acción dentro de `cycles` ciclos de CPU (temporización de un periférico). */
+  after(cycles: number, action: () => void): void {
+    this.cpu.addClockEvent(action, Math.max(1, Math.round(cycles)));
+  }
+
   /** Tensión que ve el conversor analógico en un pin con canal ADC. */
   setAnalog(pin: string, volts: number): void {
     const ch = this.board.pins[pin]?.adc;

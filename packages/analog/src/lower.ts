@@ -1,7 +1,7 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type Probe, type SensorModel } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
 import { EXTRA_LOWERERS } from './lower-extra.js';
 
@@ -12,12 +12,14 @@ import { EXTRA_LOWERERS } from './lower-extra.js';
 export type AnalogElementKind =
   | 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU'
   | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
-  | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR';
+  | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
+  | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
   'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
   'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
+  'SERVO', 'STEPPER', 'SONAR', 'DHT', 'NEOPIXEL', 'LCD_I2C',
 ]);
 
 /** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
@@ -70,6 +72,7 @@ export interface LowerContext {
     readonly mcus: McuBinding[];
     readonly indicators: Indicator[];
     readonly i2c: I2cBinding[];
+    readonly peripherals: PeripheralBinding[];
     readonly diagnostics: Diagnostic[];
   };
 }
@@ -324,7 +327,7 @@ function nameAllocator(): (letter: string, ref: string) => string {
  */
 export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
   const realtime = options.realtime === true;
-  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
+  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
   const name = nameAllocator();
 
   for (const inst of netlist.components) {
@@ -362,7 +365,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     });
   }
 
-  const { elements, probes, controls, mcus, indicators, i2c, diagnostics } = out;
+  const { elements, probes, controls, mcus, indicators, i2c, peripherals, diagnostics } = out;
   if (elements.length === 0 && diagnostics.length === 0) {
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade fuentes y componentes.', targets: [] });
   }
@@ -378,6 +381,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     ...(mcus.length > 0 ? { mcus } : {}),
     ...(indicators.length > 0 ? { indicators } : {}),
     ...(i2c.length > 0 ? { i2c } : {}),
+    ...(peripherals.length > 0 ? { peripherals } : {}),
   };
   return { circuit, diagnostics };
 }

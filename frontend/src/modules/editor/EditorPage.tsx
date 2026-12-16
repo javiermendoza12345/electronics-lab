@@ -135,6 +135,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
       circuit: liveFrame?.circuit ?? op?.circuit ?? null,
       indicators: (id) => (liveFrame ? liveFrame.indicators[id] : op ? opIndicator(op.circuit, op.result, id) : undefined),
       traces: liveFrame ? liveTraces : op ? transientTraces(op.circuit, op.result) : new Map(),
+      devices: liveFrame?.devices,
     });
   }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
   const liveRunning = live.status === 'running';

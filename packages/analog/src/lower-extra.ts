@@ -1,4 +1,4 @@
-import type { DiodeModel, Element } from './ir.js';
+import type { DiodeModel, Element, PeripheralBinding } from './ir.js';
 import { prop, R_CLOSED, R_OPEN, type AnalogElementKind, type LowerContext } from './lower.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
 
@@ -257,7 +257,68 @@ function lowerPir(c: LowerContext): void {
   if (c.realtime) c.out.controls.push({ kind: 'switch', componentId: c.inst.id, element: name, closed: motion });
 }
 
-export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR', (c: LowerContext) => void>> = {
+// ───────────────────────── Periféricos de Arduino ─────────────────────────
+
+/**
+ * Periférico atendido por la co-simulación: su consumo como resistencias y, en tiempo
+ * real, un elemento `P` por cada pin que el periférico conduce (eco, datos del DHT11).
+ */
+function peripheral(c: LowerContext, device: PeripheralBinding['device'], pins: readonly string[], outputs: readonly string[], supplyOhms: number, params: Readonly<Record<string, number>>): void {
+  add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: supplyOhms });
+  if (!c.realtime) return;
+  const nets: Record<string, string> = {};
+  for (const pin of pins) nets[pin] = c.net(pin);
+  const drivers: Record<string, string> = {};
+  for (const pin of outputs) drivers[pin] = add(c, 'P', pin, { kind: 'P', node: c.net(pin), pin });
+  c.out.peripherals.push({ componentId: c.inst.id, ref: c.inst.ref, device, nets, drivers, params });
+}
+
+function lowerServo(c: LowerContext): void {
+  peripheral(c, 'servo', ['SIG'], [], 1_000, {});
+}
+
+function lowerStepper(c: LowerContext): void {
+  // Entradas del ULN2003: unos 10 kΩ a masa (resistencia de base y la de 7,2 kΩ interna).
+  for (const pin of ['IN1', 'IN2', 'IN3', 'IN4']) add(c, 'R', pin, { kind: 'R', a: c.net(pin), b: c.net('GND'), value: 10_000 });
+  peripheral(c, 'stepper', ['IN1', 'IN2', 'IN3', 'IN4'], [], 100, {});
+}
+
+function lowerSonar(c: LowerContext): void {
+  const distance = c.num('distance');
+  if (!(distance > 0)) c.bad('distancia');
+  peripheral(c, 'sonar', ['TRIG', 'ECHO'], ['ECHO'], 2_500, { distance });
+  if (c.realtime) c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, sensor: { kind: 'distance' }, value: distance });
+}
+
+function lowerDht(c: LowerContext): void {
+  const temperature = c.num('temperature');
+  const humidity = c.num('humidity');
+  if (!Number.isFinite(temperature)) c.bad('temperatura');
+  if (!(humidity >= 0 && humidity <= 100)) c.bad('humedad');
+  // El módulo lleva la resistencia de pull-up de la línea de datos.
+  add(c, 'R', 'pullup', { kind: 'R', a: c.net('DATA'), b: c.net('VCC'), value: 10_000 });
+  peripheral(c, 'dht11', ['DATA'], ['DATA'], 50_000, { temperature, humidity });
+  if (c.realtime) {
+    c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, part: 't', sensor: { kind: 'dht-temperature' }, value: temperature });
+    c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, part: 'h', sensor: { kind: 'dht-humidity' }, value: humidity });
+  }
+}
+
+function lowerNeopixel(c: LowerContext): void {
+  const count = Math.round(c.num('count'));
+  if (!(count >= 1 && count <= 64)) c.bad('número de LED');
+  peripheral(c, 'ws2812', ['DIN'], [], 5_000, { count });
+}
+
+/** LCD 16×2 con adaptador I2C (PCF8574): el bus lo atiende la co-simulación como al LM75. */
+function lowerLcd(c: LowerContext): void {
+  const address = Number.parseInt(String(prop(c.def, c.inst, 'address')), 16);
+  if (!Number.isInteger(address)) c.bad('dirección');
+  add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: 2_000 });
+  c.out.i2c.push({ componentId: c.inst.id, ref: c.inst.ref, device: 'lcd1602', address, nets: { SDA: c.net('SDA'), SCL: c.net('SCL'), VCC: c.net('VCC'), GND: c.net('GND') }, temperature: 0 });
+}
+
+export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C', (c: LowerContext) => void>> = {
   ZENER: lowerZener,
   BRIDGE: lowerBridge,
   REG: lowerRegulator,
@@ -269,5 +330,11 @@ export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: Lowe
   MATRIX: lowerMatrix,
   JOYSTICK: lowerJoystick,
   PIR: lowerPir,
+  SERVO: lowerServo,
+  STEPPER: lowerStepper,
+  SONAR: lowerSonar,
+  DHT: lowerDht,
+  NEOPIXEL: lowerNeopixel,
+  LCD_I2C: lowerLcd,
 };
 
