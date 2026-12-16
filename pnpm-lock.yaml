@@ -198,6 +198,12 @@ importers:
         specifier: workspace:*
         version: link:../schema
 
+  packages/plc:
+    dependencies:
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
+
   packages/schema:
     dependencies:
       zod:
