@@ -29,11 +29,11 @@ export function DigitalBar({ onRun, onStop }: { readonly onRun: () => void; read
   return (
     <>
       {running ? (
-        <button type="button" onClick={onStop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+        <button type="button" onClick={onStop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
           <Square size={14} /> Detener
         </button>
       ) : (
-        <button type="button" onClick={onRun} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="button" onClick={onRun} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
           <Play size={14} /> Simular
         </button>
       )}
@@ -65,7 +65,7 @@ function DigitalResults({ output, dimmed }: { readonly output: DigitalOutput; re
   const [tab, setTab] = useState<Tab>(output.table ? 'table' : 'timing');
   const signals = useMemo(() => digitalSignals(output.circuit), [output.circuit]);
   const { result } = output;
-  const tabClass = (t: Tab): string => `rounded px-2 py-0.5 text-xs font-medium ${tab === t ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
+  const tabClass = (t: Tab): string => `rounded px-2 py-0.5 text-xs font-medium ${tab === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
   return (
     <div className={dimmed ? 'opacity-50' : undefined}>
       {result.truncated ? <Warning text={`Se alcanzó el límite de eventos: el cronograma llega solo hasta ${formatNs(result.stop)}. Reduce el tiempo final o la frecuencia de los relojes.`} /> : null}

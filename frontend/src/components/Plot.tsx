@@ -170,7 +170,7 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
         });
 
   return (
-    <div ref={wrap} className="relative w-full" aria-label={label} role="img">
+    <div ref={wrap} className="paper relative w-full rounded-md bg-surface" aria-label={label} role="img">
       <canvas
         ref={canvas}
         style={{ width, height }}
@@ -181,7 +181,7 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
         onMouseLeave={() => setHover(null)}
       />
       {readout && readout[0] ? (
-        <div className="pointer-events-none absolute right-3 top-2 rounded bg-white/95 px-2 py-1 font-mono text-[11px] shadow">
+        <div className="pointer-events-none absolute right-3 top-2 rounded bg-surface/95 px-2 py-1 font-mono text-[11px] shadow">
           <div className="text-slate-500">{formatEngineering(readout[0].at, xUnit, 5)}</div>
           {readout.map((r) => (
             <div key={r.name} style={{ color: r.color }}>

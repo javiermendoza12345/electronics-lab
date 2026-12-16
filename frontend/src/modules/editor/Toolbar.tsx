@@ -16,6 +16,8 @@ import {
 import { useState, type ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
+import { BrandMark } from '../../components/BrandMark';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { circuitBounds } from '../../stores/circuit/geometry';
 import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type Tool } from '../../stores/editor-store';
@@ -46,16 +48,20 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
   );
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2">
-      <a href={dashboardHref} className="flex items-center gap-1 rounded px-2 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
-        <ArrowLeft size={16} /> Proyectos
+    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-surface px-2 shadow-panel">
+      <a href={dashboardHref} className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
+        <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
+        <BrandMark size={22} />
+        <span className="sr-only sm:not-sr-only">Proyectos</span>
       </a>
       <ProjectName />
       <Divider />
+      <Group>
       {toolButton({ kind: 'select' }, 'Seleccionar (V)', <MousePointer2 size={18} />)}
       {toolButton({ kind: 'wire' }, 'Cable (W)', <Spline size={18} />)}
       {toolButton({ kind: 'label' }, 'Etiqueta de red (L)', <Tag size={18} />)}
-      <Divider />
+      </Group>
+      <Group>
       <ToolButton label="Girar (R)" disabled={!hasSelection} onClick={s.rotate}>
         <RotateCw size={18} />
       </ToolButton>
@@ -65,14 +71,16 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
       <ToolButton label="Eliminar (Supr)" disabled={!hasSelection} onClick={s.deleteSelection}>
         <Trash2 size={18} />
       </ToolButton>
-      <Divider />
+      </Group>
+      <Group>
       <ToolButton label="Deshacer (Ctrl+Z)" disabled={!undoable} onClick={s.undo}>
         <Undo2 size={18} />
       </ToolButton>
       <ToolButton label="Rehacer (Ctrl+Y)" disabled={!redoable} onClick={s.redo}>
         <Redo2 size={18} />
       </ToolButton>
-      <Divider />
+      </Group>
+      <Group>
       <ToolButton label="Alejar" onClick={() => zoom(1 / 1.25)}>
         <ZoomOut size={18} />
       </ToolButton>
@@ -82,9 +90,11 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
       <ToolButton label="Encuadrar todo" onClick={fit}>
         <Maximize size={18} />
       </ToolButton>
+      </Group>
       <div className="flex-1" />
       <SaveIndicator status={status} />
-      <button type="button" onClick={onExport} className="flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-sm text-slate-700 hover:bg-slate-100">
+      <ThemeToggle />
+      <button type="button" onClick={onExport} className="btn-secondary ml-1 px-2.5 py-1">
         <Download size={16} /> Exportar
       </button>
     </header>
@@ -110,12 +120,13 @@ function ProjectName() {
         if (e.key === 'Escape') setDraft(null);
       }}
       maxLength={200}
-      className="w-56 rounded border border-transparent px-2 py-1 text-sm font-semibold text-slate-800 hover:border-slate-300 focus:border-slate-400"
+      className="w-56 rounded-md border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-800 hover:border-slate-300 focus:border-slate-400 focus:bg-surface"
     />
   );
 }
 
 function SaveIndicator({ status }: { readonly status: SaveStatus }) {
+  const dot = { saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500' }[status.state];
   const text = {
     saved: 'Guardado en este navegador',
     pending: 'Cambios sin guardar…',
@@ -123,7 +134,8 @@ function SaveIndicator({ status }: { readonly status: SaveStatus }) {
     error: 'Error al guardar',
   }[status.state];
   return (
-    <span role="status" title={status.state === 'error' ? status.message : undefined} className={`mr-2 text-xs ${status.state === 'error' ? 'font-semibold text-red-700' : 'text-slate-500'}`}>
+    <span role="status" title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
       {text}
     </span>
   );
@@ -131,6 +143,11 @@ function SaveIndicator({ status }: { readonly status: SaveStatus }) {
 
 function Divider() {
   return <span className="mx-1 h-6 w-px bg-slate-200" aria-hidden="true" />;
+}
+
+/** Grupo de botones de la barra, como en las barras de KiCad: un bloque por función. */
+function Group({ children }: { readonly children: ReactNode }) {
+  return <div className="mx-0.5 flex items-center gap-0.5 rounded-lg bg-slate-50 p-0.5">{children}</div>;
 }
 
 function ToolButton({ label, active = false, disabled = false, onClick, children }: { readonly label: string; readonly active?: boolean; readonly disabled?: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
@@ -142,7 +159,7 @@ function ToolButton({ label, active = false, disabled = false, onClick, children
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={`rounded p-1.5 ${active ? 'bg-blue-100 text-blue-700' : 'text-slate-700 hover:bg-slate-100'} disabled:cursor-not-allowed disabled:opacity-35`}
+      className="tool-btn"
     >
       {children}
     </button>

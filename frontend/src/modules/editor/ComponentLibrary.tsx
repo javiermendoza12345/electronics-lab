@@ -1,5 +1,6 @@
 import { CATEGORY_LABELS } from '@elab/catalog';
 import type { ComponentCategory, ComponentDefinition } from '@elab/component-sdk';
+import { ChevronDown, Layers, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { catalog } from '../../app/catalog';
 import { SymbolIcon } from '../../components/SymbolIcon';
@@ -11,6 +12,13 @@ export function ComponentLibrary() {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<ComponentCategory>>(new Set());
+  const toggle = (c: ComponentCategory) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(c)) next.add(c);
+      return next;
+    });
 
   const groups = useMemo(() => {
     const q = normalize(query);
@@ -23,25 +31,49 @@ export function ComponentLibrary() {
     }
     return [...byCategory.entries()];
   }, [query]);
+  const found = groups.reduce((n, [, defs]) => n + defs.length, 0);
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-slate-50" aria-label="Biblioteca de componentes">
-      <div className="border-b border-slate-200 p-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Buscar componente…"
-          aria-label="Buscar componente"
-          className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-sm"
-        />
+    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50" aria-label="Biblioteca de componentes">
+      <div className="space-y-2 border-b border-slate-200 bg-surface p-2">
+        <h2 className="panel-title justify-between px-1">
+          <span className="flex items-center gap-1.5">
+            <Layers size={13} /> Componentes
+          </span>
+          <span className="font-normal normal-case tracking-normal">{found}</span>
+        </h2>
+        <label className="relative block">
+          <Search size={14} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar componente…"
+            aria-label="Buscar componente"
+            className="w-full rounded-md border border-slate-300 py-1.5 pr-2 pl-7 text-sm placeholder:text-slate-400"
+          />
+        </label>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
         {groups.length === 0 ? <p className="p-2 text-sm text-slate-500">Sin resultados.</p> : null}
         {groups.map(([category, defs]) => (
-          <section key={category} className="mb-3">
-            <h3 className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{CATEGORY_LABELS[category]}</h3>
-            <ul className="grid grid-cols-2 gap-1">
+          <section key={category} className="mb-2">
+            <h3>
+              <button
+                type="button"
+                onClick={() => toggle(category)}
+                aria-expanded={query !== '' || !collapsed.has(category)}
+                className="panel-title mb-1 w-full justify-between rounded px-1 py-1 hover:bg-slate-100 hover:text-slate-700"
+              >
+                {CATEGORY_LABELS[category]}
+                <span className="flex items-center gap-1 font-normal tracking-normal normal-case">
+                  {defs.length}
+                  <ChevronDown size={13} className={`transition-transform ${query === '' && collapsed.has(category) ? '-rotate-90' : ''}`} />
+                </span>
+              </button>
+            </h3>
+            {query === '' && collapsed.has(category) ? null : (
+            <ul className="grid animate-fade-in grid-cols-2 gap-1">
               {defs.map((def) => {
                 const active = tool.kind === 'place' && tool.typeId === def.typeId;
                 return (
@@ -56,8 +88,8 @@ export function ComponentLibrary() {
                       onClick={() => setTool(active ? { kind: 'select' } : { kind: 'place', typeId: def.typeId })}
                       title={`${def.name}: ${def.docs.description}`}
                       aria-pressed={active}
-                      className={`flex w-full flex-col items-center gap-0.5 rounded border px-1 py-1.5 text-center text-[11px] leading-tight ${
-                        active ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                      className={`flex w-full cursor-grab flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center text-[11px] leading-tight transition-[color,border-color,box-shadow,transform] active:cursor-grabbing ${
+                        active ? 'border-blue-500 bg-blue-50 text-blue-800 shadow-panel' : 'border-slate-200 bg-surface text-slate-700 hover:-translate-y-px hover:border-slate-400 hover:shadow-panel'
                       }`}
                     >
                       <SymbolIcon def={def} size={36} />
@@ -67,10 +99,11 @@ export function ComponentLibrary() {
                 );
               })}
             </ul>
+            )}
           </section>
         ))}
       </div>
-      <p className="border-t border-slate-200 p-2 text-[11px] text-slate-500">
+      <p className="border-t border-slate-200 bg-surface p-2 text-[11px] text-slate-500">
         Clic y clic en el lienzo para colocar (Mayús para varios), o arrastra.
       </p>
     </aside>

@@ -3,10 +3,11 @@ import { formatEngineering } from '@elab/component-sdk';
 import { pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konva';
 import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
+import { useTheme, type Theme } from '../../app/theme';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import {
   circuitBounds,
@@ -34,16 +35,74 @@ export const MIN_SCALE = 0.25;
 export const MAX_SCALE = 6;
 export const LIBRARY_MIME = 'application/x-elab-component';
 
-const COLORS = {
-  ink: '#1e293b',
-  selected: '#2563eb',
-  wire: '#047857',
-  highlight: '#f59e0b',
-  unknown: '#dc2626',
-  pinFree: '#dc2626',
-  grid: '#cbd5e1',
-  band: '#3b82f6',
-} as const;
+interface CanvasColors {
+  readonly ink: string;
+  readonly selected: string;
+  readonly wire: string;
+  readonly highlight: string;
+  readonly unknown: string;
+  readonly pinFree: string;
+  readonly grid: string;
+  readonly band: string;
+  /** Relleno de lo que debe tapar la rejilla: pines libres, uniones simples. */
+  readonly paper: string;
+  readonly value: string;
+  readonly labelFill: string;
+  readonly labelSelectedFill: string;
+  readonly labelStroke: string;
+  readonly holeFill: string;
+  readonly holeStroke: string;
+  readonly readingFill: string;
+  readonly readingStroke: string;
+  readonly readingText: string;
+}
+
+/** Colores del lienzo para cada tema. Konva dibuja en <canvas>: no ve las variables CSS. */
+const PALETTES: Readonly<Record<Theme, CanvasColors>> = {
+  light: {
+    ink: '#1e293b',
+    selected: '#2563eb',
+    wire: '#047857',
+    highlight: '#f59e0b',
+    unknown: '#dc2626',
+    pinFree: '#dc2626',
+    grid: '#cbd5e1',
+    band: '#3b82f6',
+    paper: '#ffffff',
+    value: '#475569',
+    labelFill: '#f1f5f9',
+    labelSelectedFill: '#dbeafe',
+    labelStroke: '#64748b',
+    holeFill: '#e2e8f0',
+    holeStroke: '#94a3b8',
+    readingFill: '#fef3c7',
+    readingStroke: '#d97706',
+    readingText: '#78350f',
+  },
+  dark: {
+    ink: '#e2e8f0',
+    selected: '#60a5fa',
+    wire: '#34d399',
+    highlight: '#fbbf24',
+    unknown: '#f87171',
+    pinFree: '#f87171',
+    grid: '#334155',
+    band: '#60a5fa',
+    paper: '#0f172a',
+    value: '#94a3b8',
+    labelFill: '#1e293b',
+    labelSelectedFill: '#1e3a8a',
+    labelStroke: '#64748b',
+    holeFill: '#1e293b',
+    holeStroke: '#475569',
+    readingFill: '#422006',
+    readingStroke: '#f59e0b',
+    readingText: '#fde68a',
+  },
+};
+
+const CanvasColorsContext = createContext<CanvasColors>(PALETTES.light);
+const useColors = (): CanvasColors => useContext(CanvasColorsContext);
 
 /** Elemento bajo el cursor, identificado por el `name` del nodo Konva. */
 type Target =
@@ -102,6 +161,7 @@ const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
 export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle }: CanvasProps) {
+  const COLORS = PALETTES[useTheme()];
   const store = useEditorStore();
   const circuit = useEditor((s) => s.history.present);
   const selection = useEditor((s) => s.selection);
@@ -325,7 +385,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full overflow-hidden bg-white"
+      className="relative h-full w-full overflow-hidden bg-surface"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(LIBRARY_MIME)) e.preventDefault();
       }}
@@ -353,6 +413,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         onContextMenu={() => store.getState().cancelDraft()}
         style={{ cursor: crosshair ? 'crosshair' : 'default' }}
       >
+        <CanvasColorsContext.Provider value={COLORS}>
         <Layer listening={false}>
           <GridDots viewport={viewport} width={size.width} height={size.height} />
         </Layer>
@@ -399,6 +460,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             </Group>
           ) : null}
         </Layer>
+        </CanvasColorsContext.Provider>
       </Stage>
       <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
     </div>
@@ -407,7 +469,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
 
 function StatusOverlay({ cursor, scale }: { readonly cursor: GridPoint | null; readonly scale: number }) {
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/90 px-2 py-0.5 font-mono text-xs text-slate-600 shadow-sm">
+    <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-slate-200 bg-surface/90 px-2 py-0.5 font-mono text-[11px] text-slate-600 shadow-panel backdrop-blur">
       {cursor ? `x ${cursor.x}  y ${cursor.y}` : '—'} · {Math.round(scale * 100)} %
     </div>
   );
@@ -451,6 +513,7 @@ const unknownBounds = (inst: ComponentInstance): GridRect => ({ x: inst.position
 
 /** Rejilla de puntos dibujada en una sola figura; solo cubre la zona visible. */
 function GridDots({ viewport, width, height }: { readonly viewport: Viewport; readonly width: number; readonly height: number }) {
+  const COLORS = useColors();
   return (
     <Shape
       sceneFunc={(ctx) => {
@@ -484,6 +547,7 @@ interface CircuitLayerProps {
 }
 
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
+  const COLORS = useColors();
   const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, readings } = props;
   return (
     <>
@@ -528,7 +592,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
             x={j.position.x * GRID_PX}
             y={j.position.y * GRID_PX}
             radius={deg >= 3 ? 4 : 3}
-            fill={deg >= 3 || sel ? (sel ? COLORS.selected : hl ? COLORS.highlight : COLORS.wire) : '#fff'}
+            fill={deg >= 3 || sel ? (sel ? COLORS.selected : hl ? COLORS.highlight : COLORS.wire) : COLORS.paper}
             stroke={sel ? COLORS.selected : COLORS.wire}
             strokeWidth={deg >= 3 ? 0 : 1.5}
             hitStrokeWidth={10}
@@ -541,7 +605,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
         return (
           <Group key={l.id} name={`l:${l.id}`} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX}>
             <Line points={[0, 0, 6, -10]} stroke={sel ? COLORS.selected : COLORS.ink} strokeWidth={1} />
-            <Rect x={6} y={-19} width={width} height={16} cornerRadius={3} fill={sel ? '#dbeafe' : '#f1f5f9'} stroke={sel ? COLORS.selected : '#64748b'} strokeWidth={1} />
+            <Rect x={6} y={-19} width={width} height={16} cornerRadius={3} fill={sel ? COLORS.labelSelectedFill : COLORS.labelFill} stroke={sel ? COLORS.selected : COLORS.labelStroke} strokeWidth={1} />
             <Text x={12} y={-16} text={l.name} fontSize={11} fontFamily="ui-monospace, monospace" fill={COLORS.ink} />
           </Group>
         );
@@ -561,6 +625,7 @@ interface ComponentNodeProps {
 }
 
 function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading }: ComponentNodeProps) {
+  const COLORS = useColors();
   const def = resolveType(inst.typeId);
   if (!def) {
     // Tipo desconocido (archivo de una versión más nueva): se conserva y se señala.
@@ -603,7 +668,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
               align={horizontal ? 'center' : 'left'}
               text={value}
               fontSize={11}
-              fill="#475569"
+              fill={COLORS.value}
               listening={false}
             />
           ) : null}
@@ -626,8 +691,8 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
               x={world.x * GRID_PX}
               y={world.y * GRID_PX}
               radius={2.2}
-              fill="#e2e8f0"
-              stroke="#94a3b8"
+              fill={COLORS.holeFill}
+              stroke={COLORS.holeStroke}
               strokeWidth={0.8}
               hitFunc={pinHit}
               onMouseEnter={() => onHoverPin(k)}
@@ -642,7 +707,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
             x={world.x * GRID_PX}
             y={world.y * GRID_PX}
             radius={hover || hl ? 4.5 : many ? 4 : 2.5}
-            fill={hl ? COLORS.highlight : hover ? COLORS.selected : many ? COLORS.wire : connected ? COLORS.ink : '#fff'}
+            fill={hl ? COLORS.highlight : hover ? COLORS.selected : many ? COLORS.wire : connected ? COLORS.ink : COLORS.paper}
             stroke={hover ? COLORS.selected : connected ? COLORS.ink : COLORS.pinFree}
             strokeWidth={connected && !hover ? 0 : 1.5}
             hitFunc={pinHit}
@@ -681,6 +746,7 @@ const PROBE_CENTER = { x: 2, y: 0 } as const;
 
 /** Luz de los LED según su corriente, LED «L» de las placas y pulsadores pulsados. */
 function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly live: LiveOverlayState }) {
+  const COLORS = useColors();
   return (
     <>
       {circuit.components.map((inst) => {
@@ -726,12 +792,13 @@ function Glow({ name, x, y, radius, color, strength }: { readonly name: string; 
 
 /** Lectura de un instrumento tras simular: recuadro ámbar bajo el símbolo. */
 function Reading({ cx, y, text, owner }: { readonly cx: number; readonly y: number; readonly text: string; readonly owner: string }) {
+  const COLORS = useColors();
   const lines = text.split('\n');
   const width = Math.max(...lines.map((l) => l.length)) * 7.2 + 10;
   return (
     <Group x={cx - width / 2} y={y} name={`reading:${owner}`} listening={false}>
-      <Rect width={width} height={lines.length * 14 + 6} cornerRadius={3} fill="#fef3c7" stroke="#d97706" strokeWidth={1} />
-      <Text x={5} y={4} text={text} fontSize={12} lineHeight={14 / 12} fontFamily="ui-monospace, monospace" fill="#78350f" />
+      <Rect width={width} height={lines.length * 14 + 6} cornerRadius={3} fill={COLORS.readingFill} stroke={COLORS.readingStroke} strokeWidth={1} />
+      <Text x={5} y={4} text={text} fontSize={12} lineHeight={14 / 12} fontFamily="ui-monospace, monospace" fill={COLORS.readingText} />
     </Group>
   );
 }

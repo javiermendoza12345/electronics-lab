@@ -1,6 +1,6 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
-import { Play, Square } from 'lucide-react';
+import { Activity, Play, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
@@ -31,8 +31,11 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const interactive = choice === 'interactive';
 
   return (
-    <section className={`flex ${interactive || choice === 'digital' ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-white`} aria-label="Simulación">
-      <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 px-3 py-2">
+    <section className={`flex ${interactive || choice === 'digital' ? 'h-80' : 'h-72'} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label="Simulación">
+      <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <p className="panel-title self-center pr-1">
+          <Activity size={13} /> Simulación
+        </p>
         <Labeled label="Análisis">
           {(id) => (
             <select
@@ -40,7 +43,7 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
               value={choice}
               disabled={liveBusy || running}
               onChange={(e) => setConfig(withAnalysis(config, e.target.value as AnalysisChoice))}
-              className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
+              className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm disabled:opacity-60"
             >
               {(Object.keys(ANALYSIS_LABELS) as AnalysisChoice[]).map((k) => (
                 <option key={k} value={k}>
@@ -106,7 +109,7 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
             value={ac ? 'ngspice' : engine}
             disabled={ac}
             onChange={(e) => setEngine(e.target.value === 'mna' ? 'mna' : 'ngspice')}
-            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm disabled:opacity-60"
+            className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm disabled:opacity-60"
             title={ac ? 'El análisis AC solo está disponible con ngspice.' : undefined}
           >
             <option value="ngspice">ngspice</option>
@@ -115,11 +118,11 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
         )}
       </Labeled>
       {running ? (
-        <button type="button" onClick={onStop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+        <button type="button" onClick={onStop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
           <Square size={14} /> Detener
         </button>
       ) : (
-        <button type="button" onClick={onRun} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="button" onClick={onRun} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
           <Play size={14} /> Simular
         </button>
       )}

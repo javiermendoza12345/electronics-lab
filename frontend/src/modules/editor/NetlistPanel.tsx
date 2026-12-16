@@ -1,7 +1,7 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { Diagnostic, Netlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
-import { AlertTriangle, CircleAlert, Info } from 'lucide-react';
+import { AlertTriangle, CircleAlert, Info, Network } from 'lucide-react';
 import { resolveType } from '../../app/catalog';
 import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
@@ -33,9 +33,11 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
 
   return (
     <section className="flex min-h-0 flex-1 flex-col border-t border-slate-200" aria-label="Netlist">
-      <h2 className="flex items-center justify-between px-3 pt-3 text-sm font-semibold text-slate-800">
-        Netlist
-        <span className="text-xs font-normal text-slate-500">{nets.length} redes</span>
+      <h2 className="panel-title justify-between border-b border-slate-200 bg-slate-50 px-3 py-2">
+        <span className="flex items-center gap-1.5">
+          <Network size={13} /> Netlist
+        </span>
+        <span className="font-normal tracking-normal normal-case">{nets.length} redes</span>
       </h2>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {netlist.diagnostics.length > 0 ? (
@@ -67,7 +69,7 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
               key={net.id}
               onMouseEnter={() => setHighlightNet(net.id)}
               onMouseLeave={() => setHighlightNet(null)}
-              className={`rounded px-1 py-0.5 ${highlightNet === net.id ? 'bg-amber-100' : ''}`}
+              className={`cursor-default rounded px-1 py-0.5 hover:bg-slate-100 ${highlightNet === net.id ? 'bg-amber-100 hover:bg-amber-100' : ''}`}
               data-net={net.id}
             >
               <span className={`font-semibold ${net.isGround ? 'text-slate-900' : 'text-emerald-800'}`}>{net.isGround ? '0 (GND)' : net.id}</span>
@@ -86,8 +88,8 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
 }
 
 function SeverityIcon({ severity }: { readonly severity: Diagnostic['severity'] }) {
-  if (severity === 'error') return <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-600" aria-label="Error" />;
-  if (severity === 'warning') return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" aria-label="Aviso" />;
+  if (severity === 'error') return <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-800" aria-label="Error" />;
+  if (severity === 'warning') return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-800" aria-label="Aviso" />;
   return <Info size={14} className="mt-0.5 shrink-0 text-sky-600" aria-label="Información" />;
 }
 

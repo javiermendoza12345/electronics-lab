@@ -14,7 +14,7 @@ export function CircuitDiagram({ circuit, title }: { readonly circuit: Circuit; 
       viewBox={viewBox}
       role="img"
       aria-label={title}
-      className="h-auto max-h-96 w-full rounded border border-slate-200 bg-white text-slate-800"
+      className="h-auto max-h-96 w-full rounded border border-slate-200 bg-surface text-slate-800"
       fill="none"
       stroke="currentColor"
       strokeWidth={0.15}

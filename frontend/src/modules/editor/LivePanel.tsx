@@ -41,11 +41,11 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
   return (
     <>
       {busy ? (
-        <button type="button" onClick={controls.stop} className="flex items-center gap-1 rounded bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">
+        <button type="button" onClick={controls.stop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
           <Square size={14} /> Detener
         </button>
       ) : (
-        <button type="button" onClick={() => void controls.start()} className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="button" onClick={() => void controls.start()} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
           <Play size={14} /> Ejecutar
         </button>
       )}
@@ -118,7 +118,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
               role="tab"
               aria-selected={active}
               onClick={() => setSelected(k)}
-              className={`-mb-px rounded-t border px-2 py-1 text-xs ${active ? 'border-slate-200 border-b-white bg-white font-medium text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+              className={`-mb-px rounded-t border px-2 py-1 text-xs ${active ? 'border-slate-200 border-b-white bg-surface font-medium text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
             >
               {label(t)}
             </button>
@@ -185,7 +185,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
         <div className="flex items-end gap-1">
           <label className="flex flex-1 flex-col gap-0.5">
             <span className="font-medium text-slate-500">Ejemplo</span>
-            <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded border border-slate-300 bg-white px-1 py-1 text-sm">
+            <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded-md border border-slate-300 bg-surface px-1 py-1 text-sm">
               {ARDUINO_EXAMPLES.map((ex) => (
                 <option key={ex.id} value={ex.id}>
                   {ex.name}
@@ -201,7 +201,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
               setFileError(null);
               setCode(exampleUnit(boardId, chosen));
             }}
-            className="rounded border border-slate-300 bg-white px-2 py-1 text-sm hover:bg-slate-50"
+            className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm hover:bg-slate-50"
           >
             Cargar
           </button>
@@ -212,14 +212,14 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
           </p>
         ) : null}
         <div className="flex gap-1">
-          <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">
+          <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50">
             <Upload size={12} /> Cargar .hex
           </button>
           <input ref={fileRef} type="file" accept=".hex,.ihex,text/plain" className="hidden" aria-label={`Archivo .hex para ${boardRef}`} onChange={(e) => void onFile(e)} />
           <button
             type="button"
             onClick={() => downloadText(`${boardRef}.ino`, program.sketch, 'text/plain')}
-            className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50"
+            className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50"
           >
             <Download size={12} /> Descargar .ino
           </button>
@@ -277,7 +277,7 @@ function SerialTab({ boardId, controls }: { readonly boardId: string; readonly c
         aria-label="Salida del puerto serie"
         aria-live="polite"
         data-testid="serial-output"
-        className="min-h-0 flex-1 overflow-auto rounded bg-slate-900 p-2 font-mono text-xs text-emerald-200"
+        className="min-h-0 flex-1 overflow-auto rounded bg-console p-2 font-mono text-xs text-emerald-400"
       >
         {log}
       </pre>
@@ -287,17 +287,17 @@ function SerialTab({ boardId, controls }: { readonly boardId: string; readonly c
           onChange={(e) => setLine(e.target.value)}
           aria-label="Texto para enviar por el puerto serie"
           placeholder={running ? 'Escribe y pulsa Intro (9600 baudios en los ejemplos)' : 'Pulsa Ejecutar para enviar datos'}
-          className="flex-1 rounded border border-slate-300 px-2 py-1 font-mono"
+          className="flex-1 rounded-md border border-slate-300 px-2 py-1 font-mono"
         />
-        <select value={ending} onChange={(e) => setEnding(e.target.value as '' | '\n' | '\r\n')} aria-label="Fin de línea" className="rounded border border-slate-300 bg-white px-1">
+        <select value={ending} onChange={(e) => setEnding(e.target.value as '' | '\n' | '\r\n')} aria-label="Fin de línea" className="rounded-md border border-slate-300 bg-surface px-1">
           <option value="">Sin fin de línea</option>
           <option value={'\n'}>Nueva línea</option>
           <option value={'\r\n'}>NL y CR</option>
         </select>
-        <button type="submit" disabled={!running} className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50 disabled:opacity-50">
+        <button type="submit" disabled={!running} className="rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50 disabled:opacity-50">
           Enviar
         </button>
-        <button type="button" onClick={() => clear(boardId)} className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">
+        <button type="button" onClick={() => clear(boardId)} className="rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50">
           Limpiar
         </button>
       </form>
@@ -372,7 +372,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   onKeyUp={(e) => {
                     if (e.key === ' ' || e.key === 'Enter') release();
                   }}
-                  className={`rounded border px-3 py-1.5 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white hover:bg-slate-50'} disabled:opacity-50`}
+                  className={`rounded border px-3 py-1.5 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}
                 >
                   {c.ref} (mantener pulsado)
                 </button>
@@ -452,7 +452,7 @@ function ReadingsTab() {
                 <span
                   key={k}
                   data-pin={`${ref}.${k.slice(id.length + 1)}`}
-                  className={`mr-1 inline-block rounded px-1 ${PIN_STYLE[mode] ?? 'bg-white text-slate-500'}`}
+                  className={`mr-1 inline-block rounded px-1 ${PIN_STYLE[mode] ?? 'bg-surface text-slate-500'}`}
                 >
                   {k.slice(id.length + 1)}:{PIN_LABEL[mode] ?? mode}
                 </span>
@@ -533,7 +533,7 @@ export function LedTable({ leds, currentOf }: { readonly leds: readonly Componen
                 <tr key={c.id} className="border-b border-slate-100">
                   <td className="py-0.5 pr-2 text-slate-600">{c.ref}</td>
                   <td className="py-0.5 pr-2 text-right">{formatEngineering(Math.max(0, i), 'A', 3)}</td>
-                  <td className={`py-0.5 text-right ${i > LED_MAX_CURRENT ? 'text-red-700' : 'text-slate-900'}`} data-led={c.ref}>
+                  <td className={`py-0.5 text-right ${i > LED_MAX_CURRENT ? 'text-red-800' : 'text-slate-900'}`} data-led={c.ref}>
                     {state}
                   </td>
                 </tr>

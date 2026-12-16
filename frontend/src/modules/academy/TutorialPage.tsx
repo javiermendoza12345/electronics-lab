@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { academyHref, editorHref, navigate } from '../../app/router';
 import { ExerciseVerifier } from '../../simulation/academy/verifier';
 import { academy, type TutorialProgress } from '../../storage';
+import { AppHeader } from '../../components/AppHeader';
 import { CircuitDiagram } from './CircuitDiagram';
 import { Rich } from './Rich';
 
@@ -36,7 +37,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
     return (
       <div className="mx-auto max-w-3xl space-y-3 p-6">
         <p className="text-slate-700">No existe ese tutorial.</p>
-        <a href={academyHref} className="text-sm text-blue-700 underline">
+        <a href={academyHref} className="text-sm text-blue-800 underline">
           Volver a la Academia
         </a>
       </div>
@@ -53,12 +54,14 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
   };
 
   return (
-    <article className="mx-auto max-w-3xl space-y-6 p-6" aria-labelledby="tutorial-title">
+    <div className="min-h-screen">
+    <AppHeader section="academy" />
+    <article className="mx-auto max-w-3xl animate-fade-in space-y-6 px-4 py-8" aria-labelledby="tutorial-title">
       <a href={academyHref} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
         <ArrowLeft size={14} /> Academia
       </a>
       <header className="space-y-1">
-        <p className="text-xs font-medium tracking-wide text-blue-700 uppercase">
+        <p className="text-xs font-medium tracking-wide text-blue-800 uppercase">
           Nivel {LEVEL_LABELS[tutorial.level].toLowerCase()} · tutorial {tutorial.order}
         </p>
         <h1 id="tutorial-title" className="text-2xl font-bold text-slate-900">
@@ -68,7 +71,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void open(false)} className="inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
+        <button type="button" onClick={() => void open(false)} className="btn-primary">
           <ExternalLink size={15} /> Abrir en el simulador
         </button>
         {progress?.projectId ? (
@@ -76,12 +79,12 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
             type="button"
             onClick={() => void open(true)}
             title="Crea otra copia del proyecto del tutorial; la anterior sigue en Mis proyectos"
-            className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
           >
             <RotateCcw size={15} /> Empezar de nuevo
           </button>
         ) : null}
-        {error ? <span className="text-sm text-red-700">{error}</span> : null}
+        {error ? <span className="text-sm text-red-800">{error}</span> : null}
       </div>
 
       <Section title="Objetivo">
@@ -120,7 +123,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
       </Section>
       {tutorial.code ? (
         <Section title="Código fuente">
-          <pre className="overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-relaxed text-slate-100" aria-label="Código fuente del tutorial">
+          <pre className="overflow-x-auto rounded bg-console p-3 text-xs leading-relaxed text-console-fg" aria-label="Código fuente del tutorial">
             <code>{tutorial.code.text}</code>
           </pre>
         </Section>
@@ -133,7 +136,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
         <ul className="mt-1 space-y-0.5 text-sm text-slate-600">
           {tutorial.checks.map((c) => (
             <li key={c.label} className="flex items-center gap-1">
-              <CheckCircle2 size={13} className="text-emerald-600" /> {c.label}
+              <CheckCircle2 size={13} className="text-emerald-800" /> {c.label}
             </li>
           ))}
         </ul>
@@ -160,6 +163,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
       </Section>
       <Quiz tutorial={tutorial} best={progress?.quiz} onProgress={setProgress} />
     </article>
+    </div>
   );
 }
 
@@ -225,7 +229,7 @@ function ExerciseCard({
   };
 
   return (
-    <li className="rounded border border-slate-200 bg-white p-3" data-exercise={exercise.id}>
+    <li className="rounded border border-slate-200 bg-surface p-3" data-exercise={exercise.id}>
       <p className="font-medium text-slate-800">
         Ejercicio {index}. <Rich text={exercise.prompt} />
       </p>
@@ -240,17 +244,17 @@ function ExerciseCard({
           type="button"
           onClick={() => void check()}
           disabled={correction.state === 'running'}
-          className="rounded border border-blue-600 px-2.5 py-1 text-sm text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+          className="rounded border border-blue-600 px-2.5 py-1 text-sm text-blue-800 hover:bg-blue-50 disabled:opacity-50"
         >
           {correction.state === 'running' ? 'Corrigiendo…' : 'Comprobar mi proyecto'}
         </button>
         {done ? (
-          <span className="inline-flex items-center gap-1 text-sm text-emerald-700" data-testid="exercise-done">
+          <span className="inline-flex items-center gap-1 text-sm text-emerald-800" data-testid="exercise-done">
             <CheckCircle2 size={14} /> Superado
           </span>
         ) : null}
       </div>
-      {correction.state === 'error' ? <p className="mt-2 text-sm text-red-700">{correction.message}</p> : null}
+      {correction.state === 'error' ? <p className="mt-2 text-sm text-red-800">{correction.message}</p> : null}
       {correction.state === 'done' ? (
         <ul className="mt-2 space-y-1 text-sm" aria-label="Resultado de la corrección">
           {correction.results.map((r) => (
@@ -287,7 +291,7 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
         {best ? ` Tu mejor resultado: ${best.correct} de ${best.total}.` : ''}
       </p>
       {tutorial.quiz.map((q, i) => (
-        <fieldset key={q.question} className="rounded border border-slate-200 bg-white p-3">
+        <fieldset key={q.question} className="rounded border border-slate-200 bg-surface p-3">
           <legend className="px-1 font-medium text-slate-800">
             {i + 1}. {q.question}
           </legend>
@@ -316,11 +320,11 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
         </fieldset>
       ))}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => void submit()} className="rounded bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900">
+        <button type="button" onClick={() => void submit()} className="btn-primary">
           Corregir evaluación
         </button>
         {grade ? (
-          <output className={`text-sm font-medium ${grade.passed ? 'text-emerald-700' : 'text-red-700'}`} data-testid="quiz-grade">
+          <output className={`text-sm font-medium ${grade.passed ? 'text-emerald-800' : 'text-red-800'}`} data-testid="quiz-grade">
             {grade.correct} de {grade.total} correctas: {grade.passed ? 'aprobada' : 'no aprobada'}
           </output>
         ) : null}

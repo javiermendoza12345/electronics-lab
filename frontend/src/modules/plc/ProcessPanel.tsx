@@ -42,7 +42,7 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
   const color = /paro|térmico/i.test(input.label) ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700';
   if (latching) {
     return (
-      <button type="button" role="switch" aria-checked={on} aria-label={`${input.label} (${input.address})`} onClick={() => operate(input.index, !on)} className={`rounded border px-2 py-1 text-xs font-medium ${on ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-white text-slate-700'}`}>
+      <button type="button" role="switch" aria-checked={on} aria-label={`${input.label} (${input.address})`} onClick={() => operate(input.index, !on)} className={`rounded border px-2 py-1 text-xs font-medium ${on ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-surface text-slate-700'}`}>
         {input.label}: {on ? 'activado' : 'reposo'}
       </button>
     );
@@ -76,7 +76,7 @@ function FreeInputs({ operator, operate }: { readonly operator: ReadonlySet<numb
   return (
     <fieldset className="flex min-w-0 flex-wrap gap-1.5" aria-label="Entradas manuales">
       {Array.from({ length: 8 }, (_, i) => (
-        <button key={i} type="button" role="switch" aria-checked={operator.has(i)} aria-label={`Entrada ${bitAddress('I', i)}`} onClick={() => operate(i, !operator.has(i))} className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${operator.has(i) ? 'border-emerald-600 bg-emerald-100' : 'border-slate-300 bg-white'}`}>
+        <button key={i} type="button" role="switch" aria-checked={operator.has(i)} aria-label={`Entrada ${bitAddress('I', i)}`} onClick={() => operate(i, !operator.has(i))} className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${operator.has(i) ? 'border-emerald-600 bg-emerald-100' : 'border-slate-300 bg-surface'}`}>
           {bitAddress('I', i)}
         </button>
       ))}
@@ -134,7 +134,7 @@ function Lamp({ cx, cy, r, on, color, label }: { readonly cx: number; readonly c
 
 function MotorView({ running, green, red, speed, angle }: { readonly running: boolean; readonly green: boolean; readonly red: boolean; readonly speed: number; readonly angle: number }) {
   return (
-    <svg viewBox="0 0 260 130" className="w-full rounded border border-slate-200 bg-slate-50" role="img" aria-label={`Motor ${speed > 0.01 ? `girando al ${Math.round(speed * 100)} %` : 'parado'}; contactor KM1 ${running ? 'cerrado' : 'abierto'}`}>
+    <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Motor ${speed > 0.01 ? `girando al ${Math.round(speed * 100)} %` : 'parado'}; contactor KM1 ${running ? 'cerrado' : 'abierto'}`}>
       <text x="10" y="18" fontSize="11" fill="#334155">
         KM1
       </text>
@@ -177,7 +177,7 @@ interface TrafficProps {
 function TrafficView({ red, amber, green, walkRed, walkGreen, conflicts }: TrafficProps) {
   return (
     <div>
-      <svg viewBox="0 0 260 150" className="w-full rounded border border-slate-200 bg-slate-50" role="img" aria-label="Semáforo de vehículos y de peatones">
+      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label="Semáforo de vehículos y de peatones">
         <rect x="50" y="10" width="50" height="130" rx="8" fill="#0f172a" />
         <Lamp cx={75} cy={35} r={15} on={red} color="#ef4444" label="rojo" />
         <Lamp cx={75} cy={75} r={15} on={amber} color="#f59e0b" label="ámbar" />
@@ -216,7 +216,7 @@ function TankView({ level, pump, valve, alarm, overflow, consumer }: TankProps) 
   const fill = height * level;
   return (
     <div>
-      <svg viewBox="0 0 260 150" className="w-full rounded border border-slate-200 bg-slate-50" role="img" aria-label={`Depósito al ${Math.round(level * 100)} %`}>
+      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Depósito al ${Math.round(level * 100)} %`}>
         <rect x="90" y={top} width="80" height={height} fill="#fff" stroke="#334155" strokeWidth={2} />
         <rect x="91" y={top + height - fill} width="78" height={fill} fill="#60a5fa" />
         {[

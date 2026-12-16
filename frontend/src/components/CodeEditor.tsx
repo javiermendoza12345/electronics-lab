@@ -121,5 +121,5 @@ export function CodeEditor({ value, onChange, label, language = 'cpp' }: CodeEdi
       });
   }, [value]);
 
-  return <div ref={hostRef} className="h-full min-h-0 overflow-hidden rounded border border-slate-300" data-testid="code-editor" />;
+  return <div ref={hostRef} className="paper h-full min-h-0 overflow-hidden rounded-md border border-slate-300" data-testid="code-editor" />;
 }

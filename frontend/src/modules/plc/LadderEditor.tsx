@@ -41,7 +41,7 @@ export function LadderEditor({ power, highlight }: { readonly power: Readonly<Re
     <div className="flex h-full min-h-0 flex-col">
       <div role="toolbar" aria-label="Elementos de Ladder" className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
         {TOOLS.map((t) => (
-          <button key={t.label} type="button" disabled={!sel} title={t.label} aria-label={t.label} onClick={() => apply(t.tool)} className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50 disabled:opacity-40">
+          <button key={t.label} type="button" disabled={!sel} title={t.label} aria-label={t.label} onClick={() => apply(t.tool)} className="rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50 disabled:opacity-40">
             {t.short}
           </button>
         ))}
@@ -84,7 +84,7 @@ export function LadderEditor({ power, highlight }: { readonly power: Readonly<Re
 
 function ToolButton({ disabled, onClick, label, children }: { readonly disabled: boolean; readonly onClick: () => void; readonly label: string; readonly children: ReactNode }) {
   return (
-    <button type="button" disabled={disabled} title={label} aria-label={label} onClick={onClick} className="flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] hover:bg-blue-50 disabled:opacity-40">
+    <button type="button" disabled={disabled} title={label} aria-label={label} onClick={onClick} className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-[11px] hover:bg-blue-50 disabled:opacity-40">
       {children}
     </button>
   );
@@ -103,7 +103,7 @@ interface RungProps {
 function Rung({ index, rung, sel, power, highlight, count, update }: RungProps) {
   const store = usePlcStore();
   return (
-    <section aria-label={`Escalón ${index + 1}`} className="rounded border border-slate-200 bg-white">
+    <section aria-label={`Escalón ${index + 1}`} className="rounded border border-slate-200 bg-surface">
       <header className="flex items-center gap-2 border-b border-slate-100 px-2 py-1">
         <span className="text-xs font-semibold text-slate-600">Escalón {index + 1}</span>
         <input
@@ -276,9 +276,9 @@ function Operand({ text }: { readonly text: string }) {
 /** Propiedades de la celda seleccionada: variable o dirección, o los datos del bloque. */
 function CellProperties({ sel, cell, onChange }: { readonly sel: LadderSelection; readonly cell: LadderCell; readonly onChange: (c: LadderCell) => void }) {
   const id = cellId(sel.rung, sel.row, sel.col);
-  const field = 'rounded border border-slate-300 px-1.5 py-0.5 font-mono text-xs';
+  const field = 'rounded-md border border-slate-300 px-1.5 py-0.5 font-mono text-xs';
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5 text-xs" aria-label={`Propiedades de la celda ${id}`}>
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-surface px-2 py-1.5 text-xs" aria-label={`Propiedades de la celda ${id}`}>
       <span className="text-slate-500">Celda {id}</span>
       {cell.kind === 'contact' || cell.kind === 'coil' ? (
         <label className="flex items-center gap-1">

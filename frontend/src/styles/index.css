@@ -1,1 +1,136 @@
 @import "tailwindcss";
+@import "./palette.css";
+
+/*
+ * Tema: los componentes usan la paleta de Tailwind (slate para grises, blue para el acento).
+ * En el tema oscuro, palette.css redefine esas variables, así que las mismas clases sirven
+ * para los dos temas. Nada de estilos en línea: la CSP de producción los bloquea.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Superficies con significado propio, para lo que no se resuelve invirtiendo la escala. */
+  --color-surface: #ffffff;
+  --color-console: oklch(20.8% 0.042 265.755);
+  --color-console-fg: oklch(92.9% 0.013 255.508);
+  --color-brand: oklch(54.6% 0.245 262.881);
+
+  --shadow-panel: 0 1px 2px 0 rgb(15 23 42 / 0.06), 0 1px 3px 0 rgb(15 23 42 / 0.08);
+  --shadow-pop: 0 10px 30px -10px rgb(15 23 42 / 0.35), 0 4px 10px -4px rgb(15 23 42 / 0.2);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-slide-up: slide-up 200ms ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes slide-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --color-surface: oklch(20.8% 0.042 265.755);
+  --color-console: oklch(12.9% 0.042 264.695);
+  --color-brand: oklch(70.7% 0.165 254.624);
+  --shadow-panel: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-pop: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+/* Antes de que arranque el script, el tema del sistema evita un destello blanco. */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) body {
+    background-color: oklch(12.9% 0.042 264.695);
+  }
+}
+
+:root.dark .paper {
+  color-scheme: light;
+  --color-surface: #ffffff;
+  color: var(--color-slate-900);
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-1 outline-blue-500;
+  }
+
+  ::selection {
+    @apply bg-blue-200;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    @apply transition-colors duration-150;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply bg-surface;
+  }
+}
+
+/* Cabecera de panel, como en KiCad o Wokwi: título corto en versalitas con su icono. */
+@utility panel-title {
+  @apply flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase;
+}
+
+/* Botón de icono de las barras de herramientas. */
+@utility tool-btn {
+  @apply inline-flex items-center justify-center rounded-md p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent;
+  &[aria-pressed='true'] {
+    @apply bg-blue-100 text-blue-800;
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-blue-600 text-white shadow-sm hover:bg-blue-700;
+}
+@utility btn-secondary {
+  @apply btn border border-slate-300 bg-surface text-slate-700 shadow-sm hover:bg-slate-100;
+}
+@utility btn-ghost {
+  @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+}
+
+@utility card {
+  @apply rounded-lg border border-slate-200 bg-surface shadow-panel;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
