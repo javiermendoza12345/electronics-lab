@@ -2,6 +2,7 @@ import { MnaError, type AnalogCircuit, type McuBinding } from '@elab/analog';
 import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import type { InitOptions, InputValue, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
+import { defaultClock, type RealtimeClock } from '../realtime-clock';
 
 export interface RealtimeInput {
   readonly circuit: AnalogCircuit;
@@ -15,33 +16,11 @@ export interface RealtimeFrame extends CosimSnapshot {
   readonly speed: number;
 }
 
-export interface RealtimeClock {
-  readonly now: () => number;
-  /** Cede el control al bucle de eventos (para recibir entradas y la orden de parar). */
-  readonly yieldNow: () => Promise<void>;
-  readonly sleep: (ms: number) => Promise<void>;
-}
-
 const FRAME_MS = 33;
 /** Tiempo de CPU máximo por vuelta antes de ceder el control. */
 const SLICE_MS = 12;
 /** Si el motor se retrasa más que esto, deja de intentar recuperarlo y lo indica. */
 const MAX_LAG_S = 0.25;
-
-function defaultClock(): RealtimeClock {
-  const channel = new MessageChannel();
-  const waiting: (() => void)[] = [];
-  channel.port1.onmessage = () => waiting.shift()?.();
-  return {
-    now: () => performance.now(),
-    yieldNow: () =>
-      new Promise((resolve) => {
-        waiting.push(resolve);
-        channel.port2.postMessage(null);
-      }),
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-  };
-}
 
 /** Imagen de la flash de una placa, o el diagnóstico de por qué no se puede cargar. */
 function programFlash(m: McuBinding, text: string | undefined): Uint8Array | Diagnostic {

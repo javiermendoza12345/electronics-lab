@@ -11,11 +11,12 @@ export interface ProcessInput {
   /**
    * button-no: pulsador normalmente abierto (1 mientras se pulsa).
    * button-nc: pulsador normalmente cerrado (0 mientras se pulsa).
-   * switch: interruptor que se queda en su posición.
+   * switch: interruptor que se queda en su posición (1 activado).
+   * switch-nc: contacto NC que se queda en su posición, como el de un relé térmico disparado (0 activado).
    * sensor: lo calcula el proceso.
    * analog: palabra que calcula el proceso.
    */
-  readonly kind: 'button-no' | 'button-nc' | 'switch' | 'sensor' | 'analog';
+  readonly kind: 'button-no' | 'button-nc' | 'switch' | 'switch-nc' | 'sensor' | 'analog';
 }
 
 export interface ProcessOutput {
@@ -50,18 +51,18 @@ const bit = (address: string): number => {
 const input = (address: string, label: string, kind: ProcessInput['kind']): ProcessInput => ({ address, index: kind === 'analog' ? Number(address.slice(3)) : bit(address), label, kind });
 const output = (address: string, label: string): ProcessOutput => ({ address, index: bit(address), label });
 
-/** Bits de entrada de los mandos del operador; los pulsadores NC valen 1 sin pulsar. */
+/** Bits de entrada de los mandos del operador; los contactos NC valen 1 sin accionar. */
 function operatorBits(defs: readonly ProcessInput[], operator: ReadonlyMap<number, boolean>): boolean[] {
   const bits = Array.from({ length: 16 }, () => false);
   for (const d of defs) {
     const pressed = operator.get(d.index) ?? false;
     if (d.kind === 'button-no' || d.kind === 'switch') bits[d.index] = pressed;
-    else if (d.kind === 'button-nc') bits[d.index] = !pressed;
+    else if (d.kind === 'button-nc' || d.kind === 'switch-nc') bits[d.index] = !pressed;
   }
   return bits;
 }
 
-const START_STOP_INPUTS = [input('%IX0.0', 'Marcha (NA)', 'button-no'), input('%IX0.1', 'Paro (NC)', 'button-nc'), input('%IX0.2', 'Relé térmico (NC)', 'button-nc')];
+const START_STOP_INPUTS = [input('%IX0.0', 'Marcha (NA)', 'button-no'), input('%IX0.1', 'Paro (NC)', 'button-nc'), input('%IX0.2', 'Disparo del relé térmico (NC)', 'switch-nc')];
 
 /** Motor con contactor: acelera hasta su velocidad nominal en 1 s y se para en 2 s. */
 const startStop: ProcessDefinition = {

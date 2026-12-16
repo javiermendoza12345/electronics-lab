@@ -11,7 +11,7 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 | 3. Simulación analógica | ngspice (.op/.tran/.ac), solver MNA, instrumentos | Terminada |
 | 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | En revisión |
 | 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | En revisión |
-| 6. PLC | Ladder, FBD, ST, temporizadores, procesos | Pendiente |
+| 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | En revisión |
 | 7. Academia | Tutoriales interactivos | Pendiente |
 | 8. PWA y optimización | Offline, rendimiento, E2E | Pendiente |
 
@@ -24,7 +24,7 @@ frontend/            Aplicación React + TypeScript + Vite
   public/engines/    Motores WASM versionados (ngspice)
   src/simulation/    Contrato de motores, Workers, adaptadores
   src/stores/        Estado del editor y operaciones puras sobre el circuito
-  src/modules/       Pantallas: panel de proyectos y editor de circuitos
+  src/modules/       Pantallas: panel de proyectos, editor de circuitos y editor de PLC
   src/storage/       Proyectos en IndexedDB (Dexie), importación y exportación
 packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
@@ -34,6 +34,7 @@ packages/
   analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
   arduino/           ATmega328P (avr8js), co-simulación con el solver MNA y ejemplos compilados
   digital/           Motor digital por eventos (0/1/X/Z), tablas de verdad y cronogramas
+  plc/               PLC: compilador de ST, Ladder y FBD, intérprete con ciclo determinista y procesos
 content/tutorials/   Tutoriales como datos (Fase 7)
 engines-build/       Builds reproducibles de motores WASM (Docker)
 e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción

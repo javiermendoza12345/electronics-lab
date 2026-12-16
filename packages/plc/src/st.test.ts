@@ -106,7 +106,7 @@ describe('Texto Estructurado: ejecución segura', () => {
     const p = compileSt(prog('a : INT;', 'WHILE TRUE DO\n a := a + 1;\nEND_WHILE;'));
     const rt = new PlcRuntime(p, { cycleMs: 10, watchdog: 10_000 });
     expect(() => rt.scan()).toThrow(PlcRuntimeError);
-    expect(() => rt.scan()).toThrow(/perro guardián/);
+    expect(() => rt.scan()).toThrow(/^Línea 5: el ciclo superó 10.000 instrucciones \(perro guardián\)/);
   });
 
   it('la división entera por cero es un fallo de ejecución', () => {

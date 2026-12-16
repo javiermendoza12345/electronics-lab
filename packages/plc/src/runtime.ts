@@ -116,11 +116,11 @@ export class PlcRuntime {
     let sp = 0;
     let pc = 0;
     let budget = this.#watchdog;
-    const error = (message: string): never => {
-      throw new PlcRuntimeError(message, lines[pc - 1] ?? 0);
+    const error = (message: string, at = pc - 1): never => {
+      throw new PlcRuntimeError(message, lines[at] ?? 0);
     };
     for (;;) {
-      if (--budget < 0) error(`el ciclo superó ${this.#watchdog.toLocaleString('es')} instrucciones (perro guardián): revisa los bucles WHILE, REPEAT y FOR.`);
+      if (--budget < 0) error(`el ciclo superó ${this.#watchdog.toLocaleString('es')} instrucciones (perro guardián): revisa los bucles WHILE, REPEAT y FOR.`, pc);
       const op = ops[pc] as Op;
       const a = args[pc] ?? 0;
       pc++;
