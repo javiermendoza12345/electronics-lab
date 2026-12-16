@@ -1,5 +1,7 @@
 import {
   ArrowLeft,
+  Box,
+  CircuitBoard,
   Download,
   FlipHorizontal2,
   Maximize,
@@ -18,6 +20,7 @@ import { resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { setViewMode, useViewMode, type ViewMode } from '../../app/view-mode';
 import { circuitBounds } from '../../stores/circuit/geometry';
 import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type Tool } from '../../stores/editor-store';
@@ -91,6 +94,7 @@ export function Toolbar({ status, onExport }: { readonly status: SaveStatus; rea
         <Maximize size={18} />
       </ToolButton>
       </Group>
+      <ViewToggle />
       <div className="flex-1" />
       <SaveIndicator status={status} />
       <ThemeToggle />
@@ -163,5 +167,29 @@ function ToolButton({ label, active = false, disabled = false, onClick, children
     >
       {children}
     </button>
+  );
+}
+
+/** Esquema normalizado o piezas con su aspecto real, como en los simuladores de escritorio. */
+function ViewToggle() {
+  const mode = useViewMode();
+  const option = (value: ViewMode, label: string, icon: ReactNode) => (
+    <button
+      type="button"
+      aria-pressed={mode === value}
+      aria-label={label}
+      title={label}
+      onClick={() => setViewMode(value)}
+      className="tool-btn gap-1 px-2 text-xs font-medium"
+    >
+      {icon}
+      <span className="hidden lg:inline">{value === 'realistic' ? 'Realista' : 'Esquema'}</span>
+    </button>
+  );
+  return (
+    <Group>
+      {option('schematic', 'Vista de esquema', <CircuitBoard size={16} />)}
+      {option('realistic', 'Vista realista', <Box size={16} />)}
+    </Group>
   );
 }

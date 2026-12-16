@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject, watchConsole } from './helpers';
+import { netlistText, newProject, watchConsole } from './helpers';
 
 test('el tema oscuro se elige con el botón, se recuerda y no viola la CSP', async ({ page }) => {
   const problems = watchConsole(page);
@@ -19,5 +19,22 @@ test('el tema oscuro se elige con el botón, se recuerda y no viola la CSP', asy
   const bar = page.getByRole('contentinfo', { name: 'Barra de estado' });
   await expect(bar.getByRole('button', { name: 'Iniciar simulación' })).toBeEnabled();
   await expect(bar.getByRole('button', { name: 'Parar simulación' })).toBeDisabled();
+  expect(problems).toEqual([]);
+});
+
+test('la vista realista y la de esquema dibujan el mismo circuito y no cambian la netlist', async ({ page }) => {
+  const problems = watchConsole(page);
+  const { place } = await newProject(page, 'Vistas');
+  await place('Resistencia', -4, 0);
+  await place('LED', 6, 0);
+  const realistic = page.getByRole('button', { name: 'Vista realista' });
+  const schematic = page.getByRole('button', { name: 'Vista de esquema' });
+  await expect(realistic).toHaveAttribute('aria-pressed', 'true');
+  const before = await netlistText(page);
+  await schematic.click();
+  await expect(schematic).toHaveAttribute('aria-pressed', 'true');
+  expect(await netlistText(page)).toBe(before);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Vista de esquema' })).toHaveAttribute('aria-pressed', 'true');
   expect(problems).toEqual([]);
 });
