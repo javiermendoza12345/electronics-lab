@@ -2,37 +2,84 @@ import { useSyncExternalStore } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 
 /**
- * Registro del service worker (solo en la build de producción). La aplicación se
- * actualiza sola cuando hay una versión nueva; los proyectos viven en IndexedDB y no
- * se ven afectados.
+ * Registro del service worker (solo en la build de producción).
+ *
+ * La primera instalación toma el control de la pestaña enseguida (clientsClaim), así que
+ * la aplicación funciona sin conexión desde la primera visita. Una versión nueva, en
+ * cambio, espera: recargar sola la página podría cortar una simulación en marcha o un
+ * cambio que aún no se ha guardado. Se avisa y la persona decide cuándo actualizar.
  */
-let offlineReady = false;
+export interface PwaState {
+  /** El shell, los Workers y los motores están en caché: abre sin conexión. */
+  readonly offlineReady: boolean;
+  /** Hay una versión nueva descargada que espera a que se acepte. */
+  readonly needRefresh: boolean;
+}
+
+let state: PwaState = { offlineReady: false, needRefresh: false };
+let applyUpdate: ((reload?: boolean) => Promise<void>) | null = null;
 const listeners = new Set<() => void>();
+
+function set(patch: Partial<PwaState>): void {
+  state = { ...state, ...patch };
+  for (const l of listeners) l();
+}
 
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  registerSW({
+  applyUpdate = registerSW({
     immediate: true,
-    onOfflineReady() {
-      offlineReady = true;
-      for (const l of listeners) l();
-    },
+    onOfflineReady: () => set({ offlineReady: true }),
+    onNeedRefresh: () => set({ needRefresh: true }),
     onRegisteredSW(_url, registration) {
       // Si ya controlaba la página en una visita anterior, el modo offline ya está listo.
-      if (registration?.active && navigator.serviceWorker.controller) {
-        offlineReady = true;
-        for (const l of listeners) l();
+      if (registration?.active && navigator.serviceWorker.controller) set({ offlineReady: true });
+      // Una pestaña que pasa días abierta también se entera de las versiones nuevas.
+      if (registration) {
+        setInterval(() => {
+          if (navigator.onLine) void registration.update().catch(() => undefined);
+        }, UPDATE_CHECK_MS);
       }
     },
   });
 }
 
-export function useOfflineReady(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => listeners.delete(cb);
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+
+/**
+ * Activa la versión nueva y recarga la página. La recarga se hace aquí, al cambiar el
+ * service worker que controla la página: el de vite-plugin-pwa solo recarga si workbox
+ * marca el cambio como actualización propia, y no lo hace cuando la versión nueva la
+ * encontró el navegador por su cuenta (una pestaña abierta mucho tiempo).
+ */
+export async function updateApp(): Promise<void> {
+  let reloading = false;
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
     },
-    () => offlineReady,
+    { once: true },
   );
+  await applyUpdate?.(true);
+}
+
+/** Deja la versión nueva para la próxima vez que se abra la aplicación. */
+export function dismissUpdate(): void {
+  set({ needRefresh: false });
+}
+
+const subscribe = (cb: () => void) => {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+};
+
+export function usePwaState(): PwaState {
+  return useSyncExternalStore(subscribe, () => state);
+}
+
+export function useOfflineReady(): boolean {
+  return usePwaState().offlineReady;
 }

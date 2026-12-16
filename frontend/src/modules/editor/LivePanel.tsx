@@ -5,7 +5,7 @@ import { Download, Play, Square, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ARDUINO_EXAMPLES } from '../../app/arduino-examples';
 import { resolveType } from '../../app/catalog';
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor } from '../../components/LazyCodeEditor';
 import { downloadText } from '../../storage';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { SKETCH_FILE, boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit } from '../../stores/programs';
