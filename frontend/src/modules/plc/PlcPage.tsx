@@ -2,7 +2,7 @@ import { PLC_EXAMPLES, PROCESSES, type PlcDiagnostic } from '@elab/plc';
 import type { PlcProgram, Project } from '@elab/schema';
 import { ArrowLeft, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor } from '../../components/LazyCodeEditor';
 import { dashboardHref } from '../../app/router';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { createPlcStore, currentPlcProject, type PlcState, type PlcStore } from '../../stores/plc-store';

@@ -9,11 +9,11 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 | 1. Arquitectura | Monorepo, esquema de proyecto, contratos de motores, netlist, ngspice WASM | Terminada |
 | 2. Editor visual | Dashboard, lienzo Konva, biblioteca, cables, propiedades, IndexedDB, offline básico | Terminada |
 | 3. Simulación analógica | ngspice (.op/.tran/.ac), solver MNA, instrumentos | Terminada |
-| 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | En revisión |
-| 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | En revisión |
-| 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | En revisión |
-| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación; protoboard, transistores, operacional, sensores, actuadores y LM75 (I2C) | En revisión |
-| 8. PWA y optimización | Offline, rendimiento, E2E | Pendiente |
+| 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | Terminada |
+| 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | Terminada |
+| 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | Terminada |
+| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación; protoboard, transistores, operacional, sensores, actuadores y LM75 (I2C) | Terminada |
+| 8. PWA y optimización | Offline desde la primera visita, aviso de versión nueva, carga bajo demanda, despliegue en GitHub Pages | En revisión |
 
 Ninguna fase avanza sin que la anterior pase sus criterios de salida en CI.
 
@@ -53,6 +53,13 @@ pnpm check        # lint + typecheck + pruebas + licencias
 pnpm build        # build de producción
 pnpm e2e          # pruebas E2E contra `vite preview` (PW_CHANNEL=chrome usa el Chrome instalado)
 ```
+
+Build para una subruta (la que usa GitHub Pages): `ELAB_BASE=/electronics-lab/ pnpm build`.
+
+## Despliegue
+
+La aplicación es un sitio estático. `.github/workflows/pages.yml` la publica en GitHub Pages
+cada vez que CI pasa en `main`. Ver `docs/architecture/adr/0014-pwa-y-despliegue.md`.
 
 Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.
 Regenerar los ejemplos de Arduino (requiere `gcc-avr`, `avr-libc` y `binutils-avr`): `engines-build/arduino-examples/build.sh`.

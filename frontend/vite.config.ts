@@ -70,7 +70,15 @@ const pwa = VitePWA({
   },
 });
 
+/**
+ * Ruta base del despliegue. En GitHub Pages la aplicación vive en /electronics-lab/; el
+ * workflow de despliegue la pasa con ELAB_BASE. En local y en las pruebas, la raíz.
+ */
+const base = process.env['ELAB_BASE'] ?? '/';
+if (!/^\/([\w.-]+\/)*$/.test(base)) throw new Error(`ELAB_BASE debe empezar y terminar en «/»: ${base}`);
+
 export default defineConfig({
+  base,
   plugins: [react(), tailwindcss(), contentSecurityPolicy(), thirdPartyLicenses(), pwa],
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: true },
