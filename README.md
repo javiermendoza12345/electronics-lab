@@ -58,8 +58,8 @@ Build para una subruta (la que usa GitHub Pages): `ELAB_BASE=/electronics-lab/ p
 
 ## Despliegue
 
-La aplicación es un sitio estático. `.github/workflows/pages.yml` la publica en GitHub Pages
-cada vez que CI pasa en `main`. Ver `docs/architecture/adr/0014-pwa-y-despliegue.md`.
+La aplicación es un sitio estático. el job `pages` de `.github/workflows/ci.yml` la publica en
+GitHub Pages cuando todas las comprobaciones pasan en un push a `main`. Ver `docs/architecture/adr/0014-pwa-y-despliegue.md`.
 
 Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.
 Regenerar los ejemplos de Arduino (requiere `gcc-avr`, `avr-libc` y `binutils-avr`): `engines-build/arduino-examples/build.sh`.

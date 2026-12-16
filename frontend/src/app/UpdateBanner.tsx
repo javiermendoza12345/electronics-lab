@@ -12,7 +12,7 @@ export function UpdateBanner() {
   const [busy, setBusy] = useState(false);
   if (!needRefresh) return null;
   return (
-    <div role="status" aria-label="Actualización disponible" className="fixed bottom-4 right-4 z-50 flex max-w-sm items-start gap-3 rounded border border-blue-300 bg-white p-3 text-sm shadow-lg">
+    <output aria-label="Actualización disponible" className="fixed bottom-4 right-4 z-50 flex max-w-sm items-start gap-3 rounded border border-blue-300 bg-white p-3 text-sm shadow-lg">
       <RefreshCw size={18} className="mt-0.5 shrink-0 text-blue-700" />
       <div className="space-y-2">
         <p className="text-slate-800">Hay una versión nueva de Electronics Lab. Al actualizar se recarga la página; tus proyectos siguen guardados.</p>
@@ -33,6 +33,6 @@ export function UpdateBanner() {
           </button>
         </div>
       </div>
-    </div>
+    </output>
   );
 }

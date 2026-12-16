@@ -24,8 +24,9 @@ digital, PLC y Academia), y la Academia, el editor y el PLC se cargan bajo deman
   Las pestañas abiertas comprueban si hay versión nueva cada hora.
 - **Carga bajo demanda**: CodeMirror (~530 kB) se descarga al abrir un editor de código
   (`LazyCodeEditor`), no con el editor de circuitos.
-- **Despliegue en GitHub Pages** (decisión del usuario, 2026-12-16): `.github/workflows/pages.yml`
-  publica cuando el workflow CI termina en verde sobre un push a `main`. La ruta base se pasa con
+- **Despliegue en GitHub Pages** (decisión del usuario, 2026-12-16): el job `pages` de
+  `.github/workflows/ci.yml` publica el mismo commit en cuanto pasan `check`, `e2e` y
+  `arduino-examples` en un push a `main`. La ruta base se pasa con
   `ELAB_BASE` (la da `actions/configure-pages`). Las rutas internas usan el hash, así que no hace
   falta reescritura de URLs en el servidor.
 
