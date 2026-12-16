@@ -1,0 +1,369 @@
+# Manual de usuario de Electronics Lab
+
+Electronics Lab es un laboratorio de electrónica y automatización que funciona entero en el
+navegador. No hace falta crear una cuenta ni instalar nada: abre
+<https://javiermendoza12345.github.io/electronics-lab/> y empieza a montar circuitos.
+
+Este manual recorre la aplicación pantalla por pantalla. Las capturas se tomaron con la versión
+actual de la aplicación; algunas usan los proyectos de la Academia, que puedes abrir tú mismo
+para seguir los pasos.
+
+## Contenido
+
+1. [Primeros pasos](#1-primeros-pasos)
+2. [Panel de proyectos](#2-panel-de-proyectos)
+3. [El editor de circuitos](#3-el-editor-de-circuitos)
+4. [Dibujar un circuito](#4-dibujar-un-circuito)
+5. [Simulación analógica](#5-simulación-analógica)
+6. [Arduino Uno y Nano](#6-arduino-uno-y-nano)
+7. [Electrónica digital](#7-electrónica-digital)
+8. [Programas de PLC](#8-programas-de-plc)
+9. [Academia](#9-academia)
+10. [Paneles, modo foco y tema](#10-paneles-modo-foco-y-tema)
+11. [Guardar, exportar e importar](#11-guardar-exportar-e-importar)
+12. [Uso sin conexión e instalación](#12-uso-sin-conexión-e-instalación)
+13. [Atajos de teclado](#13-atajos-de-teclado)
+14. [Preguntas frecuentes](#14-preguntas-frecuentes)
+
+---
+
+## 1. Primeros pasos
+
+- **Navegador recomendado:** Chrome, Edge o Firefox recientes en un ordenador. La aplicación
+  funciona en tabletas, pero el editor está pensado para ratón y teclado.
+- **Tus datos se quedan en tu equipo.** Los proyectos se guardan en el almacenamiento del
+  navegador (IndexedDB). No se envían a ningún servidor. Si cambias de equipo o de navegador,
+  exporta el proyecto a un archivo (ver [sección 11](#11-guardar-exportar-e-importar)).
+- **La forma más rápida de aprender** es ir a la **Academia**, abrir un tutorial y pulsar
+  **Abrir en el simulador**: tendrás un circuito ya montado para experimentar.
+
+## 2. Panel de proyectos
+
+![Panel de proyectos con varios proyectos guardados](img/panel-proyectos.png)
+
+Es la pantalla de inicio. Desde aquí puedes:
+
+| Zona | Qué hace |
+| --- | --- |
+| **Nuevo proyecto** | Escribe un nombre, elige el tipo y pulsa **Nuevo proyecto**. *Circuito* sirve para analógica, Arduino y digital; *Programa de PLC* abre el editor de Ladder, FBD y ST. |
+| **Importar archivo .elab.json** | Abre un proyecto que exportaste antes o que te pasó otra persona. |
+| **Academia** | Lleva a los tutoriales. |
+| **Mis proyectos** | Tarjetas con tus proyectos. Los iconos de cada tarjeta son, en orden: abrir, renombrar, duplicar, exportar y eliminar. |
+| **Disponible sin conexión** | Indica que la aplicación ya está guardada en el navegador y funciona sin Internet. |
+| **Diagnóstico del motor de simulación** | Comprueba que ngspice (WebAssembly) carga bien en tu navegador. Útil si una simulación no arranca. |
+| **Botón de tema** (arriba a la derecha) | Cambia entre tema claro, oscuro y el del sistema. |
+
+## 3. El editor de circuitos
+
+![Editor de circuitos en vista realista con un Arduino Uno en marcha](img/editor-realista-arduino.png)
+
+El editor tiene cinco zonas:
+
+1. **Barra superior.** Volver a proyectos, nombre del proyecto, herramientas (seleccionar,
+   cable, etiqueta), girar, reflejar y borrar, copiar, pegar, duplicar, **Organizar**
+   (alinear, repartir, agrupar), deshacer, rehacer, **Historial de cambios**, zoom,
+   **Encuadrar todo**, **Modo foco**, el selector **Esquema / Realista**, el estado de guardado,
+   el tema, **Guardar imagen** y **Exportar**.
+2. **Componentes** (izquierda). La biblioteca, con buscador y categorías plegables: pasivos,
+   semiconductores, fuentes, instrumentos, sensores, actuadores, visualizadores,
+   electromecánicos, lógica digital y placas. Hay 65 piezas.
+3. **Lienzo** (centro). Donde se monta el circuito. Abajo a la izquierda se ven la posición del
+   puntero en la rejilla y el zoom.
+4. **Simulación** (abajo). Elige el análisis, ajusta sus parámetros y pulsa **Simular**, o
+   **Ejecutar** en tiempo real. Aquí aparecen resultados, gráficas, el programa del Arduino y el
+   monitor serie.
+5. **Propiedades y Netlist** (derecha). Propiedades del elemento seleccionado (o del proyecto si
+   no hay nada seleccionado) y la lista de redes eléctricas, con los avisos de conexión.
+
+La **barra de estado** inferior muestra el análisis elegido, su estado y el número de
+componentes y cables. Sus botones ▶ y ■ inician y paran la simulación desde cualquier sitio.
+
+### Vista realista y vista de esquema
+
+El selector **Esquema / Realista** de la barra superior cambia el dibujo de las piezas sin
+tocar el circuito. La vista **realista** (por defecto) muestra las piezas como son: bandas de
+color en las resistencias, LED que brillan, la placa Arduino con sus pines rotulados y la
+polaridad marcada con **+** y **−** (la patilla larga es el ánodo). La vista **esquema** usa
+los símbolos normalizados.
+
+![El mismo circuito en vista de esquema](img/editor-esquema-arduino.png)
+
+Los pines están en el mismo sitio en las dos vistas, así que puedes cambiar en cualquier
+momento.
+
+## 4. Dibujar un circuito
+
+### Colocar componentes
+
+- Haz clic en una pieza de la biblioteca y luego clic en el lienzo. Mantén **Mayús** para
+  colocar varias seguidas. También puedes **arrastrarla** al lienzo.
+- Usa el buscador (**Buscar componente…**) para encontrarla por nombre.
+- Con una pieza seleccionada: **R** la gira 90°, **F** la refleja y **Supr** la borra (junto con
+  los cables que dependen de ella).
+
+### Trazar cables
+
+1. Haz clic en un **pin** (los círculos en los extremos de cada pieza) para empezar un cable.
+   También puedes elegir antes la herramienta cable con **W**.
+2. Haz clic en zonas vacías para añadir **codos**.
+3. Termina con un clic en otro pin, en una unión o encima de otro cable (crea una **unión en T**).
+   Un **doble clic** en vacío termina el cable en una unión libre. **Esc** cancela.
+
+Los cables se dibujan con codos redondeados. Selecciona uno para cambiar su **color** en el panel
+de propiedades; **Auto** lo colorea según la red.
+Con **L** colocas **etiquetas de red**: dos etiquetas con el mismo nombre quedan conectadas
+aunque no haya un cable entre ellas.
+
+### Editar propiedades
+
+![Fuente seleccionada con sus propiedades a la derecha](img/editor-propiedades.png)
+
+Al seleccionar una pieza, el panel derecho muestra su referencia (R1, V1, …) y sus valores. Los
+valores admiten prefijos del SI: `4k7`, `10u`, `1meg`, `100n`.
+
+### Seleccionar, organizar y deshacer
+
+- Arrastra en una zona vacía para seleccionar con un rectángulo (**Mayús** suma a la
+  selección). **Ctrl+A** selecciona todo.
+- **Ctrl+C**, **Ctrl+X**, **Ctrl+V** y **Ctrl+D** copian, cortan, pegan y duplican.
+- **Organizar** alinea y reparte la selección. **Ctrl+G** agrupa y **Ctrl+Mayús+G** desagrupa;
+  un grupo se mueve arrastrando cualquiera de sus piezas.
+- **Ctrl+Z** y **Ctrl+Y** deshacen y rehacen. El menú **Historial de cambios** describe cada
+  paso y deja volver a cualquiera de ellos.
+
+### Netlist y avisos
+
+El panel **Netlist** lista cada red con los pines que une (`N001: V1.+, R1.1, VM1.+`). Si algo
+está mal conectado (un pin suelto, un circuito sin tierra, una fuente en cortocircuito) aparece
+un aviso aquí antes de simular. Cuando todo está bien verás **Sin problemas de conexión**.
+
+> Todo circuito analógico necesita una **Tierra** (categoría Fuentes). Es la referencia de 0 V.
+
+## 5. Simulación analógica
+
+En el panel **Simulación**, elige el **Análisis**:
+
+| Análisis | Para qué sirve | Parámetros |
+| --- | --- | --- |
+| **Punto de operación (DC)** | Tensiones y corrientes en reposo | Motor |
+| **Transitorio** | Cómo cambian las señales con el tiempo (carga de un condensador, una fuente alterna) | Paso, tiempo final, motor |
+| **Respuesta en frecuencia (AC)** | Ganancia y fase frente a la frecuencia (filtros) | Frecuencia inicial y final, puntos por década, motor |
+| **Tiempo real (Arduino y mandos)** | Simulación continua con placas, pulsadores y potenciómetros | — |
+| **Digital: cronograma y tabla de verdad** | Circuitos lógicos | Tiempo final |
+
+Hay dos **motores** analógicos: **ngspice** (el simulador SPICE de referencia, compilado a
+WebAssembly) y el **MNA propio**, más rápido para circuitos sencillos.
+
+### Punto de operación y sondas
+
+![Punto de operación de la ley de Ohm con la sonda sobre un cable](img/analogico-punto-operacion.png)
+
+Tras simular, los **voltímetros** y **amperímetros** muestran su lectura en el lienzo, y abajo
+aparecen tres tablas: instrumentos, tensiones de red y corrientes de rama. La netlist marca la
+tensión de cada red. **Pasa el ratón por encima de un cable** para ver una sonda con su tensión y
+las corrientes que lo recorren, como si midieras con un polímetro. **Netlist SPICE enviada a
+ngspice** despliega el texto exacto que se simuló.
+
+### Transitorio
+
+![Carga de un condensador en un análisis transitorio](img/analogico-transitorio.png)
+
+Las señales aparecen en una gráfica. A la izquierda puedes marcar qué señales mostrar
+(instrumentos y tensiones de red). El **osciloscopio** de la biblioteca hace lo mismo para la
+señal que mida.
+
+## 6. Arduino Uno y Nano
+
+Coloca un **Arduino Uno** o **Arduino Nano** (categoría Placas), conecta tus piezas a sus pines
+y elige el análisis **Tiempo real (Arduino y mandos)**. El microcontrolador ATmega328P se emula
+de verdad (avr8js), ciclo a ciclo, y su salida se resuelve junto al resto del circuito.
+
+Las pestañas del panel inferior son:
+
+- **Programa U1:** elige un **Ejemplo** y pulsa **Cargar**, o usa **Cargar .hex** para tu propio
+  programa. **Descargar .ino** guarda el código fuente del ejemplo.
+- **Monitor serie U1:** lo que el programa envía con `Serial.print`, y una caja para enviarle
+  texto.
+- **Mandos:** pulsadores, interruptores, potenciómetros y sensores que puedes accionar mientras
+  la simulación corre.
+- **Lecturas:** corriente y brillo de cada LED, estado de cada pin de la placa.
+
+Pulsa **Ejecutar** para arrancar y **Detener** para parar. Junto al botón se ve el tiempo
+simulado y la velocidad respecto al tiempo real (`1.00×`). En el lienzo los LED se encienden, el
+LED «L» de la placa parpadea y los instrumentos se actualizan en vivo.
+
+![Monitor serie con el ejemplo «Eco serie»](img/arduino-monitor-serie.png)
+
+**Ejemplos incluidos:** Parpadeo, Pulsador y LED, Eco serie, Lectura analógica, Servo SG90,
+Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C y Tira
+WS2812.
+
+### Usar tu propio código
+
+Esta versión todavía no compila código en el navegador. Para probar tu propio sketch:
+
+1. En el Arduino IDE, abre tu sketch y elige la placa (Uno o Nano).
+2. Usa **Programa → Exportar binario compilado**. El IDE deja un archivo `.hex` junto al sketch
+   (usa el que **no** termina en `with_bootloader`).
+3. En Electronics Lab, pestaña **Programa**, pulsa **Cargar .hex** y elige ese archivo.
+
+## 7. Electrónica digital
+
+Monta el circuito con compuertas (AND, OR, NOT, NAND, NOR, XOR…), biestables (D, T, JK, SR),
+el contador de 4 bits, **Entradas lógicas**, **Relojes**, **Sondas lógicas** y el
+**Visualizador hexadecimal**. Elige el análisis **Digital: cronograma y tabla de verdad** y
+pulsa **Simular**.
+
+![Compuerta AND con sus dos entradas a 1 y la tabla de verdad](img/digital-tabla-verdad.png)
+
+- **Haz clic en una entrada lógica** del lienzo para cambiarla entre 0 y 1; la simulación se
+  repite sola.
+- Las sondas se iluminan cuando su señal vale 1.
+- **Cronograma** dibuja cada señal en el tiempo; **Tabla de verdad** prueba todas las
+  combinaciones de las entradas.
+- El simulador usa cuatro valores: 0, 1, X (desconocido) y Z (alta impedancia).
+
+## 8. Programas de PLC
+
+Crea un proyecto de tipo **Programa de PLC** en el panel de proyectos. El editor de PLC tiene
+tres lenguajes de la norma IEC 61131-3, cada uno en su pestaña:
+
+![Arranque y paro de un motor en Ladder, con el PLC en RUN](img/plc-ladder.png)
+
+- **Ladder (LD):** escalones con contactos NA `-| |-` y NC `-|/|-`, flancos `-|P|-` y `-|N|-`,
+  bobinas `-( )-`, `-(/)-`, set `-(S)-` y reset `-(R)-`, temporizadores TON, TOF, TP y contadores
+  CTU, CTD. Haz clic en una casilla y luego en un elemento de la barra para colocarlo. **Unir
+  abajo** y **+ Rama** crean ramas en paralelo.
+- **Bloques (FBD):** arrastra bloques (AND, OR, XOR, NOT, temporizadores, contadores, R_TRIG,
+  F_TRIG, SR, RS, comparadores, aritmética, SEL) y cablea de una salida a una entrada.
+- **Texto estructurado (ST):** código con resaltado y comprobación de errores.
+
+![El mismo programa en bloques FBD](img/plc-fbd.png)
+
+![El mismo programa en texto estructurado](img/plc-st.png)
+
+Cada lenguaje guarda su propio programa; el PLC ejecuta el de la pestaña activa.
+
+**Para probarlo:**
+
+1. Elige un **Ejemplo** y pulsa **Cargar ejemplo**, y un **Proceso** para el panel derecho:
+   *Arranque y paro de un motor*, *Semáforo con paso de peatones* o *Llenado de un depósito*.
+2. Ajusta el **Ciclo (ms)** del autómata si lo necesitas (10 ms por defecto).
+3. Pulsa **RUN**. Acciona los mandos del proceso (por ejemplo **Marcha** y **Paro**) y observa
+   las salidas, los pilotos y la animación.
+4. **Valores en vivo** muestra cada variable mientras el PLC corre; los contactos y bobinas
+   activos se dibujan en verde.
+5. Pulsa **STOP** para parar. Si cambias el programa en marcha, el aviso te pide pulsar STOP y
+   RUN para cargarlo.
+
+La tabla **Variables** asigna a cada nombre su tipo y su dirección (`%IX0.0` entradas,
+`%QX0.0` salidas).
+
+## 9. Academia
+
+![Lista de tutoriales de la Academia](img/academia-lista.png)
+
+27 tutoriales en tres niveles:
+
+- **Principiante:** introducción, tensión, corriente y resistencia, ley de Ohm, serie,
+  paralelo, multímetro, protoboard y LED.
+- **Intermedio:** condensadores, bobinas, diodos, transistores, electrónica digital, Arduino,
+  sensores, actuadores y comunicación serie.
+- **Avanzado:** electrónica analógica, amplificadores operacionales, ADC y DAC, PWM,
+  I2C/SPI/UART, programación avanzada, PLC, Ladder, automatización industrial y sistemas de
+  control.
+
+![Lección de la ley de Ohm](img/academia-leccion.png)
+
+Cada lección trae objetivo, materiales, diagrama, pasos, código (si lo hay), resultado
+esperado y errores frecuentes. **Abrir en el simulador** crea una copia del circuito en tus
+proyectos para que puedas cambiarla sin miedo. Los **ejercicios** se corrigen con los mismos
+motores de simulación, y la **evaluación** final se aprueba con el 70 %. El progreso se guarda en
+este navegador.
+
+## 10. Paneles, modo foco y tema
+
+Para tener más lienzo puedes ocultar los paneles:
+
+| Acción | Atajo | Botón |
+| --- | --- | --- |
+| Ocultar o mostrar **Componentes** | Ctrl+B | Icono junto a «Componentes» |
+| Ocultar o mostrar **Simulación** (resultados) | Ctrl+J | Icono a la derecha del panel de simulación |
+| Ocultar o mostrar la **barra derecha** | Ctrl+Alt+B | Icono junto a «Propiedades» |
+| **Modo foco** (todo el lienzo) | Ctrl+Mayús+F | Botón de la barra superior |
+
+![Modo foco: los paneles se reducen a una franja y el lienzo ocupa la pantalla](img/editor-modo-foco.png)
+
+Con los resultados ocultos, la barra de análisis sigue a mano para simular. En la barra
+derecha, **Propiedades** y **Netlist** se pliegan por separado haciendo clic en su título. La
+disposición se recuerda la próxima vez que abras el editor.
+
+El botón de tema alterna **claro → oscuro → sistema**:
+
+![Editor con el tema oscuro](img/editor-oscuro.png)
+
+## 11. Guardar, exportar e importar
+
+- **Guardado automático:** cada cambio se guarda en el navegador. La barra superior muestra
+  **Guardado en este navegador**. **Ctrl+S** fuerza el guardado al momento.
+- **Exportar** (barra superior o tarjeta del proyecto) descarga un archivo `.elab.json` con el
+  proyecto completo. Es la forma de hacer copias de seguridad o pasar un proyecto a otro equipo.
+- **Importar archivo .elab.json** (panel de proyectos) lo abre de nuevo, sin pérdidas.
+- **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
+  esquema, para informes y presentaciones.
+
+> Si borras los datos del navegador, también se borran tus proyectos. Exporta los importantes.
+
+## 12. Uso sin conexión e instalación
+
+La aplicación es una PWA: tras la primera visita queda guardada en el navegador y funciona sin
+Internet, incluido el motor ngspice. Cuando aparece **Disponible sin conexión** en el panel de
+proyectos ya puedes desconectarte.
+
+Para instalarla como una aplicación más, usa el icono de instalar de la barra de direcciones
+(Chrome, Edge) o **Compartir → Añadir a pantalla de inicio** (Safari en iPhone y iPad). Cuando
+haya una versión nueva verás un aviso con **Actualizar ahora**.
+
+## 13. Atajos de teclado
+
+El panel de propiedades muestra una chuleta cuando no hay nada seleccionado.
+
+| Atajo | Acción |
+| --- | --- |
+| Clic en un pin | Empezar un cable |
+| Clic / doble clic en vacío | Codo / terminar el cable en vacío |
+| W · L · V (o S) | Herramienta cable · etiqueta · selección |
+| Esc | Cancelar el cable o la herramienta, quitar la selección |
+| R · F · Supr | Girar · reflejar · borrar |
+| Ctrl+Z · Ctrl+Y | Deshacer · rehacer |
+| Ctrl+C · Ctrl+X · Ctrl+V · Ctrl+D | Copiar · cortar · pegar · duplicar |
+| Ctrl+A | Seleccionar todo |
+| Ctrl+G · Ctrl+Mayús+G | Agrupar · desagrupar |
+| Ctrl+S | Guardar ya |
+| Rueda · Ctrl+rueda | Desplazar · zoom |
+| Espacio + arrastrar (o botón central) | Mover la vista |
+| Ctrl+B · Ctrl+J | Ocultar biblioteca · ocultar resultados |
+| Ctrl+Alt+B | Ocultar la barra derecha |
+| Ctrl+Mayús+F | Modo foco |
+
+En macOS usa **Cmd** en lugar de Ctrl.
+
+## 14. Preguntas frecuentes
+
+**La simulación dice que hay un problema de conexión.** Mira el panel **Netlist**: indica el pin
+o la red afectada. Lo más habitual es olvidar la **Tierra** o dejar un pin sin cable.
+
+**El LED no se enciende.** Comprueba la polaridad (el **+** es el ánodo y va hacia la tensión
+positiva) y que haya una resistencia en serie. En la pestaña **Lecturas** verás su corriente.
+
+**El Arduino no arranca.** La placa necesita un programa: carga un ejemplo o un `.hex` en la
+pestaña **Programa** y elige el análisis **Tiempo real**.
+
+**La velocidad baja de 1.00×.** El equipo no llega a simular en tiempo real; el resultado sigue
+siendo correcto, solo va más lento. Cerrar otras pestañas ayuda.
+
+**ngspice no carga.** Abre **Diagnóstico del motor de simulación** en el panel de proyectos. Mientras
+tanto puedes usar el motor **MNA propio**.
+
+**¿Dónde están mis proyectos?** En el almacenamiento de este navegador y de este equipo. Para
+llevarlos a otro sitio, exporta e importa el archivo `.elab.json`.
