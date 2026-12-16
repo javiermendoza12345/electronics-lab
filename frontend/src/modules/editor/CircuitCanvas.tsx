@@ -8,6 +8,7 @@ import { Circle, Group, Layer, Line, Path, Rect, Shape, Stage, Text } from 'reac
 import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
+import { useIsActiveTab } from '../../app/active-tab';
 import { useViewMode } from '../../app/view-mode';
 import type { ArtLive } from './realistic/art-kit';
 import { terminalColor } from './realistic/terminal';
@@ -220,12 +221,14 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   const [band, setBand] = useState<GridRect | null>(null);
   const [hoverPin, setHoverPin] = useState<string | null>(null);
   const [hoverWire, setHoverWire] = useState<string | null>(null);
+  const activeTab = useIsActiveTab();
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => {
-      if (!entry) return;
+      // Pestaña oculta (display: none): se conserva el último tamaño.
+      if (!entry || entry.contentRect.width === 0 || entry.contentRect.height === 0) return;
       const width = Math.max(1, entry.contentRect.width);
       const height = Math.max(1, entry.contentRect.height);
       setSize({ width, height });
@@ -242,6 +245,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   }, [store]);
 
   useEffect(() => {
+    if (!activeTab) return;
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !isTyping(e.target)) spaceDown.current = true;
     };
@@ -254,7 +258,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, []);
+  }, [activeTab]);
 
   /** Circuito mostrado: durante un arrastre se previsualiza el movimiento sin tocar el historial. */
   const shown = useMemo(
@@ -431,7 +435,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       }}
       onDrop={onDrop}
       onContextMenu={(e) => e.preventDefault()}
-      data-testid="circuit-canvas"
+      data-testid={activeTab ? 'circuit-canvas' : undefined}
     >
       <Stage
         ref={stageRef}

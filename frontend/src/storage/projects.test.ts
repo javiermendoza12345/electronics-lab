@@ -5,6 +5,7 @@ import type { Project } from '@elab/schema';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addComponent, addLabel, addWire, pinEnd, setProperty, splitWire, type EditContext } from '../stores/circuit/operations';
 import { openDatabase, type ElabDatabase } from './db';
+import type { ProjectChange } from './events';
 import { ProjectRepository, exportFileName } from './projects';
 
 const catalog = createCatalog();
@@ -151,6 +152,64 @@ describe('ProjectRepository', () => {
     expect((await r.list()).map((s) => s.name).sort()).toEqual(['Base', 'Otra']);
     await r.remove(p.id);
     expect((await r.list()).map((s) => s.id)).toEqual([copy.id]);
+  });
+});
+
+describe('varias pestañas con el mismo proyecto', () => {
+  function watched(clock: () => Date = () => new Date((t += 1000))) {
+    const db = openDatabase(`test-${++counter}`);
+    dbs.push(db);
+    const changes: ProjectChange[] = [];
+    return { r: new ProjectRepository(db, { newId, resolvePins, now: clock, onChange: (c) => changes.push(c) }), changes };
+  }
+  let t = Date.parse('2026-12-16T10:00:00.000Z');
+
+  it('guarda sobre la versión que se abrió y avisa con el origen', async () => {
+    const { r, changes } = watched();
+    const p = await r.create('Divisor');
+    const out = await r.saveChecked({ ...p, circuit: richCircuit() }, { base: p.updatedAt, origin: 'pestaña-a' });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.project.updatedAt > p.updatedAt).toBe(true);
+    expect(changes.at(-1)).toEqual({ type: 'saved', id: p.id, name: 'Divisor', kind: 'analog', updatedAt: out.project.updatedAt, origin: 'pestaña-a' });
+    const loaded = await r.load(p.id);
+    expect(loaded.ok && loaded.project.circuit.components).toHaveLength(out.project.circuit.components.length);
+  });
+
+  it('no pisa lo que otra pestaña guardó después', async () => {
+    const { r } = watched();
+    const p = await r.create('Divisor');
+    const other = await r.saveChecked({ ...p, name: 'Cambiado allí' }, { base: p.updatedAt });
+    expect(other.ok).toBe(true);
+    // Esta pestaña sigue editando sobre la versión vieja: se rechaza.
+    expect(await r.saveChecked({ ...p, circuit: richCircuit() }, { base: p.updatedAt })).toEqual({ ok: false, reason: 'changed' });
+    const loaded = await r.load(p.id);
+    expect(loaded.ok && loaded.project.name).toBe('Cambiado allí');
+    // Si la persona elige conservar la suya, se fuerza.
+    expect((await r.saveChecked({ ...p, circuit: richCircuit() }, { base: p.updatedAt, force: true })).ok).toBe(true);
+    const forced = await r.load(p.id);
+    expect(forced.ok && forced.project.name).toBe('Divisor');
+  });
+
+  it('no resucita un proyecto eliminado, salvo que se pida', async () => {
+    const { r, changes } = watched();
+    const p = await r.create('Borrado');
+    await r.remove(p.id);
+    expect(changes.at(-1)).toEqual({ type: 'removed', id: p.id });
+    expect(await r.saveChecked(p, { base: p.updatedAt })).toEqual({ ok: false, reason: 'missing' });
+    expect((await r.list()).length).toBe(0);
+    expect((await r.saveChecked(p, { base: p.updatedAt, force: true })).ok).toBe(true);
+    expect((await r.list()).map((x) => x.id)).toEqual([p.id]);
+  });
+
+  it('la fecha nueva siempre es posterior aunque el reloj no avance', async () => {
+    const fixed = new Date('2026-12-16T12:00:00.000Z');
+    const { r } = watched(() => fixed);
+    const p = await r.create('Reloj quieto');
+    const a = await r.saveChecked(p, { base: p.updatedAt });
+    expect(a.ok && a.project.updatedAt).toBe('2026-12-16T12:00:00.001Z');
+    const b = a.ok ? await r.saveChecked(a.project, { base: a.project.updatedAt }) : null;
+    expect(b?.ok && b.project.updatedAt).toBe('2026-12-16T12:00:00.002Z');
   });
 });
 

@@ -49,7 +49,8 @@ test('cada tutorial abre su proyecto en el simulador', async ({ page }) => {
     await page.getByRole('button', { name: 'Abrir en el simulador' }).click();
     await expect(page).toHaveURL(/#\/proyecto\//);
     const plc = page.getByRole('tab', { name: 'Ladder (LD)' });
-    const circuit = page.getByText(/^[1-9]\d* componentes · [1-9]\d* cables/);
+    // Los proyectos anteriores siguen abiertos en pestañas ocultas: solo cuenta el visible.
+    const circuit = page.getByText(/^[1-9]\d* componentes · [1-9]\d* cables/).filter({ visible: true });
     await expect(plc.or(circuit), `el tutorial ${id} no abrió su proyecto`).toBeVisible({ timeout: 15_000 });
   }
   expect(problems).toEqual([]);

@@ -9,6 +9,7 @@ import {
   type Project,
 } from '@elab/schema';
 import type { ElabDatabase, StoredProject } from './db';
+import type { ProjectChange } from './events';
 
 export const APP_INFO = { name: 'Electronics Lab', version: '0.2.0' } as const;
 
@@ -26,11 +27,28 @@ export type ImportOutcome =
   | { readonly ok: true; readonly project: Project; readonly warnings: readonly ImportIssue[]; readonly renamed: boolean }
   | { readonly ok: false; readonly errors: readonly ImportIssue[] };
 
+/**
+ * Resultado de un guardado con control de versiones: `changed` si alguien (otra pestaña u
+ * otra ventana) guardó el proyecto después de abrirlo aquí, `missing` si lo eliminó.
+ */
+export type SaveOutcome = { readonly ok: true; readonly project: Project } | { readonly ok: false; readonly reason: 'changed' | 'missing' };
+
+export interface SaveOptions {
+  /** `updatedAt` de la versión sobre la que se editó; si en el almacén hay otra, no se guarda. */
+  readonly base: string;
+  /** Quién guarda (se repite en el aviso de cambio para que no reaccione a lo suyo). */
+  readonly origin?: string;
+  /** Guarda aunque haya otra versión o el proyecto se haya eliminado. */
+  readonly force?: boolean;
+}
+
 export interface RepositoryOptions {
   readonly now?: () => Date;
   readonly newId?: () => string;
   /** Ids de pin de un tipo, o undefined si el tipo no existe en el catálogo. */
   readonly resolvePins?: (typeId: string) => readonly string[] | undefined;
+  /** Se llama tras cada escritura o borrado (ver storage/events.ts). */
+  readonly onChange?: (change: ProjectChange) => void;
 }
 
 /**
@@ -42,12 +60,14 @@ export class ProjectRepository {
   readonly #now: () => Date;
   readonly #newId: () => string;
   readonly #resolvePins: RepositoryOptions['resolvePins'];
+  readonly #onChange: RepositoryOptions['onChange'];
 
   constructor(db: ElabDatabase, options: RepositoryOptions = {}) {
     this.#db = db;
     this.#now = options.now ?? (() => new Date());
     this.#newId = options.newId ?? (() => globalThis.crypto.randomUUID());
     this.#resolvePins = options.resolvePins;
+    this.#onChange = options.onChange;
   }
 
   async list(): Promise<ProjectSummary[]> {
@@ -89,6 +109,28 @@ export class ProjectRepository {
     return saved;
   }
 
+  /**
+   * Guarda solo si nadie más lo cambió desde `base` (bloqueo optimista dentro de una
+   * transacción de IndexedDB). Así dos pestañas con el mismo proyecto no se pisan.
+   */
+  async saveChecked(project: Project, options: SaveOptions): Promise<SaveOutcome> {
+    const outcome = await this.#db.transaction('rw', this.#db.projects, async (): Promise<SaveOutcome> => {
+      const row = await this.#db.projects.get(project.id);
+      if (!options.force) {
+        if (!row) return { ok: false, reason: 'missing' };
+        if (row.updatedAt !== options.base) return { ok: false, reason: 'changed' };
+      }
+      // La fecha nueva siempre es posterior a la guardada, aunque el reloj vaya justo.
+      let updatedAt = this.#now().toISOString();
+      if (row && updatedAt <= row.updatedAt) updatedAt = new Date(Date.parse(row.updatedAt) + 1).toISOString();
+      const saved: Project = { ...project, updatedAt };
+      await this.#db.projects.put(storedRow(ProjectSchema.parse(saved)));
+      return { ok: true, project: saved };
+    });
+    if (outcome.ok) this.#notify(outcome.project, options.origin);
+    return outcome;
+  }
+
   async rename(id: string, name: string): Promise<void> {
     const loaded = await this.load(id);
     if (!loaded.ok) throw new Error(loaded.message);
@@ -122,6 +164,7 @@ export class ProjectRepository {
 
   async remove(id: string): Promise<void> {
     await this.#db.projects.delete(id);
+    this.#onChange?.({ type: 'removed', id });
   }
 
   /** Texto `.elab.json` con huella SHA-256. */
@@ -156,17 +199,24 @@ export class ProjectRepository {
   }
 
   async #put(project: Project): Promise<void> {
-    const checked = ProjectSchema.parse(project);
-    const row: StoredProject = {
-      id: checked.id,
-      name: checked.name,
-      kind: checked.kind,
-      updatedAt: checked.updatedAt,
-      componentCount: checked.circuit.components.length,
-      project: checked,
-    };
-    await this.#db.projects.put(row);
+    await this.#db.projects.put(storedRow(ProjectSchema.parse(project)));
+    this.#notify(project);
   }
+
+  #notify(project: Project, origin?: string): void {
+    this.#onChange?.({ type: 'saved', id: project.id, name: project.name, kind: project.kind, updatedAt: project.updatedAt, ...(origin ? { origin } : {}) });
+  }
+}
+
+function storedRow(checked: Project): StoredProject {
+  return {
+    id: checked.id,
+    name: checked.name,
+    kind: checked.kind,
+    updatedAt: checked.updatedAt,
+    componentCount: checked.circuit.components.length,
+    project: checked,
+  };
 }
 
 function cleanName(name: string): string {

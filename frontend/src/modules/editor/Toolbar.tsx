@@ -152,19 +152,30 @@ function ProjectName() {
 }
 
 function SaveIndicator({ status }: { readonly status: SaveStatus }) {
-  const dot = { saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500' }[status.state];
-  const text = {
-    saved: 'Guardado en este navegador',
-    pending: 'Cambios sin guardar…',
-    saving: 'Guardando…',
-    error: 'Error al guardar',
-  }[status.state];
+  const dot = { saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500', conflict: 'bg-red-500' }[status.state];
+  const bad = status.state === 'error' || status.state === 'conflict';
   return (
-    <output title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+    <output title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${bad ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
-      {text}
+      {saveText(status)}
     </output>
   );
+}
+
+/** Texto del estado de guardado (también lo usa el editor de PLC). */
+export function saveText(status: SaveStatus): string {
+  switch (status.state) {
+    case 'saved':
+      return 'Guardado en este navegador';
+    case 'pending':
+      return 'Cambios sin guardar…';
+    case 'saving':
+      return 'Guardando…';
+    case 'error':
+      return 'Error al guardar';
+    case 'conflict':
+      return 'Guardado en pausa';
+  }
 }
 
 function Divider() {

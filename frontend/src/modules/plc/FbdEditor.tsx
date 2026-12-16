@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BLOCK_HELP, BLOCK_LABEL, UNIT, blockBox, freeSpot, wirePath } from './fbd-geometry';
 import { usePlc, usePlcStore } from './plc-context';
+import { useIsActiveTab } from '../../app/active-tab';
 
 /** Valor de una señal durante el RUN, por nombre de variable, dirección o «instancia.salida». */
 export type SignalValue = (name: string) => number | undefined;
@@ -19,6 +20,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
   const update = (fn: (b: readonly FbdBlock[], w: readonly FbdWire[]) => { blocks: FbdBlock[]; wires: FbdWire[] }) => store.getState().update((p) => ({ ...p, ...fn(p.blocks, p.wires) }));
   const [pending, setPending] = useState<{ side: 'in' | 'out'; ref: FbdPinRef } | null>(null);
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null);
+  const activeTab = useIsActiveTab();
   const svg = useRef<SVGSVGElement>(null);
   const byId = useMemo(() => new Map(blocks.map((b) => [b.id, b])), [blocks]);
   const selectedBlock = selection && !selection.startsWith('w:') ? byId.get(selection) : undefined;
@@ -56,6 +58,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
   };
 
   useEffect(() => {
+    if (!activeTab) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA')) return;
@@ -63,7 +66,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [activeTab]);
 
   const gridPoint = (e: ReactPointerEvent): { x: number; y: number } => {
     const r = svg.current?.getBoundingClientRect();
@@ -98,7 +101,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
           height={Math.min(GRID, extent.y) * UNIT}
           role="img"
           aria-label="Diagrama de bloques de función"
-          data-testid="fbd-canvas"
+          data-testid={activeTab ? 'fbd-canvas' : undefined}
           onPointerMove={(e) => {
             if (!drag) return;
             const p = gridPoint(e);
