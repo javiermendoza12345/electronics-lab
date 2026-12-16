@@ -42,6 +42,37 @@ function AxialLeads({ u, from, to }: { readonly u: number; readonly from: number
   );
 }
 
+/**
+ * Patillas de un componente polarizado con el pin + en (0,0) y el − en (6,0). Como en las
+ * piezas reales, la del positivo (ánodo) es más larga: el cuerpo se desplaza hacia el −.
+ * Debajo de cada patilla va una marca «+» / «−» para leer la polaridad de un vistazo.
+ */
+function PolarLeads({ u, plusTo, minusFrom, markY = 0.85 }: { readonly u: number; readonly plusTo: number; readonly minusFrom: number; readonly markY?: number }) {
+  return (
+    <>
+      <AxialLeads u={u} from={plusTo} to={minusFrom} />
+      <PolarityMark u={u} x={Math.min(1.1, plusTo / 2)} y={markY} sign="+" />
+      <PolarityMark u={u} x={(minusFrom + 6) / 2} y={markY} sign="-" />
+    </>
+  );
+}
+
+/** Insignia redonda con el signo de la patilla: roja para +, gris oscuro para −. */
+function PolarityMark({ u, x, y, sign }: { readonly u: number; readonly x: number; readonly y: number; readonly sign: '+' | '-' }) {
+  const plus = sign === '+';
+  const r = 0.42 * u;
+  const arm = 0.24 * u;
+  const common = { stroke: '#ffffff', strokeWidth: 0.11 * u, lineCap: 'round', listening: false } as const;
+  // Los signos se dibujan con líneas (no con texto) para que no se inviertan al voltear la pieza.
+  return (
+    <Group x={x * u} y={y * u} listening={false}>
+      <Circle radius={r} fill={plus ? '#dc2626' : '#475569'} stroke={plus ? '#7f1d1d' : '#cbd5e1'} strokeWidth={0.6} />
+      <Line points={[-arm, 0, arm, 0]} {...common} />
+      {plus ? <Line points={[0, -arm, 0, arm]} {...common} /> : null}
+    </Group>
+  );
+}
+
 const Resistor: Art = ({ inst, def, u }) => {
   const bands = resistorBands(Number(prop(inst, def, 'resistance')));
   const band = (x: number, color: string, key: string) => <Rect key={key} x={x * u} y={-0.62 * u} width={0.3 * u} height={1.24 * u} fill={color} listening={false} />;
@@ -79,14 +110,21 @@ const LED_COLORS: Readonly<Record<string, readonly [string, string, string]>> = 
 
 const Led: Art = ({ inst, def, u }) => {
   const [light, mid, dark] = LED_COLORS[String(prop(inst, def, 'color'))] ?? LED_COLORS['rojo'] ?? ['#fff', '#f00', '#800'];
+  // Cúpula desplazada hacia el cátodo: la patilla del ánodo (+) queda bastante más larga.
+  const cx = 3.7;
   const w = 1.8 * u;
-  const x = 3 * u - w / 2;
+  const x = cx * u - w / 2;
+  const ax = cx - 0.5;
+  const kx = cx + 0.5;
   // Cúpula de 5 mm vista de perfil: semicírculo arriba, cuerpo recto y aro en la base.
   const dome = `M ${x} ${-0.2 * u} L ${x} ${-1.6 * u} A ${w / 2} ${w / 2} 0 0 1 ${x + w} ${-1.6 * u} L ${x + w} ${-0.2 * u} Z`;
   return (
     <Group listening={false}>
-      <Lead points={[0, 0, 2.5, 0, 2.5, 0.2]} u={u} />
-      <Lead points={[6, 0, 3.5, 0, 3.5, 0.2]} u={u} />
+      {/* Ánodo largo con el codo típico del LED de 5 mm; cátodo corto y recto. */}
+      <Lead points={[0, 0, 1.7, 0, 2.05, -0.45, 2.4, 0, ax, 0, ax, 0.2]} u={u} />
+      <Lead points={[6, 0, kx, 0, kx, 0.2]} u={u} />
+      <PolarityMark u={u} x={1} y={0.85} sign="+" />
+      <PolarityMark u={u} x={5.2} y={0.85} sign="-" />
       <Path
         data={dome}
         fillLinearGradientStartPoint={{ x: x, y: 0 }}
@@ -96,21 +134,23 @@ const Led: Art = ({ inst, def, u }) => {
         stroke={dark}
         strokeWidth={0.6}
       />
-      {/* Aro de la base, con el lado plano del cátodo a la derecha. */}
+      {/* Aro de la base, redondeado del lado del ánodo y con el lado plano del cátodo a la derecha. */}
       <Rect x={x - 0.15 * u} y={-0.25 * u} width={w + 0.15 * u} height={0.45 * u} cornerRadius={[0.15 * u, 0, 0, 0.15 * u]} fill={mid} stroke={dark} strokeWidth={0.6} />
-      {/* Yunque y poste internos. */}
-      <Line points={[2.7 * u, -0.3 * u, 2.7 * u, -1.1 * u, 3.05 * u, -1.25 * u, 3.05 * u, -0.9 * u]} stroke={dark} strokeWidth={0.8} opacity={0.6} closed fill={dark} />
-      <Line points={[3.35 * u, -0.3 * u, 3.35 * u, -1.0 * u]} stroke={dark} strokeWidth={0.8} opacity={0.6} />
-      <Ellipse x={2.6 * u} y={-1.7 * u} radiusX={0.22 * u} radiusY={0.4 * u} fill="rgba(255,255,255,0.7)" />
+      <Line points={[x + w, -0.3 * u, x + w, 0.25 * u]} stroke={dark} strokeWidth={0.12 * u} lineCap="round" />
+      {/* Yunque (cátodo, grande) y poste (ánodo, fino) internos. */}
+      <Line points={[(cx + 0.35) * u, -0.3 * u, (cx + 0.35) * u, -1.1 * u, (cx - 0.05) * u, -1.25 * u, (cx - 0.05) * u, -0.9 * u]} stroke={dark} strokeWidth={0.8} opacity={0.6} closed fill={dark} />
+      <Line points={[(cx - 0.35) * u, -0.3 * u, (cx - 0.35) * u, -1.0 * u]} stroke={dark} strokeWidth={0.8} opacity={0.6} />
+      <Ellipse x={(cx - 0.4) * u} y={-1.7 * u} radiusX={0.22 * u} radiusY={0.4 * u} fill="rgba(255,255,255,0.7)" />
     </Group>
   );
 };
 
+/** Diodo: franja en el cátodo (−) y patilla del ánodo (+) más larga. */
 const Diode: Art = ({ u }) => (
   <Group listening={false}>
-    <AxialLeads u={u} from={2} to={4} />
+    <PolarLeads u={u} plusTo={2.6} minusFrom={4.6} />
     <Rect
-      x={1.9 * u}
+      x={2.5 * u}
       y={-0.55 * u}
       width={2.2 * u}
       height={1.1 * u}
@@ -119,7 +159,7 @@ const Diode: Art = ({ u }) => (
       fillLinearGradientEndPoint={{ x: 0, y: 0.55 * u }}
       fillLinearGradientColorStops={[0, '#52525b', 0.4, '#27272a', 1, '#09090b']}
     />
-    <Rect x={3.5 * u} y={-0.55 * u} width={0.3 * u} height={1.1 * u} fill="#d4d4d8" />
+    <Rect x={4.1 * u} y={-0.55 * u} width={0.3 * u} height={1.1 * u} fill="#d4d4d8" />
   </Group>
 );
 
@@ -143,13 +183,14 @@ const Capacitor: Art = ({ u }) => (
   </Group>
 );
 
+/** Electrolítico: franja del − y patilla del + más larga, como en las piezas reales. */
 const Electrolytic: Art = ({ u }) => (
   <Group listening={false}>
-    <AxialLeads u={u} from={1.5} to={4.5} />
+    <PolarLeads u={u} plusTo={2.1} minusFrom={4.9} />
     <Rect
-      x={1.4 * u}
+      x={2 * u}
       y={-1.1 * u}
-      width={3.2 * u}
+      width={3 * u}
       height={2.2 * u}
       cornerRadius={0.35 * u}
       fillLinearGradientStartPoint={{ x: 0, y: -1.1 * u }}
@@ -157,10 +198,10 @@ const Electrolytic: Art = ({ u }) => (
       fillLinearGradientColorStops={[0, '#3b4a8c', 0.35, '#1e2a6b', 1, '#0f1640']}
     />
     {/* Franja del negativo junto al pin −. */}
-    <Rect x={3.8 * u} y={-1.1 * u} width={0.6 * u} height={2.2 * u} fill="#cbd5e1" />
-    <Text x={3.8 * u} y={-0.95 * u} width={0.6 * u} align="center" text={'–\n–\n–'} fontSize={0.6 * u} lineHeight={1.1} fill="#1e2a6b" />
-    <Rect x={1.4 * u} y={-1.1 * u} width={0.25 * u} height={2.2 * u} fill="#94a3b8" />
-    <Rect x={1.8 * u} y={-0.95 * u} width={1.8 * u} height={0.3 * u} cornerRadius={0.15 * u} fill="rgba(255,255,255,0.25)" />
+    <Rect x={4.25 * u} y={-1.1 * u} width={0.6 * u} height={2.2 * u} fill="#cbd5e1" />
+    <Text x={4.25 * u} y={-0.95 * u} width={0.6 * u} align="center" text={'–\n–\n–'} fontSize={0.6 * u} lineHeight={1.1} fill="#1e2a6b" />
+    <Rect x={2 * u} y={-1.1 * u} width={0.25 * u} height={2.2 * u} fill="#94a3b8" />
+    <Rect x={2.4 * u} y={-0.95 * u} width={1.8 * u} height={0.3 * u} cornerRadius={0.15 * u} fill="rgba(255,255,255,0.25)" />
   </Group>
 );
 
@@ -205,11 +246,12 @@ const SlideSwitch: Art = ({ inst, def, u }) => {
   );
 };
 
+/** Zumbador: el + va serigrafiado en la carcasa y su patilla es la larga. */
 const Buzzer: Art = ({ u }) => (
   <Group listening={false}>
-    <AxialLeads u={u} from={1.6} to={4.4} />
+    <PolarLeads u={u} plusTo={2} minusFrom={5} />
     <Circle
-      x={3 * u}
+      x={3.5 * u}
       y={0}
       radius={1.7 * u}
       fillRadialGradientStartPoint={{ x: -0.6 * u, y: -0.6 * u }}
@@ -218,9 +260,9 @@ const Buzzer: Art = ({ u }) => (
       fillRadialGradientEndRadius={1.8 * u}
       fillRadialGradientColorStops={[0, '#52525b', 0.6, '#18181b', 1, '#09090b']}
     />
-    <Circle x={3 * u} y={0} radius={0.75 * u} stroke="#3f3f46" strokeWidth={1.5} />
-    <Circle x={3 * u} y={0} radius={0.3 * u} fill="#000" stroke="#52525b" strokeWidth={1} />
-    <Text x={1.6 * u} y={-1.45 * u} text="+" fontSize={0.9 * u} fontStyle="bold" fill="#e4e4e7" />
+    <Circle x={3.5 * u} y={0} radius={0.75 * u} stroke="#3f3f46" strokeWidth={1.5} />
+    <Circle x={3.5 * u} y={0} radius={0.3 * u} fill="#000" stroke="#52525b" strokeWidth={1} />
+    <Text x={2.1 * u} y={-1.45 * u} text="+" fontSize={0.9 * u} fontStyle="bold" fill="#e4e4e7" />
   </Group>
 );
 
@@ -275,11 +317,12 @@ const Ntc: Art = ({ u }) => (
   </Group>
 );
 
+/** Motor: punto rojo y patilla larga en el borne +. */
 const Motor: Art = ({ u }) => (
   <Group listening={false}>
-    <AxialLeads u={u} from={1.4} to={4.6} />
+    <PolarLeads u={u} plusTo={1.9} minusFrom={5.1} />
     <Rect
-      x={1.3 * u}
+      x={1.8 * u}
       y={-1.4 * u}
       width={3.4 * u}
       height={2.8 * u}
@@ -290,8 +333,10 @@ const Motor: Art = ({ u }) => (
       stroke="#4b5563"
       strokeWidth={0.6}
     />
-    <Rect x={1.3 * u} y={-1.4 * u} width={0.5 * u} height={2.8 * u} fill="#374151" />
-    <Rect x={2.6 * u} y={-2.2 * u} width={0.8 * u} height={0.8 * u} fill="#d1d5db" stroke="#6b7280" strokeWidth={0.5} />
+    <Rect x={4.7 * u} y={-1.4 * u} width={0.5 * u} height={2.8 * u} fill="#374151" />
+    <Rect x={3.1 * u} y={-2.2 * u} width={0.8 * u} height={0.8 * u} fill="#d1d5db" stroke="#6b7280" strokeWidth={0.5} />
+    {/* Punto rojo junto al borne +, como marcan los fabricantes. */}
+    <Circle x={2.2 * u} y={-0.9 * u} radius={0.2 * u} fill="#dc2626" />
     <Text x={1.8 * u} y={-0.4 * u} width={2.9 * u} align="center" text="M" fontSize={0.9 * u} fontStyle="bold" fill="#374151" />
   </Group>
 );
@@ -475,9 +520,9 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'passive.resistor': [0, -0.7, 6, 1.4],
   'passive.potentiometer': [0, -2, 6, 3.4],
   'passive.capacitor': [0, -1.6, 6, 2.4],
-  'passive.capacitor-electrolytic': [0, -1.1, 6, 2.2],
-  'semiconductor.diode': [0, -0.6, 6, 1.2],
-  'semiconductor.led': [0, -2.9, 6, 3.4],
+  'passive.capacitor-electrolytic': [0, -1.1, 6, 2.4],
+  'semiconductor.diode': [0, -0.6, 6, 1.9],
+  'semiconductor.led': [0, -2.9, 6, 4.2],
   'electromechanical.switch-spst': [0, -0.9, 6, 2.6],
   'electromechanical.pushbutton': [0, -1.5, 6, 3],
   'power.dc-voltage': [-1.1, 0, 2.2, 6],
