@@ -18,8 +18,8 @@ export function untar(archive: Uint8Array): TarEntry[] {
     if (header.every((b) => b === 0)) break;
     const name = field(header, 0, 100);
     const prefix = field(header, 345, 155);
-    const size = parseInt(field(header, 124, 12).trim() || '0', 8);
-    const type = String.fromCharCode(header[156] ?? 0);
+    const size = Number.parseInt(field(header, 124, 12).trim() || '0', 8);
+    const type = String.fromCodePoint(header[156] ?? 0);
     pos += 512;
     if (type === '0' || type === '\0') {
       const path = (prefix ? `${prefix}/${name}` : name).replace(/^\.\//, '');

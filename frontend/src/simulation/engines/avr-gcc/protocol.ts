@@ -20,4 +20,4 @@ export const AVR_GCC_TOOLS = ['cc1plus', 'as', 'ld', 'objcopy'] as const;
  * SHA256SUMS. Va en la URL de cada descarga, así la caché sin conexión nunca mezcla versiones.
  * Una prueba comprueba que coincide.
  */
-export const AVR_GCC_VERSION = '35c9a3a0321f';
+export const AVR_GCC_VERSION = '9598c94aa390';

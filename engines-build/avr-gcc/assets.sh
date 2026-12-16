@@ -10,7 +10,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/frontend/public/engines/avr-gcc"
-WORK="$(mktemp -d)"
+# Carpeta fija: los objetos guardan la ruta de su fuente, así el resultado no depende de
+# dónde está el repositorio ni de un nombre temporal aleatorio (build reproducible).
+WORK="${TMPDIR:-/tmp}/elab-avr-gcc-assets"
+rm -rf "$WORK" && mkdir -p "$WORK"
 trap 'rm -rf "$WORK"' EXIT
 CORE_TAG=1.8.6
 CORE_COMMIT=42fa4a1ea1b1b11d1cc0a60298e529d37f9d14bd
@@ -57,7 +60,7 @@ compile_dir() { # objetos carpeta-fuente [-I...] -> compila .c/.cpp/.S de la car
 
 # Núcleo
 compile_dir "$WORK/obj/core" "$CORE"
-avr-ar rcs "$S/arduino/core.a" "$WORK"/obj/core/*.o
+avr-ar rcsD "$S/arduino/core.a" "$WORK"/obj/core/*.o
 cp "$CORE"/*.h "$S/arduino/core/"
 cp "$VARIANT/pins_arduino.h" "$S/arduino/core/"
 
@@ -73,7 +76,7 @@ add_lib() { # nombre carpeta-src versión licencia origen [dependencias...]
   if [[ -d "$src/utility" ]]; then compile_dir "$WORK/obj/$name/utility" "$src/utility" -I"$src" -I"$src/utility" "${inc[@]}"; fi
   local objs=()
   mapfile -t objs < <(find "$WORK/obj/$name" -name '*.o' | sort)
-  if (( ${#objs[@]} )); then avr-ar rcs "$dst/lib$name.a" "${objs[@]}"; fi
+  if (( ${#objs[@]} )); then avr-ar rcsD "$dst/lib$name.a" "${objs[@]}"; fi
   printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$version" "$license" "$origin" "$*" >> "$MANIFEST"
 }
 
@@ -97,7 +100,8 @@ grep -v '^#' "$HERE/LIBRARIES" | while read -r name repo tag commit license; do
   add_lib "$name" "$src" "$tag" "$license" "$repo"
 done
 # Bibliotecas propias del repositorio
-add_lib LiquidCrystal_I2C "$HERE/libraries/LiquidCrystal_I2C" 1.0.0 MIT "electronics-lab" Wire
+cp -r "$HERE/libraries/LiquidCrystal_I2C" "$WORK/lib-LiquidCrystal_I2C"
+add_lib LiquidCrystal_I2C "$WORK/lib-LiquidCrystal_I2C" 1.0.0 MIT "electronics-lab" Wire
 
 python3 "$HERE/manifest.py" "$MANIFEST" "$S" > "$S/manifest.json"
 mkdir -p "$OUT"

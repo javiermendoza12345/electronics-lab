@@ -96,7 +96,7 @@ gcc_() { # solo cc1plus: el navegador ejecuta el compilador, as y ld por su cuen
   # comprueba después que cc1plus existe. Hay que pasar por el nivel superior: es el que da el
   # compilador nativo a los programas generadores de GCC.
   emmake make -k -j"$J" all-gcc > make.log 2>&1 || true
-  test -f gcc/cc1plus.wasm || { tail -60 make.log; exit 1; }
+  [[ -f gcc/cc1plus.wasm ]] || { tail -60 make.log; exit 1; }
   cp gcc/cc1plus "$OUT/cc1plus.mjs"; cp gcc/cc1plus.wasm "$OUT/cc1plus.wasm"
 }
 

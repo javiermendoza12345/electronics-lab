@@ -55,7 +55,7 @@ export function blankCommentsAndStrings(src: string): string {
 
 function lineOf(text: string, index: number): number {
   let line = 1;
-  for (let k = 0; k < index; k++) if (text.charCodeAt(k) === 10) line++;
+  for (let k = 0; k < index; k++) if (text.codePointAt(k) === 10) line++;
   return line;
 }
 
