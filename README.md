@@ -44,7 +44,8 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 ### Arduino Uno y Nano
 
 - ATmega328P emulado con **avr8js** y co-simulado en tiempo real con el circuito.
-- Carga de programas **.hex** compilados en el Arduino IDE, 10 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, HC-SR04, DHT11, LCD I2C, WS2812…) y editor CodeMirror.
+- **Compilación en el navegador**: escribe el `.ino` y pulsa Ejecutar. avr-gcc 7.3.0 en WebAssembly (sin servidor, sin conexión tras la primera vez) con las bibliotecas Servo, LiquidCrystal_I2C, Wire, SPI, Stepper, DHT, NeoPixel y más; errores explicados en español.
+- También carga programas **.hex** del Arduino IDE; 13 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, HC-SR04, DHT11, LCD I2C, WS2812…) y editor CodeMirror.
 - **Monitor serie**, mandos (pulsadores, potenciómetros, sensores) y lecturas de pines y LED.
 
 ![Monitor serie con el ejemplo «Eco serie»](docs/img/arduino-monitor-serie.png)

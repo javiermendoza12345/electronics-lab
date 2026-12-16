@@ -6,7 +6,7 @@ export { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
 
 /** De dónde salió el .hex cargado y con qué versión del código fuente se corresponde. */
 export interface ProgramOrigin {
-  readonly kind: 'example' | 'file';
+  readonly kind: 'example' | 'file' | 'compiled';
   readonly name: string;
   /** Huella del sketch con el que se compiló el .hex; null si se desconoce (archivo externo). */
   readonly sketchHash: string | null;
@@ -31,7 +31,7 @@ function parseOrigin(text: string | undefined): ProgramOrigin | null {
   if (!text) return null;
   try {
     const v = JSON.parse(text) as Partial<ProgramOrigin>;
-    if ((v.kind === 'example' || v.kind === 'file') && typeof v.name === 'string') {
+    if ((v.kind === 'example' || v.kind === 'file' || v.kind === 'compiled') && typeof v.name === 'string') {
       return { kind: v.kind, name: v.name, sketchHash: typeof v.sketchHash === 'string' ? v.sketchHash : null };
     }
   } catch {
@@ -58,6 +58,23 @@ function unitFor(boardId: string, files: Record<string, string>): CodeUnit {
 export function exampleUnit(boardId: string, example: { readonly name: string; readonly sketch: string; readonly hex: string }): CodeUnit {
   const origin: ProgramOrigin = { kind: 'example', name: example.name, sketchHash: textHash(example.sketch) };
   return unitFor(boardId, { [SKETCH_FILE]: example.sketch, [HEX_FILE]: example.hex, [META_FILE]: JSON.stringify(origin) });
+}
+
+/**
+ * Programa compilado en el navegador. `compiled` es el texto que se compiló; `current`, el que
+ * hay ahora en el editor (puede haber cambiado mientras se compilaba).
+ */
+export function compiledUnit(boardId: string, current: string, compiled: string, hex: string): CodeUnit {
+  const origin: ProgramOrigin = { kind: 'compiled', name: SKETCH_FILE, sketchHash: textHash(compiled) };
+  return unitFor(boardId, { [SKETCH_FILE]: current, [HEX_FILE]: hex, [META_FILE]: JSON.stringify(origin) });
+}
+
+/**
+ * true si hay que compilar el sketch antes de ejecutar: la placa no tiene programa o el que
+ * tiene salió de otra versión del código. Un .hex cargado de un archivo se respeta.
+ */
+export function needsCompile(p: BoardProgram): boolean {
+  return p.hex === null || programIsStale(p);
 }
 
 export function hexFileUnit(boardId: string, current: BoardProgram, fileName: string, hex: string): CodeUnit {

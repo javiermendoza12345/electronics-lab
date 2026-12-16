@@ -1,0 +1,7 @@
+# Bibliotecas que el compilador del navegador ofrece, precompiladas (avr-gcc 7.3.0, sin LTO).
+# Formato: <nombre> <repositorio en GitHub> <etiqueta> <commit> <licencia>
+Servo arduino-libraries/Servo 1.3.0 2862ad9864d0dda5669b264857deafbba624940d LGPL-2.1-or-later
+LiquidCrystal arduino-libraries/LiquidCrystal 1.0.7 a89b4d46b28878557670440f2c35385c19307b69 LGPL-2.1-or-later
+Stepper arduino-libraries/Stepper 1.1.3 cee62bb4de4519f05b68f2a5732cd20e2f324568 LGPL-2.1-or-later
+DHT adafruit/DHT-sensor-library 1.4.7 f7d625462e6033f373e51f8c67f88fc429535b47 MIT
+Adafruit_NeoPixel adafruit/Adafruit_NeoPixel 1.15.6 f2409984b3733dab743c00946bb4f608a08bc0a6 LGPL-3.0-or-later

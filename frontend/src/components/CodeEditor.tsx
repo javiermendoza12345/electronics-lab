@@ -1,5 +1,6 @@
 import { cpp } from '@codemirror/lang-cpp';
 import { StreamLanguage } from '@codemirror/language';
+import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
@@ -11,6 +12,30 @@ export interface CodeEditorProps {
   readonly label: string;
   /** Lenguaje del resaltado: C++ (Arduino) o Texto Estructurado (PLC). */
   readonly language?: 'cpp' | 'st';
+  /** Errores y avisos marcados en el texto (líneas desde 1). */
+  readonly diagnostics?: readonly CodeDiagnostic[];
+}
+
+export interface CodeDiagnostic {
+  readonly line: number;
+  /** Columna desde 1; 0 marca la línea entera. */
+  readonly column: number;
+  readonly severity: 'error' | 'warning' | 'info';
+  readonly message: string;
+}
+
+function toCodeMirror(doc: EditorState['doc'], list: readonly CodeDiagnostic[]): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const d of list) {
+    if (d.line < 1 || d.line > doc.lines) continue;
+    const line = doc.line(d.line);
+    const from = d.column > 0 ? Math.min(line.from + d.column - 1, line.to) : line.from;
+    // Desde la columna hasta el final de la palabra (o la línea entera).
+    const rest = doc.sliceString(from, line.to);
+    const word = d.column > 0 ? /^\w+|^./.exec(rest)?.[0].length ?? 0 : line.to - line.from;
+    out.push({ from, to: Math.min(from + Math.max(word, 1), line.to), severity: d.severity, message: d.message });
+  }
+  return out;
 }
 
 const ST_KEYWORDS = new Set(
@@ -68,7 +93,7 @@ const theme = EditorView.theme({
  * hojas de estilo construidas (`adoptedStyleSheets`) en vez de insertar un `<style>`, que
  * la política de seguridad de contenidos (`style-src 'self'`) bloquearía.
  */
-export function CodeEditor({ value, onChange, label, language = 'cpp' }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, label, language = 'cpp', diagnostics }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
@@ -93,6 +118,7 @@ export function CodeEditor({ value, onChange, label, language = 'cpp' }: CodeEdi
         doc: value,
         extensions: [
           basicSetup,
+          lintGutter(),
           language === 'st' ? structuredText : cpp(),
           theme,
           EditorView.contentAttributes.of({ 'aria-label': label }),
@@ -120,6 +146,12 @@ export function CodeEditor({ value, onChange, label, language = 'cpp' }: CodeEdi
         changes: { from: 0, to: current.length, insert: value },
       });
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch(setDiagnostics(view.state, toCodeMirror(view.state.doc, diagnostics ?? [])));
+  }, [diagnostics, value]);
 
   return <div ref={hostRef} className="paper h-full min-h-0 overflow-hidden rounded-md border border-slate-300" data-testid="code-editor" />;
 }

@@ -16,3 +16,5 @@ export { plcDescriptor } from './engines/plc/descriptor';
 export type { PlcFrame, PlcWatch } from './engines/plc/plc-engine';
 export { compileDiagnostics } from './engines/plc/plc-engine';
 export { PlcLoadError, PlcSession, type PlcHandlers } from './plc/session';
+export { ArduinoCompiler, createArduinoCompiler, type CompileOutcome } from './compiler/arduino-compiler';
+export type { CompilerStage } from './engines/avr-gcc/protocol';

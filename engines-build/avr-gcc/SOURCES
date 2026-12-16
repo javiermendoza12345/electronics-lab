@@ -1,0 +1,12 @@
+# Fuentes de la cadena avr-gcc para WebAssembly: los paquetes fuente de Ubuntu 24.04 (noble)
+# con los que se compiló el avr-gcc 7.3.0 nativo que genera los ejemplos .hex del repositorio.
+# Formato: <sha256>  <ruta en https://archive.ubuntu.com/ubuntu/pool/>
+ba26c46e04e5c291b1565df60406dca8b262f126295f01d8b923832b50f6c03d  universe/g/gcc-avr/gcc-avr_7.3.0+Atmel3.7.0.orig.tar.xz
+29b18376f9a22d94882f7e331e653f698fd6317743f1b3e81b01c8f539ac9d85  universe/g/gcc-avr/gcc-avr_7.3.0+Atmel3.7.0-1.debian.tar.xz
+68cde23d747044cb15085ac345792751f84c852f4cf2ffc39467de738e436c17  universe/b/binutils-avr/binutils-avr_2.26.20160125+Atmel3.7.0.orig.tar.xz
+c90fdc8dda09e0eadb6a2bd6d981a74f0b4cb9a43cd15a850717755373e197ca  universe/b/binutils-avr/binutils-avr_2.26.20160125+Atmel3.7.0-2.debian.tar.xz
+bd2966e6d277f79328e894a5a9f3ba3fbf2ed2be81def5f48623e30c23fb1572  main/g/gmp/gmp_6.3.0+dfsg.orig.tar.xz
+277807353a6726978996945af13e52829e3abd7a9a5b7fb2793894e18f1fcbb2  main/m/mpfr4/mpfr4_4.2.1.orig.tar.xz
+ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8  main/m/mpclib3/mpclib3_1.3.1.orig.tar.gz
+d99ac04b6fee7c5cf2180e234f789018e0733036c42f91831efa3372cf186dea  universe/a/avr-libc/avr-libc_2.0.0+Atmel3.7.0.orig.tar.xz
+de2ad71826635f781b93b7cf171291a1b262c46366882eb3ca2b00e9a06a3977  universe/a/avr-libc/avr-libc_2.0.0+Atmel3.7.0-1.debian.tar.xz
