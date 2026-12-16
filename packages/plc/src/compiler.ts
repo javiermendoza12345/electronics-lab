@@ -107,8 +107,8 @@ class Compiler {
       initial,
       instances: this.#instances,
       variables,
-      inputsUsed: [...this.#inputsUsed].sort(),
-      outputsUsed: [...this.#outputsUsed].sort(),
+      inputsUsed: [...this.#inputsUsed].sort((a, b) => a.localeCompare(b)),
+      outputsUsed: [...this.#outputsUsed].sort((a, b) => a.localeCompare(b)),
     };
   }
 

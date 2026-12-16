@@ -219,11 +219,14 @@ function TankView({ level, pump, valve, alarm, overflow, consumer }: TankProps) 
       <svg viewBox="0 0 260 150" className="w-full rounded border border-slate-200 bg-slate-50" role="img" aria-label={`Depósito al ${Math.round(level * 100)} %`}>
         <rect x="90" y={top} width="80" height={height} fill="#fff" stroke="#334155" strokeWidth={2} />
         <rect x="91" y={top + height - fill} width="78" height={fill} fill="#60a5fa" />
-        {[0.8, 0.2].map((l) => (
-          <g key={l}>
+        {[
+          { l: 0.8, label: 'Nivel alto' },
+          { l: 0.2, label: 'Nivel bajo' },
+        ].map(({ l, label }) => (
+          <g key={label}>
             <path d={`M170 ${top + height * (1 - l)}H184`} stroke="#334155" />
             <text x="186" y={top + height * (1 - l) + 3} fontSize="9" fill="#334155">
-              {l === 0.8 ? 'Nivel alto' : 'Nivel bajo'}
+              {label}
             </text>
           </g>
         ))}

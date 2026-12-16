@@ -282,14 +282,14 @@ function CellProperties({ sel, cell, onChange }: { readonly sel: LadderSelection
       <span className="text-slate-500">Celda {id}</span>
       {cell.kind === 'contact' || cell.kind === 'coil' ? (
         <label className="flex items-center gap-1">
-          Variable o dirección
+          <span>Variable o dirección</span>
           <input value={cell.operand} onChange={(e) => onChange({ ...cell, operand: e.target.value })} placeholder="marcha, T1.Q, %IX0.0" maxLength={64} className={`${field} w-36`} />
         </label>
       ) : null}
       {cell.kind === 'fb' ? (
         <>
           <label className="flex items-center gap-1">
-            Instancia
+            <span>Instancia</span>
             <input value={cell.instance} onChange={(e) => onChange({ ...cell, instance: e.target.value })} maxLength={32} className={`${field} w-20`} />
           </label>
           <label className="flex items-center gap-1">

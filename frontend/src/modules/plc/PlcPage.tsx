@@ -224,7 +224,7 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         <Redo2 size={15} />
       </HeaderButton>
       <label className="flex items-center gap-1 text-xs text-slate-600">
-        Ejemplo
+        <span>Ejemplo</span>
         <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded border border-slate-300 bg-white px-1 py-0.5 text-xs">
           {PLC_EXAMPLES.map((x) => (
             <option key={x.id} value={x.id}>
@@ -246,7 +246,7 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         Cargar ejemplo
       </button>
       <label className="flex items-center gap-1 text-xs text-slate-600">
-        Proceso
+        <span>Proceso</span>
         <select
           value={process}
           disabled={running}
@@ -262,7 +262,7 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         </select>
       </label>
       <label className="flex items-center gap-1 text-xs text-slate-600">
-        Ciclo (ms)
+        <span>Ciclo (ms)</span>
         <input
           type="number"
           min={1}

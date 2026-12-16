@@ -270,7 +270,7 @@ function BlockProperties({ block, onChange }: { readonly block: FbdBlock; readon
       ) : null}
       {isFbdFunctionBlock(block.type) ? (
         <label className="flex items-center gap-1">
-          Instancia
+          <span>Instancia</span>
           <input value={block.instance ?? ''} onChange={(e) => onChange({ ...block, instance: e.target.value })} maxLength={32} className={`${field} w-20`} />
         </label>
       ) : null}
