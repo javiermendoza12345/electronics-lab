@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Circle, Ellipse, Group, Line, Path, Rect, Text } from 'react-konva';
 import { resistorBands } from './color-code';
 import type { ArtLive } from './art-kit';
+import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 
 /**
@@ -517,6 +518,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   'actuator.buzzer': Buzzer,
   'board.arduino-uno': boardArt('uno'),
   'board.arduino-nano': boardArt('nano'),
+  'board.breadboard': Breadboard,
   ...MORE_ARTS,
 };
 
@@ -537,6 +539,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'actuator.buzzer': [0, -1.7, 6, 3.4],
   'board.arduino-uno': [-2.6, 0, 31.6, 14],
   'board.arduino-nano': [-2, 0, 31, 12],
+  'board.breadboard': BREADBOARD_BOUNDS,
   ...MORE_BOUNDS,
 };
 

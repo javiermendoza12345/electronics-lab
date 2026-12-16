@@ -10,6 +10,7 @@ import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useViewMode } from '../../app/view-mode';
 import type { ArtLive } from './realistic/art-kit';
+import { terminalColor } from './realistic/terminal';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import { deselectWithGroup } from '../../stores/circuit/arrange';
@@ -174,6 +175,8 @@ export interface CanvasProps {
   readonly onStage?: (stage: Konva.Stage | null) => void;
   /** Lecturas de la sonda al pasar el ratón por un cable (tensión de la red, corrientes). */
   readonly probe?: (wireId: string) => readonly string[] | null;
+  /** Piezas con un aviso didáctico tras simular (se quemaría, está al revés…). */
+  readonly warnings?: ReadonlyMap<string, 'danger' | 'warning'>;
 }
 
 export interface LiveOverlayState {
@@ -187,10 +190,11 @@ export interface LiveOverlayState {
 }
 
 const NO_READINGS: ReadonlyMap<string, string> = new Map();
+const NO_WARNINGS: ReadonlyMap<string, 'danger' | 'warning'> = new Map();
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -466,6 +470,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             onHoverPin={setHoverPin}
             onHoverWire={setHoverWire}
             readings={readings}
+            warnings={warnings}
           />
         </Layer>
         {live ? (
@@ -607,12 +612,13 @@ interface CircuitLayerProps {
   readonly onHoverPin: (pin: string | null) => void;
   readonly onHoverWire: (wire: string | null) => void;
   readonly readings: ReadonlyMap<string, string>;
+  readonly warnings: ReadonlyMap<string, 'danger' | 'warning'>;
 }
 
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
-  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings } = props;
+  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings, warnings } = props;
   return (
     <>
       {circuit.wires.map((w) => {
@@ -648,7 +654,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           />
         );
       })}
-      {circuit.components.map((inst) => (
+      {bySocketFirst(circuit.components).map((inst) => (
         <ComponentNode
           key={inst.id}
           inst={inst}
@@ -658,6 +664,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           hoverPin={hoverPin}
           onHoverPin={onHoverPin}
           reading={readings.get(inst.id)}
+          warning={warnings.get(inst.id)}
         />
       ))}
       {circuit.junctions.map((j) => {
@@ -680,6 +687,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
       })}
       {circuit.labels.map((l) => {
         const sel = selection.has(key('l', l.id));
+        if (realistic) return <TerminalLabel key={l.id} id={l.id} name={l.name} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX} selected={sel} />;
         const width = l.name.length * 7 + 12;
         return (
           <Group key={l.id} name={`l:${l.id}`} x={l.position.x * GRID_PX} y={l.position.y * GRID_PX}>
@@ -693,6 +701,34 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
   );
 });
 
+/**
+ * Etiqueta de red en la vista realista: un terminal redondo (borne con tornillo) en el
+ * punto de conexión y el nombre al lado, como los conectores de las fuentes de laboratorio.
+ */
+function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; readonly name: string; readonly x: number; readonly y: number; readonly selected: boolean }) {
+  const COLORS = useColors();
+  const color = terminalColor(name);
+  const r = 0.55 * GRID_PX;
+  const width = name.length * 7 + 12;
+  return (
+    <Group name={`l:${id}`} x={x} y={y}>
+      {selected ? <Circle radius={r + 4} stroke={COLORS.selected} strokeWidth={2} dash={[4, 3]} /> : null}
+      {/* Anillo de color, cuerpo metálico y ranura del tornillo. */}
+      <Circle radius={r} fill={color} stroke={shade(color)} strokeWidth={1.2} shadowColor="#000000" shadowBlur={3} shadowOpacity={0.35} shadowOffsetY={1} />
+      <Circle radius={r * 0.58} fillRadialGradientStartPoint={{ x: -2, y: -2 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={r * 0.6} fillRadialGradientColorStops={[0, '#f8fafc', 1, '#94a3b8']} stroke="#475569" strokeWidth={0.8} listening={false} />
+      <Line points={[-r * 0.38, r * 0.38, r * 0.38, -r * 0.38]} stroke="#334155" strokeWidth={1.4} lineCap="round" listening={false} />
+      <Rect x={r + 3} y={-8} width={width} height={16} cornerRadius={8} fill={selected ? COLORS.labelSelectedFill : COLORS.labelFill} stroke={selected ? COLORS.selected : color} strokeWidth={1.2} />
+      <Text x={r + 9} y={-5} text={name} fontSize={11} fontStyle="bold" fontFamily="ui-monospace, monospace" fill={COLORS.ink} listening={false} />
+    </Group>
+  );
+}
+
+/** Las protoboards se dibujan debajo de todo: las piezas se pinchan encima de ellas. */
+function bySocketFirst(components: readonly ComponentInstance[]): readonly ComponentInstance[] {
+  if (!components.some((c) => resolveType(c.typeId)?.socket === true)) return components;
+  return [...components.filter((c) => resolveType(c.typeId)?.socket === true), ...components.filter((c) => resolveType(c.typeId)?.socket !== true)];
+}
+
 interface ComponentNodeProps {
   readonly inst: ComponentInstance;
   readonly selected: boolean;
@@ -701,9 +737,10 @@ interface ComponentNodeProps {
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
   readonly reading: string | undefined;
+  readonly warning?: 'danger' | 'warning' | undefined;
 }
 
-function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading }: ComponentNodeProps) {
+function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading, warning }: ComponentNodeProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
   const baseDef = resolveType(inst.typeId);
@@ -719,6 +756,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
     );
   }
   const color = selected ? COLORS.selected : COLORS.ink;
+  const realisticArt = realistic && hasRealisticArt(def.typeId);
   const bounds = componentBounds(inst, def);
   const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
   const horizontal = bounds.width >= bounds.height;
@@ -755,6 +793,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
           ) : null}
         </>
       )}
+      {warning ? <WarningBadge x={(bounds.x + bounds.width) * GRID_PX} y={bounds.y * GRID_PX} severity={warning} owner={inst.ref} /> : null}
       {reading ? <Reading cx={(bounds.x + bounds.width / 2) * GRID_PX} y={(bounds.y + bounds.height) * GRID_PX + 4} text={reading} owner={inst.ref} /> : null}
       {def.pins.map((pin) => {
         const k = pinKey(inst.id, pin.id);
@@ -772,9 +811,10 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
               x={world.x * GRID_PX}
               y={world.y * GRID_PX}
               radius={2.2}
-              fill={COLORS.holeFill}
+              // En la vista realista el dibujo ya tiene sus agujeros: el pin solo responde al ratón.
+              fill={realisticArt ? 'rgba(0,0,0,0)' : COLORS.holeFill}
               stroke={COLORS.holeStroke}
-              strokeWidth={0.8}
+              strokeWidth={realisticArt ? 0 : 0.8}
               hitFunc={pinHit}
               onMouseEnter={() => onHoverPin(k)}
               onMouseLeave={() => onHoverPin(null)}
@@ -868,6 +908,17 @@ function Glow({ name, x, y, radius, color, strength }: { readonly name: string; 
       fillRadialGradientEndRadius={radius}
       fillRadialGradientColorStops={[0, '#ffffff', 0.18, color, 1, 'rgba(255,255,255,0)']}
     />
+  );
+}
+
+/** Triángulo de aviso en la esquina de una pieza que se dañaría o está mal conectada. */
+function WarningBadge({ x, y, severity, owner }: { readonly x: number; readonly y: number; readonly severity: 'danger' | 'warning'; readonly owner: string }) {
+  const fill = severity === 'danger' ? '#dc2626' : '#d97706';
+  return (
+    <Group x={x} y={y} name={`warning:${owner}`} listening={false}>
+      <Line points={[0, -11, 10, 7, -10, 7]} closed fill={fill} stroke="#ffffff" strokeWidth={1.5} lineJoin="round" shadowColor="#000000" shadowBlur={3} shadowOpacity={0.3} />
+      <Text x={-5} y={-5} width={10} align="center" text="!" fontSize={12} fontStyle="bold" fill="#ffffff" />
+    </Group>
   );
 }
 

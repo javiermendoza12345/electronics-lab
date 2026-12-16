@@ -1,0 +1,192 @@
+import { GROUND, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element } from '@elab/analog';
+import { formatEngineering } from '@elab/component-sdk';
+import type { ComponentInstance } from '@elab/schema';
+import { LED_MAX_CURRENT } from './simulation';
+
+/**
+ * Avisos didácticos tras una simulación: lo que en un montaje real se rompería o
+ * funcionaría mal (un LED sin resistencia, una pieza al revés, un cortocircuito...),
+ * explicado en una frase y con el tutorial de la Academia que enseña a evitarlo.
+ * Solo leen el resultado; no cambian el circuito ni la simulación.
+ */
+
+export interface Advice {
+  /** Clave estable para React y para las pruebas. */
+  readonly id: string;
+  /** `danger`: la pieza se dañaría. `warning`: no funcionará como se espera. */
+  readonly severity: 'danger' | 'warning';
+  readonly componentId: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly tutorial: { readonly id: string; readonly title: string };
+}
+
+/** Potencia de una resistencia de carbón típica (1/4 W). */
+export const RESISTOR_POWER = 0.25;
+/** Corriente a partir de la cual una fuente de laboratorio entra en limitación. */
+export const SOURCE_MAX_CURRENT = 1;
+/** Lo que puede dar el pin 5 V de una placa Arduino alimentada por USB. */
+export const BOARD_MAX_CURRENT = 0.5;
+/** Tensión inversa que ya indica una pieza polarizada conectada al revés. */
+const REVERSE_VOLTS = 0.5;
+
+const TUTORIALS = {
+  leds: { id: 'leds', title: 'LEDs' },
+  ohm: { id: 'ley-de-ohm', title: 'Ley de Ohm' },
+  basics: { id: 'voltaje-corriente-resistencia', title: 'Voltaje, corriente y resistencia' },
+  capacitors: { id: 'capacitores', title: 'Capacitores' },
+} as const;
+
+const SEVERITY_ORDER = { danger: 0, warning: 1 } as const;
+
+export function adviseCircuit(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult): Advice[] {
+  if (result.analysis === 'ac') return [];
+  const byId = new Map(components.map((c) => [c.id, c]));
+  const ctx: Ctx = { circuit, result, byId, typeOf: (id) => byId.get(id)?.typeId ?? '', refOf: (id) => byId.get(id)?.ref ?? id };
+  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx)];
+  return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+}
+
+interface Ctx {
+  readonly circuit: AnalogCircuit;
+  readonly result: AnalogResult;
+  readonly byId: ReadonlyMap<string, ComponentInstance>;
+  readonly typeOf: (componentId: string) => string;
+  readonly refOf: (componentId: string) => string;
+}
+
+/** Valores de la tensión de una red en cada instante (uno solo en un punto de operación). */
+function volts(ctx: Ctx, net: string): ArrayLike<number> {
+  if (net === GROUND) return ZERO;
+  return ctx.result.voltages[net] ?? ZERO;
+}
+const ZERO = new Float64Array(1);
+
+function samples(ctx: Ctx): number {
+  const first = Object.values(ctx.result.voltages)[0];
+  return Math.max(1, first?.length ?? 1);
+}
+
+/** Máximo de f(i) en todos los instantes, ignorando valores no finitos. */
+function peak(n: number, f: (i: number) => number): number {
+  let best = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < n; i++) {
+    const v = f(i);
+    if (Number.isFinite(v) && v > best) best = v;
+  }
+  return best;
+}
+
+const at = (values: ArrayLike<number>, i: number): number => values[Math.min(i, values.length - 1)] ?? 0;
+
+function ledAdvice(ctx: Ctx): Advice[] {
+  const out: Advice[] = [];
+  const n = samples(ctx);
+  const diodes = ctx.circuit.elements.filter((e): e is Extract<Element, { kind: 'D' }> => e.kind === 'D' && ctx.typeOf(e.componentId) === 'semiconductor.led');
+  for (const d of diodes) {
+    const ref = ctx.refOf(d.componentId);
+    const va = volts(ctx, d.a);
+    const vk = volts(ctx, d.k);
+    const current = peak(n, (i) => diodeCurrent(d.model, at(va, i) - at(vk, i)));
+    const reverse = peak(n, (i) => at(vk, i) - at(va, i));
+    if (current > LED_MAX_CURRENT) {
+      const limited = hasSeriesResistor(ctx, d);
+      out.push({
+        id: `led-burn:${d.componentId}`,
+        severity: 'danger',
+        componentId: d.componentId,
+        title: `${ref} se quemaría`,
+        detail: limited
+          ? `Le pasan ${formatEngineering(current, 'A', 3)} y un LED aguanta unos ${formatEngineering(LED_MAX_CURRENT, 'A')}. Aumenta la resistencia en serie: R = (V − Vf) / 0,015 A da unos 15 mA.`
+          : `Falta la resistencia en serie: le pasan ${formatEngineering(current, 'A', 3)} y un LED aguanta unos ${formatEngineering(LED_MAX_CURRENT, 'A')}. Con 5 V, una de 220 Ω lo deja en unos 13 mA.`,
+        tutorial: TUTORIALS.leds,
+      });
+    } else if (reverse > REVERSE_VOLTS && current < 1e-4) {
+      out.push({
+        id: `led-reverse:${d.componentId}`,
+        severity: 'warning',
+        componentId: d.componentId,
+        title: `${ref} está al revés`,
+        detail: `Tiene ${formatEngineering(reverse, 'V', 3)} en inversa y no se enciende. Gíralo: la patilla larga (ánodo, +) va hacia el positivo.`,
+        tutorial: TUTORIALS.leds,
+      });
+    }
+  }
+  return out;
+}
+
+/** ¿Hay alguna resistencia (de otra pieza) unida a una de las dos patillas del LED? */
+function hasSeriesResistor(ctx: Ctx, d: Extract<Element, { kind: 'D' }>): boolean {
+  return ctx.circuit.elements.some((e) => e.kind === 'R' && e.componentId !== d.componentId && [e.a, e.b].some((net) => net !== GROUND && (net === d.a || net === d.k)));
+}
+
+function resistorAdvice(ctx: Ctx): Advice[] {
+  const out: Advice[] = [];
+  const n = samples(ctx);
+  for (const e of ctx.circuit.elements) {
+    if (e.kind !== 'R' || ctx.typeOf(e.componentId) !== 'passive.resistor') continue;
+    const va = volts(ctx, e.a);
+    const vb = volts(ctx, e.b);
+    const power = peak(n, (i) => (at(va, i) - at(vb, i)) ** 2 / e.value);
+    if (power <= RESISTOR_POWER) continue;
+    out.push({
+      id: `resistor-power:${e.componentId}`,
+      severity: 'danger',
+      componentId: e.componentId,
+      title: `${ctx.refOf(e.componentId)} se calentaría demasiado`,
+      detail: `Disipa ${formatEngineering(power, 'W', 3)} y una resistencia normal es de 1/4 W. Usa un valor mayor o una de más potencia (P = V² / R).`,
+      tutorial: TUTORIALS.ohm,
+    });
+  }
+  return out;
+}
+
+function sourceAdvice(ctx: Ctx): Advice[] {
+  const out: Advice[] = [];
+  const seen = new Set<string>();
+  for (const e of ctx.circuit.elements) {
+    if (e.kind !== 'V' || seen.has(e.componentId)) continue;
+    const type = ctx.typeOf(e.componentId);
+    const board = type.startsWith('board.arduino');
+    if (type !== 'power.dc-voltage' && !board) continue;
+    const values = ctx.result.currents[e.name];
+    if (!values) continue;
+    const limit = board ? BOARD_MAX_CURRENT : SOURCE_MAX_CURRENT;
+    const current = peak(values.length, (i) => Math.abs(values[i] ?? 0));
+    if (current <= limit) continue;
+    seen.add(e.componentId);
+    const ref = ctx.refOf(e.componentId);
+    out.push({
+      id: `source-current:${e.componentId}`,
+      severity: 'danger',
+      componentId: e.componentId,
+      title: `Corriente excesiva en ${ref}`,
+      detail: board
+        ? `La placa entrega ${formatEngineering(current, 'A', 3)} y por USB no da más de ${formatEngineering(BOARD_MAX_CURRENT, 'A')}. ¿Hay un cortocircuito entre 5 V y GND, o una carga sin resistencia?`
+        : `${ref} entrega ${formatEngineering(current, 'A', 3)}. Una corriente así suele ser un cortocircuito: revisa que ningún cable una + con − sin pasar por una carga.`,
+      tutorial: TUTORIALS.basics,
+    });
+  }
+  return out;
+}
+
+function electrolyticAdvice(ctx: Ctx): Advice[] {
+  const out: Advice[] = [];
+  const n = samples(ctx);
+  for (const e of ctx.circuit.elements) {
+    if (e.kind !== 'C' || ctx.typeOf(e.componentId) !== 'passive.capacitor-electrolytic') continue;
+    const vp = volts(ctx, e.a);
+    const vm = volts(ctx, e.b);
+    const reverse = peak(n, (i) => at(vm, i) - at(vp, i));
+    if (reverse <= REVERSE_VOLTS) continue;
+    out.push({
+      id: `cap-reverse:${e.componentId}`,
+      severity: 'danger',
+      componentId: e.componentId,
+      title: `${ctx.refOf(e.componentId)} está al revés`,
+      detail: `Un condensador electrolítico con ${formatEngineering(reverse, 'V', 3)} en inversa se hincha y puede reventar. La franja (−) va hacia el negativo.`,
+      tutorial: TUTORIALS.capacitors,
+    });
+  }
+  return out;
+}

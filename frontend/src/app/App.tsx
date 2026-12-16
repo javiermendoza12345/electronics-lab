@@ -6,6 +6,7 @@ import { UpdateBanner } from './UpdateBanner';
 // El editor (Konva) y la Academia se cargan aparte para que el panel principal abra rápido.
 const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
 const AcademyPage = lazy(() => import('../modules/academy/AcademyPage').then((m) => ({ default: m.AcademyPage })));
+const SharedProject = lazy(() => import('../modules/dashboard/SharedProject').then((m) => ({ default: m.SharedProject })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
@@ -39,6 +40,13 @@ function Page() {
     return (
       <Suspense fallback={loading('el tutorial')}>
         <TutorialPage key={route.tutorialId} tutorialId={route.tutorialId} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'shared') {
+    return (
+      <Suspense fallback={loading('el circuito compartido')}>
+        <SharedProject payload={route.payload} />
       </Suspense>
     );
   }

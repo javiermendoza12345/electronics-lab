@@ -91,6 +91,12 @@ los símbolos normalizados.
 Los pines están en el mismo sitio en las dos vistas, así que puedes cambiar en cualquier
 momento.
 
+La **protoboard** también tiene dibujo realista: placa blanca, raíles con franja roja (+) y azul
+(−) y el canal central para los circuitos integrados. Suelta una pieza de forma que sus patas
+caigan sobre los agujeros y quedará pinchada: cada columna de cinco agujeros (a–e y f–j) es una
+misma red y cada raíl recorre la placa de lado a lado. La protoboard siempre se dibuja debajo de
+las piezas.
+
 ## 4. Dibujar un circuito
 
 ### Colocar componentes
@@ -112,7 +118,9 @@ momento.
 Los cables se dibujan con codos redondeados. Selecciona uno para cambiar su **color** en el panel
 de propiedades; **Auto** lo colorea según la red.
 Con **L** colocas **etiquetas de red**: dos etiquetas con el mismo nombre quedan conectadas
-aunque no haya un cable entre ellas.
+aunque no haya un cable entre ellas. En la vista realista se dibujan como un **terminal
+redondo**: rojo para la alimentación (`VCC`, `5V`, `+12V`…), negro para tierra (`GND`) y azul
+para las demás señales.
 
 ### Editar propiedades
 
@@ -163,6 +171,16 @@ aparecen tres tablas: instrumentos, tensiones de red y corrientes de rama. La ne
 tensión de cada red. **Pasa el ratón por encima de un cable** para ver una sonda con su tensión y
 las corrientes que lo recorren, como si midieras con un polímetro. **Netlist SPICE enviada a
 ngspice** despliega el texto exacto que se simuló.
+
+### Avisos didácticos
+
+Si algo se rompería en un montaje real, encima de los resultados aparece un aviso y la pieza
+se marca con un triángulo en el lienzo: un **LED que se quemaría** (y si le falta la
+resistencia en serie), un **LED al revés**, una **resistencia de 1/4 W sobrecargada**, una
+**corriente excesiva** en la fuente o en la placa Arduino (casi siempre un cortocircuito) o un
+**condensador electrolítico invertido**. Cada aviso explica el porqué y enlaza al tutorial de
+la Academia que lo enseña, que se abre en otra pestaña. Pulsa el nombre de la pieza para
+seleccionarla.
 
 ### Transitorio
 
@@ -309,6 +327,10 @@ El botón de tema alterna **claro → oscuro → sistema**:
 - **Exportar** (barra superior o tarjeta del proyecto) descarga un archivo `.elab.json` con el
   proyecto completo. Es la forma de hacer copias de seguridad o pasar un proyecto a otro equipo.
 - **Importar archivo .elab.json** (panel de proyectos) lo abre de nuevo, sin pérdidas.
+- **Compartir enlace** crea una URL que lleva el proyecto comprimido dentro (tras el `#`, que
+  el navegador nunca envía al servidor) y la copia al portapapeles. Quien la abra recibe su
+  propia copia en su navegador; no se sube nada a ningún sitio. Los circuitos grandes dan
+  enlaces largos: si un programa de mensajería los corta, envía el archivo exportado.
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
   esquema, para informes y presentaciones.
 

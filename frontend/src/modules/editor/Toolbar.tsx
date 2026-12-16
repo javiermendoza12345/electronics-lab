@@ -28,10 +28,11 @@ import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type Tool } from '../../stores/editor-store';
 import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
 import { useEditor, useEditorStore } from './editor-context';
+import { ShareButton } from './ShareButton';
 import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
 
-export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onPng: () => void; readonly onSvg: () => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -60,7 +61,7 @@ export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: S
       <a href={dashboardHref} className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
         <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
         <BrandMark size={22} />
-        <span className="sr-only sm:not-sr-only">Proyectos</span>
+        <span className="sr-only 2xl:not-sr-only">Proyectos</span>
       </a>
       <ProjectName />
       <Divider />
@@ -118,6 +119,7 @@ export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: S
       <SaveIndicator status={status} />
       <ThemeToggle />
       <ImageMenu onPng={onPng} onSvg={onSvg} />
+      <ShareButton makeLink={onShareLink} />
       <button type="button" onClick={onExport} className="btn-secondary ml-1 px-2.5 py-1">
         <Download size={16} /> Exportar
       </button>

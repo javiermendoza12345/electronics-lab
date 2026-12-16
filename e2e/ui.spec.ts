@@ -45,8 +45,8 @@ test('la biblioteca muestra miniaturas realistas en la vista realista y símbolo
   const library = page.getByRole('complementary', { name: 'Biblioteca de componentes' });
   const resistor = library.getByRole('button', { name: /^Resistencia/ });
   await expect(resistor.locator('img')).toHaveAttribute('src', /^data:image\/png/);
-  // Todas salvo la protoboard tienen dibujo; ninguna añade un <canvas> fuera del lienzo.
-  await expect(library.locator('img')).toHaveCount((await library.locator('button[aria-pressed]').count()) - 1);
+  // Todas, también la protoboard, tienen dibujo; ninguna añade un <canvas> fuera del lienzo.
+  await expect(library.locator('img')).toHaveCount(await library.locator('button[aria-pressed]').count());
   await expect(library.locator('canvas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Vista de esquema' }).click();
   await expect(library.locator('img')).toHaveCount(0);
