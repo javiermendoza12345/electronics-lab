@@ -25,6 +25,8 @@ export const ComponentInstance = z.strictObject({
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   flipped: z.boolean(),
   props: z.record(z.string().max(64), PropertyValue),
+  /** Grupo del editor: los componentes con el mismo grupo se seleccionan y mueven juntos. */
+  group: Id.optional(),
 });
 
 export const PinRef = z.strictObject({ componentId: Id, pinId: z.string().min(1).max(32) });

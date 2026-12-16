@@ -2,15 +2,20 @@ import { BOARD_LED } from '@elab/catalog';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Project } from '@elab/schema';
 import { SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import type Konva from 'konva';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
+import { useTheme } from '../../app/theme';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
-import { CircuitCanvas, type LiveOverlayState } from './CircuitCanvas';
+import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
+import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
+import { circuitSvg, downloadUrl, stagePng } from './export-image';
+import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel } from './NetlistPanel';
@@ -125,6 +130,18 @@ function Editor({ store }: { readonly store: EditorStore }) {
     if (output && fresh) return { ledCurrents: opDiodeCurrents(output.circuit, output.result), litBoards: new Set(), pressed: new Set(), litProbes: new Set() };
     return undefined;
   }, [liveFrame, live.status, pressed, shownDigital, output, fresh]);
+  const liveTraces = useLiveTraces(liveFrame);
+  const artLive = useMemo(() => {
+    const op = output && fresh ? output : null;
+    return buildArtLive({
+      overlay,
+      readings,
+      circuit: liveFrame?.circuit ?? op?.circuit ?? null,
+      indicators: (id) => (liveFrame ? liveFrame.indicators[id] : op ? opIndicator(op.circuit, op.result, id) : undefined),
+      traces: liveFrame ? liveTraces : op ? transientTraces(op.circuit, op.result) : new Map(),
+      devices: liveFrame?.devices,
+    });
+  }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
   const liveRunning = live.status === 'running';
   // En el análisis digital, un clic sobre una entrada lógica cambia su valor y vuelve a simular.
   const toggleInput = useCallback(
@@ -145,9 +162,27 @@ function Editor({ store }: { readonly store: EditorStore }) {
     downloadText(exportFileName(project.name), await projects().exportText(project));
   }, [flush, store]);
 
+  const stage = useRef<Konva.Stage | null>(null);
+  const onStage = useCallback((st: Konva.Stage | null) => {
+    stage.current = st;
+  }, []);
+  const theme = useTheme();
+  const imageName = (ext: string): string => exportFileName(store.getState().project.name).replace(/\.[^.]+$/, `.${ext}`);
+  const onPng = () => {
+    const st = stage.current;
+    const url = st ? stagePng(st, store.getState().history.present, resolveType, GRID_PX, theme === 'dark' ? '#0f172a' : '#ffffff') : null;
+    if (url) downloadUrl(imageName('png'), url);
+  };
+  const probe = useCallback(
+    (wireId: string) =>
+      wireProbe({ circuit: store.getState().history.present, wireId, net: conn.netOfWire.get(wireId), analog: output && fresh ? output.circuit : null, result: output && fresh ? output.result : null }),
+    [store, conn, output, fresh],
+  );
+  const onSvg = () => downloadText(imageName('svg'), circuitSvg(store.getState().history.present, resolveType, GRID_PX), 'image/svg+xml');
+
   return (
     <div className="flex h-screen flex-col bg-slate-50">
-      <Toolbar status={status} onExport={() => void onExport()} />
+      <Toolbar status={status} onExport={() => void onExport()} onPng={onPng} onSvg={onSvg} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
@@ -157,6 +192,9 @@ function Editor({ store }: { readonly store: EditorStore }) {
               highlightPins={highlightPins}
               {...(readings ? { readings } : {})}
               {...(overlay ? { live: overlay } : {})}
+              artLive={artLive}
+              onStage={onStage}
+              probe={probe}
               {...(liveRunning ? { onPress: realtime.press } : {})}
               {...(digitalMode ? { onToggle: toggleInput } : {})}
             />

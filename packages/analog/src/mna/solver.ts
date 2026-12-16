@@ -1,7 +1,7 @@
 import { GROUND, type AnalogCircuit, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
-import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval } from './devices.js';
+import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
 import { DenseSystem, SingularMatrixError } from './linear.js';
 
 /**
@@ -51,6 +51,8 @@ interface Tolerance {
 const STRICT: Tolerance = { rel: 1e-9, abs: 1e-12 };
 const SPICE: Tolerance = { rel: 1e-3, abs: 1e-6 };
 const STRICT_ITERATIONS = 50;
+/** Veces que un paso de transitorio que no converge puede partirse por la mitad. */
+const MAX_HALVINGS = 12;
 
 /** Pin de MCU visto desde el circuito: conductancia `g` (S) hacia una fuente de `v` voltios. */
 export interface PinDrive {
@@ -76,7 +78,7 @@ function layout(c: AnalogCircuit): Layout {
   for (const e of c.elements) if (e.kind === 'D' && e.model.rs > 0) internal.set(e.name, next++);
   const nodeCount = next;
   const branch = new Map<string, number>();
-  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branch.set(e.name, next++);
+  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA' || e.kind === 'XF') branch.set(e.name, next++);
   return { size: next, nodeCount, node: (id) => (id === GROUND ? -1 : (index.get(id) ?? -1)), branch, internal };
 }
 
@@ -162,7 +164,7 @@ function stampLinearized(
   });
 }
 
-const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA']);
+const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA', 'G']);
 
 export class Solver {
   readonly #c: AnalogCircuit;
@@ -290,6 +292,33 @@ export class Solver {
         case 'M':
           this.#stampMos(x, e);
           break;
+        case 'G': {
+          const [a, b, cp, cn] = [node(e.a), node(e.b), node(e.cp), node(e.cn)];
+          const vab = at(x, a) - at(x, b);
+          const vc = at(x, cp) - at(x, cn);
+          const f = switchEval(e, vab, vc);
+          stampLinearized(sys, [a, b], [f.i, -f.i], [f.d, [-f.d[0], -f.d[1]]], [
+            { plus: a, minus: b, v: vab },
+            { plus: cp, minus: cn, v: vc },
+          ], 1);
+          break;
+        }
+        case 'XF': {
+          // Fila k: V(p2) − V(n2) − (V(p1) − V(n1))/n = 0; la corriente ib entra por p2 y
+          // por el primario entra −ib/n, de modo que la potencia se conserva.
+          const k = branch.get(e.name) ?? -1;
+          const [p1, n1, p2, n2] = [node(e.p1), node(e.n1), node(e.p2), node(e.n2)];
+          const inv = 1 / e.ratio;
+          sys.add(p2, k, 1);
+          sys.add(n2, k, -1);
+          sys.add(p1, k, -inv);
+          sys.add(n1, k, inv);
+          sys.add(k, p2, 1);
+          sys.add(k, n2, -1);
+          sys.add(k, p1, -inv);
+          sys.add(k, n1, inv);
+          break;
+        }
         case 'OA': {
           const k = branch.get(e.name) ?? -1;
           const out = node(e.out);
@@ -453,6 +482,22 @@ export class Solver {
     return next;
   }
 
+  /**
+   * Avanza de t − h a t y acepta el paso (actualiza el estado). Si Newton no converge
+   * (un comparador que conmuta, un biestable), parte el intervalo en dos pasos de Euler
+   * implícito, hasta {@link MAX_HALVINGS} veces.
+   */
+  stepAndAdvance(x: Float64Array, t: number, h: number, method: Method, state: Dynamic, depth = 0): Float64Array {
+    const next = this.#newton(x, { kind: 'tran', t, h, method, state });
+    if (next) {
+      this.advance(next, h, method, state);
+      return next;
+    }
+    if (depth >= MAX_HALVINGS) throw new MnaError('NO_CONVERGENCE', `El transitorio no converge en t = ${t.toPrecision(4)} s. Prueba un paso menor.`);
+    const mid = this.stepAndAdvance(x, t - h / 2, h / 2, 'be', state, depth + 1);
+    return this.stepAndAdvance(mid, t, h / 2, 'be', state, depth + 1);
+  }
+
   /** Actualiza el estado de condensadores y bobinas tras aceptar un paso. */
   advance(x: Float64Array, h: number, method: Method, state: Dynamic): void {
     const { node, branch } = this.#l;
@@ -516,8 +561,7 @@ export function mnaTransient(circuit: AnalogCircuit, step: number, stop: number,
   for (let k = 1; k <= steps; k++) {
     const method: Method = k === 1 ? 'be' : 'trap';
     const t = k * h;
-    x = solver.step(x, t, h, method, state);
-    solver.advance(x, h, method, state);
+    x = solver.stepAndAdvance(x, t, h, method, state);
     rows.push(x);
     axis[k] = t;
   }

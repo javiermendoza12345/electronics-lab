@@ -6,6 +6,18 @@ import parpadeoHex from '@elab/arduino/examples/parpadeo/parpadeo.hex?raw';
 import parpadeoIno from '@elab/arduino/examples/parpadeo/parpadeo.ino?raw';
 import pulsadorHex from '@elab/arduino/examples/pulsador/pulsador.hex?raw';
 import pulsadorIno from '@elab/arduino/examples/pulsador/pulsador.ino?raw';
+import servoBarridoHex from '@elab/arduino/examples/servo-barrido/servo-barrido.hex?raw';
+import servoBarridoIno from '@elab/arduino/examples/servo-barrido/servo-barrido.ino?raw';
+import pasoAPasoHex from '@elab/arduino/examples/paso-a-paso/paso-a-paso.hex?raw';
+import pasoAPasoIno from '@elab/arduino/examples/paso-a-paso/paso-a-paso.ino?raw';
+import distanciaHex from '@elab/arduino/examples/distancia-ultrasonidos/distancia-ultrasonidos.hex?raw';
+import distanciaIno from '@elab/arduino/examples/distancia-ultrasonidos/distancia-ultrasonidos.ino?raw';
+import dht11Hex from '@elab/arduino/examples/dht11-serie/dht11-serie.hex?raw';
+import dht11Ino from '@elab/arduino/examples/dht11-serie/dht11-serie.ino?raw';
+import lcdHex from '@elab/arduino/examples/lcd-i2c/lcd-i2c.hex?raw';
+import lcdIno from '@elab/arduino/examples/lcd-i2c/lcd-i2c.ino?raw';
+import tiraHex from '@elab/arduino/examples/tira-ws2812/tira-ws2812.hex?raw';
+import tiraIno from '@elab/arduino/examples/tira-ws2812/tira-ws2812.ino?raw';
 
 export interface ArduinoExample {
   readonly id: string;
@@ -22,4 +34,10 @@ export const ARDUINO_EXAMPLES: readonly ArduinoExample[] = [
   { id: 'pulsador', name: 'Pulsador y LED', summary: 'Pulsador del pin 2 a GND; el LED del pin 13 sigue al pulsador.', sketch: pulsadorIno, hex: pulsadorHex },
   { id: 'eco-serie', name: 'Eco serie', summary: 'Devuelve en mayúsculas lo que escribas en el monitor serie.', sketch: ecoSerieIno, hex: ecoSerieHex },
   { id: 'lectura-analogica', name: 'Lectura analógica', summary: 'Lee A0, lo envía por serie y regula con PWM el brillo de un LED en el pin 9.', sketch: lecturaIno, hex: lecturaHex },
+  { id: 'servo-barrido', name: 'Servo SG90', summary: 'Barre el servo del pin 9 de 0° a 180° en pasos de 30°.', sketch: servoBarridoIno, hex: servoBarridoHex },
+  { id: 'paso-a-paso', name: 'Motor paso a paso', summary: 'Hace girar el 28BYJ-48 con la placa ULN2003 en los pines 8 a 11.', sketch: pasoAPasoIno, hex: pasoAPasoHex },
+  { id: 'distancia-ultrasonidos', name: 'Distancia HC-SR04', summary: 'Mide la distancia (TRIG en 9, ECHO en 10) y la envía por serie.', sketch: distanciaIno, hex: distanciaHex },
+  { id: 'dht11-serie', name: 'Temperatura y humedad DHT11', summary: 'Lee el DHT11 del pin 2 cada segundo y lo envía por serie.', sketch: dht11Ino, hex: dht11Hex },
+  { id: 'lcd-i2c', name: 'Pantalla LCD I2C', summary: 'Escribe un saludo y los segundos en una LCD 16x2 en A4 y A5.', sketch: lcdIno, hex: lcdHex },
+  { id: 'tira-ws2812', name: 'Tira WS2812', summary: 'Arcoíris que avanza en 8 LED direccionables del pin 6.', sketch: tiraIno, hex: tiraHex },
 ];

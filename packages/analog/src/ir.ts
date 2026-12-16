@@ -55,6 +55,8 @@ interface Base {
   readonly name: string;
   /** Componente del esquema del que procede. */
   readonly componentId: string;
+  /** Parte del componente que representa (segmento «a» de un display, canal «R» de un LED RGB...). */
+  readonly part?: string;
 }
 
 export type Element =
@@ -94,7 +96,29 @@ export type Element =
    * (conductancia y tensión) fija el MCU durante la simulación en tiempo real. Solo lo
    * resuelve el solver MNA; ngspice no puede co-simular con un MCU.
    */
-  | (Base & { readonly kind: 'P'; readonly node: string; readonly pin: string });
+  | (Base & { readonly kind: 'P'; readonly node: string; readonly pin: string })
+  /**
+   * Conductancia controlada por tensión (contacto de relé): entre `a` y `b` circula
+   * (V(a) − V(b))·g, con g = gOff + (gOn − gOff)·σ((V(cp) − V(cn) − vth)/width) y σ la
+   * sigmoide. Con `width` negativo el contacto se abre al subir el control (contacto NC).
+   */
+  | (Base & {
+      readonly kind: 'G';
+      readonly a: string;
+      readonly b: string;
+      readonly cp: string;
+      readonly cn: string;
+      readonly gOn: number;
+      readonly gOff: number;
+      readonly vth: number;
+      readonly width: number;
+    })
+  /**
+   * Transformador ideal de relación `ratio` = Vprimario / Vsecundario: V(p2) − V(n2) =
+   * (V(p1) − V(n1))/ratio y la potencia se conserva. La corriente de rama es la que entra
+   * por p2.
+   */
+  | (Base & { readonly kind: 'XF'; readonly p1: string; readonly n1: string; readonly p2: string; readonly n2: string; readonly ratio: number });
 
 export type ElementKind = Element['kind'];
 
@@ -107,20 +131,26 @@ export type Probe =
  * Mando que el usuario acciona mientras la simulación en tiempo real corre: cambia el
  * valor de resistencias ya presentes, sin cambiar la topología del circuito.
  */
-export type Control =
+export type Control = (
   | { readonly kind: 'button' | 'switch'; readonly componentId: string; readonly element: string; readonly closed: boolean }
   /**
    * Magnitud física de un sensor (iluminación en lx, temperatura en °C). Si el sensor es
    * resistivo, `element` es su resistencia; un sensor I2C no tiene elemento.
    */
   | { readonly kind: 'sensor'; readonly componentId: string; readonly element?: string; readonly sensor: SensorModel; readonly value: number }
-  | { readonly kind: 'pot'; readonly componentId: string; readonly elements: readonly [string, string]; readonly total: number; readonly position: number };
+  | { readonly kind: 'pot'; readonly componentId: string; readonly elements: readonly [string, string]; readonly total: number; readonly position: number }
+) & { readonly part?: string };
+
+/** Clave de un mando: el id del componente, o `id:parte` si tiene varios (ejes de un joystick). */
+export const controlKey = (c: { readonly componentId: string; readonly part?: string }): string => (c.part ? `${c.componentId}:${c.part}` : c.componentId);
 
 /** Curva de un sensor resistivo, o un sensor sin resistencia (I2C). */
 export type SensorModel =
   | { readonly kind: 'ldr'; readonly r10: number; readonly gamma: number }
   | { readonly kind: 'ntc'; readonly r25: number; readonly beta: number }
-  | { readonly kind: 'i2c-temperature' };
+  | { readonly kind: 'i2c-temperature' }
+  /** Magnitudes de los periféricos de Arduino que no son resistencias. */
+  | { readonly kind: 'distance' | 'dht-temperature' | 'dht-humidity' };
 
 /**
  * Actuador cuyo estado se deduce de las tensiones de dos redes: la velocidad de un motor
@@ -128,13 +158,15 @@ export type SensorModel =
  */
 export type Indicator =
   | { readonly kind: 'motor'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly ke: number }
+  /** Relé: corriente de la bobina medida en su resistencia (V/R); se activa por encima de `pickup` A. */
+  | { readonly kind: 'relay'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly ohms: number; readonly pickup: number }
   | { readonly kind: 'buzzer'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly minVoltage: number };
 
 /** Dispositivo I2C conectado por sus redes; lo atiende la co-simulación con el MCU. */
 export interface I2cBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'lm75';
+  readonly device: 'lm75' | 'lcd1602';
   readonly address: number;
   readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
   readonly temperature: number;
@@ -151,6 +183,22 @@ export interface McuBinding {
   readonly drivers: Readonly<Record<string, string>>;
 }
 
+/**
+ * Periférico digital de un Arduino que la co-simulación atiende por tiempos de los pines
+ * (servo, motor paso a paso, sensor de distancia, DHT11, tira de LED direccionables).
+ */
+export interface PeripheralBinding {
+  readonly componentId: string;
+  readonly ref: string;
+  readonly device: 'servo' | 'stepper' | 'sonar' | 'dht11' | 'ws2812';
+  /** Pin del periférico -> red. */
+  readonly nets: Readonly<Record<string, string>>;
+  /** Pin de salida del periférico -> elemento `P` que lo conduce. */
+  readonly drivers: Readonly<Record<string, string>>;
+  /** Parámetros iniciales (distancia en cm, °C, %HR, número de LED…). */
+  readonly params: Readonly<Record<string, number>>;
+}
+
 export interface AnalogCircuit {
   /** Redes distintas de tierra, en orden estable. */
   readonly nodes: readonly string[];
@@ -160,6 +208,7 @@ export interface AnalogCircuit {
   readonly mcus?: readonly McuBinding[];
   readonly indicators?: readonly Indicator[];
   readonly i2c?: readonly I2cBinding[];
+  readonly peripherals?: readonly PeripheralBinding[];
 }
 
 export type Analysis =

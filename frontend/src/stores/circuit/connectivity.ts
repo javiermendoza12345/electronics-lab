@@ -1,5 +1,6 @@
 import { pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, WireEnd } from '@elab/schema';
+import { autoNetColors } from './wire-style';
 
 /**
  * Relaciona cables y uniones con las redes de la netlist, para resaltar una red en el
@@ -10,6 +11,8 @@ export interface Connectivity {
   readonly netOfJunction: ReadonlyMap<string, string>;
   /** Número de conductores en cada pin (`comp:pin`) o unión (`j:id`), para dibujar puntos de conexión. */
   readonly degree: ReadonlyMap<string, number>;
+  /** Color automático de cada cable en la vista realista (según su red). */
+  readonly autoColor: ReadonlyMap<string, string>;
 }
 
 const endKey = (e: WireEnd): string => ('junctionId' in e ? `j:${e.junctionId}` : pinKey(e.componentId, e.pinId));
@@ -67,5 +70,11 @@ export function connectivity(circuit: Circuit, netlist: Netlist, sockets: Readon
     const net = netOfRoot.get(find(`j:${j.id}`));
     if (net !== undefined) netOfJunction.set(j.id, net);
   }
-  return { netOfWire, netOfJunction, degree };
+  const netColor = autoNetColors(circuit, netlist);
+  const autoColor = new Map<string, string>();
+  for (const [wire, net] of netOfWire) {
+    const color = netColor.get(net);
+    if (color) autoColor.set(wire, color);
+  }
+  return { netOfWire, netOfJunction, degree, autoColor };
 }

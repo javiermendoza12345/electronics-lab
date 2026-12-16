@@ -1,10 +1,12 @@
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { DeviceState } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { orthogonalPath } from './circuit/geometry';
+import { alignItems, expandGroups, groupItems, setWireColor, ungroupItems, type AlignMode } from './circuit/arrange';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
 import {
   EditError,
@@ -83,6 +85,8 @@ export interface LiveFrame {
   readonly probes: readonly number[];
   /** rpm de cada motor y tensión de cada zumbador, por componentId. */
   readonly indicators: Readonly<Record<string, number>>;
+  /** Estado de los periféricos (servos, pantallas, tiras de LED…), por componentId. */
+  readonly devices: Readonly<Record<string, DeviceState>>;
   readonly circuit: AnalogCircuit;
 }
 
@@ -144,6 +148,14 @@ export interface EditorActions {
   setProperty(componentId: string, prop: string, value: PropertyValue): string | null;
   undo(): void;
   redo(): void;
+  /** Avanza (positivo) o retrocede (negativo) varios pasos del historial. */
+  jumpHistory(steps: number): void;
+  align(mode: AlignMode): void;
+  group(): void;
+  ungroup(): void;
+  /** Color de los cables seleccionados; `null` vuelve al automático. */
+  setWireColor(color: string | null): void;
+  duplicate(): void;
   copy(): void;
   cut(): void;
   paste(): void;
@@ -245,7 +257,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         get().cancelDraft();
         set({ tool });
       },
-      select: (selection) => set({ selection }),
+      select: (selection) => set({ selection: expandGroups(get().history.present, selection) }),
       selectAll: () => {
         const c = get().history.present;
         set({
@@ -349,6 +361,33 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         if (history !== s.history) {
           set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
         }
+      },
+      jumpHistory: (steps) => {
+        const s = get();
+        if (s.draft) s.cancelDraft();
+        let history = get().history;
+        for (let i = 0; i < Math.abs(steps); i++) history = steps < 0 ? undo(history) : redo(history);
+        if (history !== s.history) {
+          set({ history, selection: pruneSelection(history.present, s.selection), revision: s.revision + 1, circuitRevision: s.circuitRevision + 1 });
+        }
+      },
+      align: (mode) => {
+        edit((c) => alignItems(c, ctx, get().selection, mode));
+      },
+      group: () => {
+        edit((c) => groupItems(c, ctx, get().selection));
+      },
+      ungroup: () => {
+        edit((c) => ungroupItems(c, get().selection));
+      },
+      setWireColor: (color) => {
+        edit((c) => setWireColor(c, get().selection, color));
+      },
+      duplicate: () => {
+        const s = get();
+        const fragment = extractFragment(s.history.present, s.selection);
+        if (fragment.components.length + fragment.junctions.length === 0) return;
+        edit((c) => pasteFragment(c, ctx, fragment, { x: 4, y: 4 }));
       },
       copy: () => {
         const s = get();

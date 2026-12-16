@@ -1,51 +1,15 @@
-import { formatEngineering, type ComponentDefinition } from '@elab/component-sdk';
-import type { ComponentInstance } from '@elab/schema';
+import { formatEngineering } from '@elab/component-sdk';
 import type { ReactNode } from 'react';
-import { Circle, Group, Line, Path, Rect, Text } from 'react-konva';
+import { Circle, Group, Line, Path, Rect } from 'react-konva';
+import { CHIP_BODY, Chip, Label, Lead, PIN_METAL, prop, verticalGradient, type Art, type Bounds, type ChipSpec } from './art-kit';
+import { EXTRA_ARTS, EXTRA_BOUNDS } from './ExtraArt';
+import { PERIPHERAL_ARTS, PERIPHERAL_BOUNDS } from './PeripheralArt';
 
 /**
  * Segunda tanda de piezas realistas: transistores, circuitos integrados, instrumentos,
  * fuentes, lógica y pantallas. Mismas reglas que RealisticArt: los pines quedan exactamente
  * donde los pone el símbolo y el dibujo es original (sin logotipos ni marcas).
  */
-
-export interface ArtProps {
-  readonly inst: ComponentInstance;
-  readonly def: ComponentDefinition;
-  /** Píxeles por unidad de rejilla. */
-  readonly u: number;
-}
-
-export type Art = (props: ArtProps) => ReactNode;
-export type Bounds = readonly [number, number, number, number];
-
-const LEAD = '#9ca3af';
-const PIN_METAL = ['#f8fafc', '#cbd5e1', '#64748b'] as const;
-const CHIP_BODY = [0, '#3f3f46', 0.5, '#27272a', 1, '#111113'] as const;
-
-function prop(inst: ComponentInstance, def: ComponentDefinition, key: string): unknown {
-  return inst.props[key] ?? def.properties.find((p) => p.key === key)?.default;
-}
-
-function Lead({ points, u, color = LEAD }: { readonly points: readonly number[]; readonly u: number; readonly color?: string }) {
-  return <Line points={points.map((v) => v * u)} stroke={color} strokeWidth={0.22 * u} lineCap="round" lineJoin="round" listening={false} />;
-}
-
-/** Rótulo centrado en (cx, cy), en unidades de rejilla. */
-function Label({ cx, cy, text, size, u, fill, bold = false, rotation = 0 }: { readonly cx: number; readonly cy: number; readonly text: string; readonly size: number; readonly u: number; readonly fill: string; readonly bold?: boolean; readonly rotation?: number }) {
-  const w = Math.max(1, text.length * size * 0.75 + size);
-  return (
-    <Group x={cx * u} y={cy * u} rotation={rotation} listening={false}>
-      <Text x={(-w / 2) * u} y={(-size / 2) * u} width={w * u} align="center" text={text} fontSize={size * u} fontStyle={bold ? 'bold' : 'normal'} fill={fill} />
-    </Group>
-  );
-}
-
-const verticalGradient = (y0: number, y1: number, u: number, stops: readonly (string | number)[]) => ({
-  fillLinearGradientStartPoint: { x: 0, y: y0 * u },
-  fillLinearGradientEndPoint: { x: 0, y: y1 * u },
-  fillLinearGradientColorStops: [...stops],
-});
 
 // ───────────────────────── Pasivos y alimentación ─────────────────────────
 
@@ -175,40 +139,6 @@ function to220(kind: 'N' | 'P'): Art {
 
 // ───────────────────────── Circuitos integrados ─────────────────────────
 
-interface ChipSpec {
-  readonly x: number;
-  readonly y: number;
-  readonly w: number;
-  readonly h: number;
-  readonly label: string;
-  readonly part?: string;
-  /** Patillas reales: desde el pin hasta el borde del encapsulado. */
-  readonly leads: readonly (readonly number[])[];
-}
-
-/** Encapsulado DIP negro con muesca, patas plateadas en los bordes largos y serigrafía. */
-function Chip({ spec, u }: { readonly spec: ChipSpec; readonly u: number }) {
-  const { x, y, w, h, label, part, leads } = spec;
-  const legs = Math.max(2, Math.round(w / 1));
-  const step = w / legs;
-  const legW = Math.min(0.45, step * 0.5);
-  return (
-    <Group listening={false}>
-      {leads.map((pts) => (
-        <Lead key={pts.join(',')} points={pts} u={u} />
-      ))}
-      {Array.from({ length: legs }, (_, i) => x + step * (i + 0.5)).flatMap((cx) =>
-        [y - 0.3, y + h].map((ly) => <Rect key={`${cx}:${ly}`} x={(cx - legW / 2) * u} y={ly * u} width={legW * u} height={0.3 * u} {...verticalGradient(ly, ly + 0.3, u, PIN_METAL.flatMap((c, i) => [i / 2, c]))} />),
-      )}
-      <Rect x={x * u} y={y * u} width={w * u} height={h * u} cornerRadius={0.12 * u} {...verticalGradient(y, y + h, u, CHIP_BODY)} stroke="#000" strokeWidth={0.6} />
-      <Path data={`M ${x * u} ${(y + h / 2 - 0.35) * u} A ${0.35 * u} ${0.35 * u} 0 0 1 ${x * u} ${(y + h / 2 + 0.35) * u} Z`} fill="#09090b" />
-      <Circle x={(x + 0.45) * u} y={(y + h - 0.45) * u} radius={0.14 * u} fill="#52525b" />
-      <Label cx={x + w / 2} cy={y + h / 2 - (part ? 0.3 : 0)} text={label} size={Math.min(0.7, h / 4)} u={u} fill="#e4e4e7" bold />
-      {part ? <Label cx={x + w / 2} cy={y + h / 2 + 0.45} text={part} size={0.38} u={u} fill="#a1a1aa" /> : null}
-    </Group>
-  );
-}
-
 const chipArt = (spec: ChipSpec): Art =>
   function ChipArt({ u }) {
     return <Chip spec={spec} u={u} />;
@@ -259,7 +189,8 @@ const Lm75: Art = ({ def, u }) => (
 
 /** Polímetro amarillo con pantalla, selector y bornes; puntas roja (+) y negra (−). */
 function meter(unit: 'V' | 'A'): Art {
-  return function Meter({ u }) {
+  return function Meter({ u, live }) {
+    const shown = live?.reading?.split('\n')[0] ?? (unit === 'V' ? '0.00 V' : '0.00 A');
     return (
       <Group listening={false}>
         <Lead points={[0, 0, 1.75, 0]} u={u} color="#dc2626" />
@@ -267,7 +198,7 @@ function meter(unit: 'V' | 'A'): Art {
         <Rect x={1.2 * u} y={-2.4 * u} width={3.6 * u} height={4 * u} cornerRadius={0.45 * u} {...verticalGradient(-2.4, 1.6, u, [0, '#facc15', 1, '#ca8a04'])} stroke="#854d0e" strokeWidth={0.8} />
         <Rect x={1.5 * u} y={-2.1 * u} width={3 * u} height={3.4 * u} cornerRadius={0.25 * u} fill="#27272a" />
         <Rect x={1.75 * u} y={-1.85 * u} width={2.5 * u} height={1.05 * u} cornerRadius={0.1 * u} fill="#a3b18a" stroke="#3f3f46" strokeWidth={0.6} />
-        <Label cx={3} cy={-1.32} text={unit === 'V' ? '0.00 V' : '0.00 A'} size={0.5} u={u} fill="#1c1917" bold />
+        <Label cx={3} cy={-1.32} text={shown} size={shown.length > 8 ? 0.4 : 0.5} u={u} fill="#1c1917" bold />
         <Circle x={3 * u} y={-0.15 * u} radius={0.5 * u} fillRadialGradientStartPoint={{ x: -0.15 * u, y: -0.15 * u }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={0.55 * u} fillRadialGradientColorStops={[0, '#71717a', 1, '#18181b']} />
         <Line points={[3 * u, -0.15 * u, 3 * u, -0.6 * u]} stroke="#fafafa" strokeWidth={0.1 * u} lineCap="round" />
         <Circle x={1.75 * u} y={0} radius={0.22 * u} fill="#dc2626" stroke="#450a0a" strokeWidth={0.6} />
@@ -278,12 +209,25 @@ function meter(unit: 'V' | 'A'): Art {
   };
 }
 
-const Oscilloscope: Art = ({ u }) => {
+/** Serie de muestras dibujada en la pantalla (x de 3,4 a 7,4; y de −0,5 a 2,7), con la escala común de todos los canales. */
+function scaled(series: readonly number[], lo: number, hi: number, u: number): number[] {
+  const span = hi - lo || 1;
+  return series.flatMap((v, i) => [(3.4 + (4 * i) / Math.max(1, series.length - 1)) * u, (2.6 - (3 * (v - lo)) / span) * u]);
+}
+
+const Oscilloscope: Art = ({ u, live }) => {
   const trace = (amp: number, y0: number, cycles: number) =>
     Array.from({ length: 31 }, (_, i) => {
       const t = i / 30;
       return [(3.4 + 4 * t) * u, (y0 - amp * Math.sin(t * cycles * 2 * Math.PI)) * u];
     }).flat();
+  const series = (live?.traces ?? []).filter((t) => t.length > 1);
+  const all = series.flat();
+  const lo = Math.min(0, ...all);
+  const hi = Math.max(0, ...all);
+  const pad = (hi - lo) * 0.1 || 1;
+  const ch1 = series[0] ? scaled(series[0], lo - pad, hi + pad, u) : trace(0.6, 0.55, 2);
+  const ch2 = series[1] ? scaled(series[1], lo - pad, hi + pad, u) : series.length > 0 ? null : trace(0.4, 1.9, 1);
   return (
     <Group listening={false}>
       {[0, 2, 4].map((y) => (
@@ -297,8 +241,8 @@ const Oscilloscope: Art = ({ u }) => {
       {[1, 2].map((i) => (
         <Line key={`h${i}`} points={[3.2 * u, (-0.6 + 1.133 * i) * u, 7.6 * u, (-0.6 + 1.133 * i) * u]} stroke="#1e3a5f" strokeWidth={0.5} />
       ))}
-      <Line points={trace(0.6, 0.55, 2)} stroke="#facc15" strokeWidth={0.1 * u} lineJoin="round" />
-      <Line points={trace(0.4, 1.9, 1)} stroke="#22d3ee" strokeWidth={0.1 * u} lineJoin="round" />
+      <Line points={ch1} stroke="#facc15" strokeWidth={0.1 * u} lineJoin="round" />
+      {ch2 ? <Line points={ch2} stroke="#22d3ee" strokeWidth={0.1 * u} lineJoin="round" /> : null}
       {(
         [
           [0, '#facc15'],
@@ -368,23 +312,34 @@ const SEGMENTS: readonly (readonly [number, number, number, number])[] = [
 ];
 
 /** Visualizador de 7 segmentos rojo (apagado hasta que se simula) con pines dorados. */
-const HexDisplay: Art = ({ def, u }) => (
+/** Segmentos encendidos (a…g) de cada dígito hexadecimal. */
+const HEX_SEGMENTS: Readonly<Record<string, string>> = {
+  '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc',
+  '8': 'abcdefg', '9': 'abcdfg', A: 'abcefg', B: 'cdefg', C: 'adef', D: 'bcdeg', E: 'adefg', F: 'aefg', X: 'g',
+};
+const SEGMENT_ORDER = 'abcdefg';
+
+const HexDisplay: Art = ({ def, u, live }) => {
+  const on = HEX_SEGMENTS[live?.reading ?? ''] ?? '';
+  return (
   <Group listening={false}>
     {def.pins.map((p) => (
       <Lead key={p.id} points={[0, p.position.y, 1, p.position.y]} u={u} />
     ))}
     <Rect x={1 * u} y={-1 * u} width={5 * u} height={8 * u} cornerRadius={0.2 * u} {...verticalGradient(-1, 7, u, CHIP_BODY)} stroke="#000" strokeWidth={0.6} />
     <Group x={2.25 * u} y={0.4 * u} skewX={-0.12}>
-      {SEGMENTS.map(([x, y, w, h], i) => (
-        <Rect key={i} x={x * u} y={y * u} width={w * u} height={h * u} cornerRadius={0.15 * u} fill="#4c0519" stroke="#881337" strokeWidth={0.4} />
-      ))}
+      {SEGMENTS.map(([x, y, w, h], i) => {
+        const lit = on.includes(SEGMENT_ORDER.charAt(i));
+        return <Rect key={i} x={x * u} y={y * u} width={w * u} height={h * u} cornerRadius={0.15 * u} fill={lit ? '#ff3b30' : '#4c0519'} stroke={lit ? '#fecaca' : '#881337'} strokeWidth={0.4} shadowColor="#ff3b30" shadowBlur={lit ? 0.8 * u : 0} />;
+      })}
     </Group>
     <Circle x={5.2 * u} y={5.4 * u} radius={0.2 * u} fill="#4c0519" stroke="#881337" strokeWidth={0.4} />
     {def.pins.map((p) => (
       <Label key={p.id} cx={1.45} cy={p.position.y} text={p.id.slice(1)} size={0.4} u={u} fill="#a1a1aa" />
     ))}
   </Group>
-);
+  );
+};
 
 export const MORE_ARTS: Readonly<Record<string, Art>> = {
   'passive.inductor': Inductor,
@@ -424,6 +379,8 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
   'logic.clock': Clock,
   'logic.probe': LogicProbe,
   'logic.hex-display': HexDisplay,
+  ...EXTRA_ARTS,
+  ...PERIPHERAL_ARTS,
 };
 
 export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
@@ -456,4 +413,6 @@ export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
   'logic.clock': [0, -1, 5, 2],
   'logic.probe': [0, -1, 3, 2],
   'logic.hex-display': [0, -1, 6, 8],
+  ...EXTRA_BOUNDS,
+  ...PERIPHERAL_BOUNDS,
 };

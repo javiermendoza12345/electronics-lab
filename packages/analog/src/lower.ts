@@ -1,8 +1,9 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type Probe, type SensorModel } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
+import { EXTRA_LOWERERS } from './lower-extra.js';
 
 /**
  * Elementos analógicos que un componente del catálogo puede declarar en
@@ -10,11 +11,15 @@ import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } fr
  */
 export type AnalogElementKind =
   | 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU'
-  | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C';
+  | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
+  | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
+  | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
   'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
+  'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
+  'SERVO', 'STEPPER', 'SONAR', 'DHT', 'NEOPIXEL', 'LCD_I2C',
 ]);
 
 /** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
@@ -49,7 +54,7 @@ export function analogKind(def: ComponentDefinition): AnalogElementKind | undefi
 }
 
 /** Lo que necesita la traducción de un componente concreto. */
-interface LowerContext {
+export interface LowerContext {
   readonly inst: Netlist['components'][number];
   readonly def: ComponentDefinition;
   readonly kind: AnalogElementKind;
@@ -67,11 +72,12 @@ interface LowerContext {
     readonly mcus: McuBinding[];
     readonly indicators: Indicator[];
     readonly i2c: I2cBinding[];
+    readonly peripherals: PeripheralBinding[];
     readonly diagnostics: Diagnostic[];
   };
 }
 
-function lowerPot(c: LowerContext): void {
+export function lowerPot(c: LowerContext): void {
   const r = c.num('resistance');
   const pos = Math.min(100, Math.max(0, c.num('position'))) / 100;
   if (!(r > 0)) c.bad('resistencia');
@@ -300,6 +306,7 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
   MOTOR: lowerMotor,
   BUZZER: lowerBuzzer,
   I2C: lowerI2c,
+  ...EXTRA_LOWERERS,
 };
 
 /** Generador de nombres de elemento únicos (sin distinguir mayúsculas, como SPICE). */
@@ -320,7 +327,7 @@ function nameAllocator(): (letter: string, ref: string) => string {
  */
 export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
   const realtime = options.realtime === true;
-  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
+  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
   const name = nameAllocator();
 
   for (const inst of netlist.components) {
@@ -358,7 +365,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     });
   }
 
-  const { elements, probes, controls, mcus, indicators, i2c, diagnostics } = out;
+  const { elements, probes, controls, mcus, indicators, i2c, peripherals, diagnostics } = out;
   if (elements.length === 0 && diagnostics.length === 0) {
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade fuentes y componentes.', targets: [] });
   }
@@ -374,6 +381,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     ...(mcus.length > 0 ? { mcus } : {}),
     ...(indicators.length > 0 ? { indicators } : {}),
     ...(i2c.length > 0 ? { i2c } : {}),
+    ...(peripherals.length > 0 ? { peripherals } : {}),
   };
   return { circuit, diagnostics };
 }
@@ -393,12 +401,16 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.p, e.n, e.out, e.vcc, e.vee];
     case 'P':
       return [e.node];
+    case 'G':
+      return [e.a, e.b, e.cp, e.cn];
+    case 'XF':
+      return [e.p1, e.n1, e.p2, e.n2];
     default:
       return [e.a, e.b];
   }
 }
 
-function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {
+export function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {
   return inst.props[key] ?? def.properties.find((p) => p.key === key)?.default;
 }
 

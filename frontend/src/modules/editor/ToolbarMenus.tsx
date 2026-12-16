@@ -1,0 +1,206 @@
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceAround,
+  Clipboard,
+  Copy,
+  CopyPlus,
+  Group as GroupIcon,
+  History,
+  Image,
+  LayoutGrid,
+  Ungroup,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { AlignMode } from '../../stores/circuit/arrange';
+import { describeChange } from '../../stores/circuit/history-labels';
+import { idsOf } from '../../stores/circuit/selection';
+import { useEditor, useEditorStore } from './editor-context';
+
+/** Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc. */
+function Menu({ label, icon, disabled = false, children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={root} className="relative">
+      <button type="button" title={label} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen(!open)} className="tool-btn">
+        {icon}
+      </button>
+      {open ? (
+        <div role="menu" aria-label={label} className="card animate-pop-in absolute left-0 top-full z-30 mt-1 min-w-56 p-1 text-sm shadow-lg">
+          {children(() => setOpen(false))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MenuItem({ label, hint, icon, disabled = false, active = false, onClick }: { readonly label: string; readonly hint?: string; readonly icon?: ReactNode; readonly disabled?: boolean; readonly active?: boolean; readonly onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent ${active ? 'bg-blue-50 font-semibold text-blue-800' : 'text-slate-700'}`}
+    >
+      {icon ? <span className="text-slate-500">{icon}</span> : null}
+      <span className="flex-1">{label}</span>
+      {hint ? <span className="font-mono text-[10px] text-slate-400">{hint}</span> : null}
+    </button>
+  );
+}
+
+const ALIGN: readonly { readonly mode: AlignMode; readonly label: string; readonly icon: ReactNode }[] = [
+  { mode: 'left', label: 'Alinear a la izquierda', icon: <AlignStartVertical size={16} /> },
+  { mode: 'hcenter', label: 'Centrar en horizontal', icon: <AlignCenterVertical size={16} /> },
+  { mode: 'right', label: 'Alinear a la derecha', icon: <AlignEndVertical size={16} /> },
+  { mode: 'top', label: 'Alinear arriba', icon: <AlignStartHorizontal size={16} /> },
+  { mode: 'vcenter', label: 'Centrar en vertical', icon: <AlignCenterHorizontal size={16} /> },
+  { mode: 'bottom', label: 'Alinear abajo', icon: <AlignEndHorizontal size={16} /> },
+  { mode: 'hspread', label: 'Repartir en horizontal', icon: <AlignHorizontalSpaceAround size={16} /> },
+  { mode: 'vspread', label: 'Repartir en vertical', icon: <AlignVerticalSpaceAround size={16} /> },
+];
+
+/** Copiar, pegar y duplicar. */
+export function ClipboardButtons({ button }: { readonly button: (label: string, disabled: boolean, onClick: () => void, icon: ReactNode) => ReactNode }) {
+  const store = useEditorStore();
+  const hasSelection = useEditor((s) => s.selection.size > 0);
+  const canPaste = useEditor((s) => s.clipboard !== null);
+  const s = store.getState();
+  return (
+    <>
+      {button('Copiar (Ctrl+C)', !hasSelection, s.copy, <Copy size={18} />)}
+      {button('Pegar (Ctrl+V)', !canPaste, s.paste, <Clipboard size={18} />)}
+      {button('Duplicar (Ctrl+D)', !hasSelection, s.duplicate, <CopyPlus size={18} />)}
+    </>
+  );
+}
+
+/** Alinear, repartir, agrupar y desagrupar los componentes seleccionados. */
+export function ArrangeMenu() {
+  const store = useEditorStore();
+  const count = useEditor((s) => idsOf(s.selection, 'c').size);
+  const grouped = useEditor((s) => {
+    const ids = idsOf(s.selection, 'c');
+    return s.history.present.components.some((c) => ids.has(c.id) && c.group !== undefined);
+  });
+  const s = store.getState();
+  return (
+    <Menu label="Organizar" icon={<LayoutGrid size={18} />} disabled={count === 0}>
+      {(close) => (
+        <>
+          {ALIGN.map((a) => (
+            <MenuItem
+              key={a.mode}
+              label={a.label}
+              icon={a.icon}
+              disabled={count < (a.mode.endsWith('spread') ? 3 : 2)}
+              onClick={() => {
+                s.align(a.mode);
+                close();
+              }}
+            />
+          ))}
+          <hr className="my-1 border-slate-200" />
+          <MenuItem
+            label="Agrupar"
+            hint="Ctrl+G"
+            icon={<GroupIcon size={16} />}
+            disabled={count < 2}
+            onClick={() => {
+              s.group();
+              close();
+            }}
+          />
+          <MenuItem
+            label="Desagrupar"
+            hint="Ctrl+Mayús+G"
+            icon={<Ungroup size={16} />}
+            disabled={!grouped}
+            onClick={() => {
+              s.ungroup();
+              close();
+            }}
+          />
+        </>
+      )}
+    </Menu>
+  );
+}
+
+/** Historial de cambios: cada paso se describe y se puede volver a cualquiera de ellos. */
+export function HistoryMenu() {
+  const store = useEditorStore();
+  const history = useEditor((s) => s.history);
+  const states = [...history.past, history.present, ...history.future];
+  const current = history.past.length;
+  // Del más reciente al más antiguo, como en los editores gráficos (solo con el menú abierto).
+  const rows = () => states.map((c, i) => ({ i, label: i === 0 ? 'Estado inicial' : describeChange(states[i - 1] ?? c, c) })).reverse();
+  return (
+    <Menu label="Historial de cambios" icon={<History size={18} />} disabled={states.length < 2}>
+      {(close) => (
+        <div className="max-h-80 overflow-y-auto" data-history>
+          {rows().map((r) => (
+            <MenuItem
+              key={r.i}
+              label={r.label}
+              active={r.i === current}
+              {...(r.i > current ? { hint: 'deshecho' } : {})}
+              onClick={() => {
+                store.getState().jumpHistory(r.i - current);
+                close();
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </Menu>
+  );
+}
+
+/** Guardar el esquema como imagen. No se llama «Exportar» para no confundirse con el proyecto. */
+export function ImageMenu({ onPng, onSvg }: { readonly onPng: () => void; readonly onSvg: () => void }) {
+  return (
+    <Menu label="Guardar imagen" icon={<Image size={18} />}>
+      {(close) => (
+        <>
+          <MenuItem
+            label="Imagen PNG (vista actual)"
+            onClick={() => {
+              onPng();
+              close();
+            }}
+          />
+          <MenuItem
+            label="Dibujo SVG (esquema)"
+            onClick={() => {
+              onSvg();
+              close();
+            }}
+          />
+        </>
+      )}
+    </Menu>
+  );
+}
