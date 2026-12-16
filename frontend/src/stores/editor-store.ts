@@ -1,5 +1,6 @@
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -51,9 +52,19 @@ export interface SimulationOutput {
   readonly circuitRevision: number;
 }
 
+/** Resultado de la última simulación digital: cronograma y, si es combinacional, tabla de verdad. */
+export interface DigitalOutput {
+  readonly circuit: DigitalCircuit;
+  readonly result: DigitalResult;
+  readonly table: TruthTable | null;
+  readonly tableNote: string | null;
+  readonly elapsedMs: number;
+  readonly circuitRevision: number;
+}
+
 export type SimulationState =
   | { readonly status: 'idle' }
-  | { readonly status: 'running'; readonly engine: SimEngine }
+  | { readonly status: 'running'; readonly engine: SimEngine | 'digital' }
   | { readonly status: 'error'; readonly message: string; readonly detail?: string | undefined; readonly diagnostics: readonly Diagnostic[] };
 
 /** Estado de la simulación en tiempo real (placas Arduino y mandos). */
@@ -103,6 +114,7 @@ export interface EditorState {
   readonly engine: SimEngine;
   readonly simulation: SimulationState;
   readonly output: SimulationOutput | null;
+  readonly digitalOutput: DigitalOutput | null;
   readonly live: LiveState;
   /** Texto recibido por el monitor serie de cada placa. */
   readonly serialLog: Readonly<Record<string, string>>;
@@ -142,6 +154,7 @@ export interface EditorActions {
   setEngine(engine: SimEngine): void;
   setSimulation(state: SimulationState): void;
   setOutput(output: SimulationOutput): void;
+  setDigitalOutput(output: DigitalOutput): void;
   setLive(live: LiveState): void;
   setPressed(componentId: string, pressed: boolean): void;
   appendSerial(componentId: string, text: string): void;
@@ -221,6 +234,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       engine: 'ngspice',
       simulation: { status: 'idle' },
       output: null,
+      digitalOutput: null,
       live: { status: 'idle' },
       serialLog: {},
       pressed: new Set(),
@@ -362,6 +376,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setEngine: (engine) => set({ engine }),
       setSimulation: (simulation) => set({ simulation }),
       setOutput: (output) => set({ output, simulation: { status: 'idle' } }),
+      setDigitalOutput: (digitalOutput) => set({ digitalOutput, simulation: { status: 'idle' } }),
       setLive: (live) => set(live.status === 'running' || live.status === 'loading' ? { live } : { live, pressed: new Set() }),
       setPressed: (componentId, pressed) => {
         const next = new Set(get().pressed);

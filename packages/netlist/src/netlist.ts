@@ -214,7 +214,9 @@ function checkConnectivity(known: readonly Resolved[], nets: readonly Net[], net
     }
   }
 
-  if (known.length > 0 && !nets.some((n) => n.isGround)) {
+  // Un circuito puramente lógico se simula sin referencia de 0 V; cualquier otro la necesita.
+  const logicOnly = known.every(({ def }) => def.models.digital !== undefined && def.models.ngspice === undefined && def.models.mna === undefined);
+  if (known.length > 0 && !logicOnly && !nets.some((n) => n.isGround)) {
     out.push({
       source: 'circuit',
       severity: 'error',

@@ -9,7 +9,7 @@ describe('catálogo', () => {
   });
 
   it('los componentes analógicos declaran el mismo elemento para ngspice y MNA', () => {
-    for (const def of ALL_COMPONENTS.filter((d) => d.category !== 'board')) {
+    for (const def of ALL_COMPONENTS.filter((d) => d.category !== 'board' && d.models.digital === undefined)) {
       expect(def.models.ngspice?.kind, def.typeId).toBe('analog');
       expect(def.models.mna, def.typeId).toEqual(def.models.ngspice);
     }
@@ -21,6 +21,18 @@ describe('catálogo', () => {
       expect(def.models.mna, def.typeId).toEqual({ kind: 'analog', element: 'MCU' });
       expect(def.models.avr?.kind, def.typeId).toBe('mcu');
       expect(def.pins.filter((p) => p.ground === true).map((p) => p.id), def.typeId).toEqual(['GND2', 'GND']);
+    }
+  });
+
+  it('los componentes digitales solo tienen modelo lógico y sus salidas no admiten otra salida', () => {
+    const digital = ALL_COMPONENTS.filter((d) => d.models.digital !== undefined);
+    expect(digital).toHaveLength(16);
+    for (const def of digital) {
+      expect(def.models.ngspice, def.typeId).toBeUndefined();
+      expect(def.models.mna, def.typeId).toBeUndefined();
+      for (const pin of def.pins.filter((p) => p.kind === 'digital-out')) {
+        expect(def.connectionRules?.find((r) => r.pinId === pin.id)?.forbidKinds, `${def.typeId}.${pin.id}`).toEqual(['digital-out']);
+      }
     }
   });
 

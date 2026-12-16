@@ -76,11 +76,21 @@ function DeleteButton() {
   );
 }
 
+/** Qué tipo de circuito es, según las categorías de sus componentes. */
+function circuitKind(circuit: Circuit): string {
+  // La tierra vale en cualquier tipo de circuito (en digital es el 0 lógico).
+  const categories = new Set(circuit.components.filter((c) => c.typeId !== 'power.ground').map((c) => resolveType(c.typeId)?.category));
+  if (categories.has('board')) return 'Circuito con Arduino';
+  const digital = [...categories].filter((c) => c === 'digital' || c === 'display').length;
+  if (digital > 0 && digital === categories.size) return 'Circuito digital';
+  return 'Circuito analógico';
+}
+
 function NothingSelected() {
   const project = useEditor((s) => s.project);
   const circuit = useEditor((s) => s.history.present);
   return (
-    <Section title={project.name} subtitle="Proyecto analógico">
+    <Section title={project.name} subtitle={circuitKind(circuit)}>
       <p className="text-sm text-slate-600">
         {circuit.components.length} componentes · {circuit.wires.length} cables · {circuit.labels.length} etiquetas
       </p>

@@ -5,6 +5,8 @@ import type { SimulationConfig } from '@elab/schema';
 /** Valores por defecto de cada análisis cuando el proyecto aún no los define. */
 export const DEFAULT_TRAN = { step: 1e-5, stop: 1e-2 } as const;
 export const DEFAULT_AC = { sweep: 'dec', points: 20, fStart: 1, fStop: 1e6 } as const;
+/** Cronograma digital: 10 ms son 10 periodos del reloj por defecto (1 kHz). */
+export const DEFAULT_DIGITAL = { stop: 0.01 } as const;
 /** Máximo de puntos de un transitorio, para no bloquear el navegador. */
 export const MAX_TRAN_POINTS = 200_000;
 

@@ -7,6 +7,7 @@ import { editContext, resolveType } from '../../app/catalog';
 import { dashboardHref } from '../../app/router';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
+import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
 import { CircuitCanvas, type LiveOverlayState } from './CircuitCanvas';
@@ -70,6 +71,10 @@ function Editor({ store }: { readonly store: EditorStore }) {
   const highlightNet = useEditor((s) => s.highlightNet);
   const output = useEditor((s) => s.output);
   const fresh = useEditor((s) => s.output !== null && s.output.circuitRevision === s.circuitRevision);
+  const digitalMode = useEditor((s) => s.project.simulation.analysis === 'digital');
+  const digitalOutput = useEditor((s) => s.digitalOutput);
+  const digitalFresh = useEditor((s) => s.digitalOutput !== null && s.digitalOutput.circuitRevision === s.circuitRevision);
+  const shownDigital = digitalMode && digitalFresh ? digitalOutput : null;
   const { run, stop } = useSimulation(store);
   const realtime = useRealtime(store);
   const live = useEditor((s) => s.live);
@@ -87,18 +92,31 @@ function Editor({ store }: { readonly store: EditorStore }) {
   // En tiempo real mandan los fotogramas del motor; si no, el último punto de operación.
   const readings = useMemo(() => {
     if (liveFrame) return probeReadings(liveFrame.circuit, (i) => liveFrame.probes[i]);
+    if (shownDigital) return digitalReadings(shownDigital.circuit, shownDigital.result);
     return output && fresh ? instrumentReadings(output.circuit, output.result) : undefined;
-  }, [liveFrame, output, fresh]);
+  }, [liveFrame, shownDigital, output, fresh]);
   const overlay = useMemo((): LiveOverlayState | undefined => {
     if (liveFrame) {
       const lit = (liveFrame.circuit.mcus ?? []).filter((m) => liveFrame.pins[`${m.componentId}:${BOARD_LED.pin}`] === 'high');
-      return { ledCurrents: new Map(Object.entries(liveFrame.diodeCurrents)), litBoards: new Set(lit.map((m) => m.componentId)), pressed };
+      return { ledCurrents: new Map(Object.entries(liveFrame.diodeCurrents)), litBoards: new Set(lit.map((m) => m.componentId)), pressed, litProbes: new Set() };
     }
-    if (live.status === 'running' || live.status === 'loading') return { ledCurrents: new Map(), litBoards: new Set(), pressed };
-    if (output && fresh) return { ledCurrents: opDiodeCurrents(output.circuit, output.result), litBoards: new Set(), pressed: new Set() };
+    if (live.status === 'running' || live.status === 'loading') return { ledCurrents: new Map(), litBoards: new Set(), pressed, litProbes: new Set() };
+    if (shownDigital) return { ledCurrents: new Map(), litBoards: new Set(), pressed: new Set(), litProbes: litProbes(shownDigital.circuit, shownDigital.result) };
+    if (output && fresh) return { ledCurrents: opDiodeCurrents(output.circuit, output.result), litBoards: new Set(), pressed: new Set(), litProbes: new Set() };
     return undefined;
-  }, [liveFrame, live.status, pressed, output, fresh]);
+  }, [liveFrame, live.status, pressed, shownDigital, output, fresh]);
   const liveRunning = live.status === 'running';
+  // En el análisis digital, un clic sobre una entrada lógica cambia su valor y vuelve a simular.
+  const toggleInput = useCallback(
+    (componentId: string) => {
+      const s = store.getState();
+      const inst = s.history.present.components.find((c) => c.id === componentId);
+      if (!inst) return;
+      const next = String(inst.props['value'] ?? '0') === '1' ? '0' : '1';
+      if (s.setProperty(componentId, 'value', next) === null) void run();
+    },
+    [store, run],
+  );
   const voltages = useMemo(() => (output && fresh ? netVoltages(output.result) : undefined), [output, fresh]);
 
   const onExport = useCallback(async () => {
@@ -120,6 +138,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
               {...(readings ? { readings } : {})}
               {...(overlay ? { live: overlay } : {})}
               {...(liveRunning ? { onPress: realtime.press } : {})}
+              {...(digitalMode ? { onToggle: toggleInput } : {})}
             />
             <ToolHint />
             <ErrorToast />

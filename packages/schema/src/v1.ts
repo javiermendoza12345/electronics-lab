@@ -64,7 +64,7 @@ export const CodeUnit = z.strictObject({
 });
 
 export const SimulationConfig = z.strictObject({
-  analysis: z.enum(['op', 'tran', 'ac', 'interactive']),
+  analysis: z.enum(['op', 'tran', 'ac', 'interactive', 'digital']),
   tran: z.strictObject({ step: Finite.positive(), stop: Finite.positive() }).optional(),
   ac: z
     .strictObject({
@@ -74,6 +74,8 @@ export const SimulationConfig = z.strictObject({
       fStop: Finite.positive(),
     })
     .optional(),
+  /** Simulación digital por eventos: instante final en segundos. */
+  digital: z.strictObject({ stop: Finite.positive().max(10) }).optional(),
 });
 
 export const ProjectKind = z.enum(['analog', 'digital', 'arduino', 'plc', 'mixed']);

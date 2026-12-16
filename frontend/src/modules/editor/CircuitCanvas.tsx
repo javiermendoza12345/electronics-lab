@@ -83,6 +83,8 @@ export interface CanvasProps {
    * mientras se mantiene el botón del ratón, en vez de seleccionarlo.
    */
   readonly onPress?: (componentId: string, down: boolean) => void;
+  /** En el análisis digital: un clic sobre una entrada lógica cambia su valor, en vez de seleccionarla. */
+  readonly onToggle?: (componentId: string) => void;
 }
 
 export interface LiveOverlayState {
@@ -91,12 +93,15 @@ export interface LiveOverlayState {
   /** Placas cuyo LED «L» está encendido. */
   readonly litBoards: ReadonlySet<string>;
   readonly pressed: ReadonlySet<string>;
+  /** Sondas lógicas a 1 tras la simulación digital. */
+  readonly litProbes: ReadonlySet<string>;
 }
 
 const NO_READINGS: ReadonlyMap<string, string> = new Map();
 const PUSHBUTTON = 'electromechanical.pushbutton';
+const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle }: CanvasProps) {
   const store = useEditorStore();
   const circuit = useEditor((s) => s.history.present);
   const selection = useEditor((s) => s.selection);
@@ -169,6 +174,21 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     return null;
   };
 
+  /** Pulsa un pulsador (tiempo real) o cambia una entrada lógica (digital); true si lo hizo. */
+  const pressComponent = (circuit: Circuit, id: string): boolean => {
+    const inst = circuit.components.find((c) => c.id === id);
+    if (onPress && inst?.typeId === PUSHBUTTON) {
+      onPress(inst.id, true);
+      gesture.current = { type: 'press', componentId: inst.id };
+      return true;
+    }
+    if (onToggle && inst?.typeId === LOGIC_INPUT) {
+      onToggle(inst.id);
+      return true;
+    }
+    return false;
+  };
+
   const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const p = gridPointer();
     const stage = stageRef.current;
@@ -184,14 +204,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const target = parseTarget(e.target);
     const at = snap(p);
 
-    if (onPress && target.kind === 'c' && s.tool.kind === 'select' && !s.draft) {
-      const inst = s.history.present.components.find((c) => c.id === target.id);
-      if (inst?.typeId === PUSHBUTTON) {
-        onPress(inst.id, true);
-        gesture.current = { type: 'press', componentId: inst.id };
-        return;
-      }
-    }
+    if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !e.evt.shiftKey && pressComponent(s.history.present, target.id)) return;
 
     if (s.tool.kind === 'place') {
       s.place(s.tool.typeId, at);
@@ -646,6 +659,7 @@ const LED_LIGHT: Readonly<Record<string, string>> = {
 };
 const LED_BODY_CENTER = { x: 3, y: 0 } as const;
 const PUSHBUTTON_CENTER = { x: 3, y: -0.6 } as const;
+const PROBE_CENTER = { x: 2, y: 0 } as const;
 
 /** Luz de los LED según su corriente, LED «L» de las placas y pulsadores pulsados. */
 function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly live: LiveOverlayState }) {
@@ -662,6 +676,10 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
         if (live.litBoards.has(inst.id)) {
           const c = toWorld(inst, BOARD_LED);
           return <Glow key={inst.id} name={`glow:${inst.ref}.L`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={12} color="#f59e0b" strength={1} />;
+        }
+        if (live.litProbes.has(inst.id)) {
+          const c = toWorld(inst, PROBE_CENTER);
+          return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={24} color="#22c55e" strength={1} />;
         }
         if (live.pressed.has(inst.id)) {
           const c = toWorld(inst, PUSHBUTTON_CENTER);
