@@ -38,3 +38,18 @@ test('la vista realista y la de esquema dibujan el mismo circuito y no cambian l
   await expect(page.getByRole('button', { name: 'Vista de esquema' })).toHaveAttribute('aria-pressed', 'true');
   expect(problems).toEqual([]);
 });
+
+test('la biblioteca muestra miniaturas realistas en la vista realista y símbolos en la de esquema', async ({ page }) => {
+  const problems = watchConsole(page);
+  await newProject(page, 'Miniaturas');
+  const library = page.getByRole('complementary', { name: 'Biblioteca de componentes' });
+  const resistor = library.getByRole('button', { name: /^Resistencia/ });
+  await expect(resistor.locator('img')).toHaveAttribute('src', /^data:image\/png/);
+  // Todas salvo la protoboard tienen dibujo; ninguna añade un <canvas> fuera del lienzo.
+  await expect(library.locator('img')).toHaveCount((await library.locator('button[aria-pressed]').count()) - 1);
+  await expect(library.locator('canvas')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Vista de esquema' }).click();
+  await expect(library.locator('img')).toHaveCount(0);
+  await expect(resistor.locator('svg')).toBeVisible();
+  expect(problems).toEqual([]);
+});

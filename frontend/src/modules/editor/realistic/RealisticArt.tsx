@@ -4,6 +4,7 @@ import type { ComponentInstance } from '@elab/schema';
 import type { ReactNode } from 'react';
 import { Circle, Ellipse, Group, Line, Path, Rect, Text } from 'react-konva';
 import { resistorBands } from './color-code';
+import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 
 /**
  * Piezas con aspecto real, dibujadas con primitivas de Konva (no hay imágenes ni estilos:
@@ -468,6 +469,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   'actuator.buzzer': Buzzer,
   'board.arduino-uno': boardArt('uno'),
   'board.arduino-nano': boardArt('nano'),
+  ...MORE_ARTS,
 };
 
 /** Caja (coordenadas locales) de cada dibujo, para el área de clic y la posición de los rótulos. */
@@ -487,6 +489,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'actuator.buzzer': [0, -1.7, 6, 3.4],
   'board.arduino-uno': [-2.6, 0, 31.6, 14],
   'board.arduino-nano': [-2, 0, 31, 12],
+  ...MORE_BOUNDS,
 };
 
 /**
@@ -499,6 +502,9 @@ export function withArtBounds(def: ComponentDefinition): ComponentDefinition {
   const [x, y, width, height] = b;
   return { ...def, symbol: { ...def.symbol, shapes: [...def.symbol.shapes, { type: 'rect', x, y, width, height }] } };
 }
+
+/** Caja local del dibujo realista, si lo hay (para encuadrar miniaturas). */
+export const artBounds = (typeId: string): readonly [number, number, number, number] | undefined => ART_BOUNDS[typeId];
 
 /** ¿Hay dibujo realista para este tipo? Los demás se ven siempre como símbolo. */
 export const hasRealisticArt = (typeId: string): boolean => typeId in ARTS;
