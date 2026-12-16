@@ -170,6 +170,22 @@ importers:
 
   packages/component-sdk: {}
 
+  packages/digital:
+    dependencies:
+      '@elab/component-sdk':
+        specifier: workspace:*
+        version: link:../component-sdk
+      '@elab/netlist':
+        specifier: workspace:*
+        version: link:../netlist
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
+    devDependencies:
+      '@elab/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+
   packages/netlist:
     dependencies:
       '@elab/component-sdk':
