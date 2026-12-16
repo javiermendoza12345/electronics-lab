@@ -8,6 +8,8 @@ import { Circle, Group, Layer, Line, Rect, Shape, Stage, Text } from 'react-konv
 import { BOARD_LED } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
+import { useViewMode } from '../../app/view-mode';
+import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import {
   circuitBounds,
@@ -118,6 +120,8 @@ function pinFill(colors: CanvasColors, state: { readonly hl: boolean; readonly h
   return state.connected ? colors.ink : colors.paper;
 }
 const useColors = (): CanvasColors => useContext(CanvasColorsContext);
+/** Vista realista activa: las piezas con dibujo propio no usan su símbolo. */
+const RealisticContext = createContext(false);
 
 /** Elemento bajo el cursor, identificado por el `name` del nodo Konva. */
 type Target =
@@ -177,6 +181,7 @@ const LOGIC_INPUT = 'logic.input';
 
 export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
+  const viewMode = useViewMode();
   const store = useEditorStore();
   const circuit = useEditor((s) => s.history.present);
   const selection = useEditor((s) => s.selection);
@@ -429,6 +434,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         style={{ cursor: crosshair ? 'crosshair' : 'default' }}
       >
         <CanvasColorsContext.Provider value={COLORS}>
+        <RealisticContext.Provider value={viewMode === 'realistic'}>
         <Layer listening={false}>
           <GridDots viewport={viewport} width={size.width} height={size.height} />
         </Layer>
@@ -475,6 +481,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             </Group>
           ) : null}
         </Layer>
+        </RealisticContext.Provider>
         </CanvasColorsContext.Provider>
       </Stage>
       <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
@@ -641,7 +648,9 @@ interface ComponentNodeProps {
 
 function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading }: ComponentNodeProps) {
   const COLORS = useColors();
-  const def = resolveType(inst.typeId);
+  const realistic = useContext(RealisticContext);
+  const baseDef = resolveType(inst.typeId);
+  const def = baseDef && realistic ? withArtBounds(baseDef) : baseDef;
   if (!def) {
     // Tipo desconocido (archivo de una versión más nueva): se conserva y se señala.
     const b = unknownBounds(inst);
@@ -661,7 +670,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
 
   return (
     <Group name={`c:${inst.id}`}>
-      <ComponentSymbol inst={inst} def={def} color={color} hitArea />
+      <ComponentSymbol inst={inst} def={def} color={color} hitArea selected={selected} />
       {def.typeId === 'power.ground' ? null : (
         <>
           <Text
@@ -827,9 +836,10 @@ function displayValue(def: ComponentDefinition, inst: ComponentInstance): string
 }
 
 /** Símbolo orientado del componente. Con `hitArea`, toda su caja responde al ratón. */
-function ComponentSymbol({ inst, def, color, hitArea = false }: { readonly inst: ComponentInstance; readonly def: ComponentDefinition; readonly color: string; readonly hitArea?: boolean }) {
+function ComponentSymbol({ inst, def, color, hitArea = false, selected = false }: { readonly inst: ComponentInstance; readonly def: ComponentDefinition; readonly color: string; readonly hitArea?: boolean; readonly selected?: boolean }) {
   const b = localBounds(def);
   const pad = 0.5;
+  const realistic = useContext(RealisticContext) && hasRealisticArt(def.typeId);
   return (
     <Group x={inst.position.x * GRID_PX} y={inst.position.y * GRID_PX} rotation={inst.rotation} scaleX={inst.flipped ? -1 : 1}>
       {hitArea ? (
@@ -841,9 +851,26 @@ function ComponentSymbol({ inst, def, color, hitArea = false }: { readonly inst:
           fill="rgba(0,0,0,0)"
         />
       ) : null}
-      {def.symbol.shapes.map((shape, i) => (
-        <KonvaShape key={i} shape={shape} color={color} />
-      ))}
+      {realistic ? (
+        <>
+          <RealisticArt inst={inst} def={def} u={GRID_PX} />
+          {selected ? (
+            <Rect
+              x={(b.x - 0.3) * GRID_PX}
+              y={(b.y - 0.3) * GRID_PX}
+              width={(b.width + 0.6) * GRID_PX}
+              height={(b.height + 0.6) * GRID_PX}
+              cornerRadius={4}
+              stroke={color}
+              strokeWidth={1.5}
+              dash={[5, 3]}
+              listening={false}
+            />
+          ) : null}
+        </>
+      ) : (
+        def.symbol.shapes.map((shape, i) => <KonvaShape key={i} shape={shape} color={color} />)
+      )}
     </Group>
   );
 }
