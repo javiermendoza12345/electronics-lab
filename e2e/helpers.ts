@@ -18,6 +18,15 @@ export async function gridMapper(page: Page) {
   return (x: number, y: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + y * scale });
 }
 
+/**
+ * Konva redibuja (y actualiza su mapa de zonas sensibles) en el siguiente frame. Una
+ * persona nunca hace clic antes, pero Playwright sí: tras girar una pieza con «r», un clic
+ * inmediato sobre su pin nuevo podía caer en el mapa anterior.
+ */
+export async function nextFrames(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+}
+
 export async function newProject(page: Page, name: string) {
   await page.goto('/');
   await page.getByLabel('Nombre del nuevo circuito').fill(name);
@@ -27,6 +36,7 @@ export async function newProject(page: Page, name: string) {
   const at = await gridMapper(page);
   const click = async (x: number, y: number) => {
     const p = at(x, y);
+    await nextFrames(page);
     await page.mouse.click(p.x, p.y);
   };
   const place = async (component: string, x: number, y: number) => {
@@ -42,4 +52,12 @@ export const netLines = async (page: Page) =>
 
 export async function waitSaved(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: 'Guardado en este navegador' })).toBeVisible();
+}
+
+/** Resumen del editor para los mensajes de fallo: recuento de elementos, avisos y pistas. */
+export async function describeEditor(page: Page): Promise<string> {
+  const counts = await page.getByText(/componentes ·/).innerText().catch(() => '?');
+  const alerts = await page.getByRole('alert').allInnerTexts();
+  const status = await page.getByRole('status').allInnerTexts();
+  return `editor: ${counts} | avisos: ${JSON.stringify(alerts)} | estado: ${JSON.stringify(status)}`;
 }
