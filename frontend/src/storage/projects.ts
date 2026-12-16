@@ -95,6 +95,17 @@ export class ProjectRepository {
     await this.save({ ...loaded.project, name: cleanName(name) });
   }
 
+  /**
+   * Proyecto nuevo a partir de una plantilla (los tutoriales): conserva los ids de los
+   * componentes, que las comprobaciones de los ejercicios usan, y estrena id y fechas.
+   */
+  async createFrom(template: Project, name: string = template.name): Promise<Project> {
+    const now = this.#now().toISOString();
+    const project: Project = { ...structuredClone(template), id: this.#newId(), name: cleanName(name), createdAt: now, updatedAt: now };
+    await this.#put(project);
+    return project;
+  }
+
   async duplicate(id: string): Promise<Project> {
     const loaded = await this.load(id);
     if (!loaded.ok) throw new Error(loaded.message);

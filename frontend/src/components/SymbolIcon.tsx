@@ -27,7 +27,7 @@ export function SymbolIcon({ def, size = 40 }: { readonly def: ComponentDefiniti
   );
 }
 
-function SvgShape({ shape, fontSize }: { readonly shape: SymbolShape; readonly fontSize: number }) {
+export function SvgShape({ shape, fontSize }: { readonly shape: SymbolShape; readonly fontSize: number }) {
   switch (shape.type) {
     case 'line':
       return <polyline points={shape.points.join(' ')} />;

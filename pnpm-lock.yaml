@@ -65,6 +65,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
+      '@elab/academy':
+        specifier: workspace:*
+        version: link:../packages/academy
       '@elab/analog':
         specifier: workspace:*
         version: link:../packages/analog
@@ -77,6 +80,9 @@ importers:
       '@elab/component-sdk':
         specifier: workspace:*
         version: link:../packages/component-sdk
+      '@elab/content':
+        specifier: workspace:*
+        version: link:../content
       '@elab/digital':
         specifier: workspace:*
         version: link:../packages/digital
