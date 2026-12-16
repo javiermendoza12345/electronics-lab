@@ -218,36 +218,33 @@ export class DigitalSimulator {
   #step(waves: Record<string, Wave> | null): void {
     const t = this.#queue.peekTime();
     this.#time = t;
-    const touched = new Set<number>();
-    const applied: number[] = [];
-    while (this.#queue.size > 0 && this.#queue.peekTime() === t) {
-      const e = this.#queue.pop();
-      const slot = this.#slots[e.slot];
-      if (!slot || slot.version !== e.version) continue; // Cancelado por un cambio posterior.
-      this.#events++;
-      slot.value = e.value;
-      touched.add(slot.net);
-      applied.push(e.slot);
-    }
+    const { touched, applied } = this.#applyInstant(t);
     const devices = new Set<number>();
     for (const n of touched) {
       const v = this.#resolve(n);
       if (v === this.#netValue[n]) continue;
       this.#netValue[n] = v;
-      if (waves) {
-        const w = waves[this.#circuit.nets[n] ?? ''];
-        if (w) {
-          if (w.t[w.t.length - 1] === t) w.v[w.v.length - 1] = v;
-          else {
-            w.t.push(t);
-            w.v.push(v);
-          }
-        }
-      }
+      if (waves) record(waves[this.#circuit.nets[n] ?? ''], t, v);
       for (const di of this.#fanout[n] ?? []) devices.add(di);
     }
     for (const di of devices) this.#evaluate(di);
     for (const s of applied) this.#rearmClock(s);
+  }
+
+  /** Aplica los eventos vigentes del instante t; devuelve las redes tocadas y los slots aplicados. */
+  #applyInstant(t: number): { touched: Set<number>; applied: number[] } {
+    const touched = new Set<number>();
+    const applied: number[] = [];
+    while (this.#queue.size > 0 && this.#queue.peekTime() === t) {
+      const e = this.#queue.pop();
+      const slot = this.#slots[e.slot];
+      if (slot?.version !== e.version) continue; // Cancelado por un cambio posterior.
+      this.#events++;
+      slot.value = e.value;
+      touched.add(slot.net);
+      applied.push(e.slot);
+    }
+    return { touched, applied };
   }
 
   /** Un reloj se reprograma a sí mismo cada semiperiodo. */
@@ -296,5 +293,15 @@ export class DigitalSimulator {
 
   #resolve(n: number): Logic {
     return resolve((this.#netDrivers[n] ?? []).map((s) => this.#slots[s]?.value ?? LZ));
+  }
+}
+
+/** Añade un cambio a la forma de onda; dos cambios en el mismo instante dejan el último. */
+function record(w: Wave | undefined, t: number, v: Logic): void {
+  if (!w) return;
+  if (w.t.at(-1) === t) w.v[w.v.length - 1] = v;
+  else {
+    w.t.push(t);
+    w.v.push(v);
   }
 }
