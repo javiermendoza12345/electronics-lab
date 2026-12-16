@@ -36,6 +36,21 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(jiti@2.7.0)(terser@5.51.4))
 
+  content:
+    dependencies:
+      '@elab/academy':
+        specifier: workspace:*
+        version: link:../packages/academy
+      '@elab/arduino':
+        specifier: workspace:*
+        version: link:../packages/arduino
+      '@elab/plc':
+        specifier: workspace:*
+        version: link:../packages/plc
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../packages/schema
+
   frontend:
     dependencies:
       '@codemirror/lang-cpp':
@@ -132,6 +147,33 @@ importers:
       workbox-window:
         specifier: ^7.4.1
         version: 7.4.1
+
+  packages/academy:
+    dependencies:
+      '@elab/analog':
+        specifier: workspace:*
+        version: link:../analog
+      '@elab/arduino':
+        specifier: workspace:*
+        version: link:../arduino
+      '@elab/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@elab/component-sdk':
+        specifier: workspace:*
+        version: link:../component-sdk
+      '@elab/digital':
+        specifier: workspace:*
+        version: link:../digital
+      '@elab/netlist':
+        specifier: workspace:*
+        version: link:../netlist
+      '@elab/plc':
+        specifier: workspace:*
+        version: link:../plc
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/analog:
     dependencies:
