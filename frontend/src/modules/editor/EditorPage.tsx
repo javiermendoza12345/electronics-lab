@@ -12,6 +12,7 @@ import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
+import { encodeShare, shareUrl } from '../../app/share';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
 import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
@@ -163,6 +164,10 @@ function Editor({ store }: { readonly store: EditorStore }) {
     const project: Project = currentProject(store.getState());
     downloadText(exportFileName(project.name), await projects().exportText(project));
   }, [flush, store]);
+  const onShareLink = useCallback(async () => {
+    await flush();
+    return shareUrl(await encodeShare(await projects().exportText(currentProject(store.getState()))));
+  }, [flush, store]);
 
   const stage = useRef<Konva.Stage | null>(null);
   const onStage = useCallback((st: Konva.Stage | null) => {
@@ -184,7 +189,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
 
   return (
     <div className="flex h-screen flex-col bg-slate-50">
-      <Toolbar status={status} onExport={() => void onExport()} onPng={onPng} onSvg={onSvg} />
+      <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">

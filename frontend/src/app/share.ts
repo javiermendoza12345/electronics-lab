@@ -1,0 +1,48 @@
+/**
+ * Compartir un proyecto por enlace, sin servidor: el archivo `.elab.json` se comprime
+ * (deflate) y viaja en el fragmento de la URL (`#/compartir/…`), que el navegador nunca
+ * envía al hosting. Quien abre el enlace importa una copia en su propio navegador.
+ */
+
+/** Por encima de esta longitud algunos programas (correo, chats) cortan los enlaces. */
+export const LONG_LINK = 8000;
+
+const PREFIX = '#/compartir/';
+
+export const sharedHref = (payload: string): string => `${PREFIX}${payload}`;
+
+/** Texto → deflate → base64url (sin relleno). */
+export async function encodeShare(text: string): Promise<string> {
+  const bytes = await pipe(new TextEncoder().encode(text), new CompressionStream('deflate-raw'));
+  return toBase64Url(bytes);
+}
+
+/** Inversa de `encodeShare`. Lanza un error si el enlace está dañado o incompleto. */
+export async function decodeShare(payload: string): Promise<string> {
+  const bytes = fromBase64Url(payload);
+  return new TextDecoder('utf-8', { fatal: true }).decode(await pipe(bytes, new DecompressionStream('deflate-raw')));
+}
+
+/** Enlace absoluto que abre el proyecto en esta misma instalación de la aplicación. */
+export function shareUrl(payload: string, location: Pick<Location, 'origin' | 'pathname' | 'search'> = window.location): string {
+  return `${location.origin}${location.pathname}${location.search}${sharedHref(payload)}`;
+}
+
+async function pipe(input: Uint8Array, transform: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const stream = new Blob([input as BlobPart]).stream().pipeThrough(transform);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(text: string): Uint8Array {
+  if (!/^[A-Za-z0-9_-]+$/.test(text)) throw new Error('El enlace contiene caracteres no válidos.');
+  const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}

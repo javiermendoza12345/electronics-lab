@@ -5,16 +5,21 @@ export type Route =
   | { readonly page: 'dashboard' }
   | { readonly page: 'editor'; readonly projectId: string }
   | { readonly page: 'academy' }
-  | { readonly page: 'tutorial'; readonly tutorialId: string };
+  | { readonly page: 'tutorial'; readonly tutorialId: string }
+  | { readonly page: 'shared'; readonly payload: string };
 
 const EDITOR = /^#\/proyecto\/([A-Za-z0-9_-]{1,64})$/;
 const TUTORIAL = /^#\/academia\/([a-z0-9-]{1,64})$/;
+/** Proyecto compartido: el archivo comprimido en base64url (ver app/share.ts). */
+const SHARED = /^#\/compartir\/([A-Za-z0-9_-]+)$/;
 
 export function parseRoute(hash: string): Route {
   const id = EDITOR.exec(hash)?.[1];
   if (id) return { page: 'editor', projectId: id };
   const tutorial = TUTORIAL.exec(hash)?.[1];
   if (tutorial) return { page: 'tutorial', tutorialId: tutorial };
+  const payload = SHARED.exec(hash)?.[1];
+  if (payload) return { page: 'shared', payload };
   if (hash === '#/academia') return { page: 'academy' };
   return { page: 'dashboard' };
 }
@@ -26,6 +31,11 @@ export const dashboardHref = '#/';
 
 export function navigate(href: string): void {
   window.location.hash = href;
+}
+
+/** Navega sin dejar la ruta actual en el historial (el botón Atrás no vuelve a ella). */
+export function replaceRoute(href: string): void {
+  window.location.replace(href);
 }
 
 const subscribe = (cb: () => void): (() => void) => {
