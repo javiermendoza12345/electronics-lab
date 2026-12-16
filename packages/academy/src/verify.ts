@@ -1,6 +1,7 @@
 import {
   MnaError,
   diodeCurrent,
+  indicatorValue,
   lowerToAnalog,
   mnaOperatingPoint,
   mnaTransient,
@@ -51,6 +52,8 @@ function normalize(project: Project, checks: readonly Check[]): Check[] {
   const step = (st: ArduinoStep): ArduinoStep => {
     if ('press' in st) return { ...st, press: id(st.press) };
     if ('pot' in st) return { ...st, pot: id(st.pot) };
+    if ('sensor' in st) return { ...st, sensor: id(st.sensor) };
+    if ('expectActuator' in st) return { ...st, expectActuator: id(st.expectActuator) };
     if ('expectLed' in st) return { ...st, expectLed: id(st.expectLed) };
     if ('expectReading' in st) return { ...st, expectReading: id(st.expectReading) };
     return st;
@@ -66,7 +69,7 @@ function normalize(project: Project, checks: readonly Check[]): Check[] {
 export function verifyProject(project: Project, requested: readonly Check[]): CheckResult[] {
   const checks = normalize(project, requested);
   const results = new Map<Check, CheckResult>();
-  const analog = checks.filter((c) => c.kind === 'reading' || c.kind === 'led');
+  const analog = checks.filter((c) => c.kind === 'reading' || c.kind === 'led' || c.kind === 'actuator');
   const digital = checks.filter((c) => c.kind === 'logic' || c.kind === 'hex' || c.kind === 'truth-table');
   const add = (list: readonly Check[], out: readonly CheckResult[]): void => list.forEach((c, i) => results.set(c, out[i] ?? { label: c.label, ok: false, detail: 'Sin resultado.' }));
   if (analog.length > 0) add(analog, verifyAnalog(project, analog));
@@ -91,7 +94,7 @@ function verifyAnalog(project: Project, checks: readonly Check[]): CheckResult[]
   let op: AnalogResult | null = null;
   let tran: AnalogResult | null = null;
   try {
-    if (checks.some((c) => c.kind === 'led' || (c.kind === 'reading' && c.at === undefined))) op = mnaOperatingPoint(circuit);
+    if (checks.some((c) => c.kind === 'led' || c.kind === 'actuator' || (c.kind === 'reading' && c.at === undefined))) op = mnaOperatingPoint(circuit);
     if (checks.some((c) => c.kind === 'reading' && c.at !== undefined)) {
       const t = project.simulation.tran;
       if (!t) return failAll(checks, 'El proyecto no tiene configurado el análisis transitorio.');
@@ -103,6 +106,7 @@ function verifyAnalog(project: Project, checks: readonly Check[]): CheckResult[]
   }
   return checks.map((c) => {
     if (c.kind === 'led') return ledCheck(circuit, op, c);
+    if (c.kind === 'actuator') return actuatorCheck(circuit, op, c);
     if (c.kind === 'reading') return readingCheck(circuit, c.at === undefined ? op : tran, c);
     return { label: c.label, ok: false, detail: 'Comprobación no analógica.' };
   });
@@ -118,6 +122,23 @@ function readingCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Ex
   const when = c.at === undefined ? '' : ` a los ${formatEngineering(c.at, 's', 3)}`;
   const ok = inRange(v, c.range);
   return { label: c.label, ok, detail: `${probe.label} marca ${formatEngineering(v, unit, 3)}${when}; se espera ${rangeText(c.range, unit)}.` };
+}
+
+/** Texto de la medida de un actuador: rpm de un motor o voltios de un zumbador. */
+function actuatorText(kind: 'motor' | 'buzzer', v: number): string {
+  return kind === 'motor' ? `${Math.round(v).toLocaleString('es')} rpm` : formatEngineering(v, 'V', 3);
+}
+
+function actuatorRange(kind: 'motor' | 'buzzer', r: Range): string {
+  return kind === 'motor' ? `entre ${r.min.toLocaleString('es')} y ${r.max.toLocaleString('es')} rpm` : rangeText(r, 'V');
+}
+
+function actuatorCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'actuator' }>): CheckResult {
+  const ind = circuit.indicators?.find((i) => i.componentId === c.component);
+  if (!ind || !result) return { label: c.label, ok: false, detail: `No se encuentra el actuador ${c.component}.` };
+  const v = indicatorValue(ind, (result.voltages[ind.plus]?.[0] ?? 0) - (result.voltages[ind.minus]?.[0] ?? 0));
+  const what = ind.kind === 'motor' ? 'El motor gira a' : 'El zumbador recibe';
+  return { label: c.label, ok: inRange(v, c.range), detail: `${what} ${actuatorText(ind.kind, v)}; se espera ${actuatorRange(ind.kind, c.range)}.` };
 }
 
 function ledCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'led' }>): CheckResult {
@@ -235,6 +256,7 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
 function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number }>): string | null {
   if ('press' in step) s.sim.setClosed(step.press, step.closed);
   else if ('pot' in step) s.sim.setPosition(step.pot, step.position);
+  else if ('sensor' in step) s.sim.setSensor(step.sensor, step.value);
   else if ('serialIn' in step) s.sim.serialWrite(firstBoard(s.sim), new TextEncoder().encode(step.serialIn));
   else if ('expectPin' in step) {
     const [board] = Object.keys(s.sim.snapshot().pins).map((k) => k.split(':')[0]);
@@ -244,6 +266,11 @@ function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number }>)
   } else if ('expectLed' in step) {
     const i = s.sim.snapshot().diodeCurrents[step.expectLed] ?? 0;
     if (i > LED_ON_AMPS !== step.lit) return `A los ${formatEngineering(s.sim.time, 's', 3)}, el LED conduce ${formatEngineering(i, 'A', 3)}: se esperaba ${step.lit ? 'encendido' : 'apagado'}.`;
+  } else if ('expectActuator' in step) {
+    const ind = s.circuit.indicators?.find((i) => i.componentId === step.expectActuator);
+    if (!ind) return `No se encuentra el actuador ${step.expectActuator}.`;
+    const v = s.sim.snapshot().indicators[step.expectActuator] ?? Number.NaN;
+    if (!inRange(v, step.range)) return `A los ${formatEngineering(s.sim.time, 's', 3)}, ${ind.kind === 'motor' ? 'el motor gira a' : 'el zumbador recibe'} ${actuatorText(ind.kind, v)}; se esperaba ${actuatorRange(ind.kind, step.range)}.`;
   } else if ('expectReading' in step) {
     const index = s.circuit.probes.findIndex((p) => p.componentId === step.expectReading);
     if (index < 0) return `Falta el instrumento ${step.expectReading} o no está conectado.`;

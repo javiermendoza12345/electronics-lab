@@ -98,7 +98,10 @@ function Editor({ store }: { readonly store: EditorStore }) {
   const liveFrame = live.status === 'running' ? live.frame : null;
 
   const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
-  const conn = useMemo(() => connectivity(circuit, netlist), [circuit, netlist]);
+  const conn = useMemo(() => {
+    const sockets = new Set(circuit.components.filter((c) => resolveType(c.typeId)?.socket === true).map((c) => c.id));
+    return connectivity(circuit, netlist, sockets);
+  }, [circuit, netlist]);
   const highlightPins = useMemo(() => {
     const net = netlist.nets.find((n) => n.id === highlightNet);
     return new Set(net ? net.pins.map((p) => pinKey(p.componentId, p.pinId)) : []);

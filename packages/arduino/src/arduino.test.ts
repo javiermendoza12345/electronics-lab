@@ -150,4 +150,75 @@ describe('co-simulación Arduino + circuito', () => {
     expect(() => new ArduinoSimulation(circuit, new Map())).toThrow(CosimError);
     expect(() => new ArduinoSimulation(circuit, new Map())).toThrow(/no tiene programa/);
   });
+
+  const lines = (sim: ArduinoSimulation): string[] => text(sim.takeSerial().get('u')).split('\r\n').filter((l) => l !== '');
+
+  it('I2C: el programa lee el LM75 por Wire y sigue los cambios de temperatura en pasos de 0,5 °C', () => {
+    const parts: [string, string, Record<string, number | string | boolean>?][] = [['u', 'board.arduino-uno'], ['t', 'sensor.lm75', { temperature: 24.3 }]];
+    const wires: [string, string, string, string][] = [['u', '5V', 't', 'VCC'], ['t', 'GND', 'u', 'GND'], ['u', 'A4', 't', 'SDA'], ['u', 'A5', 't', 'SCL']];
+    const sim = new ArduinoSimulation(lower(schematic(parts, wires)), new Map([['u', flash('i2c-lm75')]]));
+    sim.run(0.3);
+    expect(lines(sim)).toEqual(['Temperatura: 24.5 C']);
+    sim.setSensor('t', -7.2);
+    sim.run(0.5);
+    expect(lines(sim)).toEqual(['Temperatura: -7.0 C']);
+  });
+
+  it('I2C: sin alimentación, con SDA y SCL cambiados o con otra dirección, el sensor no responde', () => {
+    const cases: [string, string, string, string][][] = [
+      [['t', 'GND', 'u', 'GND'], ['u', 'A4', 't', 'SDA'], ['u', 'A5', 't', 'SCL']],
+      [['u', '5V', 't', 'VCC'], ['t', 'GND', 'u', 'GND'], ['u', 'A5', 't', 'SDA'], ['u', 'A4', 't', 'SCL']],
+    ];
+    for (const wires of cases) {
+      const sim = new ArduinoSimulation(lower(schematic([['u', 'board.arduino-uno'], ['t', 'sensor.lm75']], wires)), new Map([['u', flash('i2c-lm75')]]));
+      sim.run(0.3);
+      expect(lines(sim)).toEqual(['Sin respuesta del sensor']);
+    }
+    const wires: [string, string, string, string][] = [['u', '5V', 't', 'VCC'], ['t', 'GND', 'u', 'GND'], ['u', 'A4', 't', 'SDA'], ['u', 'A5', 't', 'SCL']];
+    const sim = new ArduinoSimulation(lower(schematic([['u', 'board.arduino-uno'], ['t', 'sensor.lm75', { address: '0x49' }]], wires)), new Map([['u', flash('i2c-lm75')]]));
+    sim.run(0.3);
+    expect(lines(sim)).toEqual(['Sin respuesta del sensor']);
+  });
+
+  it('sensor de luz: la LDR en un divisor hacia A0 cambia la lectura con la iluminación', () => {
+    // 5 V — 10 kΩ — A0 — LDR — GND: más luz, menos resistencia, menos tensión en A0.
+    const circuit = lower(
+      schematic(
+        [['u', 'board.arduino-uno'], ['r', 'passive.resistor', { resistance: 10_000 }], ['ldr', 'sensor.ldr', { lux: 10 }]],
+        [['u', '5V', 'r', '1'], ['r', '2', 'u', 'A0'], ['u', 'A0', 'ldr', '1'], ['ldr', '2', 'u', 'GND']],
+      ),
+    );
+    const sim = new ArduinoSimulation(circuit, new Map([['u', flash('lectura-analogica')]]));
+    sim.run(0.15);
+    // A 10 lx la LDR vale 20 kΩ: 5·20/30 = 3,33 V -> 682.
+    expect(Math.abs(Number(lines(sim).at(-1)) - 682)).toBeLessThanOrEqual(1);
+    sim.setSensor('ldr', 1000);
+    sim.run(0.25);
+    // A 1000 lx: 20 kΩ·100^(−0,7) = 0,796 kΩ -> 5·0,796/10,796 = 0,369 V -> 75.
+    expect(Math.abs(Number(lines(sim).at(-1)) - 75)).toBeLessThanOrEqual(1);
+  });
+
+  it('motor por PWM con un NPN: la velocidad media sube con el ciclo de trabajo', () => {
+    // D9 — 1 kΩ — base; 5 V — motor — colector; emisor a GND; diodo de libre circulación.
+    const circuit = lower(
+      schematic(
+        [['u', 'board.arduino-uno'], ['rb', 'passive.resistor', { resistance: 1000 }], ['q', 'semiconductor.npn'], ['m', 'actuator.dc-motor'], ['d', 'semiconductor.diode', { model: '1N4007' }]],
+        [['u', 'D9', 'rb', '1'], ['rb', '2', 'q', 'B'], ['q', 'E', 'u', 'GND'], ['u', '5V', 'm', '+'], ['m', '-', 'q', 'C'], ['d', 'A', 'q', 'C'], ['d', 'K', 'u', '5V']],
+      ),
+    );
+    const sim = new ArduinoSimulation(circuit, new Map([['u', flash('pwm-niveles')]]));
+    const rpm: number[] = [];
+    // Cada nivel dura 0,5 s; se mide la media de los últimos 0,1 s de cada uno.
+    for (let level = 0; level < 5; level++) {
+      sim.run(level * 0.5 + 0.4 - sim.time);
+      sim.snapshot();
+      sim.run(0.1);
+      rpm.push(sim.snapshot().indicators['m']!);
+    }
+    expect(rpm[0]).toBeLessThan(10);
+    for (let i = 1; i < 5; i++) expect(rpm[i]!).toBeGreaterThan(rpm[i - 1]! + 500);
+    // A tope, el motor recibe 5 V menos la Vce de saturación: algo menos de las 7960 rpm sin carga.
+    expect(rpm[4]!).toBeGreaterThan(6500);
+    expect(rpm[4]!).toBeLessThan(7960);
+  }, 60_000);
 });

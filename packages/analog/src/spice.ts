@@ -1,4 +1,5 @@
-import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type DiodeModel, type Element } from './ir.js';
+import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
+import { OPAMP_MIN_HALF } from './mna/devices.js';
 
 /**
  * Generación de la netlist SPICE para ngspice y lectura de sus resultados.
@@ -8,6 +9,9 @@ import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type Diod
  * - Cada nodo lleva una resistencia de 1 TΩ a tierra, la misma conductancia mínima
  *   (GMIN) que usa el solver MNA, para que un nodo flotante no deje la matriz singular
  *   y ambos motores resuelvan exactamente el mismo circuito.
+ * - Transistores: BJT de Gummel-Poon con solo IS, BF y BR, y MOSFET de nivel 1 con
+ *   W = L = 100 µm y el sustrato en la fuente, las mismas ecuaciones que el solver MNA.
+ * - El operacional es una fuente B con la misma expresión que usa el solver MNA.
  * - El transitorio usa `uic`: las fuentes se conectan en t = 0 y condensadores y
  *   bobinas parten de sus valores iniciales.
  */
@@ -40,17 +44,38 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
   const node = (id: string): string => spiceName.get(id) ?? '0';
 
   const lines = [`* ${title.replace(/[\r\n]/g, ' ')}`];
-  const models = new Map<string, DiodeModel>();
+  const models = new Map<string, string>();
   const branchOf = new Map<string, string>();
   for (const e of circuit.elements) {
     lines.push(elementLine(e, node));
-    if (e.kind === 'D') models.set(e.model.name, e.model);
-    if (e.kind === 'V' || e.kind === 'L') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
+    const model = modelLine(e);
+    if (model) models.set(model[0], model[1]);
+    if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
   }
-  for (const m of models.values()) lines.push(`.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)})`);
+  lines.push(...models.values());
   circuit.nodes.forEach((id, i) => lines.push(`R__gmin${i + 1} ${node(id)} 0 ${num(GMIN_RESISTANCE)}`));
   lines.push(analysisLine(analysis), '.end');
   return { text: lines.join('\n'), nodeOf, branchOf };
+}
+
+const diodeModel = (m: DiodeModel): string => `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)})`;
+const bjtModel = (m: BjtModel): string => `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)})`;
+const mosModel = (m: MosModel): string =>
+  `.model ${m.name} ${m.polarity.toUpperCase()}(LEVEL=1 VTO=${num(m.vto)} KP=${num(m.kp)} LAMBDA=${num(m.lambda)} IS=${num(m.is)})`;
+
+/** Línea `.model` que necesita el elemento, con su nombre. */
+function modelLine(e: Element): readonly [string, string] | undefined {
+  if (e.kind === 'D') return [e.model.name, diodeModel(e.model)];
+  if (e.kind === 'Q') return [e.model.name, bjtModel(e.model)];
+  if (e.kind === 'M') return [e.model.name, mosModel(e.model)];
+  return undefined;
+}
+
+/** Salida del operacional: m + h·tanh(A·(v+ − v−)/h), igual que opampEval. */
+function opampExpression(e: Extract<Element, { kind: 'OA' }>, node: (id: string) => string): string {
+  const v = (id: string): string => (node(id) === '0' ? '0' : `v(${node(id)})`);
+  const half = `max((${v(e.vcc)}-${v(e.vee)})/2,${num(OPAMP_MIN_HALF)})`;
+  return `(${v(e.vcc)}+${v(e.vee)})/2+${half}*tanh(${num(e.gain)}*(${v(e.p)}-${v(e.n)})/${half})`;
 }
 
 function elementLine(e: Element, node: (id: string) => string): string {
@@ -65,6 +90,12 @@ function elementLine(e: Element, node: (id: string) => string): string {
       return `${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`;
     case 'D':
       return `${e.name} ${node(e.a)} ${node(e.k)} ${e.model.name}`;
+    case 'Q':
+      return `${e.name} ${node(e.c)} ${node(e.b)} ${node(e.e)} ${e.model.name}`;
+    case 'M':
+      return `${e.name} ${node(e.d)} ${node(e.g)} ${node(e.s)} ${node(e.s)} ${e.model.name} W=100u L=100u`;
+    case 'OA':
+      return `${e.name} ${node(e.out)} 0 V=${opampExpression(e, node)}`;
     case 'V': {
       const parts = [`${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`];
       if (e.ac) parts.push(`AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}`);

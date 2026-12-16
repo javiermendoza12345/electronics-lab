@@ -617,6 +617,24 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
         const many = (connectivity.degree.get(k) ?? 0) >= 2;
         const hover = hoverPin === k;
         const hl = highlightPins.has(k);
+        if (def.socket === true && !connected && !hover && !hl) {
+          // Agujero libre de la protoboard: discreto, no es un terminal pendiente de conectar.
+          return (
+            <Circle
+              key={pin.id}
+              name={`p:${inst.id}:${pin.id}`}
+              x={world.x * GRID_PX}
+              y={world.y * GRID_PX}
+              radius={2.2}
+              fill="#e2e8f0"
+              stroke="#94a3b8"
+              strokeWidth={0.8}
+              hitFunc={pinHit}
+              onMouseEnter={() => onHoverPin(k)}
+              onMouseLeave={() => onHoverPin(null)}
+            />
+          );
+        }
         return (
           <Circle
             key={pin.id}

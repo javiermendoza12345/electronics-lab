@@ -1,6 +1,6 @@
 # Academia
 
-La Academia (Fase 7) reúne tutoriales de tres niveles. Cada tutorial es un objeto de datos
+La Academia (Fase 7) reúne los 27 tutoriales del temario en tres niveles. Cada tutorial es un objeto de datos
 (`content/tutorials/<nivel>/NN-<tema>.ts`) con:
 
 - objetivo, nivel, materiales, descripción de componentes, pasos, código fuente (si lo hay),
@@ -20,8 +20,9 @@ La Academia (Fase 7) reúne tutoriales de tres niveles. Cada tutorial es un obje
 | --- | --- | --- |
 | `reading` | MNA (.op o transitorio) | Lectura de un voltímetro o amperímetro, opcionalmente en un instante |
 | `led` | MNA (.op) | LED encendido (más de 1 mA) o apagado |
+| `actuator` | MNA (.op) | Velocidad de un motor (rpm) o tensión de un zumbador |
 | `logic`, `hex`, `truth-table` | Digital por eventos | Sonda, visualizador o columna de la tabla de verdad |
-| `arduino` | avr8js + MNA en tiempo real | Guion: tiempo, pulsadores, potenciómetros, monitor serie, pines, LED, instrumentos |
+| `arduino` | avr8js + MNA en tiempo real | Guion: tiempo, pulsadores, potenciómetros, sensores, monitor serie, pines, LED, instrumentos, actuadores |
 | `plc` | Intérprete de PLC + proceso | Guion: tiempo, mandos del operador, salidas y magnitudes del proceso |
 
 Los componentes se nombran por id o por su referencia visible (`VM2`), así un ejercicio puede

@@ -12,7 +12,7 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 | 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | En revisión |
 | 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | En revisión |
 | 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | En revisión |
-| 7. Academia | 21 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | En revisión |
+| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación; protoboard, transistores, operacional, sensores, actuadores y LM75 (I2C) | En revisión |
 | 8. PWA y optimización | Offline, rendimiento, E2E | Pendiente |
 
 Ninguna fase avanza sin que la anterior pase sus criterios de salida en CI.

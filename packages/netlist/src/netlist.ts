@@ -1,4 +1,4 @@
-import type { ComponentDefinition, ConnectionRule, PinDef, PinKind } from '@elab/component-sdk';
+import { orient, type ComponentDefinition, type ConnectionRule, type PinDef, type PinKind } from '@elab/component-sdk';
 import type { Circuit, ComponentInstance, PinRef, WireEnd } from '@elab/schema';
 import type { Diagnostic } from './diagnostic.js';
 import { UnionFind } from './union-find.js';
@@ -56,8 +56,9 @@ interface Group {
 }
 
 /**
- * Deriva la netlist eléctrica de un circuito. La conectividad sale exclusivamente de
- * cables, uniones y etiquetas de red; la geometría de los cables no interviene.
+ * Deriva la netlist eléctrica de un circuito. La conectividad sale de cables, uniones,
+ * etiquetas de red, buses internos de un componente (las tiras de una protoboard) y pines
+ * colocados sobre un zócalo; la geometría de los cables no interviene.
  * Todos los símbolos de tierra y etiquetas de tierra forman un único nodo 0.
  */
 export function buildNetlist(circuit: Circuit, options: BuildNetlistOptions): Netlist {
@@ -69,6 +70,8 @@ export function buildNetlist(circuit: Circuit, options: BuildNetlistOptions): Ne
 
   const known = resolveComponents(circuit, options.resolve, diagnostics);
   const pinIndex = indexPins(known, uf, groundTypes);
+  connectBuses(known, uf);
+  connectSockets(known, uf);
   for (const j of circuit.junctions) uf.add(junctionNode(j.id));
   connectWires(circuit, uf, pinIndex, diagnostics);
   connectLabels(circuit, uf, pinIndex, groundLabels);
@@ -114,6 +117,42 @@ function indexPins(known: readonly Resolved[], uf: UnionFind<string>, groundType
     }
   }
   return pinIndex;
+}
+
+function connectBuses(known: readonly Resolved[], uf: UnionFind<string>): void {
+  for (const { inst, def } of known) {
+    for (const bus of def.buses ?? []) {
+      const [first, ...rest] = bus;
+      if (first === undefined) continue;
+      for (const pin of rest) uf.union(pinNode(inst.id, first), pinNode(inst.id, pin));
+    }
+  }
+}
+
+const pointKey = (x: number, y: number): string => `${x},${y}`;
+
+function worldPins(inst: ComponentInstance, def: ComponentDefinition): { readonly pin: PinDef; readonly key: string }[] {
+  return def.pins.map((pin) => {
+    const o = orient(pin.position, inst.rotation, inst.flipped);
+    return { pin, key: pointKey(inst.position.x + o.x, inst.position.y + o.y) };
+  });
+}
+
+/** Une cada pin colocado exactamente sobre un pin de un zócalo (una pata en un agujero). */
+function connectSockets(known: readonly Resolved[], uf: UnionFind<string>): void {
+  const holes = new Map<string, string>();
+  for (const { inst, def } of known) {
+    if (def.socket !== true) continue;
+    for (const { pin, key } of worldPins(inst, def)) if (!holes.has(key)) holes.set(key, pinNode(inst.id, pin.id));
+  }
+  if (holes.size === 0) return;
+  for (const { inst, def } of known) {
+    if (def.socket === true) continue;
+    for (const { pin, key } of worldPins(inst, def)) {
+      const hole = holes.get(key);
+      if (hole) uf.union(pinNode(inst.id, pin.id), hole);
+    }
+  }
 }
 
 const isValidEnd = (end: WireEnd, pinIndex: ReadonlyMap<string, NetPin>): boolean =>

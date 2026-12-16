@@ -14,7 +14,11 @@ export interface Connectivity {
 
 const endKey = (e: WireEnd): string => ('junctionId' in e ? `j:${e.junctionId}` : pinKey(e.componentId, e.pinId));
 
-export function connectivity(circuit: Circuit, netlist: Netlist): Connectivity {
+/**
+ * `sockets` son los componentes zócalo (protoboard): un pin sin cables que comparte red con
+ * uno de sus agujeros está insertado en él, y cuenta como conectado.
+ */
+export function connectivity(circuit: Circuit, netlist: Netlist, sockets: ReadonlySet<string> = new Set()): Connectivity {
   const parent = new Map<string, string>();
   const find = (k: string): string => {
     let root = k;
@@ -40,6 +44,15 @@ export function connectivity(circuit: Circuit, netlist: Netlist): Connectivity {
     bump(b);
   }
   for (const l of circuit.labels) find(endKey(l.attachedTo));
+  if (sockets.size > 0) {
+    for (const net of netlist.nets) {
+      if (!net.pins.some((p) => sockets.has(p.componentId))) continue;
+      for (const p of net.pins) {
+        const k = pinKey(p.componentId, p.pinId);
+        if (!sockets.has(p.componentId) && !degree.has(k)) bump(k);
+      }
+    }
+  }
 
   const netOfRoot = new Map<string, string>();
   for (const [pin, net] of netlist.netOfPin) netOfRoot.set(find(pin), net);

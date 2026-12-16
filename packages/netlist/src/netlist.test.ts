@@ -163,3 +163,44 @@ describe('buildNetlist', () => {
     expect(d.map((x) => x.code)).toEqual(['FORBIDDEN_CONNECTION']);
   });
 });
+
+describe('buses y zócalos', () => {
+  const socket = defineComponent({
+    typeId: 'board.socket',
+    version: 1,
+    name: 'Zócalo',
+    category: 'board',
+    refPrefix: 'PB',
+    pins: [
+      { id: 'a', label: 'a', kind: 'passive', position: { x: 0, y: 0 } },
+      { id: 'b', label: 'b', kind: 'passive', position: { x: 0, y: 1 } },
+      { id: 'c', label: 'c', kind: 'passive', position: { x: 4, y: 0 } },
+    ],
+    properties: [],
+    symbol: { width: 4, height: 1, shapes: [] },
+    models: {},
+    buses: [['a', 'b']],
+    socket: true,
+    docs: { description: 'zócalo' },
+  });
+  const reg = new ComponentRegistry();
+  reg.registerAll([socket, two('passive.resistor', 'R', '1', '2')]);
+  const res = (t: string) => reg.get(t);
+
+  it('une los pines de un bus y los pines colocados sobre el zócalo, también girados', () => {
+    // La resistencia tiene sus pines en (0,0) y (0,4); girada 270° quedan en (10,10) y (14,10).
+    const circuit: Circuit = {
+      components: [
+        { ...comp('s', 'board.socket', 'PB1'), position: { x: 10, y: 9 } },
+        { ...comp('r', 'passive.resistor', 'R1'), position: { x: 10, y: 10 }, rotation: 270 },
+      ],
+      wires: [],
+      junctions: [],
+      labels: [],
+    };
+    const nl = buildNetlist(circuit, { resolve: res });
+    expect(nl.netOfPin.get(pinKey('s', 'a'))).toBe(nl.netOfPin.get(pinKey('s', 'b')));
+    expect(nl.netOfPin.get(pinKey('r', '1'))).toBe(nl.netOfPin.get(pinKey('s', 'b')));
+    expect(nl.netOfPin.get(pinKey('r', '2'))).not.toBe(nl.netOfPin.get(pinKey('s', 'c')));
+  });
+});

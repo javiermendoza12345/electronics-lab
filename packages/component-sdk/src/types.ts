@@ -129,6 +129,16 @@ export interface ComponentDefinition {
   readonly valueProperty?: string;
   readonly models: Readonly<Partial<Record<EngineId, ModelBinding>>>;
   readonly connectionRules?: readonly ConnectionRule[];
+  /**
+   * Grupos de pines unidos internamente (las tiras de una protoboard): forman una sola
+   * red aunque ningún cable los una.
+   */
+  readonly buses?: readonly (readonly string[])[];
+  /**
+   * Zócalo: el pin de cualquier otro componente colocado exactamente sobre uno de sus
+   * pines queda conectado a él, como una pata insertada en un agujero.
+   */
+  readonly socket?: boolean;
   readonly docs: {
     readonly description: string;
     readonly examples?: readonly string[];

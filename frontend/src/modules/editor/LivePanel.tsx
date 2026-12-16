@@ -14,7 +14,17 @@ import { useEditor, useEditorStore } from './editor-context';
 import type { RealtimeControls } from './useRealtime';
 
 const LED_TYPE = 'semiconductor.led';
-const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer']);
+const MOTOR_TYPE = 'actuator.dc-motor';
+const BUZZER_TYPE = 'actuator.buzzer';
+
+/** Mando de cada sensor en tiempo real: propiedad que fija su valor inicial y escala del deslizador. */
+const SENSORS: Readonly<Record<string, { readonly prop: string; readonly unit: string; readonly min: number; readonly max: number; readonly log: boolean }>> = {
+  'sensor.ldr': { prop: 'lux', unit: 'lx', min: 1, max: 100_000, log: true },
+  'sensor.ntc': { prop: 'temperature', unit: '°C', min: -20, max: 100, log: false },
+  'sensor.lm75': { prop: 'temperature', unit: '°C', min: -20, max: 100, log: false },
+};
+
+const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer', ...Object.keys(SENSORS)]);
 
 /** Placa Arduino del circuito, si el componente lo es. */
 function boardOf(inst: ComponentInstance): { readonly name: string; readonly flashBytes: number } | null {
@@ -302,13 +312,46 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
   const items = components.filter((c) => CONTROL_TYPES.has(c.typeId));
   const [switches, setSwitches] = useState<Readonly<Record<string, boolean>>>({});
   const [pots, setPots] = useState<Readonly<Record<string, number>>>({});
+  const [sensors, setSensors] = useState<Readonly<Record<string, number>>>({});
 
-  if (items.length === 0) return <p className="text-sm text-slate-500">El circuito no tiene pulsadores, interruptores ni potenciómetros.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">El circuito no tiene pulsadores, interruptores, potenciómetros ni sensores.</p>;
   return (
     <div className="space-y-2 text-sm">
       {!running ? <p className="text-xs text-slate-500">Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.</p> : null}
       <ul className="flex flex-wrap gap-3">
         {items.map((c) => {
+          const sensor = SENSORS[c.typeId];
+          if (sensor) {
+            const initial = typeof c.props[sensor.prop] === 'number' ? c.props[sensor.prop] : resolveType(c.typeId)?.properties.find((p) => p.key === sensor.prop)?.default;
+            const value = sensors[c.id] ?? (typeof initial === 'number' ? initial : sensor.min);
+            // Escala logarítmica para la luz: de 1 lx (noche) a 100 000 lx (sol directo).
+            const toSlider = (v: number): number => (sensor.log ? Math.log10(Math.max(v, sensor.min)) : v);
+            const fromSlider = (s: number): number => (sensor.log ? Math.round(10 ** s) : s);
+            return (
+              <li key={c.id}>
+                <label className="flex items-center gap-1.5">
+                  <span>{c.ref}</span>
+                  <input
+                    type="range"
+                    min={toSlider(sensor.min)}
+                    max={toSlider(sensor.max)}
+                    step={sensor.log ? 0.05 : 0.5}
+                    disabled={!running}
+                    value={toSlider(value)}
+                    data-sensor={c.ref}
+                    onChange={(e) => {
+                      const v = fromSlider(Number(e.target.value));
+                      setSensors({ ...sensors, [c.id]: v });
+                      controls.setSensor(c.id, v);
+                    }}
+                  />
+                  <span className="w-20 font-mono text-xs">
+                    {sensor.log ? formatEngineering(value, sensor.unit, 3) : `${value.toFixed(1)} ${sensor.unit}`}
+                  </span>
+                </label>
+              </li>
+            );
+          }
           if (c.typeId === 'electromechanical.pushbutton') {
             const down = pressed.has(c.id);
             const release = () => {
@@ -390,10 +433,12 @@ function ReadingsTab() {
   const frame: LiveFrame | null = live.status === 'running' ? live.frame : null;
   if (!frame) return <p className="text-sm text-slate-500">Pulsa Ejecutar para ver los LED y los pines de las placas.</p>;
   const leds = components.filter((c) => c.typeId === LED_TYPE);
+  const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE);
   const boards = (frame.circuit.mcus ?? []).map((m) => m.componentId);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <LedTable leds={leds} currentOf={(id) => frame.diodeCurrents[id] ?? 0} />
+      {actuators.length > 0 ? <ActuatorTable actuators={actuators} valueOf={(id) => frame.indicators[id] ?? 0} /> : null}
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Pines de las placas</h3>
         {boards.length === 0 ? <p className="text-xs text-slate-500">Sin placas.</p> : null}
@@ -440,6 +485,35 @@ const PIN_LABEL: Readonly<Record<string, string>> = {
   input: 'entrada',
   pullup: 'pull-up',
 };
+
+/** Estado de un motor (rpm) o un zumbador (suena si recibe su tensión mínima). */
+export function actuatorState(inst: ComponentInstance, value: number): string {
+  if (inst.typeId === MOTOR_TYPE) return `${Math.round(value)} rpm`;
+  const def = resolveType(inst.typeId)?.properties.find((p) => p.key === 'minVoltage')?.default;
+  const min = typeof inst.props['minVoltage'] === 'number' ? inst.props['minVoltage'] : typeof def === 'number' ? def : 0;
+  return value >= min ? `suena (${value.toFixed(2)} V)` : `en silencio (${value.toFixed(2)} V)`;
+}
+
+/** Tabla de motores y zumbadores. */
+export function ActuatorTable({ actuators, valueOf }: { readonly actuators: readonly ComponentInstance[]; readonly valueOf: (componentId: string) => number }) {
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Actuadores</h3>
+      <table className="w-full font-mono text-xs">
+        <tbody>
+          {actuators.map((c) => (
+            <tr key={c.id} className="border-b border-slate-100">
+              <td className="py-0.5 pr-2 text-slate-600">{c.ref}</td>
+              <td className="py-0.5 text-right" data-actuator={c.ref}>
+                {actuatorState(c, valueOf(c.id))}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 /** Tabla del estado de cada LED: corriente, brillo y aviso de sobrecorriente. */
 export function LedTable({ leds, currentOf }: { readonly leds: readonly ComponentInstance[]; readonly currentOf: (componentId: string) => number }) {

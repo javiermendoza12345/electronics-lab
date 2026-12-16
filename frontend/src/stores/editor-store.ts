@@ -81,6 +81,8 @@ export interface LiveFrame {
   readonly pins: Readonly<Record<string, string>>;
   readonly diodeCurrents: Readonly<Record<string, number>>;
   readonly probes: readonly number[];
+  /** rpm de cada motor y tensión de cada zumbador, por componentId. */
+  readonly indicators: Readonly<Record<string, number>>;
   readonly circuit: AnalogCircuit;
 }
 

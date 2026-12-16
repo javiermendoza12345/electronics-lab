@@ -21,10 +21,14 @@ export type ArduinoStep =
   | { readonly run: number }
   | { readonly press: string; readonly closed: boolean }
   | { readonly pot: string; readonly position: number }
+  /** Magnitud que mide un sensor: lx de una LDR, °C de un termistor o de un LM75. */
+  | { readonly sensor: string; readonly value: number }
   | { readonly serialIn: string }
   | { readonly expectPin: string; readonly level: 'high' | 'low' }
   | { readonly expectLed: string; readonly lit: boolean }
   | { readonly expectReading: string; readonly range: Range }
+  /** Media desde el paso anterior de un motor (rpm) o un zumbador (voltios en bornes). */
+  | { readonly expectActuator: string; readonly range: Range }
   | { readonly expectSerial: string }
   /** El último número completo recibido por el puerto serie está en el intervalo. */
   | { readonly expectSerialValue: Range };
@@ -43,6 +47,8 @@ export type PlcStep =
 export type Check =
   /** Lectura de un voltímetro o amperímetro (punto de operación, o transitorio en `at` segundos). */
   | { readonly kind: 'reading'; readonly label: string; readonly component: string; readonly range: Range; readonly at?: number }
+  /** Motor (rpm) o zumbador (voltios en bornes) en el punto de operación. */
+  | { readonly kind: 'actuator'; readonly label: string; readonly component: string; readonly range: Range }
   /** LED encendido (más de 1 mA) o apagado en el punto de operación. */
   | { readonly kind: 'led'; readonly label: string; readonly component: string; readonly lit: boolean }
   /** Sonda lógica en el instante `at` (segundos) de la simulación digital. */

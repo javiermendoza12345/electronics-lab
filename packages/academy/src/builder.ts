@@ -1,6 +1,6 @@
 import { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
 import { createCatalog } from '@elab/catalog';
-import { defaultProps, type ComponentDefinition, type PropertyValue } from '@elab/component-sdk';
+import { defaultProps, orient, type ComponentDefinition, type PropertyValue } from '@elab/component-sdk';
 import type { Circuit, CodeUnit, ComponentInstance, GridPoint, PlcProgram, Project, SimulationConfig, Wire } from '@elab/schema';
 
 const catalog = createCatalog();
@@ -21,16 +21,6 @@ export interface PlaceOptions {
   readonly flipped?: boolean;
   /** Referencia visible (R1, LED2…); por defecto, el prefijo del tipo numerado. */
   readonly ref?: string;
-}
-
-/** Giro horario del punto local del pin, como en el editor (eje y hacia abajo). */
-function orient(p: GridPoint, rotation: Rotation, flipped: boolean): GridPoint {
-  const x = flipped ? -p.x : p.x;
-  const { y } = p;
-  if (rotation === 90) return { x: -y + 0, y: x + 0 };
-  if (rotation === 180) return { x: -x + 0, y: -y + 0 };
-  if (rotation === 270) return { x: y + 0, y: -x + 0 };
-  return { x, y };
 }
 
 /**
@@ -173,5 +163,14 @@ export function withProps(project: Project, componentId: string, props: Record<s
       ...project.circuit,
       components: project.circuit.components.map((c) => (c.id === componentId ? { ...c, props: { ...c.props, ...props } } : c)),
     },
+  };
+}
+
+/** Copia del proyecto con un componente trasladado a (x, y): por ejemplo, insertarlo en una protoboard. */
+export function moveComponent(project: Project, componentId: string, x: number, y: number): Project {
+  if (!project.circuit.components.some((c) => c.id === componentId)) throw new Error(`No existe el componente ${componentId}`);
+  return {
+    ...project,
+    circuit: { ...project.circuit, components: project.circuit.components.map((c) => (c.id === componentId ? { ...c, position: { x, y } } : c)) },
   };
 }

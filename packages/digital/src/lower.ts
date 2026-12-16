@@ -21,10 +21,10 @@ export function digitalModel(def: ComponentDefinition): DeviceModel | undefined 
   return typeof element === 'string' && MODELS.has(element) ? (element as DeviceModel) : undefined;
 }
 
-/** Componentes que no hacen nada en lógica pero pueden estar en el esquema (tierra). */
+/** Componentes que no hacen nada en lógica pero pueden estar en el esquema (tierra, protoboard). */
 function isPassThrough(def: ComponentDefinition): boolean {
   const analog = def.models.mna ?? def.models.ngspice;
-  return analog?.kind === 'analog' && analog['element'] === 'GND';
+  return analog?.kind === 'analog' && (analog['element'] === 'GND' || analog['element'] === 'BUS');
 }
 
 function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {

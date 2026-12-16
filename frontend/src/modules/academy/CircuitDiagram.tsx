@@ -44,6 +44,12 @@ export function CircuitDiagram({ circuit, title }: { readonly circuit: Circuit; 
               const at = toWorld(c, { x: shape.x, y: shape.y });
               return <SvgShape key={i} shape={{ ...shape, x: at.x, y: at.y }} fontSize={1} />;
             })}
+            {def.socket === true
+              ? def.pins.map((pin) => {
+                  const at = toWorld(c, pin.position);
+                  return <circle key={pin.id} cx={at.x} cy={at.y} r={0.2} fill="#cbd5e1" stroke="none" />;
+                })
+              : null}
             <text x={label.x} y={label.y} fontSize={1} fill="#334155" stroke="none" textAnchor="middle">
               {c.ref}
             </text>

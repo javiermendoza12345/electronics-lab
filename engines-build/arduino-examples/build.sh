@@ -33,6 +33,13 @@ for f in "$CORE"/*.cpp; do avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" "$f" -o "$WORK/
 for f in "$CORE"/*.S; do avr-gcc "${SFLAGS[@]}" "${DEFS[@]}" "$f" -o "$WORK/obj/$(basename "$f").o"; done
 avr-gcc-ar rcs "$WORK/core.a" "$WORK"/obj/*.o
 
+# Biblioteca Wire (I2C), del mismo núcleo: solo se enlaza en los ejemplos que la incluyen,
+# para que el resto de .hex no cambie.
+WIRE="$WORK/core/libraries/Wire/src"
+mkdir -p "$WORK/wire"
+avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" -I"$WIRE" "$WIRE/Wire.cpp" -o "$WORK/wire/Wire.cpp.o"
+avr-gcc "${CFLAGS[@]}" "${DEFS[@]}" -I"$WIRE" "$WIRE/utility/twi.c" -o "$WORK/wire/twi.c.o"
+
 for dir in "$EXAMPLES"/*/; do
   name="$(basename "$dir")"
   ino="$dir/$name.ino"
@@ -40,8 +47,11 @@ for dir in "$EXAMPLES"/*/; do
   # Como el IDE: se antepone Arduino.h. Los ejemplos declaran sus funciones antes de usarlas,
   # así que no hace falta generar prototipos.
   { echo '#include <Arduino.h>'; echo "#line 1 \"$name.ino\""; cat "$ino"; } > "$WORK/$name.cpp"
-  avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" "$WORK/$name.cpp" -o "$WORK/$name.o"
-  avr-gcc -w -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o "$WORK/$name.elf" "$WORK/$name.o" "$WORK/core.a" -lm
+  libs=()
+  inc=()
+  if grep -q '#include <Wire.h>' "$ino"; then libs=("$WORK"/wire/*.o); inc=(-I"$WIRE"); fi
+  avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" "${inc[@]}" "$WORK/$name.cpp" -o "$WORK/$name.o"
+  avr-gcc -w -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o "$WORK/$name.elf" "$WORK/$name.o" "${libs[@]}" "$WORK/core.a" -lm
   avr-objcopy -O ihex -R .eeprom "$WORK/$name.elf" "$dir/$name.hex"
   echo "$name: $(avr-size -A "$WORK/$name.elf" | awk '/^\.text/ {print $2}') bytes de flash"
 done

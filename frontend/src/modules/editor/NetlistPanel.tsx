@@ -20,11 +20,22 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
     return `${refOf.get(componentId) ?? '?'}.${label ?? pinId}`;
   };
 
+  // Los agujeros de una protoboard se resumen: una tira sin nada insertado no se lista.
+  const socket = new Set(circuit.components.filter((c) => resolveType(c.typeId)?.socket === true).map((c) => c.id));
+  const nets = netlist.nets.flatMap((net) => {
+    const pins = net.pins.filter((p) => !socket.has(p.componentId));
+    if (pins.length === 0 && net.labels.length === 0 && !net.isGround) return [];
+    const holes = new Map<string, number>();
+    for (const p of net.pins) if (socket.has(p.componentId)) holes.set(p.componentId, (holes.get(p.componentId) ?? 0) + 1);
+    const labels = [...pins.map((p) => pinLabel(p.componentId, p.pinId)), ...[...holes].map(([id, n]) => `${refOf.get(id) ?? '?'} (${n} agujeros)`)];
+    return [{ net, labels }];
+  });
+
   return (
     <section className="flex min-h-0 flex-1 flex-col border-t border-slate-200" aria-label="Netlist">
       <h2 className="flex items-center justify-between px-3 pt-3 text-sm font-semibold text-slate-800">
         Netlist
-        <span className="text-xs font-normal text-slate-500">{netlist.nets.length} redes</span>
+        <span className="text-xs font-normal text-slate-500">{nets.length} redes</span>
       </h2>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {netlist.diagnostics.length > 0 ? (
@@ -51,7 +62,7 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
           <p className="text-xs text-slate-500">Coloca componentes y únelos con cables para ver sus redes.</p>
         )}
         <ul className="space-y-1 font-mono text-xs">
-          {netlist.nets.map((net) => (
+          {nets.map(({ net, labels }) => (
             <li
               key={net.id}
               onMouseEnter={() => setHighlightNet(net.id)}
@@ -65,7 +76,7 @@ export function NetlistPanel({ netlist, voltages }: { readonly netlist: Netlist;
                   {formatEngineering(voltages.get(net.id) ?? Number.NaN, 'V', 4)}
                 </span>
               ) : null}
-              <span className="text-slate-600">: {net.pins.map((p) => pinLabel(p.componentId, p.pinId)).join(', ')}</span>
+              <span className="text-slate-600">: {labels.join(', ')}</span>
             </li>
           ))}
         </ul>

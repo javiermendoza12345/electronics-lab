@@ -40,12 +40,13 @@ describe.each(TUTORIALS.map((t) => [`${t.level} ${t.order}: ${t.title}`, t] as c
     expect(() => Project.parse(t.project)).not.toThrow();
   });
 
-  it('el resultado esperado se cumple con los motores de simulación', () => {
+  // Los guiones de Arduino co-simulan varios segundos: más margen que los 5 s por defecto.
+  it('el resultado esperado se cumple con los motores de simulación', { timeout: 60_000 }, () => {
     const results = verifyProject(t.project, t.checks);
     expect(results.filter((r) => !r.ok)).toEqual([]);
   });
 
-  it.each(t.exercises.map((e) => [e.id, e] as const))('ejercicio %s: empieza sin resolver y su solución lo cumple', (_id, e) => {
+  it.each(t.exercises.map((e) => [e.id, e] as const))('ejercicio %s: empieza sin resolver y su solución lo cumple', { timeout: 60_000 }, (_id, e) => {
     expect(verifyProject(t.project, e.checks).some((r) => !r.ok)).toBe(true);
     const solved = e.solve(t.project);
     expect(() => Project.parse(solved)).not.toThrow();

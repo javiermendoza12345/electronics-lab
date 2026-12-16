@@ -4,11 +4,11 @@ import { Play, Square } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
-import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
 import { useEditor } from './editor-context';
 import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
 import { Labeled, NumberField, SimulationError } from './fields';
-import { LedTable, LiveBar, LiveBody } from './LivePanel';
+import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
 
 type AnalysisChoice = 'op' | 'tran' | 'ac' | 'interactive' | 'digital';
@@ -193,9 +193,13 @@ function OperatingPoint({ output }: { readonly output: SimulationOutput }) {
   const components = useEditor((s) => s.history.present.components);
   const leds = components.filter((c) => c.typeId === 'semiconductor.led');
   const diodes = opDiodeCurrents(output.circuit, output.result);
+  const indicators = opIndicators(output.circuit, output.result);
+  const actuators = components.filter((c) => indicators.has(c.id));
+  const columns = 3 + (leds.length > 0 ? 1 : 0) + (actuators.length > 0 ? 1 : 0);
   return (
-    <div className={`grid grid-cols-1 gap-4 ${leds.length > 0 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
+    <div className={`grid grid-cols-1 gap-4 ${columns === 5 ? 'md:grid-cols-5' : columns === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
       {leds.length > 0 ? <LedTable leds={leds} currentOf={(id) => diodes.get(id) ?? 0} /> : null}
+      {actuators.length > 0 ? <ActuatorTable actuators={actuators} valueOf={(id) => indicators.get(id) ?? 0} /> : null}
       <ValueTable title="Instrumentos" rows={signals.filter((s) => s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, s.unit, 5)])} empty="Sin instrumentos: añade un voltímetro o un amperímetro." />
       <ValueTable title="Tensiones de red" rows={signals.filter((s) => !s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, 'V', 5)])} empty="—" />
       <ValueTable title="Corrientes de rama" rows={currents.map(([name, v]) => [`I(${name.replace(/^[A-Z]_/, '')})`, formatEngineering(v[0] ?? Number.NaN, 'A', 5)])} empty="—" />
