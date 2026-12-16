@@ -1,6 +1,6 @@
 import { lowerToAnalog, type AnalogCircuit } from '@elab/analog';
 import { buildNetlist } from '@elab/netlist';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveType } from '../../app/catalog';
 import { realtimeSession } from '../../app/engines';
 import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '../../simulation';
@@ -54,6 +54,36 @@ export interface RealtimeControls {
   readonly setPot: (componentId: string, position: number) => void;
   readonly setSensor: (componentId: string, value: number) => void;
   readonly sendSerial: (componentId: string, text: string) => void;
+  /** Velocidad elegida (1 = tiempo real); vale para la ejecución en curso y las siguientes. */
+  readonly rate: number;
+  readonly setRate: (rate: number) => void;
+  /** Duración de un paso en pausa, en segundos. */
+  readonly stepSize: number;
+  readonly setStepSize: (seconds: number) => void;
+  readonly pause: () => void;
+  readonly resume: () => void;
+  /** Avanza un paso; si estaba corriendo, se queda en pausa. */
+  readonly step: () => void;
+}
+
+const RATE_KEY = 'elab.rate';
+const STEP_KEY = 'elab.step';
+
+function stored(key: string, fallback: number): number {
+  try {
+    const v = Number(localStorage.getItem(key));
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function remember(key: string, value: number): void {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Sin almacenamiento (modo privado estricto): solo dura esta sesión.
+  }
 }
 
 /**
@@ -62,6 +92,9 @@ export interface RealtimeControls {
  */
 export function useRealtime(store: EditorStore): RealtimeControls {
   const session = useRef<RealtimeSession | null>(null);
+  const [rate, setRateState] = useState(() => stored(RATE_KEY, 1));
+  const [stepSize, setStepState] = useState(() => stored(STEP_KEY, 0.01));
+  const rateRef = useRef(rate);
 
   const stop = useCallback(() => {
     session.current?.stop();
@@ -111,6 +144,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     }
     for (const m of circuit.mcus ?? []) st.clearSerial(m.componentId);
     st.setLive({ status: 'running', frame: null });
+    if (rateRef.current !== 1) run.setRate(rateRef.current);
     run.start(
       runHandlers(store, circuit, {
         current: () => session.current === run,
@@ -146,5 +180,18 @@ export function useRealtime(store: EditorStore): RealtimeControls {
   const sendSerial = useCallback((componentId: string, text: string) => session.current?.sendSerial(componentId, text), []);
 
   const setSensor = useCallback((componentId: string, value: number) => session.current?.setSensor(componentId, value), []);
-  return { start, stop, press, setPot, setSensor, sendSerial };
+  const setRate = useCallback((r: number) => {
+    rateRef.current = r;
+    setRateState(r);
+    remember(RATE_KEY, r);
+    session.current?.setRate(r);
+  }, []);
+  const setStepSize = useCallback((seconds: number) => {
+    setStepState(seconds);
+    remember(STEP_KEY, seconds);
+  }, []);
+  const pause = useCallback(() => session.current?.pause(), []);
+  const resume = useCallback(() => session.current?.resume(), []);
+  const step = useCallback(() => session.current?.step(stepSize), [stepSize]);
+  return { start, stop, press, setPot, setSensor, sendSerial, rate, setRate, stepSize, setStepSize, pause, resume, step };
 }

@@ -67,6 +67,46 @@ describe('RealtimeSession (Worker en memoria, reloj real)', () => {
     // estuviera mal.
   }, 30_000);
 
+  it('se pausa, avanza paso a paso y corre a cámara lenta', async () => {
+    const s = session();
+    await s.load(ledButton, { u: hex('pulsador') });
+    const frames: RealtimeFrame[] = [];
+    let ended: unknown = undefined;
+    s.start({ onFrame: (f) => frames.push(f), onSerial: () => undefined, onEnd: (e) => (ended = e) });
+    await until(() => (frames.at(-1)?.time ?? 0) > 0.05);
+
+    // En pausa el tiempo simulado no avanza, pero siguen llegando fotogramas (el motor vive).
+    s.pause();
+    await until(() => frames.at(-1)?.paused === true);
+    const frozen = frames.at(-1)!.time;
+    const count = frames.length;
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(frames.length).toBeGreaterThan(count);
+    expect(frames.at(-1)!.time).toBe(frozen);
+    expect(frames.at(-1)!.speed).toBe(0);
+
+    // Un paso avanza justo lo pedido y sigue en pausa.
+    s.step(0.01);
+    await until(() => frames.at(-1)!.time > frozen);
+    expect(frames.at(-1)!.time - frozen).toBeCloseTo(0.01, 4);
+    expect(frames.at(-1)!.paused).toBe(true);
+
+    // Cámara lenta ×10: en 1 s real avanza unos 0,1 s simulados.
+    s.setRate(0.1);
+    s.resume();
+    await until(() => frames.at(-1)?.paused === false && frames.at(-1)?.rate === 0.1);
+    const t0 = frames.at(-1)!.time;
+    const w0 = Date.now();
+    await new Promise((r) => setTimeout(r, 1000));
+    const advanced = frames.at(-1)!.time - t0;
+    const wall = (Date.now() - w0) / 1000;
+    expect(advanced).toBeGreaterThan(0.03 * wall);
+    expect(advanced).toBeLessThan(0.15 * wall);
+    s.stop();
+    await until(() => ended !== undefined);
+    expect(ended).toBeNull();
+  }, 30_000);
+
   it('sin programa o con un .hex dañado no arranca y explica por qué', async () => {
     await expect(session().load(ledButton, {})).rejects.toThrow(/no tiene programa/);
     const err = await session()
