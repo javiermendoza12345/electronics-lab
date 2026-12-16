@@ -12,6 +12,7 @@ import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
+import { adviceMarks, useAdvice } from './AdvicePanel';
 import { encodeShare, shareUrl } from '../../app/share';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
 import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
@@ -145,6 +146,8 @@ function Editor({ store }: { readonly store: EditorStore }) {
       devices: liveFrame?.devices,
     });
   }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
+  const advice = useAdvice();
+  const warnings = useMemo(() => adviceMarks(advice), [advice]);
   const liveRunning = live.status === 'running';
   // En el análisis digital, un clic sobre una entrada lógica cambia su valor y vuelve a simular.
   const toggleInput = useCallback(
@@ -198,6 +201,7 @@ function Editor({ store }: { readonly store: EditorStore }) {
               connectivity={conn}
               highlightPins={highlightPins}
               {...(readings ? { readings } : {})}
+              warnings={warnings}
               {...(overlay ? { live: overlay } : {})}
               artLive={artLive}
               onStage={onStage}

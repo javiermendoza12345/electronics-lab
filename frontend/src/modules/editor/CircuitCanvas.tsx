@@ -175,6 +175,8 @@ export interface CanvasProps {
   readonly onStage?: (stage: Konva.Stage | null) => void;
   /** Lecturas de la sonda al pasar el ratón por un cable (tensión de la red, corrientes). */
   readonly probe?: (wireId: string) => readonly string[] | null;
+  /** Piezas con un aviso didáctico tras simular (se quemaría, está al revés…). */
+  readonly warnings?: ReadonlyMap<string, 'danger' | 'warning'>;
 }
 
 export interface LiveOverlayState {
@@ -188,10 +190,11 @@ export interface LiveOverlayState {
 }
 
 const NO_READINGS: ReadonlyMap<string, string> = new Map();
+const NO_WARNINGS: ReadonlyMap<string, 'danger' | 'warning'> = new Map();
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -467,6 +470,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             onHoverPin={setHoverPin}
             onHoverWire={setHoverWire}
             readings={readings}
+            warnings={warnings}
           />
         </Layer>
         {live ? (
@@ -608,12 +612,13 @@ interface CircuitLayerProps {
   readonly onHoverPin: (pin: string | null) => void;
   readonly onHoverWire: (wire: string | null) => void;
   readonly readings: ReadonlyMap<string, string>;
+  readonly warnings: ReadonlyMap<string, 'danger' | 'warning'>;
 }
 
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
-  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings } = props;
+  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings, warnings } = props;
   return (
     <>
       {circuit.wires.map((w) => {
@@ -659,6 +664,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           hoverPin={hoverPin}
           onHoverPin={onHoverPin}
           reading={readings.get(inst.id)}
+          warning={warnings.get(inst.id)}
         />
       ))}
       {circuit.junctions.map((j) => {
@@ -725,9 +731,10 @@ interface ComponentNodeProps {
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
   readonly reading: string | undefined;
+  readonly warning?: 'danger' | 'warning' | undefined;
 }
 
-function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading }: ComponentNodeProps) {
+function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading, warning }: ComponentNodeProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
   const baseDef = resolveType(inst.typeId);
@@ -779,6 +786,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
           ) : null}
         </>
       )}
+      {warning ? <WarningBadge x={(bounds.x + bounds.width) * GRID_PX} y={bounds.y * GRID_PX} severity={warning} owner={inst.ref} /> : null}
       {reading ? <Reading cx={(bounds.x + bounds.width / 2) * GRID_PX} y={(bounds.y + bounds.height) * GRID_PX + 4} text={reading} owner={inst.ref} /> : null}
       {def.pins.map((pin) => {
         const k = pinKey(inst.id, pin.id);
@@ -892,6 +900,17 @@ function Glow({ name, x, y, radius, color, strength }: { readonly name: string; 
       fillRadialGradientEndRadius={radius}
       fillRadialGradientColorStops={[0, '#ffffff', 0.18, color, 1, 'rgba(255,255,255,0)']}
     />
+  );
+}
+
+/** Triángulo de aviso en la esquina de una pieza que se dañaría o está mal conectada. */
+function WarningBadge({ x, y, severity, owner }: { readonly x: number; readonly y: number; readonly severity: 'danger' | 'warning'; readonly owner: string }) {
+  const fill = severity === 'danger' ? '#dc2626' : '#d97706';
+  return (
+    <Group x={x} y={y} name={`warning:${owner}`} listening={false}>
+      <Line points={[0, -11, 10, 7, -10, 7]} closed fill={fill} stroke="#ffffff" strokeWidth={1.5} lineJoin="round" shadowColor="#000000" shadowBlur={3} shadowOpacity={0.3} />
+      <Text x={-5} y={-5} width={10} align="center" text="!" fontSize={12} fontStyle="bold" fill="#ffffff" />
+    </Group>
   );
 }
 

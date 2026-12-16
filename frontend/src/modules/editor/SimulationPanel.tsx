@@ -6,6 +6,7 @@ import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
 import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { AdvicePanel, useAdvice } from './AdvicePanel';
 import { useEditor } from './editor-context';
 import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
 import { Labeled, NumberField, SimulationError } from './fields';
@@ -153,9 +154,11 @@ function AnalogBody() {
   const sim = useEditor((s) => s.simulation);
   const output = useEditor((s) => s.output);
   const stale = useEditor((s) => s.output !== null && s.output.circuitRevision !== s.circuitRevision);
+  const advice = useAdvice();
   return (
     <>
       {sim.status === 'error' ? <SimulationError state={sim} /> : null}
+      <AdvicePanel advice={advice} />
       {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">El circuito cambió desde la última simulación: los resultados están desactualizados.</p> : null}
       {output ? <Results output={output} dimmed={stale} /> : null}
       {!output && sim.status === 'idle' ? <p className="text-sm text-slate-500">Elige el análisis y pulsa Simular.</p> : null}
