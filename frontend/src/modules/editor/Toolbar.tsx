@@ -61,7 +61,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { reado
       <a href={dashboardHref} className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
         <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
         <BrandMark size={22} />
-        <span className="sr-only sm:not-sr-only">Proyectos</span>
+        <span className="sr-only 2xl:not-sr-only">Proyectos</span>
       </a>
       <ProjectName />
       <Divider />

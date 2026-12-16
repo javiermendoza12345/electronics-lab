@@ -54,8 +54,8 @@ export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<str
 
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => void start()} aria-expanded={open} className="btn-secondary ml-1 px-2.5 py-1" title="Crear un enlace que abre una copia de este circuito">
-        <Link2 size={16} /> Compartir enlace
+      <button type="button" onClick={() => void start()} aria-expanded={open} aria-label="Compartir enlace" className="tool-btn" title="Compartir enlace: crea una URL que abre una copia de este circuito">
+        <Link2 size={18} />
       </button>
       {open ? (
         <div role="dialog" aria-label="Enlace para compartir" className="card animate-pop-in absolute right-0 top-full z-30 mt-1 w-96 p-3 text-sm shadow-lg">
