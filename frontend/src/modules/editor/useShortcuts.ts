@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { toggleFocusMode, togglePanelLayout } from '../../app/panel-layout';
 import type { EditorStore } from '../../stores/editor-store';
 import { isTyping } from './CircuitCanvas';
 
@@ -11,7 +12,12 @@ export function useShortcuts(store: EditorStore, onSave: () => void): void {
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       let handled = true;
-      if (mod && k === 'z' && !e.shiftKey) s.undo();
+      // Paneles: se miran por e.code porque en macOS Opción cambia la letra de e.key.
+      if (mod && e.altKey && e.code === 'KeyB') togglePanelLayout('sidebar');
+      else if (mod && e.shiftKey && e.code === 'KeyF') toggleFocusMode();
+      else if (mod && !e.altKey && e.code === 'KeyB') togglePanelLayout('library');
+      else if (mod && !e.altKey && e.code === 'KeyJ') togglePanelLayout('simulation');
+      else if (mod && k === 'z' && !e.shiftKey) s.undo();
       else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) s.redo();
       else if (mod && k === 'c') s.copy();
       else if (mod && k === 'x') s.cut();

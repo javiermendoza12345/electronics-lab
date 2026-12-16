@@ -4,6 +4,7 @@ import {
   CircuitBoard,
   Download,
   FlipHorizontal2,
+  Focus,
   Maximize,
   MousePointer2,
   Redo2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
+import { toggleFocusMode, usePanelLayout } from '../../app/panel-layout';
 import { dashboardHref } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -36,6 +38,8 @@ export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: S
   const undoable = useEditor((s) => canUndo(s.history));
   const redoable = useEditor((s) => canRedo(s.history));
   const s = store.getState();
+  const panels = usePanelLayout();
+  const focused = panels.library && panels.simulation && panels.sidebar;
 
   const zoom = (factor: number) => {
     const { viewport, viewSize } = store.getState();
@@ -104,6 +108,9 @@ export function Toolbar({ status, onExport, onPng, onSvg }: { readonly status: S
       </ToolButton>
       <ToolButton label="Encuadrar todo" onClick={fit}>
         <Maximize size={18} />
+      </ToolButton>
+      <ToolButton label="Modo foco: ocultar paneles (Ctrl+Mayús+F)" active={focused} onClick={toggleFocusMode}>
+        <Focus size={18} />
       </ToolButton>
       </Group>
       <ViewToggle />

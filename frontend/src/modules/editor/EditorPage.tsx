@@ -1,10 +1,11 @@
 import { BOARD_LED } from '@elab/catalog';
-import { buildNetlist, pinKey } from '@elab/netlist';
+import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Project } from '@elab/schema';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
+import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { dashboardHref } from '../../app/router';
 import { useTheme } from '../../app/theme';
 import { downloadText, exportFileName, projects } from '../../storage';
@@ -18,7 +19,8 @@ import { circuitSvg, downloadUrl, stagePng } from './export-image';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
-import { NetlistPanel } from './NetlistPanel';
+import { NetlistPanel, SectionToggle } from './NetlistPanel';
+import { CollapsedRail, PanelButton } from './PanelToggle';
 import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
@@ -203,18 +205,48 @@ function Editor({ store }: { readonly store: EditorStore }) {
           </div>
           <SimulationPanel onRun={() => void run()} onStop={stop} realtime={realtime} />
         </main>
-        <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label="Propiedades y netlist">
-          <p className="panel-title border-b border-slate-200 bg-slate-50 px-3 py-2">
-            <SlidersHorizontal size={13} /> Propiedades
-          </p>
-          <div className="max-h-[55%] overflow-y-auto">
-            <PropertiesPanel />
-          </div>
-          <NetlistPanel netlist={netlist} voltages={voltages} />
-        </aside>
+        <RightSidebar netlist={netlist} voltages={voltages} />
       </div>
       <StatusBar onRun={() => void run()} onStop={stop} realtime={realtime} />
     </div>
+  );
+}
+
+/** Barra derecha: Propiedades y Netlist, cada una contraíble; la barra entera con Ctrl+Alt+B. */
+function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
+  const layout = usePanelLayout();
+  if (layout.sidebar) {
+    return (
+      <CollapsedRail
+        side="right"
+        ariaLabel="Propiedades y netlist"
+        title="Mostrar propiedades y netlist (Ctrl+Alt+B)"
+        label="Propiedades · Netlist"
+        icon={<PanelRightOpen size={16} />}
+        onExpand={() => togglePanelLayout('sidebar')}
+      />
+    );
+  }
+  const propsOpen = !layout.properties;
+  let propsSize = 'shrink-0';
+  if (propsOpen) propsSize = layout.netlist ? 'min-h-0 flex-1' : 'max-h-[55%] shrink-0';
+  return (
+    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label="Propiedades y netlist">
+      <div className={`flex min-h-0 flex-col ${propsSize}`}>
+        <div className="flex items-center border-b border-slate-200 bg-slate-50 pr-1">
+          <p className="min-w-0 flex-1">
+            <SectionToggle label="Propiedades" icon={<SlidersHorizontal size={13} />} collapsed={!propsOpen} controls="properties-body" onToggle={() => togglePanelLayout('properties')} />
+          </p>
+          <PanelButton label="Ocultar barra lateral (Ctrl+Alt+B)" expanded onClick={() => togglePanelLayout('sidebar')}>
+            <PanelRightClose size={14} />
+          </PanelButton>
+        </div>
+        <div id="properties-body" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
+          <PropertiesPanel />
+        </div>
+      </div>
+      <NetlistPanel netlist={netlist} voltages={voltages} collapsed={layout.netlist} onToggle={() => togglePanelLayout('netlist')} />
+    </aside>
   );
 }
 
