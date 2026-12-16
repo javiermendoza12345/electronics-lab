@@ -123,5 +123,5 @@ export function lowerToDigital(netlist: Netlist, resolve: (typeId: string) => Co
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade compuertas, entradas y sondas.', targets: [] });
   }
   const groundNets = netlist.nets.filter((n) => n.isGround && used.has(n.id)).map((n) => n.id);
-  return { circuit: { nets: [...used].sort(), devices, groundNets }, diagnostics };
+  return { circuit: { nets: [...used].sort((a, b) => a.localeCompare(b)), devices, groundNets }, diagnostics };
 }

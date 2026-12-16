@@ -23,7 +23,7 @@ export function NumberField({ label, value, unit, onCommit }: { readonly label: 
   const commit = () => {
     if (draft === null) return;
     const v = parseEngineering(draft, unit);
-    if (v === null || !(v > 0)) {
+    if (v === null || Number.isNaN(v) || v <= 0) {
       setInvalid(true);
       return;
     }
@@ -56,8 +56,8 @@ export function SimulationError({ state }: { readonly state: Extract<SimulationS
       <p className="font-medium">{state.message}</p>
       {state.diagnostics.length > 0 ? (
         <ul className="mt-1 list-disc pl-5 text-xs">
-          {state.diagnostics.map((d, i) => (
-            <li key={i}>{d.message}</li>
+          {state.diagnostics.map((d) => (
+            <li key={`${d.code}:${d.message}:${JSON.stringify(d.targets)}`}>{d.message}</li>
           ))}
         </ul>
       ) : null}

@@ -27,6 +27,13 @@ function busText(signal: DigitalSignal, waves: Readonly<Record<string, Wave>>, t
   return v === null ? 'X' : v.toString(16).toUpperCase();
 }
 
+/** Valor de una señal en el instante t: dígito hexadecimal de un bus o valor de un bit. */
+function signalText(s: DigitalSignal, waves: Readonly<Record<string, Wave>>, t: number): string {
+  if (s.bus) return busText(s, waves, t);
+  const net = s.nets[0];
+  return bitText(net ? valueAt(waves[net], t) : LX);
+}
+
 function bitText(v: Logic): string {
   if (v === L0) return '0';
   if (v === L1) return '1';
@@ -103,8 +110,7 @@ export function TimingDiagram({ signals, waves, stop, label }: TimingDiagramProp
     }
   });
 
-  const readout =
-    hover === null ? null : signals.map((s) => ({ label: s.label, text: s.bus ? busText(s, waves, hover) : bitText(s.nets[0] ? valueAt(waves[s.nets[0]], hover) : LX) }));
+  const readout = hover === null ? null : signals.map((s) => ({ label: s.label, text: signalText(s, waves, hover) }));
 
   return (
     <div ref={wrap} className="relative w-full" aria-label={label} role="img">
