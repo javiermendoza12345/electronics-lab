@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useIsActiveTab } from '../../app/active-tab';
 import { projectEvents, projects, type ProjectChange } from '../../storage';
 import type { Project } from '@elab/schema';
 import type { StoreApi } from 'zustand/vanilla';
@@ -142,6 +143,12 @@ export function useAutosave<S extends { readonly revision: number }>(store: Stor
     return projectEvents().subscribe(onChange);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, initial, origin, store, toProject]);
+
+  // Al pasar a otra pestaña del editor se guarda en el acto, sin esperar al retardo.
+  const active = useIsActiveTab();
+  useEffect(() => {
+    if (!active) void flush();
+  }, [active, flush]);
 
   useEffect(() => {
     const unsubscribe = store.subscribe((s, prev) => {
