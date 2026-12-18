@@ -57,8 +57,8 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { reado
   );
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-slate-200 bg-surface px-2 shadow-panel">
-      <a href={dashboardHref} className="group flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
+    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 bg-surface px-2 py-1.5 shadow-panel">
+      <a href={dashboardHref} className="group flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
         <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
         <BrandMark size={22} />
         <span className="sr-only 2xl:not-sr-only">Proyectos</span>
@@ -115,14 +115,16 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { reado
       </ToolButton>
       </Group>
       <ViewToggle />
-      <div className="flex-1" />
+      {/* Un solo bloque a la derecha: si no cabe en la fila, baja entero y sigue alineado a la derecha. */}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
       <SaveIndicator status={status} />
       <ThemeToggle />
       <ImageMenu onPng={onPng} onSvg={onSvg} />
       <ShareButton makeLink={onShareLink} />
-      <button type="button" onClick={onExport} className="btn-secondary ml-1 px-2.5 py-1">
-        <Download size={16} /> Exportar
+      <button type="button" onClick={onExport} title="Exportar" className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
+        <Download size={16} /> <span className="sr-only xl:not-sr-only">Exportar</span>
       </button>
+      </div>
     </header>
   );
 }
@@ -146,7 +148,7 @@ function ProjectName() {
         if (e.key === 'Escape') setDraft(null);
       }}
       maxLength={200}
-      className="w-56 rounded-md border border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-800 hover:border-slate-300 focus:border-slate-400 focus:bg-surface"
+      className="w-36 min-w-0 truncate rounded-md border xl:w-40 2xl:w-56 border-transparent bg-transparent px-2 py-1 text-sm font-semibold text-slate-800 hover:border-slate-300 focus:border-slate-400 focus:bg-surface"
     />
   );
 }
@@ -155,9 +157,10 @@ function SaveIndicator({ status }: { readonly status: SaveStatus }) {
   const dot = { saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500', conflict: 'bg-red-500' }[status.state];
   const bad = status.state === 'error' || status.state === 'conflict';
   return (
-    <output title={status.state === 'error' ? status.message : undefined} className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${bad ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+    <output title={status.state === 'error' ? status.message : saveText(status)} className={`mr-1 flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs ${bad ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
       <span className={`size-1.5 rounded-full ${dot}`} aria-hidden="true" />
-      {saveText(status)}
+      {/* Con poco ancho queda solo el punto de color (y el texto como título y para lectores de pantalla). */}
+      <span className={bad ? undefined : 'sr-only 2xl:not-sr-only'}>{saveText(status)}</span>
     </output>
   );
 }
@@ -179,12 +182,12 @@ export function saveText(status: SaveStatus): string {
 }
 
 function Divider() {
-  return <span className="mx-1 h-6 w-px bg-slate-200" aria-hidden="true" />;
+  return <span className="mx-1 h-6 w-px shrink-0 bg-slate-200" aria-hidden="true" />;
 }
 
 /** Grupo de botones de la barra, como en las barras de KiCad: un bloque por función. */
 function Group({ children }: { readonly children: ReactNode }) {
-  return <div className="mx-0.5 flex items-center gap-0.5 rounded-lg bg-slate-50 p-0.5">{children}</div>;
+  return <div className="mx-0.5 flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-50 p-0.5">{children}</div>;
 }
 
 function ToolButton({ label, active = false, disabled = false, onClick, children }: { readonly label: string; readonly active?: boolean; readonly disabled?: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
