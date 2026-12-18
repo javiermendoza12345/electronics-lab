@@ -98,7 +98,7 @@ function resolveComponents(
       severity: 'error',
       code: 'UNKNOWN_COMPONENT_TYPE',
       message: `${inst.ref}: el tipo "${inst.typeId}" no está disponible en esta versión.`,
-      hint: 'Elimina el componente o sustitúyelo por uno de la biblioteca.',
+      hint: 'Si el proyecto viene de una versión más nueva, actualiza la aplicación (aviso «Actualizar ahora» o Ctrl+Mayús+R). Si no, elimina el componente o sustitúyelo por uno de la biblioteca.',
       targets: [{ componentId: inst.id }],
     });
   }

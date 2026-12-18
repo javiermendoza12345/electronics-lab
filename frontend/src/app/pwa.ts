@@ -18,6 +18,7 @@ export interface PwaState {
 
 let state: PwaState = { offlineReady: false, needRefresh: false };
 let applyUpdate: ((reload?: boolean) => Promise<void>) | null = null;
+let swRegistration: ServiceWorkerRegistration | undefined;
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<PwaState>): void {
@@ -35,6 +36,7 @@ export function registerServiceWorker(): void {
       // Si ya controlaba la página en una visita anterior, el modo offline ya está listo.
       if (registration?.active && navigator.serviceWorker.controller) set({ offlineReady: true });
       // Una pestaña que pasa días abierta también se entera de las versiones nuevas.
+      swRegistration = registration;
       if (registration) {
         setInterval(() => {
           if (navigator.onLine) void registration.update().catch(() => undefined);
@@ -45,6 +47,15 @@ export function registerServiceWorker(): void {
 }
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
+
+/**
+ * Busca ya una versión nueva, sin esperar a la comprobación periódica. Se usa al abrir un
+ * proyecto con piezas que esta versión no conoce: casi siempre viene de una versión más
+ * nueva, y así aparece enseguida el aviso «Actualizar ahora».
+ */
+export function checkForUpdate(): void {
+  if (navigator.onLine) void swRegistration?.update().catch(() => undefined);
+}
 
 /**
  * Activa la versión nueva y recarga la página. La recarga se hace aquí, al cambiar el
