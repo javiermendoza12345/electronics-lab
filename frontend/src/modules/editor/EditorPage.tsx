@@ -6,6 +6,7 @@ import type Konva from 'konva';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
+import { checkForUpdate } from '../../app/pwa';
 import { dashboardHref, navigate } from '../../app/router';
 import { updateTab } from '../../app/tabs';
 import { useTheme } from '../../app/theme';
@@ -131,6 +132,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const liveFrame = live.status === 'running' ? live.frame : null;
 
   const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
+  // Piezas desconocidas: probablemente el proyecto es de una versión más nueva de la app.
+  const unknownTypes = netlist.diagnostics.some((d) => d.code === 'UNKNOWN_COMPONENT_TYPE');
+  useEffect(() => {
+    if (unknownTypes) checkForUpdate();
+  }, [unknownTypes]);
   const conn = useMemo(() => {
     const sockets = new Set(circuit.components.filter((c) => resolveType(c.typeId)?.socket === true).map((c) => c.id));
     return connectivity(circuit, netlist, sockets);

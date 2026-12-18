@@ -189,7 +189,7 @@ function ComponentProperties({ id }: { readonly id: string }) {
   if (!def) {
     return (
       <Section title={inst.ref} subtitle={inst.typeId} actions={<DeleteButton />}>
-        <p className="text-sm text-red-800">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar.</p>
+        <p className="text-sm text-red-800">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar. Si el proyecto viene de una versión más nueva, actualiza la aplicación.</p>
       </Section>
     );
   }
