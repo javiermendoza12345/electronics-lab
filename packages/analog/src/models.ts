@@ -6,12 +6,15 @@ import type { BjtModel, DiodeModel, Indicator, MosModel, SensorModel } from './i
  * unión no se modela todavía.
  *
  * 1N4148 y 1N4007: parámetros habituales de los modelos SPICE de fabricante.
+ * 1N34A: diodo de germanio de punta de contacto (detector de las radios de galena),
+ * ajustado para unos 0,3 V a 1 mA y 0,13 V a 10 µA.
  * LEDs: ajustados para la tensión directa típica a 10 mA (rojo ≈ 1,8 V, verde ≈ 2,1 V,
  * amarillo ≈ 2,0 V, azul y blanco ≈ 3,0 V) con N = 2.
  */
 export const DIODE_MODELS: Readonly<Record<string, DiodeModel>> = {
   '1N4148': { name: 'D1N4148', is: 2.52e-9, n: 1.752, rs: 0.568 },
   '1N4007': { name: 'D1N4007', is: 7.03e-9, n: 1.81, rs: 0.034 },
+  '1N34A': { name: 'D1N34A', is: 2e-7, n: 1.3, rs: 7 },
 };
 
 const N_LED = 2;

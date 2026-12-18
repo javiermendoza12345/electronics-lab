@@ -8,7 +8,7 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 
 ## Qué es
 
-Electronics Lab reúne en una sola página web lo que normalmente piden varios programas de escritorio: un editor de esquemas, un simulador SPICE, un emulador de Arduino, un simulador de lógica digital y un PLC con sus tres lenguajes. Está pensado para aprender y enseñar, por eso trae una Academia con 27 tutoriales que se abren directamente en el simulador.
+Electronics Lab reúne en una sola página web lo que normalmente piden varios programas de escritorio: un editor de esquemas, un simulador SPICE, un emulador de Arduino, un simulador de lógica digital y un PLC con sus tres lenguajes. Está pensado para aprender y enseñar, por eso trae una Academia con 28 tutoriales que se abren directamente en el simulador.
 
 Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegador (IndexedDB) y se pueden exportar a un archivo `.elab.json`.
 
@@ -18,7 +18,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - Lienzo con rejilla, zoom y desplazamiento, cables ortogonales con codos redondeados y colores, uniones en T y etiquetas de red.
 - **Vista realista** (piezas como son, con polaridad marcada y LED que brillan) y **vista de esquema** con símbolos normalizados. Se cambia con un botón y el circuito no se toca.
-- 65 componentes: pasivos, semiconductores, fuentes y reguladores, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, lógica digital, protoboard y placas Arduino.
+- 68 componentes: pasivos, semiconductores, fuentes y reguladores, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, piezas de radio (antena con emisoras AM, condensador variable, auricular), lógica digital, protoboard y placas Arduino.
 - Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
 - Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
 - Exportar a imagen PNG o a SVG.
@@ -64,7 +64,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 ### Academia
 
-- 27 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
+- 28 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
 - Ejercicios corregidos por los mismos motores de simulación y evaluación final. El progreso se guarda en el navegador.
 
 ![Lista de tutoriales de la Academia](docs/img/academia-lista.png)
@@ -89,7 +89,7 @@ El [manual de usuario](docs/manual-usuario.md) explica cada pantalla paso a paso
 | 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | Terminada |
 | 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | Terminada |
 | 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | Terminada |
-| 7. Academia | 27 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | Terminada |
+| 7. Academia | 28 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | Terminada |
 | 8. PWA y optimización | Offline desde la primera visita, aviso de versión nueva, carga bajo demanda, despliegue en GitHub Pages | Terminada |
 | Interfaz | Tema oscuro, vista realista, 29 piezas nuevas, edición avanzada, paneles plegables y modo foco | Terminada |
 
@@ -112,7 +112,7 @@ packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
   component-sdk/     defineComponent(), registro de componentes, unidades SI
-  catalog/           Catálogo de componentes (65 piezas, incluidas 2 placas Arduino)
+  catalog/           Catálogo de componentes (68 piezas, incluidas 2 placas Arduino)
   analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
   arduino/           ATmega328P (avr8js), co-simulación con el solver MNA, periféricos y ejemplos compilados
   digital/           Motor digital por eventos (0/1/X/Z), tablas de verdad y cronogramas
@@ -144,7 +144,7 @@ pnpm dev          # servidor de desarrollo en http://localhost:5173
 | `pnpm --filter @elab/frontend preview` | Sirve la build de producción en local (puerto 4173) |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Comprobación de tipos de todos los paquetes y de las E2E |
-| `pnpm test` | Pruebas unitarias y de integración (Vitest), incluidos los 27 tutoriales |
+| `pnpm test` | Pruebas unitarias y de integración (Vitest), incluidos los 28 tutoriales |
 | `pnpm check:licenses` | Verifica las licencias de las dependencias |
 | `pnpm check` | lint + typecheck + pruebas + licencias (lo mismo que CI) |
 | `pnpm e2e` | Pruebas E2E con Playwright contra `vite preview` |
