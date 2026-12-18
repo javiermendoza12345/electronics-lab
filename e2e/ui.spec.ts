@@ -53,3 +53,14 @@ test('la biblioteca muestra miniaturas realistas en la vista realista y símbolo
   await expect(resistor.locator('svg')).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('la barra del editor nunca se sale de la pantalla: con poco ancho baja a otra fila', async ({ page }) => {
+  for (const width of [1280, 1024, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    await newProject(page, `Transmisor y receptor de AM ${width}`);
+    const exportBox = await page.getByRole('button', { name: 'Exportar' }).boundingBox();
+    expect(exportBox, `Exportar a ${width} px`).not.toBeNull();
+    expect(exportBox!.x + exportBox!.width, `Exportar a ${width} px`).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `ancho de la página a ${width} px`).toBeLessThanOrEqual(width);
+  }
+});

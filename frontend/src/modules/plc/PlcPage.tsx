@@ -228,7 +228,7 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         <BrandMark size={22} />
         <span className="sr-only sm:not-sr-only">Proyectos</span>
       </a>
-      <h1 className="truncate px-1 text-sm font-semibold text-slate-900">{name}</h1>
+      <h1 className="min-w-0 truncate px-1 text-sm font-semibold text-slate-900">{name}</h1>
       <span className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
         <Cpu size={11} /> PLC
       </span>
@@ -241,7 +241,7 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         </HeaderButton>
       </div>
       <div className="flex-1" />
-      <output className={`mr-1 hidden items-center gap-1.5 text-xs md:flex ${status.state === 'error' || status.state === 'conflict' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
+      <output className={`mr-1 hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-xs md:flex ${status.state === 'error' || status.state === 'conflict' ? 'font-semibold text-red-800' : 'text-slate-500'}`}>
         <span className={`size-1.5 rounded-full ${{ saved: 'bg-emerald-500', pending: 'bg-amber-500', saving: 'animate-pulse bg-blue-500', error: 'bg-red-500', conflict: 'bg-red-500' }[status.state]}`} aria-hidden="true" />
         {saveText(status)}
       </output>
