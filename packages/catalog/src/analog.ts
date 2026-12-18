@@ -156,11 +156,11 @@ export const diode = defineComponent({
     { id: 'A', label: 'Ánodo', kind: 'passive', position: H1 },
     { id: 'K', label: 'Cátodo', kind: 'passive', position: H2 },
   ],
-  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '1N4148', options: ['1N4148', '1N4007'] }],
+  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '1N4148', options: ['1N4148', '1N4007', '1N34A'] }],
   valueProperty: 'model',
   symbol: { width: 6, height: 2, shapes: diodeShapes },
   models: analog('D'),
-  docs: { description: 'Diodo rectificador. Conduce del ánodo (A) al cátodo (K).' },
+  docs: { description: 'Diodo rectificador. Conduce del ánodo (A) al cátodo (K). El 1N34A es de germanio: conduce desde unos 0,2 V y sirve de detector en las radios de AM.' },
 });
 
 export const led = defineComponent({

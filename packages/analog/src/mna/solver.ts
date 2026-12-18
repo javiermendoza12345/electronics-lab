@@ -1,4 +1,4 @@
-import { GROUND, type AnalogCircuit, type AnalogResult, type Element } from '../ir.js';
+import { GROUND, type AmStation, type AnalogCircuit, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
 import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
@@ -112,9 +112,18 @@ function stampCurrent(sys: DenseSystem, a: number, b: number, i: number): void {
 }
 
 function sourceValue(e: Extract<Element, { kind: 'V' }>, mode: Mode): number {
-  if (mode.kind === 'dc' || !e.sine) return mode.kind === 'dc' ? e.dc * mode.scale : e.dc;
+  if (mode.kind === 'dc') return e.dc * mode.scale;
+  if (e.am) return e.dc + amValue(e.am, mode.t);
+  if (!e.sine) return e.dc;
   const s = e.sine;
   return s.offset + s.amplitude * Math.sin(2 * Math.PI * s.frequency * mode.t + (s.phaseDeg * Math.PI) / 180);
+}
+
+/** Suma de las emisoras de AM en el instante t (la misma expresión que la fuente B de ngspice). */
+export function amValue(stations: readonly AmStation[], t: number): number {
+  let v = 0;
+  for (const s of stations) v += s.amplitude * (1 + s.depth * Math.sin(2 * Math.PI * s.audio * t)) * Math.sin(2 * Math.PI * s.carrier * t);
+  return v;
 }
 
 const nvt = (e: Extract<Element, { kind: 'D' }>): number => e.model.n * VT;

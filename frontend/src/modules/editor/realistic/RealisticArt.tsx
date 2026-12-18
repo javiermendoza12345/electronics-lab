@@ -7,6 +7,7 @@ import { resistorBands } from './color-code';
 import type { ArtLive } from './art-kit';
 import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
+import { RADIO_ARTS, RADIO_BOUNDS } from './RadioArt';
 
 /**
  * Piezas con aspecto real, dibujadas con primitivas de Konva (no hay imágenes ni estilos:
@@ -520,6 +521,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   'board.arduino-nano': boardArt('nano'),
   'board.breadboard': Breadboard,
   ...MORE_ARTS,
+  ...RADIO_ARTS,
 };
 
 /** Caja (coordenadas locales) de cada dibujo, para el área de clic y la posición de los rótulos. */
@@ -541,6 +543,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'board.arduino-nano': [-2, 0, 31, 12],
   'board.breadboard': BREADBOARD_BOUNDS,
   ...MORE_BOUNDS,
+  ...RADIO_BOUNDS,
 };
 
 /**

@@ -13,6 +13,21 @@ export interface Sine {
   readonly phaseDeg: number;
 }
 
+/**
+ * Emisora de AM: amplitude·(1 + depth·sen(2π·audio·t))·sen(2π·carrier·t). La señal de
+ * una antena es la suma de las emisoras que recibe.
+ */
+export interface AmStation {
+  /** Amplitud de pico de la portadora sin modular (V). */
+  readonly amplitude: number;
+  /** Frecuencia de la portadora (Hz). */
+  readonly carrier: number;
+  /** Frecuencia del tono de audio que transmite (Hz). */
+  readonly audio: number;
+  /** Índice de modulación, de 0 a 1. */
+  readonly depth: number;
+}
+
 export interface DiodeModel {
   readonly name: string;
   /** Corriente de saturación (A). */
@@ -69,6 +84,8 @@ export type Element =
       readonly n: string;
       readonly dc: number;
       readonly sine?: Sine;
+      /** Emisoras de AM que se suman a `dc` en el transitorio. */
+      readonly am?: readonly AmStation[];
       /** Magnitud y fase para el análisis AC (pequeña señal). */
       readonly ac?: { readonly magnitude: number; readonly phaseDeg: number };
     })

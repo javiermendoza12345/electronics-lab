@@ -26,6 +26,7 @@ import { plc } from './avanzado/07-plc';
 import { ladder } from './avanzado/08-ladder';
 import { automatizacion } from './avanzado/09-automatizacion-industrial';
 import { sistemasControl } from './avanzado/10-sistemas-control';
+import { radioAm } from './avanzado/11-radio-am';
 
 /** Tutoriales de la Academia, en orden de nivel y de posición. */
 export const TUTORIALS: readonly Tutorial[] = [
@@ -56,6 +57,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   ladder,
   automatizacion,
   sistemasControl,
+  radioAm,
 ].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || a.order - b.order);
 
 export function tutorialById(id: string): Tutorial | undefined {
