@@ -59,8 +59,8 @@ test('la barra del editor nunca se sale de la pantalla: con poco ancho baja a ot
     await page.setViewportSize({ width, height: 800 });
     await newProject(page, `Transmisor y receptor de AM ${width}`);
     const exportBox = await page.getByRole('button', { name: 'Exportar' }).boundingBox();
-    expect(exportBox, `Exportar a ${width} px`).not.toBeNull();
-    expect(exportBox!.x + exportBox!.width, `Exportar a ${width} px`).toBeLessThanOrEqual(width);
+    if (!exportBox) throw new Error(`Exportar no se ve a ${width} px`);
+    expect(exportBox.x + exportBox.width, `Exportar a ${width} px`).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `ancho de la página a ${width} px`).toBeLessThanOrEqual(width);
   }
 });
