@@ -13,6 +13,7 @@ import { useViewMode } from '../../app/view-mode';
 import type { ArtLive } from './realistic/art-kit';
 import { terminalColor } from './realistic/terminal';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
+import { TuneControls, type TuneSpec } from './TuneControls';
 import type { Connectivity } from '../../stores/circuit/connectivity';
 import { deselectWithGroup } from '../../stores/circuit/arrange';
 import { roundedPath } from '../../stores/circuit/wire-style';
@@ -178,6 +179,10 @@ export interface CanvasProps {
   readonly probe?: (wireId: string) => readonly string[] | null;
   /** Piezas con un aviso didáctico tras simular (se quemaría, está al revés…). */
   readonly warnings?: ReadonlyMap<string, 'danger' | 'warning'>;
+  /** Mandos sobre el lienzo (sintonía, volumen, interruptores): cambia el valor de la pieza. */
+  readonly onTune?: (componentId: string, prop: TuneSpec['prop'], value: number | boolean) => void;
+  /** Valores momentáneos de esos mandos durante una simulación en tiempo real. */
+  readonly tuneOverrides?: ReadonlyMap<string, number | boolean>;
 }
 
 export interface LiveOverlayState {
@@ -192,10 +197,15 @@ export interface LiveOverlayState {
 
 const NO_READINGS: ReadonlyMap<string, string> = new Map();
 const NO_WARNINGS: ReadonlyMap<string, 'danger' | 'warning'> = new Map();
+const NO_OVERRIDES: ReadonlyMap<string, number | boolean> = new Map();
+const realisticResolve = (typeId: string): ComponentDefinition | undefined => {
+  const def = resolveType(typeId);
+  return def ? withArtBounds(def) : undefined;
+};
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS, onTune, tuneOverrides = NO_OVERRIDES }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -477,6 +487,18 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             warnings={warnings}
           />
         </Layer>
+        {onTune && tool.kind === 'select' && !draft && !dragDelta ? (
+          <Layer name="tune">
+            <TuneControls
+              circuit={shown}
+              resolve={viewMode === 'realistic' ? realisticResolve : resolveType}
+              gridPx={GRID_PX}
+              colors={{ ink: COLORS.ink, accent: COLORS.selected, fill: COLORS.paper, text: COLORS.value }}
+              overrides={tuneOverrides}
+              onTune={onTune}
+            />
+          </Layer>
+        ) : null}
         {live ? (
           <Layer listening={false}>
             <LiveOverlay circuit={shown} live={live} />
