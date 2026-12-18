@@ -238,6 +238,7 @@ type Commit<T> = (value: T) => string | null;
 function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; readonly value: PropertyValue; readonly onCommit: Commit<PropertyValue> }) {
   switch (prop.type) {
     case 'number':
+      if (prop.unit === '%' && prop.min === 0 && prop.max === 100 && typeof value === 'number') return <PercentField prop={prop} value={value} onCommit={onCommit} />;
       return (
         <TextField
           label={prop.label}
@@ -273,6 +274,44 @@ function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; 
     case 'string':
       return <TextField label={prop.label} value={String(value)} onCommit={(v) => onCommit(v)} />;
   }
+}
+
+/**
+ * Porcentaje (cursor de un potenciómetro, sintonía): deslizador más el valor exacto.
+ * El deslizador solo confirma al soltarlo, para no llenar el historial de pasos.
+ */
+function PercentField({ prop, value, onCommit }: { readonly prop: PropertyDef; readonly value: number; readonly onCommit: Commit<PropertyValue> }) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const shown = drag ?? value;
+  const commit = () => {
+    if (drag !== null && drag !== value) onCommit(drag);
+    setDrag(null);
+  };
+  return (
+    <div className="space-y-1">
+      <TextField
+        label={prop.label}
+        value={formatEngineering(value, '%')}
+        onCommit={(text) => {
+          const n = parseEngineering(text, '%');
+          return n === null || n < 0 || n > 100 ? `${prop.label}: "${text}" debe estar entre 0 y 100 %.` : onCommit(n);
+        }}
+      />
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={0.5}
+        value={shown}
+        aria-label={`${prop.label} (deslizador)`}
+        onChange={(e) => setDrag(Number(e.target.value))}
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+        className="w-full accent-blue-600"
+      />
+    </div>
+  );
 }
 
 let fieldCounter = 0;

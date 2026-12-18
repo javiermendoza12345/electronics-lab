@@ -34,6 +34,7 @@ import { SyncBanner, type SyncActions } from './SyncBanner';
 import { useShortcuts } from './useShortcuts';
 import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
+import { useTune } from './useTune';
 
 type Loaded =
   | { readonly state: 'loading' }
@@ -127,6 +128,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const shownDigital = digitalMode && digitalFresh ? digitalOutput : null;
   const { run, stop } = useSimulation(store);
   const realtime = useRealtime(store);
+  const tune = useTune(store, run, realtime);
   const live = useEditor((s) => s.live);
   const pressed = useEditor((s) => s.pressed);
   const liveFrame = live.status === 'running' ? live.frame : null;
@@ -238,6 +240,8 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               probe={probe}
               {...(liveRunning ? { onPress: realtime.press } : {})}
               {...(digitalMode ? { onToggle: toggleInput } : {})}
+              onTune={tune.onTune}
+              tuneOverrides={tune.overrides}
             />
             <ToolHint />
             <ErrorToast />
