@@ -1,16 +1,17 @@
 /**
- * Piezas de radio (antena con emisoras de AM, condensador variable, auricular y diodo
+ * Piezas de radio (antenas con emisoras de AM y de FM, condensador variable, auricular y diodo
  * de germanio): el receptor de la Academia se resuelve con los dos motores, que deben
  * coincidir entre sí, sintonizar la emisora elegida y rechazar la otra.
  */
 import { resolveType, withProps } from '@elab/academy';
-import { amValue, lowerToAnalog, probeValues, toSpice, type AnalogResult, type Probe } from '@elab/analog';
+import { amValue, fmValue, lowerToAnalog, probeValues, toSpice, type AnalogResult, type Probe } from '@elab/analog';
 import { buildNetlist } from '@elab/netlist';
 import type { Project } from '@elab/schema';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { radioAm } from '../../../../content/tutorials/avanzado/11-radio-am';
+import { radioFm } from '../../../../content/tutorials/avanzado/12-radio-fm';
 import { connectInMemory } from '../core/in-memory-worker';
 import { MnaEngine } from '../engines/mna/mna-engine';
 import { NgspiceEngine } from '../engines/ngspice/ngspice-engine';
@@ -108,5 +109,38 @@ describe('radio de AM (ngspice y MNA)', () => {
     const r = (await sim.run(circuit, ANALYSIS, 'ngspice')).result;
     expect(toneAmplitude(r, probe, 1000, 1e-3)).toBeLessThan(0.05);
     expect(toneAmplitude(r, probe, 3000, 1e-3)).toBeLessThan(0.05);
+  });
+});
+
+const FM_ANALYSIS = { kind: 'tran', step: 3e-9, stop: 5e-4 } as const;
+
+describe('radio de FM (ngspice y MNA)', () => {
+  it('la antena da una portadora de amplitud constante cuya fase sigue al tono', () => {
+    const circuit = lower(radioFm.project);
+    const antenna = circuit.elements.find((e) => e.kind === 'V' && e.fm !== undefined);
+    const fm = antenna?.kind === 'V' ? (antenna.fm ?? []) : [];
+    expect(fm).toEqual([{ amplitude: 1, carrier: 10.7e6, audio: 5000, deviation: 75_000 }]);
+    const t = 37e-6;
+    expect(fmValue(fm, t)).toBeCloseTo(Math.sin(2 * Math.PI * 10.7e6 * t + 15 * Math.sin(2 * Math.PI * 5000 * t)), 12);
+    expect(toSpice(circuit, FM_ANALYSIS).text).toContain('*sin(6.283185307179586*10700000*time+15*sin(6.283185307179586*5000*time))');
+  });
+
+  it('el detector de pendiente da el tono de 5 kHz y los dos motores coinciden', { timeout: 60_000 }, async () => {
+    const circuit = lower(radioFm.project);
+    const probe = circuit.probes.find((p) => p.componentId === 'aur1');
+    if (!probe) throw new Error('sin lectura del auricular');
+    const n = (await sim.run(circuit, FM_ANALYSIS, 'ngspice')).result;
+    const m = (await sim.run(circuit, FM_ANALYSIS, 'mna')).result;
+    const tone = (r: AnalogResult) => toneAmplitude(r, probe, 5000, 1e-4);
+    expect(tone(n)).toBeGreaterThan(0.6);
+    expect(Math.abs(tone(n) - tone(m))).toBeLessThan(0.02);
+  });
+
+  it('sintonizado en la cima de la curva, el tono casi desaparece', { timeout: 60_000 }, async () => {
+    const circuit = lower(withProps(radioFm.project, 'cv1', { position: 70 }));
+    const probe = circuit.probes.find((p) => p.componentId === 'aur1');
+    if (!probe) throw new Error('sin lectura del auricular');
+    const r = (await sim.run(circuit, FM_ANALYSIS, 'ngspice')).result;
+    expect(toneAmplitude(r, probe, 5000, 1e-4)).toBeLessThan(0.2);
   });
 });
