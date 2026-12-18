@@ -28,6 +28,18 @@ export interface AmStation {
   readonly depth: number;
 }
 
+/**
+ * Emisora de FM: amplitude·sen(2π·carrier·t + (deviation/audio)·sen(2π·audio·t)); la
+ * frecuencia instantánea oscila entre carrier ± deviation al ritmo del tono de audio.
+ */
+export interface FmStation {
+  readonly amplitude: number;
+  readonly carrier: number;
+  readonly audio: number;
+  /** Desviación máxima de frecuencia (Hz). */
+  readonly deviation: number;
+}
+
 export interface DiodeModel {
   readonly name: string;
   /** Corriente de saturación (A). */
@@ -86,6 +98,8 @@ export type Element =
       readonly sine?: Sine;
       /** Emisoras de AM que se suman a `dc` en el transitorio. */
       readonly am?: readonly AmStation[];
+      /** Emisoras de FM que se suman a `dc` en el transitorio. */
+      readonly fm?: readonly FmStation[];
       /** Magnitud y fase para el análisis AC (pequeña señal). */
       readonly ac?: { readonly magnitude: number; readonly phaseDeg: number };
     })

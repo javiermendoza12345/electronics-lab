@@ -2,8 +2,8 @@ import { defineComponent, type PinDef } from '@elab/component-sdk';
 import { arc, arrow, line, text } from './shapes.js';
 
 /**
- * Piezas para montar receptores de radio: condensador variable de sintonía, antena con
- * emisoras de AM y auricular. Igual que en analog.ts, cada una declara el elemento
+ * Piezas para montar receptores de radio: condensador variable de sintonía, antenas con
+ * emisoras de AM y de FM, y auricular. Igual que en analog.ts, cada una declara el elemento
  * analógico común a ngspice y al solver MNA.
  */
 
@@ -85,6 +85,47 @@ export const amAntenna = defineComponent({
   },
 });
 
+export const fmAntenna = defineComponent({
+  typeId: 'power.fm-antenna',
+  version: 1,
+  name: 'Antena con emisoras FM',
+  category: 'power',
+  refPrefix: 'ANT',
+  pins: [
+    { id: 'ANT', label: 'Antena', kind: 'power', position: H1 },
+    { id: 'GND', label: 'Tierra', kind: 'power', position: { x: 0, y: 6 } },
+  ],
+  properties: [
+    { key: 'amplitude', label: 'Señal de cada emisora (pico)', type: 'number', unit: 'V', default: 1, min: 0, max: 1000 },
+    { key: 'resistance', label: 'Resistencia de la antena', type: 'number', unit: 'Ω', default: 4700, min: 1, max: 1e9 },
+    { key: 'carrier1', label: 'Emisora 1: frecuencia', type: 'number', unit: 'Hz', default: 10.7e6, min: 1e3, max: 1e9 },
+    { key: 'audio1', label: 'Emisora 1: tono de audio', type: 'number', unit: 'Hz', default: 5000, min: 1, max: 1e5 },
+    { key: 'carrier2', label: 'Emisora 2: frecuencia (0 = ninguna)', type: 'number', unit: 'Hz', default: 0, min: 0, max: 1e9 },
+    { key: 'audio2', label: 'Emisora 2: tono de audio', type: 'number', unit: 'Hz', default: 2000, min: 1, max: 1e5 },
+    { key: 'deviation', label: 'Desviación de frecuencia', type: 'number', unit: 'Hz', default: 75_000, min: 0, max: 1e8 },
+  ],
+  valueProperty: 'carrier1',
+  symbol: {
+    width: 3,
+    height: 6,
+    shapes: [
+      ...antennaMast,
+      ...waves,
+      line(0, 0, 0, 1.5),
+      { type: 'circle', x: 0, y: 3, radius: 1.5 },
+      text(0, 3, 'FM', 9),
+      line(0, 4.5, 0, 6),
+      line(-1, 6, 1, 6),
+      line(-0.6, 6.4, 0.6, 6.4),
+    ],
+  },
+  models: analog('FMANT'),
+  docs: {
+    description:
+      'Antena que recibe una o dos emisoras de FM: amplitud constante y frecuencia que oscila ± la desviación al ritmo del tono de audio, amplitud · sen(2π·f_portadora·t + (Δf/f_audio)·sen(2π·f_audio·t)). La FM comercial va de 88 a 108 MHz, demasiado alta para simular cómodamente en el navegador; por eso la emisora por defecto está en 10,7 MHz, la frecuencia intermedia de los receptores de FM. Usa un paso de unos 3 ns.',
+  },
+});
+
 export const earphone = defineComponent({
   typeId: 'actuator.earphone',
   version: 1,
@@ -114,4 +155,4 @@ export const earphone = defineComponent({
   },
 });
 
-export const RADIO_PARTS = [variableCapacitor, amAntenna, earphone] as const;
+export const RADIO_PARTS = [variableCapacitor, amAntenna, fmAntenna, earphone] as const;

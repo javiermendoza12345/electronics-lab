@@ -1,4 +1,4 @@
-import type { AmStation, DiodeModel, Element, PeripheralBinding } from './ir.js';
+import type { AmStation, DiodeModel, FmStation, Element, PeripheralBinding } from './ir.js';
 import { prop, R_CLOSED, R_OPEN, type AnalogElementKind, type LowerContext } from './lower.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
 
@@ -356,6 +356,28 @@ function lowerAmAntenna(c: LowerContext): void {
   add(c, 'R', '', { kind: 'R', a: c.net('ANT'), b: emf, value: r });
 }
 
+/** Antena de FM: como la de AM, con emisoras de amplitud constante y frecuencia modulada. */
+function lowerFmAntenna(c: LowerContext): void {
+  const amplitude = c.num('amplitude');
+  const r = c.num('resistance');
+  const deviation = c.num('deviation');
+  if (!(amplitude >= 0)) c.bad('señal');
+  if (!(r > 0)) c.bad('resistencia');
+  if (!(deviation >= 0)) c.bad('desviación de frecuencia');
+  const stations: FmStation[] = [];
+  for (const i of [1, 2]) {
+    const carrier = c.num(`carrier${i}`);
+    const audio = c.num(`audio${i}`);
+    if (i === 2 && carrier === 0) continue;
+    if (!(carrier > 0)) c.bad(`frecuencia de la emisora ${i}`);
+    if (!(audio > 0)) c.bad(`tono de la emisora ${i}`);
+    stations.push({ amplitude, carrier, audio, deviation });
+  }
+  const emf = inner(c, 'fem');
+  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, fm: stations });
+  add(c, 'R', '', { kind: 'R', a: c.net('ANT'), b: emf, value: r });
+}
+
 /** Auricular: resistencia y, para ver lo que «suena», su tensión como lectura. */
 function lowerEarphone(c: LowerContext): void {
   const r = c.num('resistance');
@@ -364,7 +386,7 @@ function lowerEarphone(c: LowerContext): void {
   c.out.probes.push({ kind: 'voltage', componentId: c.inst.id, label: c.inst.ref, plus: c.net('1'), minus: c.net('2') });
 }
 
-export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C' | 'CVAR' | 'AMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
+export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C' | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
   ZENER: lowerZener,
   BRIDGE: lowerBridge,
   REG: lowerRegulator,
@@ -384,6 +406,7 @@ export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: Lowe
   LCD_I2C: lowerLcd,
   CVAR: lowerVariableCapacitor,
   AMANT: lowerAmAntenna,
+  FMANT: lowerFmAntenna,
   EARPHONE: lowerEarphone,
 };
 

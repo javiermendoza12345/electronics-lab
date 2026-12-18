@@ -1,4 +1,4 @@
-import { GROUND, type AmStation, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
+import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
 import { OPAMP_MIN_HALF, SWITCH_ARG_LIMIT } from './mna/devices.js';
 
 /**
@@ -98,16 +98,18 @@ function transformerLines(e: Extract<Element, { kind: 'XF' }>, node: (id: string
 }
 
 /**
- * Fuente con emisoras de AM: una fuente B con la suma de las señales (la misma expresión
- * que amValue del solver MNA) en serie con la fuente V de 0 V que mide la corriente de rama.
- * La función AM() de ngspice no se usa porque la versión WASM la ignora.
+ * Fuente con emisoras de AM y FM: una fuente B con la suma de las señales (la misma
+ * expresión que amValue y fmValue del solver MNA) en serie con la fuente V de 0 V que mide
+ * la corriente de rama. Las funciones AM() y SFFM() de ngspice no se usan porque la
+ * versión WASM ignora AM().
  */
-function amSourceLines(e: Extract<Element, { kind: 'V' }>, stations: readonly AmStation[], node: (id: string) => string): string {
+function modulatedSourceLines(e: Extract<Element, { kind: 'V' }>, node: (id: string) => string): string {
   const mid = `${e.name.toLowerCase()}_am`;
   const twoPi = num(2 * Math.PI);
-  const terms = stations.map(
-    (s) => `${num(s.amplitude)}*(1+${num(s.depth)}*sin(${twoPi}*${num(s.audio)}*time))*sin(${twoPi}*${num(s.carrier)}*time)`,
-  );
+  const terms = [
+    ...(e.am ?? []).map((s) => `${num(s.amplitude)}*(1+${num(s.depth)}*sin(${twoPi}*${num(s.audio)}*time))*sin(${twoPi}*${num(s.carrier)}*time)`),
+    ...(e.fm ?? []).map((s) => `${num(s.amplitude)}*sin(${twoPi}*${num(s.carrier)}*time+${num(s.deviation / s.audio)}*sin(${twoPi}*${num(s.audio)}*time))`),
+  ];
   return [`${e.name} ${node(e.p)} ${mid} DC 0`, `B${e.name}_am ${mid} ${node(e.n)} V=${num(e.dc)}+${terms.join('+') || '0'}`].join('\n');
 }
 
@@ -130,7 +132,7 @@ function elementLine(e: Element, node: (id: string) => string): string {
     case 'OA':
       return `${e.name} ${node(e.out)} 0 V=${opampExpression(e, node)}`;
     case 'V': {
-      if (e.am) return amSourceLines(e, e.am, node);
+      if (e.am || e.fm) return modulatedSourceLines(e, node);
       const parts = [`${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`];
       if (e.ac) parts.push(`AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}`);
       if (e.sine) {

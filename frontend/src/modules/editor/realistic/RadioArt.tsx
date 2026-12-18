@@ -25,8 +25,8 @@ const VariableCapacitor: Art = ({ inst, def, u }) => {
   );
 };
 
-/** Antena telescópica sobre su base, con la toma de tierra abajo. */
-const Antenna: Art = ({ u }) => (
+/** Antena telescópica sobre su base (rotulada AM o FM), con la toma de tierra abajo. */
+const antenna = (band: 'AM' | 'FM'): Art => ({ u }) => (
   <Group listening={false}>
     {[
       [-6, -4.2, 0.12],
@@ -44,7 +44,7 @@ const Antenna: Art = ({ u }) => (
     ))}
     <Lead points={[0, 5.2, 0, 6]} u={u} color="#16a34a" />
     <Rect x={-1.05 * u} y={0.4 * u} width={2.1 * u} height={4.8 * u} cornerRadius={0.3 * u} {...verticalGradient(0.4, 5.2, u, [0, '#475569', 1, '#1e293b'])} />
-    <Label cx={0} cy={1.6} text="AM" size={0.75} u={u} fill="#fbbf24" bold />
+    <Label cx={0} cy={1.6} text={band} size={0.75} u={u} fill="#fbbf24" bold />
     <Circle x={0} y={3.3 * u} radius={0.55 * u} fill="#0f172a" stroke="#94a3b8" strokeWidth={0.6} />
     <Label cx={0} cy={4.6} text="GND" size={0.5} u={u} fill="#86efac" />
   </Group>
@@ -83,12 +83,14 @@ const Earphone: Art = ({ u }) => (
 
 export const RADIO_ARTS: Readonly<Record<string, Art>> = {
   'passive.capacitor-variable': VariableCapacitor,
-  'power.am-antenna': Antenna,
+  'power.am-antenna': antenna('AM'),
+  'power.fm-antenna': antenna('FM'),
   'actuator.earphone': Earphone,
 };
 
 export const RADIO_BOUNDS: Readonly<Record<string, Bounds>> = {
   'passive.capacitor-variable': [0, -2.6, 6, 2.9],
   'power.am-antenna': [-1.3, -6.4, 2.6, 12.4],
+  'power.fm-antenna': [-1.3, -6.4, 2.6, 12.4],
   'actuator.earphone': [0, -4.5, 6, 4.7],
 };
