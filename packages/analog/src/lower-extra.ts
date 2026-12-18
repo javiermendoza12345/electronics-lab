@@ -331,50 +331,33 @@ function lowerVariableCapacitor(c: LowerContext): void {
 }
 
 /**
- * Antena: fuente con la suma de las emisoras (cada una con la misma amplitud y
- * profundidad) en serie con la resistencia de la antena. Una emisora con frecuencia 0
- * no existe.
+ * Antena: fuente con la suma de las emisoras (todas con la misma amplitud y modulación)
+ * en serie con la resistencia de la antena. Una emisora 2 con frecuencia 0 no existe.
  */
-function lowerAmAntenna(c: LowerContext): void {
+function lowerAntenna(c: LowerContext): void {
+  const fm = c.kind === 'FMANT';
   const amplitude = c.num('amplitude');
   const r = c.num('resistance');
-  const depth = c.num('depth') / 100;
+  const depth = fm ? 0 : c.num('depth') / 100;
+  const deviation = fm ? c.num('deviation') : 0;
   if (!(amplitude >= 0)) c.bad('señal');
   if (!(r > 0)) c.bad('resistencia');
-  if (!(depth >= 0 && depth <= 1)) c.bad('profundidad de modulación');
-  const stations: AmStation[] = [];
+  if (fm && !(deviation >= 0)) c.bad('desviación de frecuencia');
+  if (!fm && !(depth >= 0 && depth <= 1)) c.bad('profundidad de modulación');
+  const stations: { amplitude: number; carrier: number; audio: number }[] = [];
   for (const i of [1, 2]) {
     const carrier = c.num(`carrier${i}`);
     const audio = c.num(`audio${i}`);
     if (i === 2 && carrier === 0) continue;
     if (!(carrier > 0)) c.bad(`frecuencia de la emisora ${i}`);
     if (!(audio > 0)) c.bad(`tono de la emisora ${i}`);
-    stations.push({ amplitude, carrier, audio, depth });
+    stations.push({ amplitude, carrier, audio });
   }
+  const signal = fm
+    ? { fm: stations.map((s): FmStation => ({ ...s, deviation })) }
+    : { am: stations.map((s): AmStation => ({ ...s, depth })) };
   const emf = inner(c, 'fem');
-  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, am: stations });
-  add(c, 'R', '', { kind: 'R', a: c.net('ANT'), b: emf, value: r });
-}
-
-/** Antena de FM: como la de AM, con emisoras de amplitud constante y frecuencia modulada. */
-function lowerFmAntenna(c: LowerContext): void {
-  const amplitude = c.num('amplitude');
-  const r = c.num('resistance');
-  const deviation = c.num('deviation');
-  if (!(amplitude >= 0)) c.bad('señal');
-  if (!(r > 0)) c.bad('resistencia');
-  if (!(deviation >= 0)) c.bad('desviación de frecuencia');
-  const stations: FmStation[] = [];
-  for (const i of [1, 2]) {
-    const carrier = c.num(`carrier${i}`);
-    const audio = c.num(`audio${i}`);
-    if (i === 2 && carrier === 0) continue;
-    if (!(carrier > 0)) c.bad(`frecuencia de la emisora ${i}`);
-    if (!(audio > 0)) c.bad(`tono de la emisora ${i}`);
-    stations.push({ amplitude, carrier, audio, deviation });
-  }
-  const emf = inner(c, 'fem');
-  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, fm: stations });
+  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, ...signal });
   add(c, 'R', '', { kind: 'R', a: c.net('ANT'), b: emf, value: r });
 }
 
@@ -405,8 +388,8 @@ export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: Lowe
   NEOPIXEL: lowerNeopixel,
   LCD_I2C: lowerLcd,
   CVAR: lowerVariableCapacitor,
-  AMANT: lowerAmAntenna,
-  FMANT: lowerFmAntenna,
+  AMANT: lowerAntenna,
+  FMANT: lowerAntenna,
   EARPHONE: lowerEarphone,
 };
 

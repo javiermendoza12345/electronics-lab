@@ -1,4 +1,4 @@
-import { defineComponent, type PinDef } from '@elab/component-sdk';
+import { defineComponent, type PinDef, type PropertyDef } from '@elab/component-sdk';
 import { arc, arrow, line, text } from './shapes.js';
 
 /**
@@ -44,86 +44,77 @@ export const variableCapacitor = defineComponent({
 const antennaMast = [line(0, 0, 0, -3.4), line(-1.2, -4.8, 0, -3.4, 1.2, -4.8), line(0, -3.4, 0, -4.8)];
 const waves = [line(...arc(0, -4.2, 2, -35, 35, 6)), line(...arc(0, -4.2, 2.8, -35, 35, 6))];
 
-export const amAntenna = defineComponent({
-  typeId: 'power.am-antenna',
-  version: 1,
-  name: 'Antena con emisoras AM',
-  category: 'power',
-  refPrefix: 'ANT',
-  pins: [
-    { id: 'ANT', label: 'Antena', kind: 'power', position: H1 },
-    { id: 'GND', label: 'Tierra', kind: 'power', position: { x: 0, y: 6 } },
-  ],
-  properties: [
-    { key: 'amplitude', label: 'Señal de cada emisora (pico)', type: 'number', unit: 'V', default: 1, min: 0, max: 1000 },
-    { key: 'resistance', label: 'Resistencia de la antena', type: 'number', unit: 'Ω', default: 22_000, min: 1, max: 1e9 },
-    { key: 'carrier1', label: 'Emisora 1: frecuencia', type: 'number', unit: 'Hz', default: 1e6, min: 1e3, max: 1e9 },
-    { key: 'audio1', label: 'Emisora 1: tono de audio', type: 'number', unit: 'Hz', default: 1000, min: 1, max: 1e5 },
-    { key: 'carrier2', label: 'Emisora 2: frecuencia (0 = ninguna)', type: 'number', unit: 'Hz', default: 1.5e6, min: 0, max: 1e9 },
-    { key: 'audio2', label: 'Emisora 2: tono de audio', type: 'number', unit: 'Hz', default: 3000, min: 1, max: 1e5 },
-    { key: 'depth', label: 'Profundidad de modulación', type: 'number', unit: '%', default: 50, min: 0, max: 100 },
-  ],
-  valueProperty: 'carrier1',
-  symbol: {
-    width: 3,
-    height: 6,
-    shapes: [
-      ...antennaMast,
-      ...waves,
-      line(0, 0, 0, 1.5),
-      { type: 'circle', x: 0, y: 3, radius: 1.5 },
-      text(0, 3, 'AM', 9),
-      line(0, 4.5, 0, 6),
-      line(-1, 6, 1, 6),
-      line(-0.6, 6.4, 0.6, 6.4),
+interface AntennaSpec {
+  readonly band: 'AM' | 'FM';
+  readonly resistance: number;
+  readonly carriers: readonly [number, number];
+  readonly tones: readonly [number, number];
+  /** Propiedad propia de la modulación: profundidad (AM) o desviación (FM). */
+  readonly modulation: PropertyDef;
+  readonly description: string;
+}
+
+/** Antena con una o dos emisoras: mástil sobre una fuente rotulada con la banda, y tierra. */
+function antenna(spec: AntennaSpec) {
+  const [c1, c2] = spec.carriers;
+  const [a1, a2] = spec.tones;
+  return defineComponent({
+    typeId: `power.${spec.band.toLowerCase()}-antenna`,
+    version: 1,
+    name: `Antena con emisoras ${spec.band}`,
+    category: 'power',
+    refPrefix: 'ANT',
+    pins: [
+      { id: 'ANT', label: 'Antena', kind: 'power', position: H1 },
+      { id: 'GND', label: 'Tierra', kind: 'power', position: { x: 0, y: 6 } },
     ],
-  },
-  models: analog('AMANT'),
-  docs: {
-    description:
-      'Antena que recibe una o dos emisoras de AM: cada una es una portadora modulada por un tono de audio, amplitud · (1 + m·sen(2π·f_audio·t)) · sen(2π·f_portadora·t). Se comporta como esas señales en serie con la resistencia de la antena, entre Antena y Tierra. Usa el análisis transitorio con un paso de al menos 20 puntos por ciclo de la portadora (25 ns para 1 MHz).',
-  },
+    properties: [
+      { key: 'amplitude', label: 'Señal de cada emisora (pico)', type: 'number', unit: 'V', default: 1, min: 0, max: 1000 },
+      { key: 'resistance', label: 'Resistencia de la antena', type: 'number', unit: 'Ω', default: spec.resistance, min: 1, max: 1e9 },
+      { key: 'carrier1', label: 'Emisora 1: frecuencia', type: 'number', unit: 'Hz', default: c1, min: 1e3, max: 1e9 },
+      { key: 'audio1', label: 'Emisora 1: tono de audio', type: 'number', unit: 'Hz', default: a1, min: 1, max: 1e5 },
+      { key: 'carrier2', label: 'Emisora 2: frecuencia (0 = ninguna)', type: 'number', unit: 'Hz', default: c2, min: 0, max: 1e9 },
+      { key: 'audio2', label: 'Emisora 2: tono de audio', type: 'number', unit: 'Hz', default: a2, min: 1, max: 1e5 },
+      spec.modulation,
+    ],
+    valueProperty: 'carrier1',
+    symbol: {
+      width: 3,
+      height: 6,
+      shapes: [
+        ...antennaMast,
+        ...waves,
+        line(0, 0, 0, 1.5),
+        { type: 'circle', x: 0, y: 3, radius: 1.5 },
+        text(0, 3, spec.band, 9),
+        line(0, 4.5, 0, 6),
+        line(-1, 6, 1, 6),
+        line(-0.6, 6.4, 0.6, 6.4),
+      ],
+    },
+    models: analog(`${spec.band}ANT`),
+    docs: { description: spec.description },
+  });
+}
+
+export const amAntenna = antenna({
+  band: 'AM',
+  resistance: 22_000,
+  carriers: [1e6, 1.5e6],
+  tones: [1000, 3000],
+  modulation: { key: 'depth', label: 'Profundidad de modulación', type: 'number', unit: '%', default: 50, min: 0, max: 100 },
+  description:
+    'Antena que recibe una o dos emisoras de AM: cada una es una portadora modulada por un tono de audio, amplitud · (1 + m·sen(2π·f_audio·t)) · sen(2π·f_portadora·t). Se comporta como esas señales en serie con la resistencia de la antena, entre Antena y Tierra. Usa el análisis transitorio con un paso de al menos 20 puntos por ciclo de la portadora (25 ns para 1 MHz).',
 });
 
-export const fmAntenna = defineComponent({
-  typeId: 'power.fm-antenna',
-  version: 1,
-  name: 'Antena con emisoras FM',
-  category: 'power',
-  refPrefix: 'ANT',
-  pins: [
-    { id: 'ANT', label: 'Antena', kind: 'power', position: H1 },
-    { id: 'GND', label: 'Tierra', kind: 'power', position: { x: 0, y: 6 } },
-  ],
-  properties: [
-    { key: 'amplitude', label: 'Señal de cada emisora (pico)', type: 'number', unit: 'V', default: 1, min: 0, max: 1000 },
-    { key: 'resistance', label: 'Resistencia de la antena', type: 'number', unit: 'Ω', default: 4700, min: 1, max: 1e9 },
-    { key: 'carrier1', label: 'Emisora 1: frecuencia', type: 'number', unit: 'Hz', default: 10.7e6, min: 1e3, max: 1e9 },
-    { key: 'audio1', label: 'Emisora 1: tono de audio', type: 'number', unit: 'Hz', default: 5000, min: 1, max: 1e5 },
-    { key: 'carrier2', label: 'Emisora 2: frecuencia (0 = ninguna)', type: 'number', unit: 'Hz', default: 0, min: 0, max: 1e9 },
-    { key: 'audio2', label: 'Emisora 2: tono de audio', type: 'number', unit: 'Hz', default: 2000, min: 1, max: 1e5 },
-    { key: 'deviation', label: 'Desviación de frecuencia', type: 'number', unit: 'Hz', default: 75_000, min: 0, max: 1e8 },
-  ],
-  valueProperty: 'carrier1',
-  symbol: {
-    width: 3,
-    height: 6,
-    shapes: [
-      ...antennaMast,
-      ...waves,
-      line(0, 0, 0, 1.5),
-      { type: 'circle', x: 0, y: 3, radius: 1.5 },
-      text(0, 3, 'FM', 9),
-      line(0, 4.5, 0, 6),
-      line(-1, 6, 1, 6),
-      line(-0.6, 6.4, 0.6, 6.4),
-    ],
-  },
-  models: analog('FMANT'),
-  docs: {
-    description:
-      'Antena que recibe una o dos emisoras de FM: amplitud constante y frecuencia que oscila ± la desviación al ritmo del tono de audio, amplitud · sen(2π·f_portadora·t + (Δf/f_audio)·sen(2π·f_audio·t)). La FM comercial va de 88 a 108 MHz, demasiado alta para simular cómodamente en el navegador; por eso la emisora por defecto está en 10,7 MHz, la frecuencia intermedia de los receptores de FM. Usa un paso de unos 3 ns.',
-  },
+export const fmAntenna = antenna({
+  band: 'FM',
+  resistance: 4700,
+  carriers: [10.7e6, 0],
+  tones: [5000, 2000],
+  modulation: { key: 'deviation', label: 'Desviación de frecuencia', type: 'number', unit: 'Hz', default: 75_000, min: 0, max: 1e8 },
+  description:
+    'Antena que recibe una o dos emisoras de FM: amplitud constante y frecuencia que oscila ± la desviación al ritmo del tono de audio, amplitud · sen(2π·f_portadora·t + (Δf/f_audio)·sen(2π·f_audio·t)). La FM comercial va de 88 a 108 MHz, demasiado alta para simular cómodamente en el navegador; por eso la emisora por defecto está en 10,7 MHz, la frecuencia intermedia de los receptores de FM. Usa un paso de unos 3 ns.',
 });
 
 export const earphone = defineComponent({
