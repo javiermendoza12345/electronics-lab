@@ -379,7 +379,17 @@ El botón de tema alterna **claro → oscuro → sistema**:
   propia copia en su navegador; no se sube nada a ningún sitio. Los circuitos grandes dan
   enlaces largos: si un programa de mensajería los corta, envía el archivo exportado.
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
-  esquema, para informes y presentaciones.
+  esquema, para informes y presentaciones. También saca la **placa de circuito impreso**: PDF a
+  tamaño real para calcar, Gerber para fabricarla y vista 3D.
+- **Diseñar la placa** (en el mismo menú) abre la ventana de diseño:
+  - **Una o dos caras.** A dos caras, el autoenrutador traza las pistas con vías; el **plano de
+    tierra** rellena la cara de abajo y une todas las tierras.
+  - **Reglas (DRC).** Mide pistas finas, pistas demasiado juntas, cortocircuitos, agujeros, borde
+    y redes sin unir según cómo la vayas a fabricar (fabricante, tóner o rotulador). Haz clic en
+    un aviso para verlo en la placa.
+  - **Materiales.** Agrupa las piezas iguales, suma su precio para las placas que quieras y se
+    descarga en CSV. Los precios son orientativos (diciembre de 2026) y puedes poner los tuyos;
+    cada línea enlaza a la búsqueda en Tayda, LCSC, DigiKey o Mouser.
 - **Varias pestañas o ventanas del navegador.** Puedes abrir la aplicación en más de una
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
