@@ -1,0 +1,86 @@
+import { createCatalog } from '@elab/catalog';
+import type { ComponentInstance } from '@elab/schema';
+import { describe, expect, it } from 'vitest';
+import { placeFootprint } from './footprints';
+import { PITCH_MM } from './layout';
+
+const catalog = createCatalog();
+
+function inst(typeId: string, extra: Partial<ComponentInstance> = {}): { inst: ComponentInstance; def: NonNullable<ReturnType<typeof catalog.get>> } {
+  const def = catalog.get(typeId);
+  if (!def) throw new Error(typeId);
+  return { def, inst: { id: 'x', typeId, typeVersion: def.version, ref: 'U1', position: { x: 10, y: 10 }, rotation: 0, flipped: false, props: {}, ...extra } as ComponentInstance };
+}
+
+const mm = (a: { x: number; y: number } | undefined, b: { x: number; y: number } | undefined) => Math.hypot((a?.x ?? 0) - (b?.x ?? 0), (a?.y ?? 0) - (b?.y ?? 0)) * PITCH_MM;
+
+describe('huellas reales', () => {
+  it('resistencia axial de 1/4 W: agujeros a 10,16 mm', () => {
+    const { inst: i, def } = inst('passive.resistor');
+    const fp = placeFootprint(i, def);
+    expect(mm(fp.pads.get('1'), fp.pads.get('2'))).toBeCloseTo(10.16, 2);
+    expect(fp.generic).toBe(false);
+  });
+
+  it('LED de 5 mm a 2,54 mm y con la cara plana del lado del cátodo', () => {
+    const { inst: i, def } = inst('semiconductor.led');
+    const fp = placeFootprint(i, def);
+    expect(mm(fp.pads.get('A'), fp.pads.get('K'))).toBeCloseTo(2.54, 2);
+    const k = fp.pads.get('K')!;
+    expect((k.x - fp.center.x) * fp.mark!.x + (k.y - fp.center.y) * fp.mark!.y).toBeGreaterThan(0);
+  });
+
+  it('TO-92 en línea cada 2,54 mm; mirando la cara plana se ve E, B, C', () => {
+    for (const rotation of [0, 90, 180, 270] as const)
+      for (const flipped of [false, true]) {
+        const { inst: i, def } = inst('semiconductor.npn', { rotation, flipped });
+        const fp = placeFootprint(i, def);
+        const e = fp.pads.get('E')!;
+        const b = fp.pads.get('B')!;
+        const c = fp.pads.get('C')!;
+        expect(mm(e, b)).toBeCloseTo(2.54, 2);
+        expect(mm(b, c)).toBeCloseTo(2.54, 2);
+        // Observador delante de la cara plana (en center + mark), mirando hacia el centro:
+        // su derecha es la normal girada, y E debe quedar a la izquierda de C.
+        const m = fp.mark!;
+        const right = { x: m.y, y: -m.x };
+        const side = (p: { x: number; y: number }) => (p.x - fp.center.x) * right.x + (p.y - fp.center.y) * right.y;
+        expect(side(e)).toBeLessThan(side(c));
+      }
+  });
+
+  it('el 555 va en un DIP-8 con las patillas en su sitio, también girado o reflejado', () => {
+    for (const rotation of [0, 90, 180, 270] as const)
+      for (const flipped of [false, true]) {
+        const { inst: i, def } = inst('semiconductor.timer-555', { rotation, flipped });
+        const fp = placeFootprint(i, def);
+        const p = (id: string) => fp.pads.get(id)!;
+        // Filas a 7,62 mm, patillas a 2,54 mm.
+        expect(mm(p('GND'), p('VCC'))).toBeCloseTo(7.62, 2);
+        expect(mm(p('GND'), p('RST'))).toBeCloseTo(7.62, 2);
+        expect(mm(p('GND'), p('TRIG'))).toBeCloseTo(2.54, 2);
+        // Vista desde arriba: 1→4→5→8 en sentido antihorario (con y hacia abajo, producto vectorial negativo).
+        const v1 = { x: p('RST').x - p('GND').x, y: p('RST').y - p('GND').y };
+        const v2 = { x: p('CTRL').x - p('RST').x, y: p('CTRL').y - p('RST').y };
+        expect(v1.x * v2.y - v1.y * v2.x).toBeLessThan(0);
+        for (const q of fp.pads.values()) {
+          expect(Number.isInteger(q.x)).toBe(true);
+          expect(Number.isInteger(q.y)).toBe(true);
+        }
+      }
+  });
+
+  it('el operacional deja agujeros libres para las patillas sin conectar', () => {
+    const { inst: i, def } = inst('analog.opamp');
+    const fp = placeFootprint(i, def);
+    expect(fp.pads.size + fp.free.length).toBe(8);
+    expect(fp.free.map((f) => f.label)).toEqual(['1', '5', '8']);
+  });
+
+  it('las piezas sin huella propia conservan los pines del esquema', () => {
+    const { inst: i, def } = inst('logic.and');
+    const fp = placeFootprint(i, def);
+    expect(fp.generic).toBe(true);
+    expect(fp.pads.get('A')).toEqual({ x: 10, y: 10 });
+  });
+});
