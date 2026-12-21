@@ -1,10 +1,10 @@
-import { LEVELS, LEVEL_LABELS, type Tutorial } from '@elab/academy';
-import { TUTORIALS } from '@elab/content';
+import { LEVELS, type Tutorial } from '@elab/academy';
 import { CheckCircle2, GraduationCap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { tutorialHref } from '../../app/router';
 import { AppHeader } from '../../components/AppHeader';
 import { academy, type TutorialProgress } from '../../storage';
+import { LEVEL_LABELS, TUTORIALS } from '../../app/content';
 import { t } from '../../app/i18n';
 
 const LEVEL_TEXT: Readonly<Record<(typeof LEVELS)[number], string>> = {

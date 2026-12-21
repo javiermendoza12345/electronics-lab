@@ -76,7 +76,7 @@ describe('tareas por enlace', () => {
     expect(examTiming(sub(20, 19))).toEqual({ usedMs: 20 * 60_000, limitMs: 30 * 60_000, suspicious: false });
     expect(examTiming(sub(45, 19))?.suspicious).toBe(true);
     expect(examTiming(sub(30, 40))?.suspicious).toBe(true);
-    const { exam: _drop, ...without } = sub(20, 19);
+    const without: Submission = { task: { ...task, exam: { minutes: 30, help: false } }, student: 'Ana', project: task.project, submittedAt: at(20) };
     expect(examTiming(without)?.suspicious).toBe(true);
     expect(examTiming({ ...without, task })).toBeNull();
 

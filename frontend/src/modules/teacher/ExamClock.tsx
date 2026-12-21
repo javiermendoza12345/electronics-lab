@@ -30,6 +30,8 @@ export function ExamWatcher() {
           .catch(() => undefined)
           .finally(() => {
             finishExam(e.key, 'timeout');
+            // Por si otra navegación (abrir el simulador, por ejemplo) terminó después de la primera.
+            navigate(e.href);
             closing.delete(e.key);
           });
       }, FLUSH_MS);
@@ -38,19 +40,20 @@ export function ExamWatcher() {
   return null;
 }
 
-/** Cuenta atrás del examen en marcha, con enlace a su enunciado. */
-export function ExamClock() {
+/** Cuenta atrás del examen en marcha, con enlace a su enunciado; `bare` muestra solo el tiempo. */
+export function ExamClock({ bare = false }: { readonly bare?: boolean }) {
   const exam = useRunningExam();
   const now = useNow(exam !== undefined);
   if (!exam) return null;
-  const left = exam.endsAt - now;
+  // `now` se refresca cada medio segundo: recién empezado puede ser anterior al inicio.
+  const left = exam.endsAt - Math.max(now, exam.startedAt);
   return (
     <a
       href={exam.href}
       title={t('Volver al enunciado del examen «{0}»', { 0: exam.title })}
       className={`my-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium ${left < HURRY_MS ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-800'}`}
     >
-      <Timer size={14} /> {t('Examen')} <span className="font-mono" data-testid="exam-countdown">{formatCountdown(left)}</span>
+      <Timer size={14} /> {bare ? null : t('Examen')} <span className="font-mono" data-testid="exam-countdown">{formatCountdown(left)}</span>
     </a>
   );
 }

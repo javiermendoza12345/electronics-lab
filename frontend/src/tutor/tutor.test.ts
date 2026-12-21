@@ -1,7 +1,7 @@
 import { CircuitBuilder, withProps } from '@elab/academy';
 import { createCatalog } from '@elab/catalog';
 import { TUTORIALS } from '@elab/content';
-import { PRACTICE_PROJECTS } from '@elab/content/practice';
+import { CHALLENGES, PRACTICE_PROJECTS } from '@elab/content/practice';
 import type { Circuit, CodeUnit, Project } from '@elab/schema';
 import { describe, expect, it } from 'vitest';
 import { readSketch } from './sketch';
@@ -159,6 +159,34 @@ describe('tutor: ejercicios de la Academia', () => {
     const findings = ofProject(project).findings.filter((f) => f.severity !== 'info');
     expect(findings.map((f) => f.id)).toEqual(['unused-pin-D3:u1']);
     expect(findings[0]?.fix).toContain('D2');
+  });
+});
+
+describe('tutor: relés y retos', () => {
+  const start = (id: string) => CHALLENGES.find((c) => c.id === id)!.start;
+
+  it('transistor sin saturar: culpa al transistor y dice que el motor espera al relé', () => {
+    const report = ofProject(start('satura-el-transistor'));
+    expect(report.findings.map((f) => [f.id, f.severity])).toEqual([['transistor-weak:k1', 'warning'], ['relay-contact:m1', 'info']]);
+    expect(report.findings[0]?.components).toEqual(['k1', 'q1']);
+    expect(report.pieces.get('k1')?.working).toBe(false);
+  });
+
+  it('LED en un pin que el programa no usa', () => {
+    const f = ofProject(start('led-en-el-pin-9')).findings.find((x) => x.id === 'idle-pin:led1');
+    expect(f?.why).toContain('D9');
+    expect(f?.components).toEqual(['led1', 'u1']);
+  });
+
+  const coil = (closed: boolean) =>
+    new CircuitBuilder().add('v1', 'power.dc-voltage', 0, 0, { voltage: 12 }).add('gnd', 'power.ground', 0, 10).add('s1', 'electromechanical.switch-spst', 8, 0, { closed }).add('k1', 'electromechanical.relay', 20, 0, { coilVoltage: 12, coilResistance: 400 }).wire('v1.-', 'gnd.G').wire('v1.+', 's1.1');
+
+  it('bobina con el interruptor abierto, cerrada y al revés', () => {
+    expect(ids(coil(false).wire('s1.2', 'k1.A1').wire('k1.A2', 'v1.-').build())).toContain('open-switch:k1');
+    const on = run(coil(true).wire('s1.2', 'k1.A1').wire('k1.A2', 'v1.-').build());
+    expect(on.findings.filter((f) => f.id.endsWith(':k1') && !f.id.startsWith('floating'))).toEqual([]);
+    expect(on.pieces.get('k1')?.working).toBe(true);
+    expect(ids(coil(true).wire('s1.2', 'k1.A2').wire('k1.A1', 'v1.-').build())).toContain('reversed:k1');
   });
 });
 

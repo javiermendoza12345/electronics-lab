@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.base.json",
-  "include": ["tutorials", "practice"]
+  "include": ["tutorials", "practice", "locales", "*.ts"]
 }

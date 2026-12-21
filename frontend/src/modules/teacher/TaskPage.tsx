@@ -164,7 +164,7 @@ export function TaskPage({ payload }: { readonly payload: string }) {
             ))}
           </ul>
           <button type="button" className="btn-secondary" disabled={running} onClick={() => void check()}>
-            {running ? 'Comprobando…' : t('Comprobar mi copia')}
+            {running ? t('Comprobando…') : t('Comprobar mi copia')}
           </button>
           {results ? <ResultList results={results} /> : null}
         </section>

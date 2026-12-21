@@ -33,7 +33,7 @@ export function ExamPage({ task, rules, taskId, payload }: { readonly task: Task
           <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-blue-800 uppercase">
             <ClipboardList size={14} /> {t('Examen')}
             {task.author ? t(' de {0}', { 0: task.author }) : ''}
-            <ExamClock />
+            <ExamClock bare />
           </p>
           <h1 id="task-title" className="text-2xl font-bold text-slate-900">
             {task.title}
@@ -69,7 +69,7 @@ function Intro({ task, rules, onStart }: { readonly task: Task; readonly rules: 
         </li>
         <li>{t('El reloj no se para aunque recargues la página o la cierres.')}</li>
         <li>{t('Al acabar el tiempo se entrega lo que tengas guardado; también puedes entregar antes. Solo hay una entrega.')}</li>
-        <li>{t('Se corrigen {0} puntos de forma automática.', { 0: task.checks.length })}</li>
+        <li>{t('Puntos que se corrigen de forma automática: {0}.', { 0: task.checks.length })}</li>
         <li>{rules.help ? t('Puedes usar el tutor y comprobar tu trabajo durante el examen.') : t('El tutor y la comprobación automática están desactivados hasta que entregues.')}</li>
       </ul>
       <div className="flex flex-wrap items-end gap-2">

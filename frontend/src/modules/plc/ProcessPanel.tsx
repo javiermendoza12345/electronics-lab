@@ -14,7 +14,7 @@ export function ProcessPanel({ frame, operate }: { readonly frame: PlcFrame | nu
     <div className="space-y-3">
       {def ? (
         <>
-          <p className="text-xs text-slate-600">{def.description}</p>
+          <p className="text-xs text-slate-600">{t(def.description)}</p>
           <ProcessView def={def} frame={frame} />
           <Controls def={def} operator={operator} operate={operate} />
         </>
@@ -43,8 +43,8 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
   const color = /paro|térmico/i.test(input.label) ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700';
   if (latching) {
     return (
-      <button type="button" role="switch" aria-checked={on} aria-label={`${input.label} (${input.address})`} onClick={() => operate(input.index, !on)} className={`rounded border px-2 py-1 text-xs font-medium ${on ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-surface text-slate-700'}`}>
-        {input.label}: {on ? 'activado' : 'reposo'}
+      <button type="button" role="switch" aria-checked={on} aria-label={`${t(input.label)} (${input.address})`} onClick={() => operate(input.index, !on)} className={`rounded border px-2 py-1 text-xs font-medium ${on ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-surface text-slate-700'}`}>
+        {t(input.label)}: {on ? t('activado') : t('reposo')}
       </button>
     );
   }
@@ -52,7 +52,7 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
     <button
       type="button"
       aria-pressed={on}
-      aria-label={`${input.label} (${input.address})`}
+      aria-label={`${t(input.label)} (${input.address})`}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
         operate(input.index, true);
@@ -67,7 +67,7 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
       }}
       className={`rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow ${color} ${on ? 'ring-4 ring-blue-300' : ''}`}
     >
-      {input.label}
+      {t(input.label)}
     </button>
   );
 }
@@ -90,8 +90,8 @@ function IoTable({ def, frame }: { readonly def: ProcessDefinition | undefined; 
   const outputs = def ? def.outputs : Array.from({ length: 8 }, (_, i) => ({ address: bitAddress('Q', i), index: i, label: '' }));
   return (
     <div className="grid grid-cols-2 gap-3 text-xs">
-      <IoList title={t('Entradas')} rows={inputs.map((i) => ({ address: i.address, label: i.label, on: bitOn(frame?.inputs, i.index) }))} running={frame !== null} />
-      <IoList title={t('Salidas')} rows={outputs.map((o) => ({ address: o.address, label: o.label, on: bitOn(frame?.outputs, o.index) }))} running={frame !== null} />
+      <IoList title={t('Entradas')} rows={inputs.map((i) => ({ address: i.address, label: t(i.label), on: bitOn(frame?.inputs, i.index) }))} running={frame !== null} />
+      <IoList title={t('Salidas')} rows={outputs.map((o) => ({ address: o.address, label: t(o.label), on: bitOn(frame?.outputs, o.index) }))} running={frame !== null} />
     </div>
   );
 }
@@ -106,7 +106,7 @@ function IoList({ title, rows, running }: { readonly title: string; readonly row
             <span className={`inline-block h-2.5 w-2.5 rounded-full border ${r.on ? 'border-emerald-700 bg-emerald-500' : 'border-slate-400 bg-slate-100'}`} aria-hidden="true" />
             <span className="font-mono">{r.address}</span>
             <span className="truncate text-slate-600">{r.label}</span>
-            <span className="sr-only">{r.on ? 'activa' : 'inactiva'}</span>
+            <span className="sr-only">{r.on ? t('activa') : t('inactiva')}</span>
           </li>
         ))}
       </ul>

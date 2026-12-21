@@ -20,7 +20,7 @@ import { t } from '../app/i18n';
 import { adviseCircuit } from '../stores/advice';
 import { SKETCH_FILE } from '../stores/programs';
 import { LED_VISIBLE_CURRENT } from '../stores/simulation';
-import { conductingEdges, findPath, reach, type Edge } from './paths';
+import { OPEN_OHMS, conductingEdges, findPath, reach, type Edge } from './paths';
 import { readSketch, type SketchUse } from './sketch';
 
 /**
@@ -147,7 +147,7 @@ export function diagnose(input: TutorInput): TutorReport {
 // ───────────────────────── Estructura ─────────────────────────
 
 /** Terminales que es normal dejar sin usar: el contacto del relé que no hace falta. */
-const SPARE_PINS = new Set(['NC', 'NO']);
+const SPARE_PINS = new Set(['NC', 'NA', 'NO']);
 
 const SOURCE_KINDS = new Set(['VDC', 'VSIN', 'IDC', 'MCU', 'FGEN', 'AMANT', 'FMANT']);
 
@@ -475,7 +475,7 @@ function electricalFindings(ctx: Ctx, blocked: boolean): { findings: Finding[]; 
   const working = new Map<string, boolean>();
   for (const load of loads) {
     const driven = hasBoard ? withPins(circuit, driveFor(ctx, circuit, load)) : circuit;
-    let why = explainLoad(ctx, driven, load, timeVarying);
+    let why = explainLoad(ctx, driven, load, timeVarying, circuit);
     // Con transistores de por medio no siempre se acierta el nivel: basta con que alguno la haga funcionar.
     if (why && hasBoard && !timeVarying && worksWithSomeLevels(ctx, circuit, load)) why = null;
     if (!timeVarying) working.set(load.componentId, why === null);
@@ -538,8 +538,13 @@ function isOscillator(circuit: AnalogCircuit): boolean {
 
 function loadsOf(ctx: Ctx, circuit: AnalogCircuit): Load[] {
   const leds = circuit.elements.flatMap((e): Load[] => (e.kind === 'D' && ctx.byId.get(e.componentId)?.typeId === 'semiconductor.led' ? [{ componentId: e.componentId, kind: 'led', plus: e.a, minus: e.k }] : []));
-  // El motor se mide en su f.c.e.m.; para razonar interesan sus dos bornes.
+  // El motor se mide en su f.c.e.m. y el relé en su bobina; para razonar interesan sus bornes.
   const others = (circuit.indicators ?? []).flatMap((i): Load[] => {
+    if (i.kind === 'relay') {
+      const [a, b] = ctx.net(i.componentId, 'A1') !== undefined ? ['A1', 'A2'] : ['VCC', 'GND'];
+      const [plus, minus] = [ctx.net(i.componentId, a), ctx.net(i.componentId, b)];
+      return plus === undefined || minus === undefined ? [] : [{ componentId: i.componentId, kind: 'relay', plus, minus }];
+    }
     if (i.kind !== 'motor') return [{ componentId: i.componentId, kind: i.kind, plus: i.plus, minus: i.minus }];
     const plus = ctx.net(i.componentId, '+');
     return plus === undefined ? [] : [{ componentId: i.componentId, kind: 'motor', plus, minus: i.minus }];
@@ -625,7 +630,7 @@ const LOAD_TEXT = {
 
 const LOAD_TUTORIAL = { led: 'leds', motor: 'actuadores', buzzer: 'actuadores', relay: 'actuadores' } as const;
 
-function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: boolean): Finding | null {
+function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: boolean, original: AnalogCircuit): Finding | null {
   const ref = ctx.ref(load.componentId);
   const what = `${ref} ${LOAD_TEXT[load.kind]()}.`;
   const finding = (rule: string, severity: Severity, why: string, fix: string, others: readonly string[] = [], tutorial: string = LOAD_TUTORIAL[load.kind]): Finding => ({
@@ -642,11 +647,14 @@ function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: 
     return finding('bypassed', 'error', t('Sus dos terminales están unidos por cables, así que la corriente pasa por el cable y no por la pieza.'), t('Quita el cable que une un lado con el otro.'), [], 'circuitos-en-paralelo');
   }
   // Si le falta un cable ya lo dice su propio hallazgo de terminal suelto.
-  if (ctx.netlist.diagnostics.some((d) => d.code === 'FLOATING_PIN' && d.targets.some((x) => x.componentId === load.componentId))) return null;
+  if (ctx.netlist.diagnostics.some((d) => d.code === 'FLOATING_PIN' && d.targets.some((x) => x.componentId === load.componentId && !RELAY_CONTACTS.has(x.pinId ?? '')))) return null;
 
-  const rest = conductingEdges(circuit).filter((e) => e.componentId !== load.componentId);
-  const path = findPath(rest, load.minus, load.plus);
-  if (!path) return openLoop(ctx, circuit, load, rest, finding);
+  // Lo que está en paralelo con la carga (el diodo de protección de un motor) no la alimenta.
+  const parallel = (e: Edge): boolean => e.element?.kind !== 'V' && e.element?.kind !== 'I' && ((e.a === load.minus && e.b === load.plus) || (e.a === load.plus && e.b === load.minus));
+  const rest = conductingEdges(circuit).filter((e) => e.componentId !== load.componentId && !parallel(e));
+  // Una bobina conduce en los dos sentidos.
+  const path = findPath(rest, load.minus, load.plus) ?? (load.kind === 'relay' ? findPath(rest, load.plus, load.minus) : null);
+  if (!path) return openLoop(ctx, circuit, original, load, rest, finding);
   if (timeVarying) return null;
 
   // Equivalente de Thévenin visto desde la carga: lo que habría en sus terminales sin ella.
@@ -658,8 +666,23 @@ function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: 
   const current = loadCurrent(circuit, loaded, load);
   if (loadWorks(circuit, loaded, load, current)) return null;
 
+  const pressed = switchesThatFix(ctx, circuit, load);
+  if (pressed) return openSwitch(ctx, pressed, finding);
+  const contact = path.map((e) => openContact(ctx, loaded, e)).find((x) => x !== null);
+  if (contact) return finding('relay-contact', 'info', contact.why, contact.fix, [contact.componentId]);
+  if (load.kind === 'relay' && ctx.net(load.componentId, 'IN') !== undefined && voc > 1) {
+    const input = at(loaded, ctx.net(load.componentId, 'IN') ?? GROUND);
+    return finding('relay-input', 'warning', t('El módulo tiene alimentación, pero su entrada IN está a {0} y se activa con un nivel alto.', { 0: volts(input) }), t('Lleva IN a una salida que se ponga a 5 V.'));
+  }
+  if (load.kind === 'relay' && voc < -0.5) {
+    return finding('reversed', 'error', t('Su bobina está conectada al revés: A1 recibe {0} menos que A2, y en este simulador A1 es el positivo.', { 0: volts(-voc) }), t('Intercambia los cables de A1 y A2.'));
+  }
+
   const off = path.map((e) => offTransistor(ctx, loaded, e)).find((x) => x !== null);
   if (off) return finding('transistor-off', 'warning', off.why, off.fix, [off.componentId], 'transistores');
+
+  const weak = path.map((e) => weakTransistor(ctx, circuit, loaded, load, e)).find((x) => x !== null);
+  if (weak) return finding('transistor-weak', 'warning', weak.why, weak.fix, [weak.componentId], 'transistores');
 
   if (load.kind === 'led') {
     const vf = forwardVoltage(ctx, load.componentId);
@@ -696,10 +719,47 @@ function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: 
   );
 }
 
+/** Contactos del relé: que alguno quede sin conectar no afecta a la bobina. */
+const RELAY_CONTACTS = new Set(['COM', 'NO', 'NC']);
+
+const OPEN_SWITCH_KINDS = new Set(['SW', 'BTN']);
+
+/** Interruptores o pulsadores abiertos que, cerrados, harían funcionar la carga: uno solo si basta. */
+function switchesThatFix(ctx: Ctx, circuit: AnalogCircuit, load: Load): string[] | null {
+  const bridges = ctx.netlist.components.flatMap((c): Extract<Element, { kind: 'R' }>[] => {
+    const def = ctx.def(c.id);
+    const [a, b] = [ctx.net(c.id, '1'), ctx.net(c.id, '2')];
+    if (!def || !OPEN_SWITCH_KINDS.has(analogKind(def) ?? '') || a === undefined || b === undefined || a === b) return [];
+    // Los cerrados ya conducen: puentearlos no cambia nada.
+    if (circuit.elements.some((e) => e.kind === 'R' && e.componentId === c.id && e.value < OPEN_OHMS)) return [];
+    return [{ kind: 'R', name: `R_${c.id}_tutor`, componentId: c.id, a, b, value: R_CLOSED }];
+  });
+  const known = new Set(circuit.nodes);
+  const works = (extra: readonly Element[]): boolean => {
+    const closed = { ...circuit, nodes: [...circuit.nodes, ...new Set(extra.flatMap(elementNodes).filter((n) => n !== GROUND && !known.has(n)))], elements: [...circuit.elements, ...extra] };
+    const r = solve(closed);
+    return r !== null && loadWorks(closed, r, load, loadCurrent(closed, r, load));
+  };
+  const single = bridges.find((b) => works([b]));
+  if (single) return [single.componentId];
+  return bridges.length > 1 && works(bridges) ? bridges.map((b) => b.componentId) : null;
+}
+
+function openSwitch(ctx: Ctx, ids: readonly string[], finding: MakeFinding): Finding {
+  return finding(
+    'open-switch',
+    'info',
+    t('{0} está abierto y corta el paso de la corriente. Es lo normal si aún no lo has accionado.', { 0: ids.map(ctx.ref).join(', ') }),
+    t('Ciérralo: activa su propiedad «Cerrado» o, en tiempo real, púlsalo sobre el lienzo.'),
+    ids,
+    'circuitos-en-serie',
+  );
+}
+
 type MakeFinding = (rule: string, severity: Severity, why: string, fix: string, others?: readonly string[], tutorial?: string) => Finding;
 
 /** No hay camino cerrado: busca qué lo corta probando a cerrar cada obstáculo posible. */
-function openLoop(ctx: Ctx, circuit: AnalogCircuit, load: Load, rest: readonly Edge[], finding: MakeFinding): Finding {
+function openLoop(ctx: Ctx, circuit: AnalogCircuit, original: AnalogCircuit, load: Load, rest: readonly Edge[], finding: MakeFinding): Finding {
   const between = (id: string, a: string, b: string): Edge[] => {
     const [x, y] = [ctx.net(id, a), ctx.net(id, b)];
     return x !== undefined && y !== undefined && id !== load.componentId ? [{ a: x, b: y, componentId: id }] : [];
@@ -726,8 +786,22 @@ function openLoop(ctx: Ctx, circuit: AnalogCircuit, load: Load, rest: readonly E
 
   const switches = ofKind('SW', 'BTN').flatMap((c) => between(c.id, '1', '2'));
   const open = attempt(switches);
-  if (open) {
-    return finding('open-switch', 'info', t('{0} está abierto y corta el paso de la corriente. Es lo normal si aún no lo has accionado.', { 0: refs(open) }), t('Ciérralo: activa su propiedad «Cerrado» o, en tiempo real, púlsalo sobre el lienzo.'), open, 'circuitos-en-serie');
+  if (open) return openSwitch(ctx, open, finding);
+
+  // Pines de la placa que el programa no pone como salida: ni dan ni absorben corriente.
+  const idle = original.elements.flatMap((e): (Edge & { readonly pin: string })[] => (e.kind === 'P' && !isOutput(ctx, e.componentId, e.pin) ? [{ a: e.node, b: GROUND, componentId: e.componentId, pin: e.pin }] : []));
+  const throughPins = findPath([...rest, ...switches, ...idle], load.minus, load.plus);
+  if (throughPins) {
+    const used = idle.filter((e) => throughPins.includes(e));
+    const pins = used.map((e) => e.pin).join(', ');
+    return finding(
+      'idle-pin',
+      'error',
+      t('Depende de {0}, y el programa no usa ese pin como salida: se queda como entrada y no da corriente.', { 0: pins }),
+      t('Cambia el número de pin en el programa para que use {0}, o mueve el cable al pin que ya usa.', { 0: pins }),
+      used.map((e) => e.componentId),
+      'arduino',
+    );
   }
 
   const reversed = rest.filter((e) => e.oneWay).map((e): Edge => ({ a: e.b, b: e.a, componentId: e.componentId }));
@@ -786,7 +860,8 @@ function loadWorks(circuit: AnalogCircuit, r: AnalogResult, load: Load, current:
   if (!ind) return true;
   const v = Math.abs(at(r, ind.plus) - at(r, ind.minus));
   if (ind.kind === 'motor') return (v / ind.ke) * (30 / Math.PI) > STILL_RPM;
-  if (ind.kind === 'relay') return v / ind.ohms >= ind.pickup;
+  // El contacto del relé cambia con A1 positivo respecto a A2.
+  if (ind.kind === 'relay') return (at(r, ind.plus) - at(r, ind.minus)) / ind.ohms >= ind.pickup;
   return v >= ind.minVoltage;
 }
 
@@ -827,6 +902,34 @@ function offTransistor(ctx: Ctx, r: AnalogResult, edge: Edge): { componentId: st
     };
   }
   return null;
+}
+
+/** Si el tramo es el contacto abierto de un relé, por qué lo está. */
+function openContact(ctx: Ctx, r: AnalogResult, edge: Edge): { componentId: string; why: string; fix: string } | null {
+  const e = edge.element;
+  if (e?.kind !== 'G' || ctx.net(e.componentId, 'COM') === undefined) return null;
+  const active = at(r, e.cp) - at(r, e.cn) >= e.vth;
+  const normallyOpen = e.width > 0;
+  if (active === normallyOpen) return null;
+  const ref = ctx.ref(e.componentId);
+  return normallyOpen
+    ? { componentId: e.componentId, why: t('Recibe la corriente por el contacto NA de {0}, que está abierto porque el relé no se activa.', { 0: ref }), fix: t('Consigue primero que se active {0}: su bobina necesita la tensión nominal.', { 0: ref }) }
+    : { componentId: e.componentId, why: t('Recibe la corriente por el contacto NC de {0}, que se abre cuando el relé se activa.', { 0: ref }), fix: t('Si quieres que funcione con {0} activado, pasa el cable del contacto NC al NA.', { 0: ref }) };
+}
+
+/** Si el tramo es un transistor que conduce a medias y esa es la causa, qué le falta. */
+function weakTransistor(ctx: Ctx, circuit: AnalogCircuit, r: AnalogResult, load: Load, edge: Edge): { componentId: string; why: string; fix: string } | null {
+  const e = edge.element;
+  if (e?.kind !== 'Q' && e?.kind !== 'M') return null;
+  const [a, b] = e.kind === 'Q' ? [e.c, e.e] : [e.d, e.s];
+  // Se comprueba la causa: con el transistor conduciendo del todo, ¿funcionaría la carga?
+  const saturated: AnalogCircuit = { ...circuit, elements: [...circuit.elements, { kind: 'R', name: `${e.name}_tutor`, componentId: e.componentId, a, b, value: 1 }] };
+  const fixed = solve(saturated);
+  if (!fixed || !loadWorks(saturated, fixed, load, loadCurrent(saturated, fixed, load))) return null;
+  const vars = { 0: ctx.ref(e.componentId), 1: volts(Math.abs(at(r, a) - at(r, b))) };
+  return e.kind === 'Q'
+    ? { componentId: e.componentId, why: t('{0} conduce, pero no del todo: entre su colector y su emisor se quedan {1}, que le faltan a la carga. A la base le llega poca corriente.', vars), fix: t('Baja la resistencia de la base de {0} hasta que se sature: la corriente de base debe ser al menos la décima parte de la que pide la carga.', vars) }
+    : { componentId: e.componentId, why: t('{0} conduce, pero no del todo: entre su drenador y su fuente se quedan {1}, que le faltan a la carga.', vars), fix: t('Sube la tensión de la puerta de {0} bastante por encima de su umbral.', vars) };
 }
 
 // ───────────────────────── Ficha de una pieza ─────────────────────────

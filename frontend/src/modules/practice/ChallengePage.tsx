@@ -1,5 +1,5 @@
 import type { CheckResult } from '@elab/academy';
-import { CHALLENGES, PRACTICE_LEVEL_LABELS, challengeById, type Challenge } from '@elab/content/practice';
+import type { Challenge } from '@elab/content/practice';
 import { ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, RotateCcw, Target } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { challengeHref, editorHref, navigate, practicesHref } from '../../app/router';
@@ -11,6 +11,7 @@ import { Rich } from '../academy/Rich';
 import { challengeKey } from './achievements';
 import { ResultList } from './ResultList';
 import { DomainBadge } from './PracticePage';
+import { CHALLENGES, PRACTICE_LEVEL_LABELS, challengeById } from '../../app/content';
 import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
@@ -138,7 +139,7 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
             ))}
           </ul>
           <button type="button" onClick={() => void check()} disabled={correction.state === 'running'} className="btn-secondary mt-1">
-            {correction.state === 'running' ? 'Comprobando…' : t('Comprobar mi solución')}
+            {correction.state === 'running' ? t('Comprobando…') : t('Comprobar mi solución')}
           </button>
           {correction.state === 'error' ? <p className="text-sm text-red-800">{correction.message}</p> : null}
           {correction.state === 'done' ? <ResultList results={correction.results} /> : null}

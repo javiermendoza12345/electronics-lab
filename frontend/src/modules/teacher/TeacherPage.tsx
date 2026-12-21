@@ -1,5 +1,4 @@
 import type { Check, CheckResult } from '@elab/academy';
-import { CHALLENGES } from '@elab/content/practice';
 import type { Project } from '@elab/schema';
 import { GraduationCap, Link2, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
@@ -13,6 +12,7 @@ import { ROW_KIND_LABELS, componentOptions, needsComponent, newRow, rowToCheck, 
 import { LinkBox } from './LinkBox';
 import { MAX_EXAM_MINUTES, MIN_EXAM_MINUTES } from '../../app/exam';
 import { MAX_CHECKS, encodeTask } from './task';
+import { CHALLENGES } from '../../app/content';
 import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
@@ -358,7 +358,7 @@ function RowEditor({
           <label className="text-xs text-slate-600">
             <span>{t('Pieza')}</span>
             <select value={row.component} onChange={(e) => onChange({ component: e.target.value })} className="mt-0.5 block rounded border border-slate-300 bg-surface px-2 py-1 text-sm text-slate-900">
-              <option value="">{options.length === 0 ? t('No hay ninguna en el proyecto') : 'Elige…'}</option>
+              <option value="">{options.length === 0 ? t('No hay ninguna en el proyecto') : t('Elige…')}</option>
               {options.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.ref}
@@ -373,7 +373,7 @@ function RowEditor({
             {field(t('Máximo'), 'max')}
           </>
         ) : null}
-        {row.kind === 'reading' ? field(t('Instante (s, transitorio)'), 'at', small, 'opcional') : null}
+        {row.kind === 'reading' ? field(t('Instante (s, transitorio)'), 'at', small, t('opcional')) : null}
         {row.kind === 'led' || row.kind === 'plc-output' ? (
           <label className="text-xs text-slate-600">
             <span>{t('Estado')}</span>
