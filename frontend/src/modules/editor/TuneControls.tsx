@@ -81,9 +81,10 @@ export function TuneControls({ circuit, resolve, gridPx, colors, overrides, onTu
   );
 }
 
-function stop(e: Konva.KonvaEventObject<MouseEvent | WheelEvent>): void {
+/** Que el lienzo no empiece su propio gesto; con el dedo, evita además el clic repetido. */
+function stop(e: Konva.KonvaEventObject<MouseEvent | WheelEvent | TouchEvent>): void {
   e.cancelBubble = true;
-  e.evt.preventDefault();
+  if (e.evt.cancelable) e.evt.preventDefault();
 }
 
 function setCursor(e: Konva.KonvaEventObject<MouseEvent>, cursor: string): void {
@@ -108,13 +109,12 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
   useEffect(() => () => cleanup.current?.(), []);
   const shown = preview ?? position;
 
-  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (e.evt.button !== 0) return;
-    stop(e);
-    const startY = e.evt.clientY;
+  /** Arrastre vertical con el ratón o con el dedo (los eventos de puntero cubren los dos). */
+  const beginDrag = (startY: number) => {
+    cleanup.current?.();
     const start = position;
     let last = start;
-    const move = (ev: MouseEvent) => {
+    const move = (ev: PointerEvent) => {
       last = clampPosition(start + ((startY - ev.clientY) / 4) * knobStep(ev.shiftKey));
       setPreview(last);
     };
@@ -123,13 +123,26 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       setPreview(null);
       if (last !== start) onChange(last);
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     cleanup.current = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       cleanup.current = null;
     };
+  };
+  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (e.evt.button !== 0) return;
+    stop(e);
+    beginDrag(e.evt.clientY);
+  };
+  const onTouchStart = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    const t = e.evt.touches[0];
+    if (!t || e.evt.touches.length > 1) return;
+    stop(e);
+    beginDrag(t.clientY);
   };
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     stop(e);
@@ -145,6 +158,7 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       x={x}
       y={y}
       onMouseDown={onMouseDown}
+      onTouchStart={onTouchStart}
       onWheel={onWheel}
       onMouseEnter={(e) => {
         setHover(true);
@@ -184,6 +198,10 @@ function SwitchToggle({ inst, x, y, closed, colors, onToggle }: SwitchToggleProp
       y={y}
       onMouseDown={(e) => {
         if (e.evt.button !== 0) return;
+        stop(e);
+        onToggle();
+      }}
+      onTouchStart={(e) => {
         stop(e);
         onToggle();
       }}

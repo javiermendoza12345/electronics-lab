@@ -14,9 +14,15 @@ const PANELS: readonly PanelId[] = ['library', 'simulation', 'sidebar', 'propert
 /** Todo desplegado: así se ve el editor la primera vez. */
 export const EXPANDED: PanelLayout = { library: false, simulation: false, sidebar: false, properties: false, netlist: false };
 
+/** Por debajo de este ancho (tableta en vertical, móvil) el lienzo empieza sin paneles laterales. */
+export const NARROW_PX = 1100;
+
+/** Disposición de la primera vez según el ancho de la ventana: en pantallas estrechas, foco en el lienzo. */
+export const initialLayout = (width: number): PanelLayout => (width < NARROW_PX ? { ...EXPANDED, library: true, sidebar: true } : EXPANDED);
+
 /** Lee el estado guardado (true = contraído); descarta claves y valores desconocidos. */
-export function parsePanelLayout(value: string | null | undefined): PanelLayout {
-  if (!value) return EXPANDED;
+export function parsePanelLayout(value: string | null | undefined, fallback: PanelLayout = EXPANDED): PanelLayout {
+  if (!value) return fallback;
   let raw: unknown;
   try {
     raw = JSON.parse(value);
@@ -42,9 +48,9 @@ const listeners = new Set<() => void>();
 
 function read(): PanelLayout {
   try {
-    return parsePanelLayout(localStorage.getItem(STORAGE_KEY));
+    return parsePanelLayout(localStorage.getItem(STORAGE_KEY), initialLayout(window.innerWidth));
   } catch {
-    return EXPANDED;
+    return initialLayout(window.innerWidth);
   }
 }
 

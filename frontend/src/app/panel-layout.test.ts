@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPANDED, parsePanelLayout, toggleAll, togglePanel } from './panel-layout';
+import { EXPANDED, initialLayout, parsePanelLayout, toggleAll, togglePanel } from './panel-layout';
 
 describe('paneles del editor', () => {
   it('por defecto todo está desplegado y se descartan valores no válidos', () => {
@@ -24,5 +24,13 @@ describe('paneles del editor', () => {
   it('el modo foco no toca las secciones internas de la barra derecha', () => {
     const layout = { ...EXPANDED, netlist: true };
     expect(toggleAll(layout).netlist).toBe(true);
+  });
+
+  it('en una tableta en vertical el lienzo empieza sin paneles laterales', () => {
+    expect(initialLayout(1440)).toEqual(EXPANDED);
+    expect(initialLayout(800)).toEqual({ ...EXPANDED, library: true, sidebar: true });
+    // Lo guardado manda sobre el ancho.
+    expect(parsePanelLayout(JSON.stringify(EXPANDED), initialLayout(800))).toEqual(EXPANDED);
+    expect(parsePanelLayout(null, initialLayout(800)).library).toBe(true);
   });
 });

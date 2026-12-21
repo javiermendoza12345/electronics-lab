@@ -131,3 +131,16 @@
     transition-duration: 1ms !important;
   }
 }
+
+/*
+ * Pantallas táctiles (tableta, portátil con pantalla táctil como puntero principal):
+ * botones con al menos ~40 px de lado para acertar con el dedo.
+ */
+@media (pointer: coarse) {
+  .tool-btn {
+    padding: 0.625rem;
+  }
+  .btn {
+    padding-block: 0.5rem;
+  }
+}
