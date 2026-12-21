@@ -50,6 +50,7 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
     lines.push(elementLine(e, node));
     const model = modelLine(e);
     if (model) models.set(model[0], model[1]);
+    if (e.kind === 'X') models.set(`x:${e.subckt}`, e.definition);
     if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
     if (e.kind === 'XF') branchOf.set(`v${e.name.toLowerCase()}_s#branch`, e.name);
   }
@@ -163,6 +164,10 @@ function elementLine(e: Element, node: (id: string) => string): string {
       return `${e.name} ${node(e.a)} ${node(e.b)} I=${switchExpression(e, node)}`;
     case 'XF':
       return transformerLines(e, node);
+    case 'X': {
+      const params = Object.entries(e.params).map(([k, v]) => ` ${k}=${num(v)}`).join('');
+      return `${e.name} ${e.nodes.map(node).join(' ')} ${e.subckt}${params}`;
+    }
     case 'P':
       throw new RangeError(`${e.name}: los pines de un microcontrolador solo se simulan en tiempo real (solver MNA).`);
   }

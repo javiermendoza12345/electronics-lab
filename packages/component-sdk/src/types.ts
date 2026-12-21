@@ -75,7 +75,9 @@ export type ComponentCategory =
   | 'board'
   | 'sensor'
   | 'actuator'
-  | 'display';
+  | 'display'
+  /** Piezas y bloques que crea el usuario. */
+  | 'custom';
 
 /** Identificadores de motores que pueden aportar un modelo de comportamiento. */
 export type EngineId = 'ngspice' | 'mna' | 'digital' | 'avr' | 'rp2040' | 'plc';

@@ -189,9 +189,11 @@ function checkReferences(
   uniq('etiqueta', circuit.labels, 'project.circuit.labels');
 
   const pinsByComponent = new Map<string, ReadonlySet<string> | null>();
+  // Las piezas propias viajan en el proyecto: sus pines se leen de su definición.
+  const ownPins = new Map((project.library ?? []).map((p) => [p.typeId, p.pins.map((pin) => pin.id)]));
   circuit.components.forEach((c, i) => {
     if (!resolvePins) return;
-    const pins = resolvePins(c.typeId);
+    const pins = ownPins.get(c.typeId) ?? resolvePins(c.typeId);
     if (pins === undefined) {
       warnings.push({
         code: 'UNKNOWN_COMPONENT_TYPE',

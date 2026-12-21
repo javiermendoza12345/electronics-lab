@@ -9,6 +9,7 @@ import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
 import { dashboardHref, navigate } from '../../app/router';
 import { updateTab } from '../../app/tabs';
+import { expandCircuit, usePartsVersion } from '../../app/user-parts';
 import { useTheme, useThemePreference } from '../../app/theme';
 import { useViewMode } from '../../app/view-mode';
 import { downloadText, exportFileName, projects } from '../../storage';
@@ -143,7 +144,18 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const pressed = useEditor((s) => s.pressed);
   const liveFrame = live.status === 'running' ? live.frame : null;
 
-  const netlist = useMemo(() => buildNetlist(circuit, { resolve: resolveType }), [circuit]);
+  // Editar una pieza propia cambia su definición sin cambiar el circuito.
+  const partsVersion = usePartsVersion();
+  const netlist = useMemo(() => {
+    // La misma netlist que se simula: con los bloques sustituidos por su contenido.
+    try {
+      return buildNetlist(expandCircuit(circuit), { resolve: resolveType });
+    } catch {
+      return buildNetlist(circuit, { resolve: resolveType });
+    }
+    // partsVersion: rehace la netlist al editar una pieza propia.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [circuit, partsVersion]);
   // Piezas desconocidas: probablemente el proyecto es de una versión más nueva de la app.
   const unknownTypes = netlist.diagnostics.some((d) => d.code === 'UNKNOWN_COMPONENT_TYPE');
   useEffect(() => {

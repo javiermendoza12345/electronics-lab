@@ -227,7 +227,18 @@ export type Element =
    * (V(p1) − V(n1))/ratio y la potencia se conserva. La corriente de rama es la que entra
    * por p2.
    */
-  | (Base & { readonly kind: 'XF'; readonly p1: string; readonly n1: string; readonly p2: string; readonly n2: string; readonly ratio: number });
+  | (Base & { readonly kind: 'XF'; readonly p1: string; readonly n1: string; readonly p2: string; readonly n2: string; readonly ratio: number })
+  /**
+   * Instancia de un subcircuito SPICE (pieza propia o modelo de fabricante). Solo lo
+   * resuelve ngspice: `definition` es el texto `.subckt … .ends` que se añade a la netlist.
+   */
+  | (Base & {
+      readonly kind: 'X';
+      readonly nodes: readonly string[];
+      readonly subckt: string;
+      readonly definition: string;
+      readonly params: Readonly<Record<string, number>>;
+    });
 
 export type ElementKind = Element['kind'];
 

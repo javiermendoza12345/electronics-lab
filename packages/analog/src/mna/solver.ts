@@ -198,6 +198,8 @@ export class Solver {
   readonly #pins = new Map<string, PinDrive>();
 
   constructor(circuit: AnalogCircuit, options: MnaOptions) {
+    const spice = circuit.elements.find((e) => e.kind === 'X');
+    if (spice) throw new MnaError('INVALID_ANALYSIS', `${spice.name}: las piezas con modelo SPICE propio solo se simulan con ngspice.`);
     this.#c = circuit;
     this.#l = layout(circuit);
     this.#sys = new DenseSystem(this.#l.size);

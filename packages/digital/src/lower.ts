@@ -24,7 +24,7 @@ export function digitalModel(def: ComponentDefinition): DeviceModel | undefined 
 /** Componentes que no hacen nada en lógica pero pueden estar en el esquema (tierra, protoboard). */
 function isPassThrough(def: ComponentDefinition): boolean {
   const analog = def.models.mna ?? def.models.ngspice;
-  return analog?.kind === 'analog' && (analog['element'] === 'GND' || analog['element'] === 'BUS');
+  return analog?.kind === 'analog' && ['GND', 'BUS', 'BLOCK', 'PORT'].includes(String(analog['element']));
 }
 
 function prop(def: ComponentDefinition, inst: ComponentInstance, key: string): PropertyValue | undefined {

@@ -233,6 +233,9 @@ importers:
       '@elab/component-sdk':
         specifier: workspace:*
         version: link:../component-sdk
+      '@elab/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/component-sdk: {}
 
