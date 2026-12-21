@@ -9,6 +9,7 @@ import { ExerciseVerifier } from '../../simulation/academy/verifier';
 import { academy } from '../../storage';
 import { CircuitDiagram } from '../academy/CircuitDiagram';
 import { ResultList } from '../practice/ResultList';
+import { ExamPage } from './ExamPage';
 import { LinkBox } from './LinkBox';
 import { decodeTask, encodeSubmission, taskKey, type Task } from './task';
 import { t } from '../../app/i18n';
@@ -71,6 +72,7 @@ export function TaskPage({ payload }: { readonly payload: string }) {
     );
   }
   const { task } = loaded;
+  if (task.exam) return <ExamPage task={task} rules={task.exam} taskId={key} payload={payload} />;
 
   const open = async (fresh: boolean) => {
     try {

@@ -1,7 +1,7 @@
 import { CHALLENGES } from '@elab/content/practice';
 import { describe, expect, it } from 'vitest';
 import { encodeShare } from '../../app/share';
-import { decodeSubmission, decodeTask, encodeSubmission, encodeTask, parseCheck, taskKey, type Task } from './task';
+import { decodeSubmission, decodeTask, encodeSubmission, encodeTask, examTiming, parseCheck, taskKey, type Submission, type Task } from './task';
 
 const challenge = CHALLENGES.find((c) => c.id === 'divisor-3v3')!;
 const task: Task = { title: 'Divisor de 3,3 V', instructions: 'Consigue 3,3 V.', author: 'Prof. García', project: challenge.start, checks: challenge.checks };
@@ -54,5 +54,34 @@ describe('tareas por enlace', () => {
     expect(taskKey('abc')).toBe(taskKey('abc'));
     expect(taskKey('abc')).not.toBe(taskKey('abd'));
     expect(taskKey('abc')).toMatch(/^tarea:[a-z0-9]+$/);
+  });
+
+  it('las condiciones del examen viajan en el enlace y se validan', async () => {
+    const back = await decodeTask(await encodeTask({ ...task, exam: { minutes: 45, help: false } }));
+    expect(back.ok && back.value.exam).toEqual({ minutes: 45, help: false });
+    const plain = await decodeTask(await encodeTask(task));
+    expect(plain.ok && plain.value.exam).toBeUndefined();
+    expect(await decodeTask(await encodeTask({ ...task, exam: { minutes: 100_000, help: false } }))).toMatchObject({ ok: false });
+  });
+
+  it('mide el tiempo del examen y avisa si las horas no cuadran', async () => {
+    const at = (min: number) => new Date(Date.UTC(2026, 11, 21, 10, min)).toISOString();
+    const sub = (end: number, edited: number): Submission => ({
+      task: { ...task, exam: { minutes: 30, help: false } },
+      student: 'Ana',
+      project: { ...task.project, updatedAt: at(edited) },
+      submittedAt: at(end),
+      exam: { startedAt: at(0), reason: 'submitted' },
+    });
+    expect(examTiming(sub(20, 19))).toEqual({ usedMs: 20 * 60_000, limitMs: 30 * 60_000, suspicious: false });
+    expect(examTiming(sub(45, 19))?.suspicious).toBe(true);
+    expect(examTiming(sub(30, 40))?.suspicious).toBe(true);
+    const { exam: _drop, ...without } = sub(20, 19);
+    expect(examTiming(without)?.suspicious).toBe(true);
+    expect(examTiming({ ...without, task })).toBeNull();
+
+    const back = await decodeSubmission(await encodeSubmission(sub(20, 19)));
+    expect(back.ok && back.value.exam).toEqual({ startedAt: at(0), reason: 'submitted' });
+    expect(back.ok && examTiming(back.value)?.suspicious).toBe(false);
   });
 });

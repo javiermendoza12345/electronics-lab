@@ -11,6 +11,7 @@ import { projects, type ProjectSummary } from '../../storage';
 import { ResultList } from '../practice/ResultList';
 import { ROW_KIND_LABELS, componentOptions, needsComponent, newRow, rowToCheck, type CheckRow, type RowKind } from './check-builder';
 import { LinkBox } from './LinkBox';
+import { MAX_EXAM_MINUTES, MIN_EXAM_MINUTES } from '../../app/exam';
 import { MAX_CHECKS, encodeTask } from './task';
 import { t } from '../../app/i18n';
 
@@ -34,6 +35,9 @@ export function TeacherPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [trial, setTrial] = useState<{ readonly what: string; readonly results: readonly CheckResult[] } | 'running' | null>(null);
   const [solutionId, setSolutionId] = useState('');
+  const [isExam, setIsExam] = useState(false);
+  const [minutes, setMinutes] = useState('45');
+  const [help, setHelp] = useState(false);
 
   useEffect(() => {
     projects()
@@ -88,8 +92,10 @@ export function TeacherPage() {
     if (!project) return setProblem(t('Elige el proyecto de partida.'));
     if (!title.trim()) return setProblem(t('Ponle un título a la tarea.'));
     if (errors.length > 0 || checks.length === 0) return setProblem(errors[0] ?? t('Añade al menos una comprobación.'));
+    const limit = Number(minutes);
+    if (isExam && !(limit >= MIN_EXAM_MINUTES && limit <= MAX_EXAM_MINUTES)) return setProblem(t('El tiempo del examen debe estar entre {0} y {1} minutos.', { 0: MIN_EXAM_MINUTES, 1: MAX_EXAM_MINUTES }));
     try {
-      const payload = await encodeTask({ title: title.trim(), instructions, author: author.trim(), project, checks });
+      const payload = await encodeTask({ title: title.trim(), instructions, author: author.trim(), project, checks, ...(isExam ? { exam: { minutes: limit, help } } : {}) });
       setLink(appUrl(taskHref(payload)));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
@@ -206,6 +212,51 @@ export function TeacherPage() {
         </Step>
 
         <Step n={4} title={t('Compartir')}>
+          <label className="flex items-center gap-2 text-sm text-slate-800">
+            <input
+              type="checkbox"
+              checked={isExam}
+              onChange={(e) => {
+                setIsExam(e.target.checked);
+                setLink(null);
+              }}
+            />
+            {t('Es un examen con tiempo límite')}
+          </label>
+          {isExam ? (
+            <div className="space-y-2 rounded border border-slate-200 bg-surface p-3">
+              <div className="w-40">
+                <Labeled label={t('Duración (minutos)')}>
+                  {(id) => (
+                    <input
+                      id={id}
+                      type="number"
+                      min={MIN_EXAM_MINUTES}
+                      max={MAX_EXAM_MINUTES}
+                      value={minutes}
+                      onChange={(e) => {
+                        setMinutes(e.target.value);
+                        setLink(null);
+                      }}
+                      className={input}
+                    />
+                  )}
+                </Labeled>
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={help}
+                  onChange={(e) => {
+                    setHelp(e.target.checked);
+                    setLink(null);
+                  }}
+                />
+                {t('Permitir el tutor y la comprobación automática durante el examen')}
+              </label>
+              <p className="text-xs text-slate-500">{t('El enunciado no se ve hasta empezar. Al acabar el tiempo el trabajo se cierra solo y el alumno te envía su enlace de entrega. El reloj es el de su equipo: verás cuánto tardó y un aviso si las horas no cuadran.')}</p>
+            </div>
+          ) : null}
           <button type="button" className="btn-primary" onClick={() => void create()}>
             <Link2 size={15} /> {t('Crear enlace de la tarea')}
           </button>
