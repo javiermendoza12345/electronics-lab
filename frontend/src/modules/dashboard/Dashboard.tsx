@@ -1,9 +1,9 @@
-import { Activity, CircuitBoard, Copy, Cpu, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Stethoscope, Trash2, Upload, WifiOff } from 'lucide-react';
+import { Activity, CircuitBoard, Copy, Cpu, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Stethoscope, Trash2, Upload, WifiOff, Wrench } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EngineSelfTest } from '../../app/EngineSelfTest';
 import { AppHeader } from '../../components/AppHeader';
 import { useOfflineReady } from '../../app/pwa';
-import { academyHref, editorHref, navigate } from '../../app/router';
+import { academyHref, editorHref, navigate, practicesHref } from '../../app/router';
 import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 
@@ -98,14 +98,24 @@ export function Dashboard() {
               />
             </div>
           </div>
-          <a href={academyHref} className="card group flex animate-slide-up flex-col gap-3 p-6 hover:border-blue-400">
-            <span className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-800 transition-transform group-hover:scale-105">
-              <GraduationCap size={24} />
-            </span>
-            <span className="block text-lg font-semibold text-slate-900">Academia</span>
-            <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
-            <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Empezar a aprender →</span>
-          </a>
+          <div className="flex flex-col gap-4">
+            <a href={academyHref} className="card group flex flex-1 animate-slide-up flex-col gap-3 p-6 hover:border-blue-400">
+              <span className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-800 transition-transform group-hover:scale-105">
+                <GraduationCap size={24} />
+              </span>
+              <span className="block text-lg font-semibold text-slate-900">Academia</span>
+              <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
+              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Empezar a aprender →</span>
+            </a>
+            <a href={practicesHref} className="card group flex flex-1 animate-slide-up flex-col gap-3 p-6 hover:border-blue-400">
+              <span className="flex size-11 items-center justify-center rounded-lg bg-amber-50 text-amber-800 transition-transform group-hover:scale-105">
+                <Wrench size={24} />
+              </span>
+              <span className="block text-lg font-semibold text-slate-900">Prácticas</span>
+              <span className="block text-sm text-slate-600">Proyectos completos de novato a experto, listos para abrir y verificados en el simulador.</span>
+              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Ver proyectos →</span>
+            </a>
+          </div>
         </section>
 
         {notice ? <NoticeBox notice={notice} onClose={() => setNotice(null)} /> : null}

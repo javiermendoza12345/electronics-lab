@@ -58,7 +58,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 ### PLC
 
 - Programación en **Ladder (LD)**, **bloques (FBD)** y **texto estructurado (ST)** según IEC 61131-3, con temporizadores, contadores y flancos.
-- Intérprete con ciclo determinista y perro guardián, valores en vivo y procesos animados: arranque y paro de un motor, semáforo con peatones y llenado de un depósito.
+- Intérprete con ciclo determinista y perro guardián, valores en vivo y procesos animados: arranque y paro de un motor, semáforo con peatones, llenado de un depósito, banda transportadora y ascensor de 3 pisos.
 
 ![Programa de arranque y paro en Ladder con el PLC en RUN](docs/img/plc-ladder.png)
 
@@ -68,6 +68,13 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - Ejercicios corregidos por los mismos motores de simulación y evaluación final. El progreso se guarda en el navegador.
 
 ![Lista de tutoriales de la Academia](docs/img/academia-lista.png)
+
+### Prácticas
+
+- 54 proyectos de práctica de novato a experto: del LED con resistencia a una radio AM, una fuente conmutada, un control PID, una ALU de 4 bits o un ascensor con PLC.
+- Cada uno con su explicación, esquema, código, resultado esperado verificado en CI y propuestas de cambios; se abren en el simulador y la copia del alumno se puede comprobar.
+
+![Lista de proyectos de práctica](docs/img/practicas-lista.png)
 
 ### Interfaz
 
@@ -119,6 +126,7 @@ packages/
   plc/               PLC: compilador de ST, Ladder y FBD, intérprete con ciclo determinista y procesos
   academy/           Formato de los tutoriales y corrección de resultados con los motores
 content/tutorials/   Tutoriales de la Academia como datos, verificados en CI
+content/practice/    Proyectos de práctica (novato a experto), verificados en CI
 engines-build/       Builds reproducibles de motores WASM y de los ejemplos de Arduino
 e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción
 docs/                Manual de usuario, arquitectura, ADRs, esquema JSON, motores y capturas (docs/img)

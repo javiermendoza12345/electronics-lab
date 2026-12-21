@@ -18,7 +18,7 @@ para seguir los pasos.
 6. [Arduino Uno y Nano](#6-arduino-uno-y-nano)
 7. [Electrónica digital](#7-electrónica-digital)
 8. [Programas de PLC](#8-programas-de-plc)
-9. [Academia](#9-academia)
+9. [Academia y proyectos de práctica](#9-academia)
 10. [Paneles, modo foco y tema](#10-paneles-modo-foco-y-tema)
 11. [Guardar, exportar e importar](#11-guardar-exportar-e-importar)
 12. [Uso sin conexión e instalación](#12-uso-sin-conexión-e-instalación)
@@ -293,7 +293,8 @@ Cada lenguaje guarda su propio programa; el PLC ejecuta el de la pestaña activa
 **Para probarlo:**
 
 1. Elige un **Ejemplo** y pulsa **Cargar ejemplo**, y un **Proceso** para el panel derecho:
-   *Arranque y paro de un motor*, *Semáforo con paso de peatones* o *Llenado de un depósito*.
+   *Arranque y paro de un motor*, *Semáforo con paso de peatones*, *Llenado de un depósito*,
+   *Banda transportadora* o *Ascensor de 3 pisos*.
 2. Ajusta el **Ciclo (ms)** del autómata si lo necesitas (10 ms por defecto).
 3. Pulsa **RUN**. Acciona los mandos del proceso (por ejemplo **Marcha** y **Paro**) y observa
    las salidas, los pilotos y la animación.
@@ -326,6 +327,24 @@ esperado y errores frecuentes. **Abrir en el simulador** crea una copia del circ
 proyectos para que puedas cambiarla sin miedo. Los **ejercicios** se corrigen con los mismos
 motores de simulación, y la **evaluación** final se aprueba con el 70 %. El progreso se guarda en
 este navegador.
+
+### Proyectos de práctica
+
+![Lista de proyectos de práctica](img/practicas-lista.png)
+
+La sección **Prácticas** (en la cabecera) reúne 54 proyectos completos en cinco niveles:
+novato (pilas, resistencias y LEDs), básico (Arduino desde cero), intermedio (transistores,
+fuentes, lógica, sensores y pantallas), avanzado (operacionales, osciladores, motores y PLC) y
+experto (radio AM, amplificador clase AB, fuente conmutada, control PID, inversor SPWM,
+ecualizador, ALU de 4 bits, semáforo de cruce y ascensor con PLC). Los botones de arriba filtran
+por tipo: analógico, Arduino, digital o PLC.
+
+Cada ficha explica cómo funciona el circuito, muestra el esquema y el código, dice qué hacer en
+el simulador y qué resultado esperar, y propone cambios para experimentar. **Abrir en el
+simulador** crea tu copia en Mis proyectos (**Empezar de nuevo** crea otra limpia), y
+**Comprobar mi copia** la verifica con los mismos criterios que el original, por ejemplo después
+de montarla tú mismo. Todos los resultados esperados se comprueban en CI con los motores de
+simulación; los osciladores y la fuente conmutada, con ngspice.
 
 ## 10. Paneles, modo foco y tema
 

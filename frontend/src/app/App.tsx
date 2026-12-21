@@ -9,6 +9,8 @@ import { Workspace } from './Workspace';
 // El editor (Konva) también: el área de pestañas lo importa solo al abrir un proyecto.
 const AcademyPage = lazy(() => import('../modules/academy/AcademyPage').then((m) => ({ default: m.AcademyPage })));
 const SharedProject = lazy(() => import('../modules/dashboard/SharedProject').then((m) => ({ default: m.SharedProject })));
+const PracticePage = lazy(() => import('../modules/practice/PracticePage').then((m) => ({ default: m.PracticePage })));
+const PracticeDetail = lazy(() => import('../modules/practice/PracticeDetail').then((m) => ({ default: m.PracticeDetail })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
@@ -46,6 +48,20 @@ function Page() {
     return (
       <Suspense fallback={loading('el tutorial')}>
         <TutorialPage key={route.tutorialId} tutorialId={route.tutorialId} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'practice') {
+    return (
+      <Suspense fallback={loading('las prácticas')}>
+        <PracticePage />
+      </Suspense>
+    );
+  }
+  if (route.page === 'practice-detail') {
+    return (
+      <Suspense fallback={loading('el proyecto de práctica')}>
+        <PracticeDetail key={route.practiceId} practiceId={route.practiceId} />
       </Suspense>
     );
   }

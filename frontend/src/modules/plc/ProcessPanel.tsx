@@ -120,6 +120,8 @@ function ProcessView({ def, frame }: { readonly def: ProcessDefinition; readonly
   const state = frame?.process ?? {};
   if (def.id === 'start-stop') return <MotorView running={out(0)} green={out(1)} red={out(2)} speed={state['speed'] ?? 0} angle={state['angle'] ?? 0} />;
   if (def.id === 'traffic-light') return <TrafficView red={out(0)} amber={out(1)} green={out(2)} walkRed={out(3)} walkGreen={out(4)} conflicts={state['conflicts'] ?? 0} />;
+  if (def.id === 'conveyor') return <ConveyorView state={state} motor={out(0)} arm={out(1)} batch={out(2)} />;
+  if (def.id === 'elevator') return <ElevatorView position={state['position'] ?? 0} door={state['door'] ?? 0} up={out(0)} down={out(1)} faults={state['faults'] ?? 0} />;
   return <TankView level={state['level'] ?? 0.1} pump={out(0)} valve={out(1)} alarm={out(2)} overflow={state['overflow'] ?? 0} consumer={(state['consumer'] ?? 0) > 0} />;
 }
 
@@ -251,6 +253,110 @@ function TankView({ level, pump, valve, alarm, overflow, consumer }: TankProps) 
       {overflow > 0 ? (
         <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
           El depósito se ha desbordado ({Math.round(overflow)} l derramados).
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface ConveyorProps {
+  readonly state: Readonly<Record<string, number>>;
+  readonly motor: boolean;
+  readonly arm: boolean;
+  readonly batch: boolean;
+}
+
+/** Banda de x = 30 a x = 210: la posición 0–1 de cada caja se dibuja a lo largo de ella. */
+function ConveyorView({ state, motor, arm, batch }: ConveyorProps) {
+  const x0 = 30;
+  const length = 180;
+  const boxes = Object.entries(state).filter(([k, v]) => k.startsWith('box') && v >= 0);
+  const offset = state['offset'] ?? 0;
+  const delivered = state['delivered'] ?? 0;
+  const fallen = state['fallen'] ?? 0;
+  const progress = state['arm'] ?? 0;
+  return (
+    <div>
+      <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Banda ${motor ? 'en marcha' : 'parada'}; ${delivered} cajas recogidas`}>
+        <rect x={x0 - 8} y="78" width={length + 16} height="14" rx="7" fill="#334155" />
+        {Array.from({ length: 12 }, (_, i) => {
+          const x = x0 + ((i / 12 + offset) % 1) * length;
+          return <path key={i} d={`M${x} 80V90`} stroke="#94a3b8" strokeWidth={2} />;
+        })}
+        <circle cx={x0 - 1} cy="85" r="6" fill={motor ? '#22c55e' : '#64748b'} stroke="#0f172a" />
+        <text x={x0 - 1} y="110" textAnchor="middle" fontSize="9" fill="#334155">
+          M
+        </text>
+        {boxes.map(([k, pos]) => (
+          <rect key={k} data-box={k} x={x0 + pos * length - 10} y="58" width="20" height="20" rx="2" fill="#d97706" stroke="#78350f" />
+        ))}
+        <path d={`M${x0 + length * 0.95} 98V104`} stroke="#2563eb" strokeWidth={2} />
+        <text x={x0 + length * 0.95} y="114" textAnchor="middle" fontSize="8" fill="#334155">
+          Sensor
+        </text>
+        <g transform={`translate(${x0 + length} 20)`}>
+          <path d="M0 0H20V8" stroke="#475569" strokeWidth={4} fill="none" />
+          <path d={`M20 8V${16 + (arm ? 18 : 0) * (0.5 + progress / 2)}`} stroke={arm ? '#2563eb' : '#94a3b8'} strokeWidth={3} />
+          <text x="10" y="-6" textAnchor="middle" fontSize="8" fill="#334155">
+            Brazo
+          </text>
+        </g>
+        <text x="10" y="18" fontSize="10" fill="#0f172a">
+          Recogidas: {delivered}
+        </text>
+        <Lamp cx={120} cy={22} r={8} on={batch} color="#f59e0b" label="lote completo" />
+        <text x="132" y="26" fontSize="9" fill="#334155">
+          Lote
+        </text>
+      </svg>
+      {fallen > 0 ? (
+        <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
+          Se han caído {fallen} cajas por el final de la banda.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+interface ElevatorProps {
+  readonly position: number;
+  readonly door: number;
+  readonly up: boolean;
+  readonly down: boolean;
+  readonly faults: number;
+}
+
+/** Hueco de tres pisos: el piso 0 abajo. */
+function ElevatorView({ position, door, up, down, faults }: ElevatorProps) {
+  const floorY = (f: number) => 120 - f * 45;
+  const cabin = floorY(position);
+  return (
+    <div>
+      <svg viewBox="0 0 260 140" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Cabina en el piso ${position.toLocaleString('es', { maximumFractionDigits: 1 })}`}>
+        <rect x="100" y="8" width="60" height="124" fill="#e2e8f0" stroke="#334155" />
+        {[0, 1, 2].map((f) => (
+          <g key={f}>
+            <path d={`M60 ${floorY(f) + 10}H100`} stroke="#334155" strokeWidth={2} />
+            <text x="62" y={floorY(f) + 4} fontSize="10" fill="#334155">
+              Piso {f}
+            </text>
+          </g>
+        ))}
+        <g data-cabin={position.toFixed(2)}>
+          <rect x="106" y={cabin - 26} width="48" height="36" fill="#93c5fd" stroke="#1e3a8a" strokeWidth={1.5} />
+          <rect x={130 - 22 * (1 - door)} y={cabin - 22} width={22 * (1 - door)} height="30" fill="#64748b" />
+          <rect x="130" y={cabin - 22} width={22 * (1 - door)} height="30" fill="#64748b" />
+        </g>
+        <text x="200" y="40" fontSize="11" fill={up ? '#15803d' : '#94a3b8'}>
+          ▲ Subir
+        </text>
+        <text x="200" y="100" fontSize="11" fill={down ? '#15803d' : '#94a3b8'}>
+          ▼ Bajar
+        </text>
+      </svg>
+      {faults > 0 ? (
+        <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
+          ¡Peligro! {faults} ciclos con maniobras prohibidas (subir y bajar a la vez, moverse con la puerta abierta o salirse del hueco).
         </p>
       ) : null}
     </div>

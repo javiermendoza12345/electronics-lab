@@ -141,7 +141,7 @@ export const PlcProgram = z.strictObject({
   /** Periodo del ciclo de escaneo en ms. */
   cycleMs: z.number().int().min(1).max(1000),
   /** Proceso visual conectado a las E/S. */
-  process: z.enum(['none', 'start-stop', 'traffic-light', 'tank']),
+  process: z.enum(['none', 'start-stop', 'traffic-light', 'tank', 'conveyor', 'elevator']),
   st: z.string().max(200_000),
   variables: z.array(PlcVariableDecl).max(256),
   rungs: z.array(LadderRung).max(200),
