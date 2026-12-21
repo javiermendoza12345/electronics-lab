@@ -9,7 +9,6 @@ import type { Circuit } from '@elab/schema';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
-import { bode } from '../../stores/simulation';
 import { connectInMemory } from '../core/in-memory-worker';
 import { MnaEngine } from '../engines/mna/mna-engine';
 import { NgspiceEngine } from '../engines/ngspice/ngspice-engine';
@@ -110,7 +109,9 @@ describe('generador de funciones', () => {
     const { analog, netOf } = lower(rcWith({ shape: 'senoidal', frequency: 1000, amplitude: 1 }));
     const r = (await sim.run(analog, { kind: 'ac', sweep: 'dec', points: 50, fStart: 10, fStop: 1e6 }, 'ngspice')).result;
     const out = netOf('r.2');
-    const b = bode(r.voltages[out]!, r.imag!.voltages[out]!);
+    const re = r.voltages[out]!;
+    const im = r.imag!.voltages[out]!;
+    const b = { db: Float64Array.from(re, (x, i) => 20 * Math.log10(Math.hypot(x, im[i]!))), phase: Float64Array.from(re, (x, i) => (Math.atan2(im[i]!, x) * 180) / Math.PI) };
     const m = bodeMetrics(r.axis!, b.db, b.phase);
     expect(m.highCutoff / 1591.5).toBeCloseTo(1, 1);
     expect(m.phaseAtCutoff).toBeCloseTo(-45, 0);
