@@ -290,7 +290,7 @@ function shortedSources(ctx: Ctx): Finding[] {
         });
         continue;
       }
-      const key = [p, n].sort().join('|');
+      const key = p < n ? `${p}|${n}` : `${n}|${p}`;
       const signed = p < n ? v : -v;
       const other = seen.get(key);
       if (other && Math.abs(other.volts - signed) > 1e-6) {
@@ -736,7 +736,7 @@ function switchesThatFix(ctx: Ctx, circuit: AnalogCircuit, load: Load): string[]
   });
   const known = new Set(circuit.nodes);
   const works = (extra: readonly Element[]): boolean => {
-    const closed = { ...circuit, nodes: [...circuit.nodes, ...new Set(extra.flatMap(elementNodes).filter((n) => n !== GROUND && !known.has(n)))], elements: [...circuit.elements, ...extra] };
+    const closed = { ...circuit, nodes: [...circuit.nodes, ...new Set(extra.flatMap((e) => elementNodes(e)).filter((n) => n !== GROUND && !known.has(n)))], elements: [...circuit.elements, ...extra] };
     const r = solve(closed);
     return r !== null && loadWorks(closed, r, load, loadCurrent(closed, r, load));
   };
