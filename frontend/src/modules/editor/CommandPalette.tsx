@@ -36,7 +36,7 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
   const store = useEditorStore();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
     const s = store.getState();
@@ -91,15 +91,18 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
     e.stopPropagation();
   };
 
+  // Los resultados, agrupados (en el circuito, comandos, biblioteca) en el orden de la búsqueda.
+  const groups: { group: PaletteItem['group']; items: { item: PaletteItem; index: number }[] }[] = [];
+  results.forEach((item, index) => {
+    const last = groups[groups.length - 1];
+    if (last?.group === item.group) last.items.push({ item, index });
+    else groups.push({ group: item.group, items: [{ item, index }] });
+  });
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/30 pt-[12vh]" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Paleta de comandos"
-        className="card w-[min(640px,92vw)] animate-pop-in overflow-hidden p-0 shadow-pop"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
+      <button type="button" tabIndex={-1} aria-label="Cerrar la paleta" className="absolute inset-0 cursor-default bg-slate-900/30" onClick={onClose} />
+      <dialog open aria-modal="true" aria-label="Paleta de comandos" className="card relative m-0 w-[min(640px,92vw)] animate-pop-in overflow-hidden p-0 text-inherit shadow-pop">
         <label className="flex items-center gap-2 border-b border-slate-200 px-3">
           <Search size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
           <span className="sr-only">Buscar piezas y comandos</span>
@@ -120,21 +123,27 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
           />
           <kbd className="rounded border border-slate-200 px-1.5 text-[10px] text-slate-500">Esc</kbd>
         </label>
-        <ul id="palette-results" ref={list} role="listbox" aria-label="Resultados" className="max-h-[50vh] overflow-y-auto p-1">
-          {results.length === 0 ? <li className="p-3 text-sm text-slate-500">Sin resultados.</li> : null}
-          {results.map((item, i) => {
-            const header = i === 0 || results[i - 1]?.group !== item.group;
-            return (
-              <li key={item.id} role="presentation">
-                {header ? <p className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{GROUP_LABELS[item.group]}</p> : null}
+        <div id="palette-results" ref={list} role="listbox" aria-label="Resultados" className="max-h-[50vh] overflow-y-auto p-1">
+          {results.length === 0 ? <p className="p-3 text-sm text-slate-500">Sin resultados.</p> : null}
+          {groups.map(({ group, items: entries }) => (
+            <div key={`${group}-${entries[0]?.index ?? 0}`} role="group" aria-labelledby={`palette-group-${group}-${entries[0]?.index ?? 0}`}>
+              <p id={`palette-group-${group}-${entries[0]?.index ?? 0}`} className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                {GROUP_LABELS[group]}
+              </p>
+              {entries.map(({ item, index: i }) => (
                 <div
+                  key={item.id}
                   id={`palette-${i}`}
                   data-index={i}
                   role="option"
+                  tabIndex={-1}
                   aria-selected={i === current}
                   aria-disabled={item.disabled === true}
                   onMouseMove={() => setActive(i)}
                   onClick={() => pick(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') pick(item);
+                  }}
                   className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm ${i === current ? 'bg-blue-50 text-blue-800' : 'text-slate-700'} ${item.disabled ? 'opacity-50' : ''}`}
                 >
                   <span className="min-w-0 flex-1 truncate">
@@ -144,14 +153,14 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
                   {item.shortcut ? <kbd className="shrink-0 rounded border border-slate-200 px-1.5 text-[10px] text-slate-500">{item.shortcut}</kbd> : null}
                   {i === current ? <CornerDownLeft size={13} className="shrink-0 text-slate-400" aria-hidden="true" /> : null}
                 </div>
-              </li>
-            );
-          })}
-        </ul>
+              ))}
+            </div>
+          ))}
+        </div>
         <p className="flex items-center gap-1 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
           <Command size={11} aria-hidden="true" /> Ctrl+K abre esta paleta · ↑↓ para moverte · Intro para elegir
         </p>
-      </div>
+      </dialog>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel, type Wave, waveValue } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
 import { EXTRA_LOWERERS } from './lower-extra.js';
 
@@ -14,7 +14,8 @@ export type AnalogElementKind =
   | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
   | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
   | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C'
-  | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE';
+  | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
+  | 'FGEN' | 'DMM' | 'FUSE';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
@@ -22,6 +23,7 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
   'SERVO', 'STEPPER', 'SONAR', 'DHT', 'NEOPIXEL', 'LCD_I2C',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
+  'FGEN', 'DMM', 'FUSE',
 ]);
 
 /** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
@@ -41,6 +43,11 @@ export interface LowerOptions {
    * interruptores y potenciómetros quedan como mandos y las placas se admiten.
    */
   readonly realtime?: boolean;
+  /**
+   * Componentes dañados en una simulación anterior (LED quemado, fusible fundido...): se
+   * simulan como un circuito abierto hasta que el usuario los cambia.
+   */
+  readonly damaged?: ReadonlySet<string>;
 }
 
 export interface LowerResult {
@@ -105,6 +112,45 @@ function lowerSine(c: LowerContext): void {
     sine,
     ac: { magnitude: sine.amplitude, phaseDeg: sine.phaseDeg },
   });
+}
+
+/** Forma de onda de cada opción del generador de funciones. */
+const WAVE_SHAPES: Readonly<Record<string, Wave['shape'] | 'sine'>> = {
+  senoidal: 'sine',
+  cuadrada: 'square',
+  triangular: 'triangle',
+  'diente de sierra': 'sawtooth',
+  barrido: 'sweep',
+};
+
+function lowerFunctionGenerator(c: LowerContext): void {
+  const shape = WAVE_SHAPES[String(prop(c.def, c.inst, 'shape'))];
+  const [frequency, amplitude, offset, duty, sweepTo, sweepTime] = ['frequency', 'amplitude', 'offset', 'duty', 'sweepTo', 'sweepTime'].map((k) => c.num(k)) as [number, number, number, number, number, number];
+  if (!shape) return c.bad('forma de onda');
+  if (!(frequency > 0)) return c.bad('frecuencia');
+  if (!Number.isFinite(amplitude) || !Number.isFinite(offset)) return c.bad('amplitud');
+  const base = { ...c.base, kind: 'V' as const, name: c.name('V', c.inst.ref), p: c.net('+'), n: c.net('-'), ac: { magnitude: 1, phaseDeg: 0 } };
+  if (shape === 'sine') {
+    c.out.elements.push({ ...base, dc: offset, sine: { offset, amplitude, frequency, phaseDeg: 0 } });
+    return;
+  }
+  if (shape === 'square' && !(duty > 0 && duty < 100)) return c.bad('ciclo de trabajo');
+  if (shape === 'sweep' && !(sweepTo > 0 && sweepTime > 0)) return c.bad('barrido');
+  const wave: Wave = { shape, offset, amplitude, frequency, duty: duty / 100, sweepTo, sweepTime };
+  c.out.elements.push({ ...base, dc: waveValue(wave, 0), wave });
+}
+
+/** Multímetro: sonda de tensión en paralelo o amperímetro (0 V en serie), con su acoplamiento. */
+function lowerMultimeter(c: LowerContext): void {
+  const mode = String(prop(c.def, c.inst, 'mode'));
+  const meter = mode.includes('alterna') ? 'ac' : 'dc';
+  if (mode.startsWith('A')) {
+    const name = c.name('V', c.inst.ref);
+    c.out.elements.push({ ...c.base, kind: 'V', name, p: c.net('+'), n: c.net('-'), dc: 0 });
+    c.out.probes.push({ kind: 'current', componentId: c.inst.id, label: c.inst.ref, element: name, meter });
+  } else {
+    c.out.probes.push({ kind: 'voltage', componentId: c.inst.id, label: c.inst.ref, plus: c.net('+'), minus: c.net('-'), meter });
+  }
 }
 
 function lowerDiode(c: LowerContext): void {
@@ -308,6 +354,14 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
   MOTOR: lowerMotor,
   BUZZER: lowerBuzzer,
   I2C: lowerI2c,
+  FGEN: lowerFunctionGenerator,
+  DMM: lowerMultimeter,
+  FUSE: (c) => {
+    const r = c.num('resistance');
+    if (!(r > 0)) c.bad('resistencia');
+    if (!(c.num('rating') > 0)) c.bad('corriente nominal');
+    c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', c.inst.ref), a: c.net('1'), b: c.net('2'), value: r });
+  },
   ...EXTRA_LOWERERS,
 };
 
@@ -346,6 +400,8 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
       });
       continue;
     }
+    // Pieza dañada: circuito abierto (sus redes siguen existiendo por las demás piezas).
+    if (options.damaged?.has(inst.id)) continue;
     LOWERERS[kind]({
       inst,
       def,

@@ -66,9 +66,12 @@ export function score(item: PaletteItem, query: string): number {
   const words = q.split(/\s+/);
   if (!words.every((w) => hay.includes(w))) return 0;
   // Coincidencia al principio de una palabra vale más que en medio.
-  const atWord = words.every((w) => new RegExp(`(^|[\\s·.(/-])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(hay));
-  return title.includes(q) ? 60 : atWord ? 40 : 20;
+  const atWord = words.every((w) => new RegExp(String.raw`(^|[\s·.(/-])` + escapeRegExp(w)).test(hay));
+  if (title.includes(q)) return 60;
+  return atWord ? 40 : 20;
 }
+
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /** Elementos que coinciden, de mejor a peor; a igual puntuación, por grupo y orden original. */
 export function searchPalette(items: readonly PaletteItem[], query: string, limit = 60): PaletteItem[] {

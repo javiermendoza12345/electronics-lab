@@ -107,6 +107,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     const netlist = buildNetlist(s.history.present, { resolve: resolveType });
     const { circuit, diagnostics } = lowerToAnalog(netlist, resolveType, {
       realtime: true,
+      damaged: new Set(s.damaged.keys()),
     });
     if (diagnostics.length > 0) {
       s.setLive({

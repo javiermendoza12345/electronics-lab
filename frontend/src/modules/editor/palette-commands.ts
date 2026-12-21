@@ -7,6 +7,7 @@ import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type EditorStore } from '../../stores/editor-store';
 import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
 import type { PaletteItem } from './palette-search';
+import type { PcbExport } from './ToolbarMenus';
 
 export interface CommandDeps {
   readonly store: EditorStore;
@@ -16,7 +17,7 @@ export interface CommandDeps {
   readonly exportProject: () => void;
   readonly png: () => void;
   readonly svg: () => void;
-  readonly pcb: () => void;
+  readonly pcb: (kind: PcbExport) => void;
   readonly viewMode: ViewMode;
   readonly theme: ThemePreference;
 }
@@ -68,6 +69,8 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('export', 'Descargar el proyecto (.elab.json)', d.exportProject, { keywords: 'exportar archivo json' }),
     cmd('png', 'Guardar imagen PNG', d.png, { keywords: 'exportar captura' }),
     cmd('svg', 'Guardar imagen SVG', d.svg, { keywords: 'exportar vectorial' }),
-    cmd('pcb', 'Placa para calcar (PDF)', d.pcb, { keywords: 'pcb circuito impreso exportar' }),
+    cmd('pcb', 'Placa para calcar (PDF)', () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
+    cmd('gerber', 'Archivos Gerber para fabricar la placa', () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
+    cmd('3d', 'Vista 3D de la placa', () => d.pcb('3d'), { keywords: 'pcb tres dimensiones montada' }),
   ];
 }

@@ -8,6 +8,7 @@ import type { ArtLive } from './art-kit';
 import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 import { RADIO_ARTS, RADIO_BOUNDS } from './RadioArt';
+import { INSTRUMENT_ARTS, INSTRUMENT_BOUNDS } from './InstrumentArt';
 
 /**
  * Piezas con aspecto real, dibujadas con primitivas de Konva (no hay imágenes ni estilos:
@@ -522,6 +523,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   'board.breadboard': Breadboard,
   ...MORE_ARTS,
   ...RADIO_ARTS,
+  ...INSTRUMENT_ARTS,
 };
 
 /** Caja (coordenadas locales) de cada dibujo, para el área de clic y la posición de los rótulos. */
@@ -544,6 +546,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'board.breadboard': BREADBOARD_BOUNDS,
   ...MORE_BOUNDS,
   ...RADIO_BOUNDS,
+  ...INSTRUMENT_BOUNDS,
 };
 
 /**

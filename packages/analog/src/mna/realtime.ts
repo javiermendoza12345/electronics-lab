@@ -24,7 +24,7 @@ export class RealtimeSolver {
   constructor(circuit: AnalogCircuit) {
     this.#solver = new Solver(circuit, {});
     this.#elements = new Map(circuit.elements.map((e) => [e.name, e]));
-    this.#dynamic = circuit.elements.some((e) => e.kind === 'C' || e.kind === 'L' || (e.kind === 'V' && (e.sine !== undefined || e.am !== undefined || e.fm !== undefined)));
+    this.#dynamic = circuit.elements.some((e) => e.kind === 'C' || e.kind === 'L' || (e.kind === 'V' && (e.sine !== undefined || e.wave !== undefined || e.am !== undefined || e.fm !== undefined)));
     for (const e of circuit.elements) {
       if (e.kind === 'C') this.#state.vC.set(e.name, e.ic);
       if (e.kind === 'L') this.#state.iL.set(e.name, e.ic);
