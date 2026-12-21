@@ -20,6 +20,9 @@ import { createEditorStore, currentProject, type EditorStore } from '../../store
 import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
 import { circuitSvg, downloadUrl, stagePng } from './export-image';
+import { pcbLayout } from './pcb/layout';
+import { sheetsPdf } from './pcb/pdf';
+import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
 import { EditorContext, useEditor } from './editor-context';
@@ -220,11 +223,18 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     [store, conn, output, fresh],
   );
   const onSvg = () => downloadText(imageName('svg'), circuitSvg(store.getState().history.present, resolveType, GRID_PX), 'image/svg+xml');
+  const onPcb = () => {
+    const { project, history } = store.getState();
+    const pdf = sheetsPdf(pcbSheets(pcbLayout(history.present, resolveType), project.name), project.name);
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, '-placa.pdf'), url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
 
   return (
     <div className="flex h-full flex-col bg-slate-50">
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
-      <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} />
+      <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">

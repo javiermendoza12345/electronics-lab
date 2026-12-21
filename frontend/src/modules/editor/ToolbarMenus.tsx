@@ -7,6 +7,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalSpaceAround,
+  CircuitBoard,
   Clipboard,
   Copy,
   CopyPlus,
@@ -24,8 +25,11 @@ import { useEditor, useEditorStore } from './editor-context';
 import { useViewMode } from '../../app/view-mode';
 import { withArtBounds } from './realistic/RealisticArt';
 
-/** Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc. */
-function Menu({ label, icon, disabled = false, children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly children: (close: () => void) => ReactNode }) {
+/**
+ * Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc.
+ * `align="right"` lo abre hacia la izquierda, para los botones cercanos al borde derecho.
+ */
+function Menu({ label, icon, disabled = false, align = 'left', children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly align?: 'left' | 'right'; readonly children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -49,7 +53,7 @@ function Menu({ label, icon, disabled = false, children }: { readonly label: str
         {icon}
       </button>
       {open ? (
-        <div role="menu" aria-label={label} className="card animate-pop-in absolute left-0 top-full z-30 mt-1 min-w-56 p-1 text-sm shadow-lg">
+        <div role="menu" aria-label={label} className={`card animate-pop-in absolute ${align === 'right' ? 'right-0 whitespace-nowrap' : 'left-0'} top-full z-30 mt-1 min-w-56 p-1 text-sm shadow-lg`}>
           {children(() => setOpen(false))}
         </div>
       ) : null}
@@ -183,10 +187,13 @@ export function HistoryMenu() {
   );
 }
 
-/** Guardar el esquema como imagen. No se llama «Exportar» para no confundirse con el proyecto. */
-export function ImageMenu({ onPng, onSvg }: { readonly onPng: () => void; readonly onSvg: () => void }) {
+/**
+ * Guardar el esquema como imagen o como diseño de placa para fabricarla a mano.
+ * No se llama «Exportar» para no confundirse con el proyecto.
+ */
+export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
   return (
-    <Menu label="Guardar imagen" icon={<Image size={18} />}>
+    <Menu label="Guardar imagen" icon={<Image size={18} />} align="right">
       {(close) => (
         <>
           <MenuItem
@@ -200,6 +207,14 @@ export function ImageMenu({ onPng, onSvg }: { readonly onPng: () => void; readon
             label="Dibujo SVG (esquema)"
             onClick={() => {
               onSvg();
+              close();
+            }}
+          />
+          <MenuItem
+            label="Placa para calcar (PDF a tamaño real)"
+            icon={<CircuitBoard size={16} />}
+            onClick={() => {
+              onPcb();
               close();
             }}
           />

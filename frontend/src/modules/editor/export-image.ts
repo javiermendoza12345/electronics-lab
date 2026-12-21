@@ -13,7 +13,7 @@ const PNG_MAX = 8000;
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v: number): string => (Math.round(v * 100) / 100).toString();
 
-function displayValue(def: ComponentDefinition, inst: ComponentInstance): string | undefined {
+export function displayValue(def: ComponentDefinition, inst: ComponentInstance): string | undefined {
   const prop = def.properties.find((p) => p.key === def.valueProperty);
   const value = prop ? (inst.props[prop.key] ?? prop.default) : undefined;
   if (value === undefined || !prop) return undefined;
