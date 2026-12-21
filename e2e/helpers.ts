@@ -61,3 +61,13 @@ export async function describeEditor(page: Page): Promise<string> {
   const status = await page.getByRole('status').allInnerTexts();
   return `editor: ${counts} | avisos: ${JSON.stringify(alerts)} | estado: ${JSON.stringify(status)}`;
 }
+
+/** El profesor crea un examen de `minutes` minutos con el reto del divisor y devuelve su enlace. */
+export async function createExam(page: Page, minutes: string): Promise<string> {
+  await page.goto('/#/profesor');
+  await page.getByLabel('Proyecto', { exact: true }).selectOption('challenge:divisor-3v3');
+  await page.getByLabel('Es un examen con tiempo límite').check();
+  await page.getByLabel('Duración (minutos)').fill(minutes);
+  await page.getByRole('button', { name: 'Crear enlace de la tarea' }).click();
+  return page.getByLabel('Enlace de la tarea').inputValue();
+}

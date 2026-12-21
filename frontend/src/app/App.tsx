@@ -18,6 +18,10 @@ const ChallengePage = lazy(() => import('../modules/practice/ChallengePage').the
 const TeacherPage = lazy(() => import('../modules/teacher/TeacherPage').then((m) => ({ default: m.TeacherPage })));
 const TaskPage = lazy(() => import('../modules/teacher/TaskPage').then((m) => ({ default: m.TaskPage })));
 const SubmissionPage = lazy(() => import('../modules/teacher/SubmissionPage').then((m) => ({ default: m.SubmissionPage })));
+const JoinPage = lazy(() => import('../modules/collab/JoinPage').then((m) => ({ default: m.JoinPage })));
+const GalleryPage = lazy(() => import('../modules/gallery/GalleryPage').then((m) => ({ default: m.GalleryPage })));
+const CollectionPage = lazy(() => import('../modules/gallery/CollectionPage').then((m) => ({ default: m.CollectionPage })));
+const SharePage = lazy(() => import('../modules/gallery/SharePage').then((m) => ({ default: m.SharePage })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">{t('Cargando')} {what}…</p>;
@@ -112,6 +116,34 @@ function Page() {
     return (
       <Suspense fallback={loading(t('el circuito compartido'))}>
         <SharedProject payload={route.payload} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'join') {
+    return (
+      <Suspense fallback={loading(t('la invitación'))}>
+        <JoinPage key={route.payload} payload={route.payload} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'gallery') {
+    return (
+      <Suspense fallback={loading(t('la galería'))}>
+        <GalleryPage />
+      </Suspense>
+    );
+  }
+  if (route.page === 'collection') {
+    return (
+      <Suspense fallback={loading(t('la colección'))}>
+        <CollectionPage key={route.payload} payload={route.payload} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'gallery-share') {
+    return (
+      <Suspense fallback={loading(t('la galería'))}>
+        <SharePage key={route.projectId ?? ''} projectId={route.projectId} />
       </Suspense>
     );
   }

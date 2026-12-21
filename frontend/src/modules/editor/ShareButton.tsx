@@ -1,4 +1,4 @@
-import { Check, Copy, Link2 } from 'lucide-react';
+import { Check, Copy, Images, Link2, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LONG_LINK } from '../../app/share';
 import { t } from '../../app/i18n';
@@ -9,7 +9,7 @@ type State = { readonly kind: 'closed' } | { readonly kind: 'busy' } | { readonl
  * Botón «Compartir enlace»: genera la URL con el proyecto comprimido dentro, la copia al
  * portapapeles si el navegador lo permite y la muestra para copiarla a mano.
  */
-export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<string> }) {
+export function ShareButton({ makeLink, onCollaborate, onPublish }: { readonly makeLink: () => Promise<string>; readonly onCollaborate: () => void; readonly onPublish: () => void }) {
   const [state, setState] = useState<State>({ kind: 'closed' });
   const box = useRef<HTMLDivElement>(null);
   const open = state.kind !== 'closed';
@@ -85,6 +85,28 @@ export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<str
               </p>
             </>
           ) : null}
+          <div className="mt-3 flex flex-col gap-0.5 border-t border-slate-200 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setState({ kind: 'closed' });
+                onCollaborate();
+              }}
+              className="flex items-center gap-2 rounded px-2 py-1 text-left text-blue-800 hover:bg-slate-100"
+            >
+              <Users size={15} /> {t('Editar a la vez con otra persona…')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setState({ kind: 'closed' });
+                onPublish();
+              }}
+              className="flex items-center gap-2 rounded px-2 py-1 text-left text-blue-800 hover:bg-slate-100"
+            >
+              <Images size={15} /> {t('Publicar en la galería…')}
+            </button>
+          </div>
         </dialog>
       ) : null}
     </div>
