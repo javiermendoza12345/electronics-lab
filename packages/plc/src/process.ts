@@ -150,4 +150,117 @@ const tank: ProcessDefinition = {
   },
 };
 
-export const PROCESSES: ReadonlyMap<string, ProcessDefinition> = new Map([startStop, trafficLight, tank].map((p) => [p.id, p]));
+/** Banda: 1 = longitud completa; velocidad en longitudes por segundo; tiempos en ms. */
+const CONVEYOR = { speed: 0.2, end: 0.95, fall: 1.05, spacing: 0.3, pickMs: 1000, slots: 4 } as const;
+const CONVEYOR_INPUTS = [input('%IX0.0', 'Marcha (NA)', 'button-no'), input('%IX0.1', 'Paro (NC)', 'button-nc'), input('%IX0.2', 'Sensor de caja al final', 'sensor')];
+
+/**
+ * Banda transportadora: un alimentador deja una caja al principio cuando hay sitio; la banda
+ * las lleva hasta el final, donde un brazo las recoge si se mantiene activado 1 s con la
+ * caja delante. Si la banda sigue en marcha con una caja al final, la caja se cae.
+ */
+const conveyor: ProcessDefinition = {
+  id: 'conveyor',
+  name: 'Banda transportadora',
+  description: 'Banda con motor, alimentador automático de cajas, sensor de caja al final y brazo de recogida. Las cajas tardan 5 s en recorrer la banda.',
+  inputs: CONVEYOR_INPUTS,
+  outputs: [output('%QX0.0', 'Motor de la banda'), output('%QX0.1', 'Brazo de recogida'), output('%QX0.2', 'Piloto de lote completo')],
+  create() {
+    const state: Record<string, number> = { delivered: 0, fallen: 0, arm: 0, offset: 0 };
+    for (let i = 0; i < CONVEYOR.slots; i++) state[`box${i}`] = -1;
+    const boxes = (): number[] => Array.from({ length: CONVEYOR.slots }, (_, i) => state[`box${i}`] ?? -1);
+    const atEnd = (): number => boxes().findIndex((b) => b >= CONVEYOR.end);
+    return {
+      state,
+      inputs(operator) {
+        const bits = operatorBits(CONVEYOR_INPUTS, operator);
+        bits[2] = atEnd() >= 0;
+        return { bits, words: [0, 0, 0, 0] };
+      },
+      step(dt, out) {
+        const s = dt / 1000;
+        const running = out(0);
+        // Alimentador: deja una caja al principio si hay sitio.
+        const list = boxes();
+        const free = list.indexOf(-1);
+        if (free >= 0 && list.every((b) => b < 0 || b > CONVEYOR.spacing)) state[`box${free}`] = 0;
+        if (running) {
+          state['offset'] = ((state['offset'] ?? 0) + CONVEYOR.speed * s) % 1;
+          for (let i = 0; i < CONVEYOR.slots; i++) {
+            const b = state[`box${i}`] ?? -1;
+            if (b < 0) continue;
+            const next = b + CONVEYOR.speed * s;
+            if (next > CONVEYOR.fall) {
+              state[`box${i}`] = -1;
+              state['fallen'] = (state['fallen'] ?? 0) + 1;
+            } else state[`box${i}`] = next;
+          }
+        }
+        // Brazo: recoge la caja del final tras 1 s activado.
+        const end = atEnd();
+        if (out(1) && end >= 0) {
+          state['arm'] = Math.min(1, (state['arm'] ?? 0) + dt / CONVEYOR.pickMs);
+          if ((state['arm'] ?? 0) >= 1) {
+            state[`box${end}`] = -1;
+            state['delivered'] = (state['delivered'] ?? 0) + 1;
+            state['arm'] = 0;
+          }
+        } else state['arm'] = 0;
+      },
+    };
+  },
+};
+
+/** Ascensor: posición en pisos (0 a 2), velocidad en pisos por segundo. */
+const ELEVATOR = { floors: 3, speed: 0.5, tolerance: 0.02 } as const;
+const ELEVATOR_INPUTS = [
+  input('%IX0.0', 'Llamada piso 0', 'button-no'),
+  input('%IX0.1', 'Llamada piso 1', 'button-no'),
+  input('%IX0.2', 'Llamada piso 2', 'button-no'),
+  input('%IX0.3', 'Sensor piso 0', 'sensor'),
+  input('%IX0.4', 'Sensor piso 1', 'sensor'),
+  input('%IX0.5', 'Sensor piso 2', 'sensor'),
+];
+
+/**
+ * Ascensor de tres pisos: motor de subida y de bajada, sensor de posición en cada piso y
+ * puerta. Cuenta las situaciones peligrosas: subir y bajar a la vez, moverse con la puerta
+ * abierta o chocar contra los extremos del hueco.
+ */
+const elevator: ProcessDefinition = {
+  id: 'elevator',
+  name: 'Ascensor de 3 pisos',
+  description: `Cabina que sube y baja a ${ELEVATOR.speed} pisos por segundo, con botones de llamada y sensores de posición en cada piso, y puerta.`,
+  inputs: ELEVATOR_INPUTS,
+  outputs: [output('%QX0.0', 'Motor: subir'), output('%QX0.1', 'Motor: bajar'), output('%QX0.2', 'Puerta abierta')],
+  create() {
+    const state = { position: 0, door: 0, faults: 0 };
+    return {
+      state,
+      inputs(operator) {
+        const bits = operatorBits(ELEVATOR_INPUTS, operator);
+        for (let f = 0; f < ELEVATOR.floors; f++) bits[3 + f] = Math.abs(state.position - f) <= ELEVATOR.tolerance;
+        return { bits, words: [Math.round(state.position * 100), 0, 0, 0] };
+      },
+      step(dt, out) {
+        const s = dt / 1000;
+        const up = out(0);
+        const down = out(1);
+        const door = out(2);
+        state.door = door ? Math.min(1, state.door + s * 2) : Math.max(0, state.door - s * 2);
+        if (up && down) {
+          state.faults++;
+          return;
+        }
+        if ((up || down) && state.door > 0) state.faults++;
+        const v = up ? ELEVATOR.speed : down ? -ELEVATOR.speed : 0;
+        const next = state.position + v * s;
+        const top = ELEVATOR.floors - 1;
+        if (next > top || next < 0) state.faults++;
+        state.position = Math.min(top, Math.max(0, next));
+      },
+    };
+  },
+};
+
+export const PROCESSES: ReadonlyMap<string, ProcessDefinition> = new Map([startStop, trafficLight, tank, conveyor, elevator].map((p) => [p.id, p]));

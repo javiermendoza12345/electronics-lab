@@ -315,6 +315,10 @@ const STATE_TEXT: Readonly<Record<string, { readonly name: string; readonly form
   speed: { name: 'la velocidad', format: (v) => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 0 })} % de la nominal` },
   overflow: { name: 'el agua rebosada', format: (v) => `${v.toLocaleString('es', { maximumFractionDigits: 1 })} l` },
   conflicts: { name: 'los conflictos de verdes', format: (v) => v.toLocaleString('es') },
+  delivered: { name: 'las cajas recogidas', format: (v) => v.toLocaleString('es') },
+  fallen: { name: 'las cajas caídas', format: (v) => v.toLocaleString('es') },
+  position: { name: 'la posición de la cabina', format: (v) => `piso ${v.toLocaleString('es', { maximumFractionDigits: 2 })}` },
+  faults: { name: 'las maniobras peligrosas', format: (v) => v.toLocaleString('es') },
 };
 
 function stateText(key: string, v: number, named = true): string {

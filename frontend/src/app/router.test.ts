@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { academyHref, editorHref, parseRoute, tutorialHref } from './router';
+import { academyHref, editorHref, parseRoute, practiceHref, practicesHref, tutorialHref } from './router';
 
 describe('parseRoute', () => {
   it('reconoce el editor y vuelve al panel ante cualquier otra cosa', () => {
@@ -13,5 +13,11 @@ describe('parseRoute', () => {
     expect(parseRoute(academyHref)).toEqual({ page: 'academy' });
     expect(parseRoute(tutorialHref('ley-de-ohm'))).toEqual({ page: 'tutorial', tutorialId: 'ley-de-ohm' });
     expect(parseRoute('#/academia/Ley_de_Ohm')).toEqual({ page: 'dashboard' });
+  });
+
+  it('reconoce las prácticas y cada proyecto de práctica', () => {
+    expect(parseRoute(practicesHref)).toEqual({ page: 'practice' });
+    expect(parseRoute(practiceHref('blink-arduino'))).toEqual({ page: 'practice-detail', practiceId: 'blink-arduino' });
+    expect(parseRoute('#/practicas/Blink')).toEqual({ page: 'dashboard' });
   });
 });

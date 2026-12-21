@@ -6,10 +6,13 @@ export type Route =
   | { readonly page: 'editor'; readonly projectId: string }
   | { readonly page: 'academy' }
   | { readonly page: 'tutorial'; readonly tutorialId: string }
+  | { readonly page: 'practice' }
+  | { readonly page: 'practice-detail'; readonly practiceId: string }
   | { readonly page: 'shared'; readonly payload: string };
 
 const EDITOR = /^#\/proyecto\/([A-Za-z0-9_-]{1,64})$/;
 const TUTORIAL = /^#\/academia\/([a-z0-9-]{1,64})$/;
+const PRACTICE = /^#\/practicas\/([a-z0-9-]{1,64})$/;
 /** Proyecto compartido: el archivo comprimido en base64url (ver app/share.ts). */
 const SHARED = /^#\/compartir\/([A-Za-z0-9_-]+)$/;
 
@@ -18,15 +21,20 @@ export function parseRoute(hash: string): Route {
   if (id) return { page: 'editor', projectId: id };
   const tutorial = TUTORIAL.exec(hash)?.[1];
   if (tutorial) return { page: 'tutorial', tutorialId: tutorial };
+  const practice = PRACTICE.exec(hash)?.[1];
+  if (practice) return { page: 'practice-detail', practiceId: practice };
   const payload = SHARED.exec(hash)?.[1];
   if (payload) return { page: 'shared', payload };
   if (hash === '#/academia') return { page: 'academy' };
+  if (hash === '#/practicas') return { page: 'practice' };
   return { page: 'dashboard' };
 }
 
 export const editorHref = (projectId: string): string => `#/proyecto/${projectId}`;
 export const academyHref = '#/academia';
 export const tutorialHref = (tutorialId: string): string => `#/academia/${tutorialId}`;
+export const practicesHref = '#/practicas';
+export const practiceHref = (practiceId: string): string => `#/practicas/${practiceId}`;
 export const dashboardHref = '#/';
 
 export function navigate(href: string): void {
