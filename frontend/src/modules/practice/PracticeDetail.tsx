@@ -8,13 +8,14 @@ import { ExerciseVerifier } from '../../simulation/academy/verifier';
 import { academy } from '../../storage';
 import { CircuitDiagram } from '../academy/CircuitDiagram';
 import { Rich } from '../academy/Rich';
+import { practiceKey } from './achievements';
 import { DomainBadge } from './PracticePage';
 
 let verifier: ExerciseVerifier | null = null;
 const practiceVerifier = (): ExerciseVerifier => (verifier ??= new ExerciseVerifier());
 
 /** La copia de trabajo de cada práctica se guarda con el progreso de la Academia, con su propia clave. */
-const progressKey = (id: string): string => `practica:${id}`;
+const progressKey = practiceKey;
 
 const LANGUAGE_NAMES = { st: 'Texto Estructurado', ld: 'Ladder', fbd: 'FBD' } as const;
 
@@ -24,6 +25,7 @@ type Correction = { readonly state: 'idle' } | { readonly state: 'running' } | {
 export function PracticeDetail({ practiceId }: { readonly practiceId: string }) {
   const practice = practiceById(practiceId);
   const [hasCopy, setHasCopy] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,7 +33,9 @@ export function PracticeDetail({ practiceId }: { readonly practiceId: string }) 
     academy()
       .get(progressKey(practiceId))
       .then((p) => {
-        if (!cancelled) setHasCopy(p.projectId !== undefined);
+        if (cancelled) return;
+        setHasCopy(p.projectId !== undefined);
+        setCompleted(p.completedAt !== undefined);
       })
       .catch(() => undefined);
     return () => {
@@ -59,6 +63,16 @@ export function PracticeDetail({ practiceId }: { readonly practiceId: string }) 
     }
   };
 
+  const markDone = async () => {
+    try {
+      await academy().markCompleted(progressKey(practice.id));
+      setCompleted(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const autoChecked = practice.engine !== 'ngspice' && practice.checks.length > 0;
+
   const index = PRACTICE_PROJECTS.indexOf(practice);
   const prev = PRACTICE_PROJECTS[index - 1];
   const next = PRACTICE_PROJECTS[index + 1];
@@ -79,6 +93,11 @@ export function PracticeDetail({ practiceId }: { readonly practiceId: string }) 
             {practice.title}
           </h1>
           <p className="text-slate-600">{practice.summary}</p>
+          {completed ? (
+            <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800" data-testid="practice-completed">
+              <CheckCircle2 size={14} /> Práctica completada
+            </p>
+          ) : null}
           <ul className="flex flex-wrap gap-1.5 pt-1" aria-label="Conceptos">
             {practice.concepts.map((c) => (
               <li key={c} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
@@ -140,7 +159,16 @@ export function PracticeDetail({ practiceId }: { readonly practiceId: string }) 
               </ul>
             </>
           ) : null}
-          {practice.engine === 'ngspice' || practice.checks.length === 0 ? null : <CheckCopy practice={practice} />}
+          {autoChecked ? (
+            <CheckCopy practice={practice} onPassed={() => void markDone()} />
+          ) : completed ? null : (
+            <div className="mt-3 rounded border border-slate-200 bg-surface p-3">
+              <p className="text-sm text-slate-600">Esta práctica se comprueba mirando la simulación (ngspice). Cuando la hayas hecho y veas el resultado esperado, márcala.</p>
+              <button type="button" onClick={() => void markDone()} className="btn-secondary mt-2">
+                <CheckCircle2 size={15} /> Marcar como hecha
+              </button>
+            </div>
+          )}
         </Section>
         {practice.variations.length > 0 ? (
           <Section title="Prueba a cambiar">
@@ -202,7 +230,7 @@ function Diagram({ practice }: { readonly practice: PracticeProject }) {
 }
 
 /** Comprueba la copia del alumno con las mismas comprobaciones que el proyecto original. */
-function CheckCopy({ practice }: { readonly practice: PracticeProject }) {
+function CheckCopy({ practice, onPassed }: { readonly practice: PracticeProject; readonly onPassed: () => void }) {
   const [correction, setCorrection] = useState<Correction>({ state: 'idle' });
 
   const check = async () => {
@@ -213,7 +241,9 @@ function CheckCopy({ practice }: { readonly practice: PracticeProject }) {
         setCorrection({ state: 'error', message: 'Todavía no tienes una copia de este proyecto: pulsa «Abrir en el simulador», móntalo o modifícalo y vuelve.' });
         return;
       }
-      setCorrection({ state: 'done', results: await practiceVerifier().verify(project, practice.checks) });
+      const results = await practiceVerifier().verify(project, practice.checks);
+      setCorrection({ state: 'done', results });
+      if (results.every((r) => r.ok)) onPassed();
     } catch (e) {
       setCorrection({ state: 'error', message: e instanceof Error ? e.message : String(e) });
     }

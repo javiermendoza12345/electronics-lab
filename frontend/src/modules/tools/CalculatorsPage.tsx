@@ -47,7 +47,7 @@ export function CalculatorsPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Calculadoras</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
-              Los cálculos de todos los días al montar un circuito. Escribe los valores con prefijos (<code>4k7</code>, <code>100n</code>, <code>2,2u</code>) y el resultado se actualiza al momento.
+              Los cálculos de todos los días al montar un circuito. Escribe los valores con prefijos (<code>4k7</code>, <code>100n</code>, <code>2u2</code>) y el resultado se actualiza al momento.
             </p>
             <nav aria-label="Calculadoras" className="mt-3 flex flex-wrap gap-2 text-sm">
               {SECTIONS.map((s) => (
@@ -89,12 +89,14 @@ function useValue(initial: string, unit: string): { readonly text: string; reado
   return { text, set, value: v === null ? Number.NaN : v, unit };
 }
 
-function Field({ label, field, hint }: { readonly label: string; readonly field: ReturnType<typeof useValue>; readonly hint?: string }) {
+function Field({ label, field, hint, optional = false }: { readonly label: string; readonly field: ReturnType<typeof useValue>; readonly hint?: string; readonly optional?: boolean }) {
   const id = useId();
-  const invalid = !Number.isFinite(field.value) || field.value <= 0;
+  const invalid = !(optional && field.text.trim() === '') && (!Number.isFinite(field.value) || field.value <= 0);
   return (
-    <label htmlFor={id} className="block text-sm">
-      <span className="text-slate-700">{label}</span>
+    <div className="block text-sm">
+      <label htmlFor={id} className="text-slate-700">
+        {label}
+      </label>
       <span className="mt-1 flex items-center gap-1">
         <input
           id={id}
@@ -104,10 +106,12 @@ function Field({ label, field, hint }: { readonly label: string; readonly field:
           aria-invalid={invalid}
           className={`w-full rounded border bg-surface px-2 py-1 font-mono text-slate-900 ${invalid ? 'border-red-400' : 'border-slate-300'}`}
         />
-        <span className="w-6 text-slate-500">{field.unit}</span>
+        <span className="w-6 text-slate-500" aria-hidden="true">
+          {field.unit}
+        </span>
       </span>
       {hint ? <span className="mt-0.5 block text-xs text-slate-500">{hint}</span> : null}
-    </label>
+    </div>
   );
 }
 
@@ -303,7 +307,7 @@ function Divider() {
         <Field label="Vin" field={vin} />
         {mode === 'vout' ? <Field label="R1" field={r1} /> : <Field label="Vout deseada" field={vout} />}
         <Field label="R2" field={r2} />
-        {mode === 'vout' ? <Field label="Carga (opcional)" field={load} hint="En paralelo con R2" /> : null}
+        {mode === 'vout' ? <Field label="Carga (opcional)" field={load} hint="En paralelo con R2" optional /> : null}
         {mode === 'r1' ? (
           <label className="block text-sm">
             <span className="text-slate-700">Serie comercial</span>

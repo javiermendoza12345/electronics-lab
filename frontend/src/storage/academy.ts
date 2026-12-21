@@ -57,6 +57,21 @@ export class AcademyRepository {
     return next;
   }
 
+  /** Marca como completado (una práctica o un reto); conserva la primera fecha. */
+  async markCompleted(key: string): Promise<TutorialProgress> {
+    const progress = await this.get(key);
+    if (progress.completedAt) return progress;
+    const next = { ...progress, completedAt: this.#now().toISOString() };
+    await this.#put(next);
+    return next;
+  }
+
+  /** Claves completadas que empiezan por `prefix` (sin el prefijo): p. ej. `practica:`. */
+  async completed(prefix: string): Promise<Set<string>> {
+    const rows = await this.#db.academy.where('tutorialId').startsWith(prefix).toArray();
+    return new Set(rows.filter((r) => r.completedAt).map((r) => r.tutorialId.slice(prefix.length)));
+  }
+
   /** Guarda la evaluación si mejora la mejor nota anterior. */
   async saveQuiz(tutorialId: string, quiz: NonNullable<TutorialProgress['quiz']>): Promise<TutorialProgress> {
     const progress = await this.get(tutorialId);
