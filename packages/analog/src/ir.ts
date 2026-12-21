@@ -40,6 +40,82 @@ export interface FmStation {
   readonly deviation: number;
 }
 
+/**
+ * Forma de onda de un generador de funciones (la senoidal usa {@link Sine}). Cuadrada,
+ * triangular y diente de sierra son la fuente PULSE de SPICE con estos tiempos; el
+ * barrido es una senoidal cuya frecuencia sube linealmente de `frequency` a `sweepTo`
+ * durante `sweepTime` y luego se queda en `sweepTo`.
+ */
+export interface Wave {
+  readonly shape: 'square' | 'triangle' | 'sawtooth' | 'sweep';
+  readonly offset: number;
+  /** Amplitud de pico (V): la señal va de offset − amplitude a offset + amplitude. */
+  readonly amplitude: number;
+  readonly frequency: number;
+  /** Ciclo de trabajo de la cuadrada, de 0 a 1. */
+  readonly duty: number;
+  /** Frecuencia final del barrido (Hz). */
+  readonly sweepTo: number;
+  /** Duración del barrido (s). */
+  readonly sweepTime: number;
+}
+
+/** Parámetros de una fuente PULSE de SPICE (sin retardo, periódica). */
+export interface Pulse {
+  readonly v1: number;
+  readonly v2: number;
+  readonly rise: number;
+  readonly fall: number;
+  readonly width: number;
+  readonly period: number;
+}
+
+/** Fracción del periodo que dura cada flanco de la cuadrada y del diente de sierra. */
+export const WAVE_EDGE = 1e-3;
+
+/** La cuadrada, triangular o diente de sierra como fuente PULSE; undefined en el barrido. */
+export function wavePulse(w: Wave): Pulse | undefined {
+  const period = 1 / w.frequency;
+  const v1 = w.offset - w.amplitude;
+  const v2 = w.offset + w.amplitude;
+  const edge = period * WAVE_EDGE;
+  switch (w.shape) {
+    case 'square': {
+      const duty = Math.min(1 - WAVE_EDGE, Math.max(WAVE_EDGE, w.duty));
+      return { v1, v2, rise: edge, fall: edge, width: Math.max(0, duty * period - edge), period };
+    }
+    case 'triangle':
+      return { v1, v2, rise: period / 2, fall: period / 2, width: 0, period };
+    case 'sawtooth':
+      return { v1, v2, rise: period - edge, fall: edge, width: 0, period };
+    case 'sweep':
+      return undefined;
+  }
+}
+
+/** Valor de una fuente PULSE en el instante t (la misma definición que ngspice con TD = 0). */
+export function pulseValue(p: Pulse, t: number): number {
+  const u = t - Math.floor(t / p.period) * p.period;
+  if (u < p.rise) return p.v1 + ((p.v2 - p.v1) * u) / p.rise;
+  if (u < p.rise + p.width) return p.v2;
+  if (u < p.rise + p.width + p.fall) return p.v2 - ((p.v2 - p.v1) * (u - p.rise - p.width)) / p.fall;
+  return p.v1;
+}
+
+/** Fase (rad) del barrido lineal en el instante t. */
+export function sweepPhase(w: Wave, t: number): number {
+  const T = w.sweepTime;
+  const k = (w.sweepTo - w.frequency) / T;
+  if (t < T) return 2 * Math.PI * (w.frequency * t + (k * t * t) / 2);
+  return 2 * Math.PI * (w.frequency * T + (k * T * T) / 2 + w.sweepTo * (t - T));
+}
+
+/** Valor del generador en el instante t. */
+export function waveValue(w: Wave, t: number): number {
+  const pulse = wavePulse(w);
+  return pulse ? pulseValue(pulse, t) : w.offset + w.amplitude * Math.sin(sweepPhase(w, t));
+}
+
 export interface DiodeModel {
   readonly name: string;
   /** Corriente de saturación (A). */
@@ -96,6 +172,8 @@ export type Element =
       readonly n: string;
       readonly dc: number;
       readonly sine?: Sine;
+      /** Forma de onda de un generador de funciones (cuadrada, triangular, sierra, barrido). */
+      readonly wave?: Wave;
       /** Emisoras de AM que se suman a `dc` en el transitorio. */
       readonly am?: readonly AmStation[];
       /** Emisoras de FM que se suman a `dc` en el transitorio. */
@@ -154,9 +232,16 @@ export type Element =
 export type ElementKind = Element['kind'];
 
 /** Lectura que el usuario quiere ver: tensión entre dos redes o corriente de un elemento. */
-export type Probe =
+export type Probe = (
   | { readonly kind: 'voltage'; readonly componentId: string; readonly label: string; readonly plus: string; readonly minus: string }
-  | { readonly kind: 'current'; readonly componentId: string; readonly label: string; readonly element: string };
+  | { readonly kind: 'current'; readonly componentId: string; readonly label: string; readonly element: string }
+) & {
+  /**
+   * Lectura de multímetro: valor medio (`dc`) o eficaz de la componente alterna (`ac`)
+   * en un transitorio. Sin él, la sonda solo da lectura en un punto de operación.
+   */
+  readonly meter?: 'dc' | 'ac';
+};
 
 /**
  * Mando que el usuario acciona mientras la simulación en tiempo real corre: cambia el

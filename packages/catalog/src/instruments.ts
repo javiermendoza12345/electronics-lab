@@ -73,4 +73,82 @@ export const oscilloscope = defineComponent({
   docs: { description: 'Dos canales de tensión respecto al terminal de referencia. Muestra las formas de onda del análisis transitorio.' },
 });
 
-export const INSTRUMENTS = [voltmeter, ammeter, oscilloscope] as const;
+/** Formas de onda del generador de funciones, como aparecen en sus propiedades. */
+export const FUNCTION_GENERATOR_SHAPES = ['senoidal', 'cuadrada', 'triangular', 'diente de sierra', 'barrido'] as const;
+
+export const functionGenerator = defineComponent({
+  typeId: 'instrument.function-generator',
+  version: 1,
+  name: 'Generador de funciones',
+  category: 'instrument',
+  refPrefix: 'FG',
+  pins: [
+    { id: '+', label: 'Salida', kind: 'power', position: { x: 0, y: 0 }, polarity: '+' },
+    { id: '-', label: 'COM', kind: 'power', position: { x: 0, y: 4 }, polarity: '-' },
+  ],
+  properties: [
+    { key: 'shape', label: 'Forma de onda', type: 'enum', default: 'senoidal', options: FUNCTION_GENERATOR_SHAPES },
+    { key: 'frequency', label: 'Frecuencia', type: 'number', unit: 'Hz', default: 1000, min: 1e-3, max: 1e9 },
+    { key: 'amplitude', label: 'Amplitud (pico)', type: 'number', unit: 'V', default: 1, min: 0, max: 1000 },
+    { key: 'offset', label: 'Desplazamiento', type: 'number', unit: 'V', default: 0, min: -1000, max: 1000 },
+    { key: 'duty', label: 'Ciclo de trabajo (cuadrada)', type: 'number', unit: '%', default: 50, min: 1, max: 99 },
+    { key: 'sweepTo', label: 'Frecuencia final (barrido)', type: 'number', unit: 'Hz', default: 10_000, min: 1e-3, max: 1e9 },
+    { key: 'sweepTime', label: 'Duración del barrido', type: 'number', unit: 's', default: 0.01, min: 1e-9, max: 1e3 },
+  ],
+  valueProperty: 'frequency',
+  symbol: {
+    width: 7,
+    height: 6,
+    shapes: [
+      { type: 'rect', x: 1, y: -1, width: 6, height: 6 },
+      line(...arc(2.5, 1, 0.5, 180, 360, 6), ...arc(3.5, 1, 0.5, 180, 0, 6)),
+      line(4.3, 1.5, 4.3, 0.5, 5.1, 0.5, 5.1, 1.5, 5.9, 1.5, 5.9, 0.5),
+      line(2, 3.4, 3, 2.4, 4, 3.4, 5, 2.4, 6, 3.4),
+      line(0, 0, 1, 0),
+      line(0, 4, 1, 4),
+      text(0.5, -0.8, '+'),
+    ],
+  },
+  models: analog('FGEN'),
+  docs: {
+    description:
+      'Fuente de señal de laboratorio: senoidal, cuadrada (con ciclo de trabajo), triangular, diente de sierra o barrido de frecuencia. La amplitud es de pico, alrededor del desplazamiento. En el análisis AC aporta su amplitud como señal de prueba, para el diagrama de Bode.',
+  },
+});
+
+/** Modos del multímetro: magnitud y acoplamiento. */
+export const MULTIMETER_MODES = ['V continua', 'V alterna (RMS)', 'A continua', 'A alterna (RMS)'] as const;
+
+export const multimeter = defineComponent({
+  typeId: 'instrument.multimeter',
+  version: 1,
+  name: 'Multímetro',
+  category: 'instrument',
+  refPrefix: 'MM',
+  pins: [
+    { id: '+', label: 'V/A', kind: 'passive', position: { x: 0, y: 6 }, polarity: '+' },
+    { id: '-', label: 'COM', kind: 'passive', position: { x: 4, y: 6 }, polarity: '-' },
+  ],
+  properties: [{ key: 'mode', label: 'Modo', type: 'enum', default: 'V continua', options: MULTIMETER_MODES }],
+  valueProperty: 'mode',
+  symbol: {
+    width: 4,
+    height: 6,
+    shapes: [
+      { type: 'rect', x: -0.5, y: -0.5, width: 5, height: 5.5 },
+      { type: 'rect', x: 0.2, y: 0.2, width: 3.6, height: 1.6 },
+      text(2, 1, '8.88'),
+      { type: 'circle', x: 2, y: 3.3, radius: 1 },
+      line(2, 3.3, 2.6, 2.6),
+      line(0, 5, 0, 6),
+      line(4, 5, 4, 6),
+    ],
+  },
+  models: analog('DMM'),
+  docs: {
+    description:
+      'Multímetro digital que se coloca en el circuito. En tensión se conecta en paralelo y no consume corriente; en corriente se pone en serie como un cable ideal. En continua muestra el valor medio y en alterna el valor eficaz (RMS) de la componente alterna, ambos sobre la segunda mitad del transitorio.',
+  },
+});
+
+export const INSTRUMENTS = [voltmeter, ammeter, oscilloscope, multimeter, functionGenerator] as const;

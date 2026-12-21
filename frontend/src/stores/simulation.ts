@@ -1,4 +1,4 @@
-import { GROUND, diodeCurrent, indicatorValue, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { GROUND, diodeCurrent, indicatorValue, measure, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 
@@ -93,8 +93,24 @@ export function bode(re: Float64Array, im: Float64Array): { db: Float64Array; ph
  * (una línea por sonda), para dibujarlas junto al símbolo.
  */
 export function instrumentReadings(circuit: AnalogCircuit, result: AnalogResult): Map<string, string> {
-  if (result.analysis !== 'op') return new Map();
-  return probeReadings(circuit, (i) => signalValues(circuit, result, `probe:${i}`)?.[0]);
+  if (result.analysis === 'op') return probeReadings(circuit, (i) => signalValues(circuit, result, `probe:${i}`)?.[0]);
+  if (result.analysis !== 'tran' || !result.axis) return new Map();
+  // En un transitorio solo leen los multímetros: media o eficaz de la segunda mitad.
+  const axis = result.axis;
+  const from = (axis[axis.length - 1] ?? 0) / 2;
+  return probeReadings(circuit, (i) => {
+    const p = circuit.probes[i];
+    const values = p?.meter ? signalValues(circuit, result, `probe:${i}`) : undefined;
+    if (!p || !values) return undefined;
+    const m = measure(axis, values, from);
+    return p.meter === 'ac' ? m.acRms : m.mean;
+  });
+}
+
+/** Lectura de un multímetro a partir de su valor, con la marca de alterna. */
+export function meterText(value: number, unit: Unit, meter: 'dc' | 'ac' | undefined): string {
+  const text = formatEngineering(value, unit, 4);
+  return meter === 'ac' ? `${text} ~` : text;
 }
 
 /** Texto de cada instrumento (por id de componente) a partir del valor de cada sonda. */
@@ -103,7 +119,7 @@ export function probeReadings(circuit: AnalogCircuit, valueOf: (probeIndex: numb
   circuit.probes.forEach((p, i) => {
     const v = valueOf(i);
     if (v === undefined || !Number.isFinite(v)) return;
-    const text = formatEngineering(v, p.kind === 'current' ? 'A' : 'V', 4);
+    const text = meterText(v, p.kind === 'current' ? 'A' : 'V', p.meter);
     const channel = / (CH\d)$/.exec(p.label)?.[1];
     const line = channel ? `${channel}: ${text}` : text;
     const prev = out.get(p.componentId);

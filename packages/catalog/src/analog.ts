@@ -39,6 +39,33 @@ export const resistor = defineComponent({
   docs: { description: 'Resistencia lineal ideal. Su valor se escribe en ohmios con prefijos: 220, 4k7, 1M.' },
 });
 
+export const fuse = defineComponent({
+  typeId: 'passive.fuse',
+  version: 1,
+  name: 'Fusible',
+  category: 'passive',
+  refPrefix: 'F',
+  pins: [
+    { id: '1', label: '1', kind: 'passive', position: H1 },
+    { id: '2', label: '2', kind: 'passive', position: H2 },
+  ],
+  properties: [
+    { key: 'rating', label: 'Corriente nominal', type: 'number', unit: 'A', default: 0.5, min: 1e-3, max: 100 },
+    { key: 'resistance', label: 'Resistencia en frío', type: 'number', unit: 'Ω', default: 0.1, min: 1e-4, max: 100 },
+  ],
+  valueProperty: 'rating',
+  symbol: {
+    width: 6,
+    height: 2,
+    shapes: [line(0, 0, 1.5, 0), { type: 'rect', x: 1.5, y: -0.6, width: 3, height: 1.2 }, line(1.5, 0, 4.5, 0), line(4.5, 0, 6, 0)],
+  },
+  models: analog('FUSE'),
+  docs: {
+    description:
+      'Fusible rápido de cartucho. Se abre (y queda abierto hasta que lo cambies) si la corriente eficaz supera la nominal, o al instante si un pico la multiplica por diez. Protege la fuente de un cortocircuito.',
+  },
+});
+
 export const potentiometer = defineComponent({
   typeId: 'passive.potentiometer',
   version: 1,
@@ -312,6 +339,7 @@ export const ground = defineComponent({
 
 export const ANALOG_COMPONENTS = [
   resistor,
+  fuse,
   potentiometer,
   capacitor,
   electrolytic,
