@@ -287,7 +287,7 @@ function RowEditor({
   const small = 'w-24 rounded border border-slate-300 bg-surface px-2 py-1 text-sm text-slate-900';
   const field = (label: string, key: 'min' | 'max' | 'at' | 'text' | 'input' | 'output', className = small, placeholder = '') => (
     <label className="text-xs text-slate-600">
-      {label}
+      <span>{label}</span>
       <input value={row[key]} placeholder={placeholder} onChange={(e) => onChange({ [key]: e.target.value })} className={`mt-0.5 block ${className}`} />
     </label>
   );
@@ -305,7 +305,7 @@ function RowEditor({
       <div className="mt-2 flex flex-wrap items-end gap-3">
         {needsComponent(row.kind) ? (
           <label className="text-xs text-slate-600">
-            Pieza
+            <span>Pieza</span>
             <select value={row.component} onChange={(e) => onChange({ component: e.target.value })} className="mt-0.5 block rounded border border-slate-300 bg-surface px-2 py-1 text-sm text-slate-900">
               <option value="">{options.length === 0 ? 'No hay ninguna en el proyecto' : 'Elige…'}</option>
               {options.map((o) => (
@@ -325,7 +325,7 @@ function RowEditor({
         {row.kind === 'reading' ? field('Instante (s, transitorio)', 'at', small, 'opcional') : null}
         {row.kind === 'led' || row.kind === 'plc-output' ? (
           <label className="text-xs text-slate-600">
-            Estado
+            <span>Estado</span>
             <select value={row.lit ? '1' : '0'} onChange={(e) => onChange({ lit: e.target.value === '1' })} className="mt-0.5 block rounded border border-slate-300 bg-surface px-2 py-1 text-sm text-slate-900">
               <option value="1">{row.kind === 'led' ? 'Encendido' : 'Activada'}</option>
               <option value="0">{row.kind === 'led' ? 'Apagado' : 'Desactivada'}</option>
@@ -347,7 +347,7 @@ function RowEditor({
           </>
         ) : null}
         <label className="min-w-48 flex-1 text-xs text-slate-600">
-          Texto para el alumno
+          <span>Texto para el alumno</span>
           <input value={row.label} placeholder="Se genera solo" onChange={(e) => onChange({ label: e.target.value })} className={`mt-0.5 block ${input}`} />
         </label>
       </div>

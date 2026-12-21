@@ -224,13 +224,24 @@ function cleanName(name: string): string {
   return trimmed === '' ? 'Proyecto sin nombre' : trimmed;
 }
 
+/** Quita `ch` repetido al principio y al final (sin expresión regular: lineal en cualquier texto). */
+function trimChar(text: string, ch: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === ch) start++;
+  while (end > start && text[end - 1] === ch) end--;
+  return text.slice(start, end);
+}
+
 /** Nombre de archivo seguro para la descarga. */
 export function exportFileName(name: string): string {
-  const slug = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+  const slug = trimChar(
+    name
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^A-Za-z0-9]+/g, '-'),
+    '-',
+  )
     .toLowerCase()
     .slice(0, 60);
   return `${slug || 'proyecto'}.elab.json`;

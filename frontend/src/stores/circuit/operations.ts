@@ -305,7 +305,7 @@ export function pasteFragment(
 
   const taken = new Set<string>();
   const components = fragment.components.map((c) => {
-    const prefix = ctx.resolve(c.typeId)?.refPrefix ?? c.ref.replace(/\d+$/, '');
+    const prefix = ctx.resolve(c.typeId)?.refPrefix ?? withoutTrailingDigits(c.ref);
     const ref = nextRef(circuit, prefix, taken);
     taken.add(ref);
     return { ...c, id: remap('c', c.id), ref, position: shift(c.position), props: { ...c.props }, ...(c.group ? { group: remap('g', c.group) } : {}) };
@@ -342,4 +342,12 @@ export function pruneSelection(circuit: Circuit, selection: Selection): Selectio
   ]);
   const next = new Set([...selection].filter((k) => exists.has(k)));
   return next.size === selection.size ? selection : next;
+}
+
+/** «R12» → «R». Sin expresión regular anclada al final, que es cuadrática con textos largos. */
+function withoutTrailingDigits(ref: string): string {
+  let end = ref.length;
+  const digit = (ch: string | undefined): boolean => ch !== undefined && ch >= '0' && ch <= '9';
+  while (end > 0 && digit(ref[end - 1])) end--;
+  return ref.slice(0, end);
 }
