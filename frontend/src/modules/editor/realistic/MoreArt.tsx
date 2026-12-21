@@ -100,9 +100,11 @@ const Ground: Art = ({ u }) => (
 
 // ───────────────────────── Semiconductores ─────────────────────────
 
-/** Encapsulado TO-92 (cara plana al frente) para los bipolares: B (0,0), C/E en (4,±3). */
-function to92(kind: 'NPN' | 'PNP'): Art {
-  return function To92({ inst, def, u }) {
+/** Bipolares: B (0,0), C/E en (4,±3). TO-92 (cara plana al frente) o, los de potencia, TO-220. */
+function bjtArt(kind: 'NPN' | 'PNP'): Art {
+  const Power = to220(kind);
+  return function BjtArt({ inst, def, u }) {
+    if (prop(inst, def, 'model') === 'TIP31C') return <Power inst={inst} def={def} u={u} />;
     const body = `M ${1.6 * u} ${-1.5 * u} L ${2.9 * u} ${-1.5 * u} A ${1.5 * u} ${1.5 * u} 0 0 1 ${2.9 * u} ${1.5 * u} L ${1.6 * u} ${1.5 * u} Z`;
     return (
       <Group listening={false}>
@@ -118,8 +120,8 @@ function to92(kind: 'NPN' | 'PNP'): Art {
   };
 }
 
-/** Encapsulado TO-220 con aleta metálica para los MOSFET: G (0,0), D/S en (4,±3). */
-function to220(kind: 'N' | 'P'): Art {
+/** Encapsulado TO-220 con aleta metálica (MOSFET y bipolares de potencia): G o B en (0,0) y los otros en (4,±3). */
+function to220(kind: string): Art {
   return function To220({ inst, def, u }) {
     return (
       <Group listening={false}>
@@ -130,7 +132,7 @@ function to220(kind: 'N' | 'P'): Art {
         <Rect x={1.3 * u} y={-2.7 * u} width={2.2 * u} height={1.3 * u} cornerRadius={0.1 * u} {...verticalGradient(-2.7, -1.4, u, PIN_METAL.flatMap((c, i) => [i / 2, c]))} stroke="#64748b" strokeWidth={0.6} />
         <Circle x={2.4 * u} y={-2.05 * u} radius={0.32 * u} fill="#334155" />
         <Rect x={1.4 * u} y={-1.5 * u} width={2 * u} height={3.3 * u} cornerRadius={0.12 * u} {...verticalGradient(-1.5, 1.8, u, CHIP_BODY)} stroke="#000" strokeWidth={0.6} />
-        <Label cx={2.4} cy={-0.5} text={`${kind}-MOS`} size={0.42} u={u} fill="#e4e4e7" bold />
+        <Label cx={2.4} cy={-0.5} text={kind} size={0.42} u={u} fill="#e4e4e7" bold />
         <Label cx={2.4} cy={0.3} text={String(prop(inst, def, 'model'))} size={0.36} u={u} fill="#a1a1aa" />
       </Group>
     );
@@ -356,10 +358,10 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
   'power.ac-voltage': AcSource,
   'power.dc-current': DcCurrentSource,
   'power.ground': Ground,
-  'semiconductor.npn': to92('NPN'),
-  'semiconductor.pnp': to92('PNP'),
-  'semiconductor.nmos': to220('N'),
-  'semiconductor.pmos': to220('P'),
+  'semiconductor.npn': bjtArt('NPN'),
+  'semiconductor.pnp': bjtArt('PNP'),
+  'semiconductor.nmos': to220('N-MOS'),
+  'semiconductor.pmos': to220('P-MOS'),
   'analog.opamp': OpAmp,
   'sensor.lm75': Lm75,
   'instrument.voltmeter': meter('V'),

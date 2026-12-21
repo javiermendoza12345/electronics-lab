@@ -1,4 +1,4 @@
-import { AnalogSimulator, createArduinoCompiler, DigitalRunner, type ArduinoCompiler, EngineRegistry, PlcSession, RealtimeSession, avrDescriptor, digitalDescriptor, mnaDescriptor, ngspiceDescriptor, plcDescriptor } from '../simulation';
+import { AnalogSimulator, createArduinoCompiler, desktopSpice, DigitalRunner, type ArduinoCompiler, EngineRegistry, PlcSession, RealtimeSession, avrDescriptor, digitalDescriptor, mnaDescriptor, ngspiceDescriptor, plcDescriptor } from '../simulation';
 
 /** Punto único donde la aplicación registra los motores disponibles. */
 export const engineRegistry = new EngineRegistry();
@@ -8,11 +8,16 @@ engineRegistry.register(avrDescriptor);
 engineRegistry.register(digitalDescriptor);
 engineRegistry.register(plcDescriptor);
 
+const nativeSpice = desktopSpice();
+
+/** ¿Hay ngspice nativo? Solo en la versión de escritorio, si su instalador lo incluye. */
+export const hasNativeSpice = (): Promise<boolean> => nativeSpice?.available() ?? Promise.resolve(false);
+
 let simulator: AnalogSimulator | null = null;
 
 /** Simulador analógico compartido: mantiene vivos los Workers entre ejecuciones. */
 export function analogSimulator(): AnalogSimulator {
-  simulator ??= new AnalogSimulator();
+  simulator ??= new AnalogSimulator({ native: nativeSpice });
   return simulator;
 }
 

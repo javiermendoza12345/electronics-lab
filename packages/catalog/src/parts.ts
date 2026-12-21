@@ -1,4 +1,5 @@
 import { defineComponent, type PinDef } from '@elab/component-sdk';
+import { HEATSINK } from './heatsink.js';
 import { arrow, line, text } from './shapes.js';
 
 /**
@@ -26,7 +27,7 @@ export const npn = defineComponent({
     { id: 'C', label: 'Colector', kind: 'passive', position: { x: 4, y: -3 } },
     { id: 'E', label: 'Emisor', kind: 'passive', position: { x: 4, y: 3 } },
   ],
-  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N2222', options: ['2N2222', '2N3904'] }],
+  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N2222', options: ['2N2222', '2N3904', 'TIP31C'] }, HEATSINK],
   valueProperty: 'model',
   symbol: { width: 5, height: 6, shapes: [...bjtBody, ...arrow(3, 1.3, 3.7, 1.8, 0.35)] },
   models: analog('BJT'),
@@ -47,7 +48,7 @@ export const pnp = defineComponent({
     { id: 'E', label: 'Emisor', kind: 'passive', position: { x: 4, y: -3 } },
     { id: 'C', label: 'Colector', kind: 'passive', position: { x: 4, y: 3 } },
   ],
-  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N3906', options: ['2N3906'] }],
+  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N3906', options: ['2N3906'] }, HEATSINK],
   valueProperty: 'model',
   symbol: { width: 5, height: 6, shapes: [...bjtBody, ...arrow(3.6, -1.6, 2.7, -1, 0.35)] },
   models: analog('BJT'),
@@ -70,7 +71,7 @@ export const nmos = defineComponent({
     { id: 'D', label: 'Drenador', kind: 'passive', position: { x: 4, y: -3 } },
     { id: 'S', label: 'Fuente', kind: 'passive', position: { x: 4, y: 3 } },
   ],
-  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N7000', options: ['2N7000'] }],
+  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: '2N7000', options: ['2N7000', 'IRLZ44N'] }, HEATSINK],
   valueProperty: 'model',
   symbol: { width: 5, height: 6, shapes: [...mosBody, ...arrow(3.6, 0, 2.4, 0, 0.35), { type: 'circle', x: 3, y: 0, radius: 2.2 }] },
   models: analog('MOS'),
@@ -91,7 +92,7 @@ export const pmos = defineComponent({
     { id: 'S', label: 'Fuente', kind: 'passive', position: { x: 4, y: -3 } },
     { id: 'D', label: 'Drenador', kind: 'passive', position: { x: 4, y: 3 } },
   ],
-  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: 'BS250', options: ['BS250'] }],
+  properties: [{ key: 'model', label: 'Modelo', type: 'enum', default: 'BS250', options: ['BS250'] }, HEATSINK],
   valueProperty: 'model',
   symbol: { width: 5, height: 6, shapes: [...mosBody, ...arrow(2.4, 0, 3.6, 0, 0.35), { type: 'circle', x: 3, y: 0, radius: 2.2 }] },
   models: analog('MOS'),

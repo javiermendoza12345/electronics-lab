@@ -18,3 +18,4 @@ export { compileDiagnostics } from './engines/plc/plc-engine';
 export { PlcLoadError, PlcSession, type PlcHandlers } from './plc/session';
 export { ArduinoCompiler, createArduinoCompiler, type CompileOutcome } from './compiler/arduino-compiler';
 export type { CompilerStage } from './engines/avr-gcc/protocol';
+export { desktopSpice } from './engines/ngspice/native';

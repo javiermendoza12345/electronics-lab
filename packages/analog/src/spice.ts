@@ -1,4 +1,4 @@
-import { GROUND, wavePulse, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
+import { GROUND, noiseTones, wavePulse, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
 import { OPAMP_MIN_HALF, SWITCH_ARG_LIMIT } from './mna/devices.js';
 
 /**
@@ -31,7 +31,11 @@ const num = (v: number): string => {
   return String(v);
 };
 
-export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Electronics Lab'): SpiceDeck {
+/**
+ * Netlist completa del circuito. Con `saveOnly`, ngspice guarda solo lo que lee
+ * {@link fromSpice}: importa en los transitorios de millones de puntos.
+ */
+export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Electronics Lab', saveOnly = false): SpiceDeck {
   const spiceName = new Map<string, string>([[GROUND, '0']]);
   const nodeOf = new Map<string, string>([['0', GROUND]]);
   for (const id of circuit.nodes) {
@@ -56,6 +60,10 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
   }
   lines.push(...models.values());
   circuit.nodes.forEach((id, i) => lines.push(`R__gmin${i + 1} ${node(id)} 0 ${num(GMIN_RESISTANCE)}`));
+  if (saveOnly) {
+    for (const name of nodeOf.keys()) if (name !== '0') lines.push(`.save v(${name})`);
+    for (const branch of branchOf.keys()) lines.push(`.save i(${branch.replace('#branch', '')})`);
+  }
   lines.push(analysisLine(analysis), '.end');
   return { text: lines.join('\n'), nodeOf, branchOf };
 }
@@ -99,8 +107,8 @@ function transformerLines(e: Extract<Element, { kind: 'XF' }>, node: (id: string
 }
 
 /**
- * Fuente con emisoras de AM y FM: una fuente B con la suma de las señales (la misma
- * expresión que amValue y fmValue del solver MNA) en serie con la fuente V de 0 V que mide
+ * Fuente con emisoras de AM y FM y ruido: una fuente B con la suma de las señales (la misma
+ * expresión que amValue, fmValue y noiseValue del solver MNA) en serie con la fuente V de 0 V que mide
  * la corriente de rama. Las funciones AM() y SFFM() de ngspice no se usan porque la
  * versión WASM ignora AM().
  */
@@ -110,6 +118,10 @@ function modulatedSourceLines(e: Extract<Element, { kind: 'V' }>, node: (id: str
   const terms = [
     ...(e.am ?? []).map((s) => `${num(s.amplitude)}*(1+${num(s.depth)}*sin(${twoPi}*${num(s.audio)}*time))*sin(${twoPi}*${num(s.carrier)}*time)`),
     ...(e.fm ?? []).map((s) => `${num(s.amplitude)}*sin(${twoPi}*${num(s.carrier)}*time+${num(s.deviation / s.audio)}*sin(${twoPi}*${num(s.audio)}*time))`),
+    ...(e.noise ? noiseTones(e.noise) : []).map((s) => {
+      const wander = s.wander.map((w) => `+${num(w.index)}*sin(${twoPi}*${num(w.rate)}*time+${num(w.shift)})`).join('');
+      return `${num(s.amplitude)}*sin(${twoPi}*${num(s.frequency)}*time+${num(s.phase)}${wander})`;
+    }),
   ];
   return [`${e.name} ${node(e.p)} ${mid} DC 0`, `B${e.name}_am ${mid} ${node(e.n)} V=${num(e.dc)}+${terms.join('+') || '0'}`].join('\n');
 }
@@ -150,7 +162,7 @@ function elementLine(e: Element, node: (id: string) => string): string {
     case 'OA':
       return `${e.name} ${node(e.out)} 0 V=${opampExpression(e, node)}`;
     case 'V': {
-      if (e.am || e.fm) return modulatedSourceLines(e, node);
+      if (e.am || e.fm || e.noise) return modulatedSourceLines(e, node);
       if (e.wave) return waveSourceLines(e, e.wave, node);
       const parts = [`${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`];
       if (e.ac) parts.push(`AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}`);

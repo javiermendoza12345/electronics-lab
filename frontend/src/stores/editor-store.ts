@@ -30,6 +30,7 @@ import {
   splitWire,
   type EditContext,
 } from './circuit/operations';
+import type { VariationOutput } from './variation';
 import { EMPTY_SELECTION, key, type Selection } from './circuit/selection';
 
 export type Tool = { readonly kind: 'select' } | { readonly kind: 'wire' } | { readonly kind: 'label' } | { readonly kind: 'place'; readonly typeId: string };
@@ -53,6 +54,8 @@ export interface SimulationOutput {
   readonly result: AnalogResult;
   readonly elapsedMs: number;
   readonly spice: string | null;
+  /** Simulado con el ngspice nativo de la versión de escritorio. */
+  readonly native: boolean;
   readonly circuitRevision: number;
 }
 
@@ -68,7 +71,7 @@ export interface DigitalOutput {
 
 export type SimulationState =
   | { readonly status: 'idle' }
-  | { readonly status: 'running'; readonly engine: SimEngine | 'digital' }
+  | { readonly status: 'running'; readonly engine: SimEngine | 'digital'; readonly progress?: { readonly done: number; readonly total: number } }
   | { readonly status: 'error'; readonly message: string; readonly detail?: string | undefined; readonly diagnostics: readonly Diagnostic[] };
 
 /** Estado de la simulación en tiempo real (placas Arduino y mandos). */
@@ -125,6 +128,8 @@ export interface EditorState {
   readonly engine: SimEngine;
   readonly simulation: SimulationState;
   readonly output: SimulationOutput | null;
+  /** Barrido o Monte Carlo de la última simulación. */
+  readonly variationOutput: VariationOutput | null;
   readonly digitalOutput: DigitalOutput | null;
   readonly live: LiveState;
   /** Texto recibido por el monitor serie de cada placa. */
@@ -175,6 +180,7 @@ export interface EditorActions {
   setEngine(engine: SimEngine): void;
   setSimulation(state: SimulationState): void;
   setOutput(output: SimulationOutput): void;
+  setVariationOutput(output: VariationOutput): void;
   setDigitalOutput(output: DigitalOutput): void;
   setLive(live: LiveState): void;
   setPressed(componentId: string, pressed: boolean): void;
@@ -261,6 +267,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       engine: 'ngspice',
       simulation: { status: 'idle' },
       output: null,
+      variationOutput: null,
       digitalOutput: null,
       live: { status: 'idle' },
       serialLog: {},
@@ -430,7 +437,8 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setSimulationConfig: (config) => set({ project: { ...get().project, simulation: config }, revision: get().revision + 1 }),
       setEngine: (engine) => set({ engine }),
       setSimulation: (simulation) => set({ simulation }),
-      setOutput: (output) => set({ output, simulation: { status: 'idle' } }),
+      setOutput: (output) => set({ output, variationOutput: null, simulation: { status: 'idle' } }),
+      setVariationOutput: (variationOutput) => set({ variationOutput, simulation: { status: 'idle' } }),
       addDamage: (list) => {
         if (list.length === 0) return;
         const next = new Map(get().damaged);

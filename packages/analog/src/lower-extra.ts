@@ -1,4 +1,4 @@
-import type { AmStation, DiodeModel, FmStation, Element, PeripheralBinding } from './ir.js';
+import type { AmStation, DiodeModel, FmStation, Element, PeripheralBinding, RadioNoise } from './ir.js';
 import { prop, R_CLOSED, R_OPEN, type AnalogElementKind, type LowerContext } from './lower.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
 
@@ -330,9 +330,16 @@ function lowerVariableCapacitor(c: LowerContext): void {
   add(c, 'C', '', { kind: 'C', a: c.net('1'), b: c.net('2'), value: min + (max - min) * pos, ic: 0 });
 }
 
+/** El ruido cubre la banda de las emisoras con un 10 % de margen a cada lado. */
+function antennaNoise(rms: number, stations: readonly { readonly carrier: number; readonly audio: number }[]): RadioNoise {
+  const carriers = stations.map((s) => s.carrier);
+  return { rms, fLow: 0.9 * Math.min(...carriers), fHigh: 1.1 * Math.max(...carriers), audio: Math.max(...stations.map((s) => s.audio)) };
+}
+
 /**
- * Antena: fuente con la suma de las emisoras (todas con la misma amplitud y modulación)
- * en serie con la resistencia de la antena. Una emisora 2 con frecuencia 0 no existe.
+ * Antena: fuente con la suma de las emisoras (cada una con su intensidad, todas con la
+ * misma modulación) y del ruido, en serie con la resistencia de la antena. Las emisoras 2
+ * a 4 no existen si su frecuencia es 0.
  */
 function lowerAntenna(c: LowerContext): void {
   const fm = c.kind === 'FMANT';
@@ -345,19 +352,25 @@ function lowerAntenna(c: LowerContext): void {
   if (fm && !(deviation >= 0)) c.bad('desviación de frecuencia');
   if (!fm && !(depth >= 0 && depth <= 1)) c.bad('profundidad de modulación');
   const stations: { amplitude: number; carrier: number; audio: number }[] = [];
-  for (const i of [1, 2]) {
+  for (const i of [1, 2, 3, 4]) {
     const carrier = c.num(`carrier${i}`);
     const audio = c.num(`audio${i}`);
-    if (i === 2 && carrier === 0) continue;
+    if (i > 1 && carrier === 0) continue;
+    // La intensidad de las demás emisoras es relativa a la de la primera.
+    const level = i === 1 ? 1 : c.num(`level${i}`) / 100;
+    if (!(level >= 0)) c.bad(`intensidad de la emisora ${i}`);
     if (!(carrier > 0)) c.bad(`frecuencia de la emisora ${i}`);
     if (!(audio > 0)) c.bad(`tono de la emisora ${i}`);
-    stations.push({ amplitude, carrier, audio });
+    stations.push({ amplitude: amplitude * level, carrier, audio });
   }
+  const noiseRms = c.num('noise');
+  if (!(noiseRms >= 0)) c.bad('ruido de fondo');
+  const noise = noiseRms > 0 ? { noise: antennaNoise(noiseRms, stations) } : {};
   const signal = fm
     ? { fm: stations.map((s): FmStation => ({ ...s, deviation })) }
     : { am: stations.map((s): AmStation => ({ ...s, depth })) };
   const emf = inner(c, 'fem');
-  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, ...signal });
+  add(c, 'V', '', { kind: 'V', p: emf, n: c.net('GND'), dc: 0, ...signal, ...noise });
   add(c, 'R', '', { kind: 'R', a: c.net('ANT'), b: emf, value: r });
 }
 

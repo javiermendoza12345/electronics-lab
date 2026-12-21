@@ -10,6 +10,8 @@ export const DEFAULT_AC = { sweep: 'dec', points: 20, fStart: 1, fStop: 1e6 } as
 export const DEFAULT_DIGITAL = { stop: 0.01 } as const;
 /** Máximo de puntos de un transitorio, para no bloquear el navegador. */
 export const MAX_TRAN_POINTS = 200_000;
+/** Con el ngspice nativo de la versión de escritorio: 0,4 ms de una emisora de FM a 98 MHz son unos 2 millones. */
+export const MAX_NATIVE_TRAN_POINTS = 4_000_000;
 
 export function analysisOf(config: SimulationConfig): Analysis {
   switch (config.analysis) {
@@ -23,11 +25,15 @@ export function analysisOf(config: SimulationConfig): Analysis {
 }
 
 /** Problema de configuración legible, o null si el análisis es válido. */
-export function checkAnalysis(a: Analysis): string | null {
+export function checkAnalysis(a: Analysis, maxPoints: number = MAX_TRAN_POINTS): string | null {
   if (a.kind === 'tran') {
     if (!(a.step > 0 && a.stop > 0)) return t('El paso y el tiempo final deben ser mayores que cero.');
     if (a.step >= a.stop) return t('El paso debe ser menor que el tiempo final.');
-    if (a.stop / a.step > MAX_TRAN_POINTS) return t('Demasiados puntos ({0}); el máximo es {1}. Aumenta el paso.', { 0: Math.round(a.stop / a.step), 1: MAX_TRAN_POINTS });
+    const tooMany = a.stop / a.step > maxPoints;
+    if (tooMany && a.stop / a.step <= MAX_NATIVE_TRAN_POINTS) {
+      return t('Son {0} puntos y aquí el máximo es {1}. Aumenta el paso, o usa la versión de escritorio con el motor ngspice, que llega a {2}.', { 0: Math.round(a.stop / a.step), 1: maxPoints, 2: MAX_NATIVE_TRAN_POINTS });
+    }
+    if (tooMany) return t('Demasiados puntos ({0}); el máximo es {1}. Aumenta el paso.', { 0: Math.round(a.stop / a.step), 1: maxPoints });
   }
   if (a.kind === 'ac') {
     if (!(a.fStart > 0 && a.fStop > a.fStart)) return t('La frecuencia inicial debe ser positiva y menor que la final.');

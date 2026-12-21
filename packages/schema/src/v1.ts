@@ -65,6 +65,36 @@ export const CodeUnit = z.strictObject({
   files: z.record(z.string().regex(/^[\w.-]{1,64}$/), z.string().max(1_000_000)),
 });
 
+const Percent = Finite.min(0).max(100);
+
+export const Variation = z.strictObject({
+  mode: z.enum(['none', 'sweep', 'montecarlo']),
+  sweep: z
+    .strictObject({
+      /** Pieza y propiedad numérica que cambian. */
+      componentId: Id,
+      property: z.string().min(1).max(64),
+      from: Finite,
+      to: Finite,
+      steps: z.number().int().min(2).max(100),
+      scale: z.enum(['lin', 'log']),
+    })
+    .optional(),
+  monteCarlo: z
+    .strictObject({
+      runs: z.number().int().min(2).max(500),
+      /** La misma semilla repite los mismos circuitos. */
+      seed: z.number().int().min(0).max(4_294_967_295),
+      /** Tolerancias (± %) de cada clase de pieza. */
+      resistor: Percent,
+      capacitor: Percent,
+      inductor: Percent,
+      /** Dispersión de la ganancia (hFE) de los transistores bipolares. */
+      gain: Percent,
+    })
+    .optional(),
+});
+
 export const SimulationConfig = z.strictObject({
   analysis: z.enum(['op', 'tran', 'ac', 'interactive', 'digital']),
   tran: z.strictObject({ step: Finite.positive(), stop: Finite.positive() }).optional(),
@@ -78,6 +108,10 @@ export const SimulationConfig = z.strictObject({
     .optional(),
   /** Simulación digital por eventos: instante final en segundos. */
   digital: z.strictObject({ stop: Finite.positive().max(10) }).optional(),
+  /** Temperatura del aire alrededor del circuito (°C), para el análisis térmico; 25 si falta. */
+  ambient: Finite.min(-55).max(150).optional(),
+  /** Repetir el análisis cambiando un valor (barrido) o todos según su tolerancia (Monte Carlo). */
+  variation: Variation.optional(),
 });
 
 /** Columnas de un escalón de Ladder. */
@@ -248,6 +282,7 @@ export type Junction = z.infer<typeof Junction>;
 export type NetLabel = z.infer<typeof NetLabel>;
 export type Circuit = z.infer<typeof Circuit>;
 export type CodeUnit = z.infer<typeof CodeUnit>;
+export type Variation = z.infer<typeof Variation>;
 export type SimulationConfig = z.infer<typeof SimulationConfig>;
 export type ProjectKind = z.infer<typeof ProjectKind>;
 export type PlcVariableDecl = z.infer<typeof PlcVariableDecl>;

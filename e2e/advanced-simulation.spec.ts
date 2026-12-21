@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test';
+import { crowdedBand, hotParts, openProject, rcFilter } from './advanced-projects';
+import { watchConsole } from './helpers';
+
+/** Barrido, Monte Carlo, temperatura y emisoras, desde el panel de simulación. */
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Simulación' });
+
+async function simulate(page: Page) {
+  await panel(page).getByRole('button', { name: 'Simular', exact: true }).click();
+  await expect(panel(page).getByRole('status')).toContainText(/ · \d+ ms/, { timeout: 60_000 });
+}
+
+test('Monte Carlo y barrido de un filtro RC', async ({ page }) => {
+  const problems = watchConsole(page);
+  await openProject(page, rcFilter);
+  await expect(panel(page).getByLabel('Simular', { exact: true })).toHaveValue('montecarlo');
+  await simulate(page);
+  const results = panel(page).getByRole('region', { name: 'Resultados de las variaciones' });
+  await expect(results).toContainText('100 circuitos simulados');
+  await results.getByLabel('Medida comparada').selectOption('highCutoff');
+  // Corte nominal 1/(2π·R·C) = 1,59 kHz; con piezas del 5 % y el 10 %, se reparte alrededor.
+  await expect(results.locator('[data-statistic="Sin tolerancias"]')).toHaveText(/^1\.5\d+ kHz$/);
+  await expect(results.locator('[data-statistic="Mínimo"]')).toHaveText(/^1\.[34]\d* kHz$/);
+  await expect(results.getByRole('list').getByRole('listitem').first()).toContainText('C1');
+  await expect(results.getByRole('img', { name: /^Histograma/ })).toBeVisible();
+
+  await panel(page).getByLabel('Simular', { exact: true }).selectOption('sweep');
+  await panel(page).getByLabel('Valor que cambia').selectOption({ label: 'C1 · Capacidad' });
+  const count = panel(page).getByRole('textbox', { name: 'Circuitos', exact: true });
+  await count.fill('5');
+  await count.press('Enter');
+  await simulate(page);
+  await expect(results).toContainText('5 circuitos simulados');
+  await results.getByText('Tabla de valores').click();
+  await expect(results.getByRole('table', { name: 'Valores del barrido' }).locator('tbody tr')).toHaveCount(5);
+  expect(problems).toEqual([]);
+});
+
+test('la temperatura dice qué pieza necesita disipador', async ({ page }) => {
+  const problems = watchConsole(page);
+  await openProject(page, hotParts);
+  await simulate(page);
+  await panel(page).getByRole('tab', { name: /Temperatura/ }).click();
+  const row = (ref: string) => panel(page).locator(`[data-thermal="${ref}"]`);
+  await expect(row('U1')).toContainText('Se pasa del límite');
+  await expect(row('U1')).toContainText('Necesita un disipador de');
+  await expect(row('Q1')).toContainText('TIP31C');
+  await expect(row('Q1')).toContainText('Lleva uno de 15 °C/W.');
+  await expect(row('Q1')).toContainText('Bien');
+  expect(problems).toEqual([]);
+});
+
+test('con cuatro emisoras y ruido se oye la sintonizada', async ({ page }) => {
+  const problems = watchConsole(page);
+  await openProject(page, crowdedBand);
+  await simulate(page);
+  await panel(page).getByRole('tab', { name: 'Emisoras' }).click();
+  const stations = panel(page).getByRole('region', { name: 'Emisoras que se oyen' });
+  await expect(stations.locator('[data-station]')).toHaveCount(4);
+  await expect(stations.locator('[data-tuned]')).toContainText('1.2 MHz');
+  expect(problems).toEqual([]);
+});

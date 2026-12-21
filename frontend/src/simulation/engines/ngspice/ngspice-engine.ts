@@ -1,6 +1,7 @@
 import type { Diagnostic } from '@elab/netlist';
 import { toAsyncIterable } from '../../core/async-iterable';
 import type { InitOptions, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
+import { isBenign, isFatal } from './messages';
 import type { NgspiceFactory, NgspiceModule } from './ngspice-module';
 
 /** Un vector de resultado de ngspice: `v(out)`, `i(v1)`, `time`, `frequency`... */
@@ -26,14 +27,6 @@ export interface SpiceInput {
 // Disposición de `struct vector_info` en wasm32 (punteros e int de 4 bytes).
 const VI = { name: 0, type: 4, flags: 8, realdata: 12, compdata: 16, length: 20 } as const;
 const VF_COMPLEX = 1 << 1;
-
-/** Mensajes de stderr propios del entorno WASM que no indican un problema del circuito. */
-const BENIGN_STDERR = [/can't find the initialization file spinit/i, /fopen\("\/proc\//i];
-/**
- * Mensajes de stderr que invalidan el resultado. Incluye las líneas que ngspice
- * "ignora" al cargar: un elemento ignorado en silencio daría un resultado falso.
- */
-const FATAL_STDERR = /error|fatal|aborted|ignored|not a valid|unknown|could not|cannot|timestep too small|singular|no convergence|not found/i;
 
 /** Comandos de control permitidos dentro de la netlist; todo lo demás se rechaza. */
 const ALLOWED_DOT = new Set(['.title', '.end', '.op', '.tran', '.ac', '.dc', '.model', '.param', '.ic', '.nodeset', '.options', '.option', '.subckt', '.ends', '.func', '.temp', '.global']);
@@ -140,9 +133,9 @@ export class NgspiceEngine implements SimulationEngine<SpiceInput, SpiceResult> 
   #onOutput(raw: string): void {
     const isErr = raw.startsWith('stderr ');
     const text = raw.replace(/^std(out|err) /, '');
-    if (isErr && BENIGN_STDERR.some((re) => re.test(text))) return;
+    if (isErr && isBenign(text)) return;
     this.#log.push({ stream: isErr ? 'stderr' : 'stdout', text });
-    if (isErr && FATAL_STDERR.test(text)) this.#errors.push(text);
+    if (isErr && isFatal(text)) this.#errors.push(text);
   }
 
   #require(): NgspiceModule {

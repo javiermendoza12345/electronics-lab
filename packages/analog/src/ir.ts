@@ -41,6 +41,49 @@ export interface FmStation {
 }
 
 /**
+ * Ruido de fondo de una antena: ocupa la banda de `fLow` a `fHigh` y su valor eficaz total
+ * es `rms`. No es aleatorio de verdad: es una suma fija de portadoras repartidas por la
+ * banda cuya frecuencia vaga sin parar (ver {@link noiseTones}). Así los dos motores
+ * resuelven exactamente la misma señal, cada simulación se puede repetir y el paso de
+ * tiempo no se altera (la fuente TRNOISE de ngspice corta el paso y desafina el circuito).
+ */
+export interface RadioNoise {
+  readonly rms: number;
+  readonly fLow: number;
+  readonly fHigh: number;
+  /** Ritmo del siseo (Hz): del orden de los tonos de audio de las emisoras. */
+  readonly audio: number;
+}
+
+/** Portadora del ruido: amplitude·sen(2πft + phase + Σ index·sen(2π·rate·t + shift)). */
+export interface NoiseTone {
+  readonly amplitude: number;
+  readonly frequency: number;
+  readonly phase: number;
+  readonly wander: readonly { readonly index: number; readonly rate: number; readonly shift: number }[];
+}
+
+/** Portadoras en que se reparte el ruido de una antena. */
+export const NOISE_TONES = 16;
+/** Parte de su franja que recorre cada portadora con cada uno de sus dos vaivenes. */
+const NOISE_WANDER = 0.35;
+
+/** Las portadoras del ruido: una por franja de la banda, con ritmos y fases sin relación simple. */
+export function noiseTones(n: RadioNoise): readonly NoiseTone[] {
+  // Partes fraccionarias de múltiplos de irracionales: bien repartidas y siempre iguales.
+  const spread = (k: number, irrational: number): number => (k * irrational) % 1;
+  const slot = (n.fHigh - n.fLow) / NOISE_TONES;
+  return Array.from({ length: NOISE_TONES }, (_, i): NoiseTone => {
+    const k = i + 1;
+    const wander = [Math.SQRT2, Math.E].map((irr) => {
+      const rate = n.audio * (0.3 + 1.7 * spread(k, irr));
+      return { index: (NOISE_WANDER * slot) / rate, rate, shift: 2 * Math.PI * spread(k, irr / 2) };
+    });
+    return { amplitude: n.rms * Math.sqrt(2 / NOISE_TONES), frequency: n.fLow + (i + 0.5) * slot, phase: 2 * Math.PI * spread(k, (1 + Math.sqrt(5)) / 2), wander };
+  });
+}
+
+/**
  * Forma de onda de un generador de funciones (la senoidal usa {@link Sine}). Cuadrada,
  * triangular y diente de sierra son la fuente PULSE de SPICE con estos tiempos; el
  * barrido es una senoidal cuya frecuencia sube linealmente de `frequency` a `sweepTo`
@@ -178,6 +221,8 @@ export type Element =
       readonly am?: readonly AmStation[];
       /** Emisoras de FM que se suman a `dc` en el transitorio. */
       readonly fm?: readonly FmStation[];
+      /** Ruido de fondo que se suma a las emisoras en el transitorio. */
+      readonly noise?: RadioNoise;
       /** Magnitud y fase para el análisis AC (pequeña señal). */
       readonly ac?: { readonly magnitude: number; readonly phaseDeg: number };
     })

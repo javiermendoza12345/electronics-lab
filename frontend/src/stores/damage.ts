@@ -7,7 +7,7 @@ import { t } from '../app/i18n';
 /**
  * Fallas simuladas: lo que en el banco se quemaría, se quema también aquí. Tras una
  * simulación, las piezas con un aviso de daño (LED sin resistencia, resistencia que disipa
- * de más, electrolítico al revés) y los fusibles que superan su corriente quedan dañadas:
+ * de más, electrolítico al revés, transistor demasiado caliente) y los fusibles que superan su corriente quedan dañadas:
  * echan humo en el lienzo y las siguientes simulaciones las tratan como un circuito
  * abierto hasta que el usuario las cambia.
  */
@@ -30,6 +30,7 @@ const BREAKING: Readonly<Record<string, DamageKind>> = {
   'led-burn': 'burnt',
   'resistor-power': 'burnt',
   'cap-reverse': 'burst',
+  overheat: 'burnt',
 };
 
 const VERB: Readonly<Record<DamageKind, string>> = { burnt: t('se quemó'), blown: t('se fundió'), burst: t('reventó') };

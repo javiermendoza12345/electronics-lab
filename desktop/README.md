@@ -4,7 +4,8 @@ La misma aplicación que la web, dentro de una ventana propia gracias a [Tauri 2
 usa la vista web del sistema (WebView2 en Windows, WebKit en macOS, WebKitGTK en Linux), así
 que el instalador ocupa unos 9 MB. Funciona sin conexión desde el primer arranque (los motores
 de simulación y el compilador de Arduino van dentro) y añade lo que el navegador no siempre
-puede hacer: **subir el programa a un Arduino Uno o Nano real por USB** en cualquier sistema.
+puede hacer: **subir el programa a un Arduino Uno o Nano real por USB** en cualquier sistema, y simular con
+**ngspice nativo**, que admite transitorios de hasta 4 millones de puntos (radio de FM a 98 MHz).
 
 ## Descargar los instaladores
 
@@ -23,6 +24,7 @@ Requisitos: Node 22 y pnpm, [Rust estable](https://rustup.rs/) y, en Linux,
 
 ```bash
 pnpm install
+engines-build/ngspice/native.sh     # ngspice nativo (opcional; compilador de C, make, bison y flex)
 pnpm --filter @elab/desktop dev     # ventana con recarga en caliente (usa el servidor de Vite)
 pnpm --filter @elab/desktop build   # instaladores en desktop/src-tauri/target/release/bundle/
 ```

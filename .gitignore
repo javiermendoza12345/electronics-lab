@@ -12,3 +12,7 @@ playwright-report/
 # Tauri (versión de escritorio)
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+# ngspice nativo: lo prepara engines-build/ngspice/native.sh
+desktop/src-tauri/ngspice/*
+!desktop/src-tauri/ngspice/README.md
+engines-build/ngspice/*.tar.gz

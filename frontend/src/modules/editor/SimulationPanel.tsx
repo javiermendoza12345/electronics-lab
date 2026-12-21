@@ -1,12 +1,13 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 import { Activity, PanelBottomClose, PanelBottomOpen, Play, Square } from 'lucide-react';
-import { bodeMetrics, type BodeMetrics } from '@elab/analog';
-import { useMemo, useState } from 'react';
+import { bodeMetrics, stationsOf, type BodeMetrics } from '@elab/analog';
+import { useMemo, useState, type ReactNode } from 'react';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
 import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { thermalReport } from '../../stores/thermal';
 import { AdvicePanel, useAdvice } from './AdvicePanel';
 import { DamagePanel, DamageToggle } from './DamagePanel';
 import { useEditor } from './editor-context';
@@ -16,6 +17,10 @@ import { PanelButton } from './PanelToggle';
 import { ListenButton } from './analysis/ListenButton';
 import { ScopeView } from './analysis/ScopeView';
 import { SpectrumView } from './analysis/SpectrumView';
+import { StationsView } from './analysis/StationsView';
+import { ThermalView } from './analysis/ThermalView';
+import { VariationSelect, VariationSettings } from './analysis/VariationSettings';
+import { VariationView } from './analysis/VariationView';
 import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
 import { t } from '../../app/i18n';
@@ -40,7 +45,9 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const interactive = choice === 'interactive';
   // Contraído (Ctrl+J) solo queda la barra de análisis: se puede seguir lanzando y parando.
   const collapsed = usePanelLayout().simulation;
-  const height = collapsed ? '' : choice === 'tran' ? 'h-[27rem]' : interactive || choice === 'digital' || choice === 'ac' ? 'h-80' : 'h-72';
+  // Las gráficas del transitorio, del barrido y de Monte Carlo necesitan más sitio.
+  const varied = !interactive && choice !== 'digital' && (config.variation?.mode ?? 'none') !== 'none';
+  const height = collapsed ? '' : choice === 'tran' || varied ? 'h-[27rem]' : interactive || choice === 'digital' || choice === 'ac' ? 'h-80' : 'h-72';
 
   return (
     <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label={t('Simulación')}>
@@ -119,9 +126,10 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
   const output = useEditor((s) => s.output);
   const running = sim.status === 'running';
   let status: string | null = null;
-  if (running) status = t('Simulando con {0}…', { 0: engineName(sim.engine) });
+  if (running && sim.progress) status = t('Circuito {0} de {1}…', { 0: sim.progress.done + 1, 1: sim.progress.total });
+  else if (running) status = t('Simulando con {0}…', { 0: engineName(sim.engine) });
   else if (sim.status === 'error') status = t('La simulación no se completó.');
-  else if (output) status = t('{0} · {1} ms', { 0: engineName(output.engine), 1: Math.round(output.elapsedMs) });
+  else if (output) status = t('{0} · {1} ms', { 0: output.native ? t('ngspice nativo') : engineName(output.engine), 1: Math.round(output.elapsedMs) });
   return (
     <>
       <Labeled label={t('Motor')}>
@@ -139,6 +147,7 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
           </select>
         )}
       </Labeled>
+      <VariationSelect />
       {running ? (
         <button type="button" onClick={onStop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
           <Square size={14} /> {t('Detener')}
@@ -168,7 +177,8 @@ function AnalogBody() {
       <DamagePanel />
       <AdvicePanel advice={advice} />
       {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{t('El circuito cambió desde la última simulación: los resultados están desactualizados.')}</p> : null}
-      {output ? <Results output={output} dimmed={stale} /> : null}
+      <VariationSettings />
+      {output ? <ResultSections output={output} dimmed={stale} /> : null}
       {!output && sim.status === 'idle' ? <p className="text-sm text-slate-500">{t('Elige el análisis y pulsa Simular.')}</p> : null}
     </>
   );
@@ -202,9 +212,48 @@ function AcParams({ config, onChange }: { readonly config: SimulationConfig; rea
   );
 }
 
-function Results({ output, dimmed }: { readonly output: SimulationOutput; readonly dimmed: boolean }) {
+type Section = 'results' | 'variation' | 'thermal';
+
+/** Resultados del circuito y, si los hay, los del barrido o Monte Carlo y las temperaturas. */
+function ResultSections({ output, dimmed }: { readonly output: SimulationOutput; readonly dimmed: boolean }) {
+  const variation = useEditor((s) => s.variationOutput);
+  const components = useEditor((s) => s.history.present.components);
+  const ambient = useEditor((s) => s.project.simulation.ambient);
+  const thermal = useMemo(() => thermalReport(components, output.circuit, output.result, ambient), [components, output, ambient]);
+  const [chosen, setChosen] = useState<Section | null>(null);
+  // Un barrido nuevo se enseña nada más terminar, salvo que se elija otra vista después.
+  const [seen, setSeen] = useState(variation);
+  if (seen !== variation) {
+    setSeen(variation);
+    setChosen(variation ? 'variation' : chosen === 'variation' ? null : chosen);
+  }
+  const sections: [Section, string][] = [['results', t('Resultados')]];
+  if (variation) sections.push(['variation', variation.mode === 'sweep' ? t('Barrido') : t('Monte Carlo')]);
+  if (thermal.length > 0) sections.push(['thermal', t('Temperatura')]);
+  const section = sections.some(([id]) => id === chosen) ? chosen : variation ? 'variation' : 'results';
+  let body: ReactNode;
+  if (section === 'variation' && variation) body = <VariationView output={variation} />;
+  else if (section === 'thermal') body = <ThermalView rows={thermal} />;
+  else body = <Results output={output} />;
   return (
     <div className={dimmed ? 'opacity-50' : undefined}>
+      {sections.length > 1 ? (
+        <div role="tablist" aria-label={t('Resultados de la simulación')} className="mb-2 flex gap-4 border-b border-slate-200 text-xs">
+          {sections.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={section === id} onClick={() => setChosen(id)} className={`-mb-px border-b-2 px-0.5 pb-1 font-medium ${section === id ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {body}
+    </div>
+  );
+}
+
+function Results({ output }: { readonly output: SimulationOutput }) {
+  return (
+    <div>
       {output.result.analysis === 'op' ? <OperatingPoint output={output} /> : <Waveforms output={output} />}
       {output.spice ? (
         <details className="mt-2">
@@ -260,12 +309,14 @@ function ValueTable({ title, rows, empty }: { readonly title: string; readonly r
   );
 }
 
-type WaveView = 'plots' | 'scope' | 'fft';
+type WaveView = 'plots' | 'scope' | 'fft' | 'stations';
 const WAVE_VIEWS: readonly (readonly [WaveView, string])[] = [
   ['plots', t('Gráficas')],
   ['scope', t('Osciloscopio')],
   ['fft', t('Espectro (FFT)')],
 ];
+/** Solo si el circuito tiene antenas con emisoras. */
+const STATIONS_VIEW: (typeof WAVE_VIEWS)[number] = ['stations', t('Emisoras')];
 
 function Waveforms({ output }: { readonly output: SimulationOutput }) {
   const all = useMemo(() => signalsOf(output.circuit), [output.circuit]);
@@ -273,6 +324,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
   const [view, setView] = useState<WaveView>('plots');
   const axis = output.result.axis ?? new Float64Array();
   const isAc = output.result.analysis === 'ac';
+  const views = stationsOf(output.circuit).length > 0 ? [...WAVE_VIEWS, STATIONS_VIEW] : WAVE_VIEWS;
   const chosen = all.filter((s) => selected.includes(s.id));
   const color = (s: Signal): string => SERIES_COLORS[all.indexOf(s) % SERIES_COLORS.length] ?? '#000';
   const first = chosen[0] ?? null;
@@ -315,7 +367,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       {isAc ? null : (
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label={t('Vista de las formas de onda')} className="inline-flex rounded-md border border-slate-300 p-0.5 text-xs">
-            {WAVE_VIEWS.map(([id, label]) => (
+            {views.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`rounded px-2 py-0.5 ${view === id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                 {label}
               </button>
@@ -326,6 +378,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       )}
       {view === 'scope' && !isAc ? <ScopeView output={output} signals={all} initial={scopeInitial} /> : null}
       {view === 'fft' && !isAc ? <SpectrumView output={output} signals={all} initial={first?.id ?? scopeInitial[0]} /> : null}
+      {view === 'stations' && !isAc ? <StationsView output={output} signals={all} initial={listeningPoint(output) ?? first?.id ?? null} /> : null}
       {view === 'plots' || isAc ? (
         <div className="flex gap-3">
           <fieldset className="w-44 shrink-0 space-y-0.5 text-xs">
@@ -356,6 +409,12 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       ) : null}
     </div>
   );
+}
+
+/** Donde se escucha la radio: el primer auricular del circuito. */
+function listeningPoint(output: SimulationOutput): string | null {
+  const i = output.circuit.probes.findIndex((p) => p.kind === 'voltage' && output.circuit.elements.some((e) => e.componentId === p.componentId && e.kind === 'R'));
+  return i >= 0 ? `probe:${i}` : null;
 }
 
 /** Lectura del diagrama de Bode de cada señal: ganancia máxima y frecuencias de corte a −3 dB. */

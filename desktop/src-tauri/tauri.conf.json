@@ -37,6 +37,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": { "ngspice/": "ngspice/" },
     "category": "Education",
     "shortDescription": "Laboratorio de electrónica, Arduino y PLC",
     "longDescription": "Diseña esquemas, simula circuitos analógicos y digitales, programa Arduino y PLC, y sube el programa a un Arduino real por USB. Sin cuentas ni servidores.",

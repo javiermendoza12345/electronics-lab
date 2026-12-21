@@ -38,6 +38,8 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - **ngspice** compilado a WebAssembly y un **solver MNA propio** más rápido para circuitos sencillos.
 - Punto de operación (DC), transitorio y respuesta en frecuencia (AC), con gráficas de señales y lecturas de los instrumentos sobre el lienzo.
+- **Barrido** de un valor y **Monte Carlo** con las tolerancias de las piezas; **temperatura** de transistores y reguladores, con el disipador que necesitan.
+- Radios de AM y FM con varias emisoras y ruido; en el escritorio, FM a su frecuencia real (88 a 108 MHz) con ngspice nativo.
 
 ![Carga de un condensador en un análisis transitorio con ngspice](docs/img/analogico-transitorio.png)
 
@@ -168,6 +170,7 @@ Build para una subruta (la que usa GitHub Pages): `ELAB_BASE=/electronics-lab/ p
 ### Motores y ejemplos
 
 - Regenerar ngspice WASM (requiere Docker): `engines-build/ngspice/build.sh`.
+- Preparar el ngspice nativo del escritorio: `engines-build/ngspice/native.sh`.
 - Regenerar los ejemplos de Arduino (requiere `gcc-avr`, `avr-libc` y `binutils-avr`): `engines-build/arduino-examples/build.sh`.
 
 ## Despliegue
