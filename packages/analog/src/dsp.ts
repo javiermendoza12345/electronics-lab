@@ -264,7 +264,7 @@ export function spectrum(t: ArrayLike<number>, y: ArrayLike<number>, from: numbe
   for (let k = 3; k < half; k++) if ((amplitude[k] ?? 0) > (amplitude[best] ?? 0)) best = k;
   const peakAt = (k: number): number => {
     let m = 0;
-    for (let j = Math.max(1, k - 2); j <= Math.min(half - 1, k + 2); j++) m = Math.max(m, amplitude[j] ?? 0);
+    for (let j = Math.max(1, k - 1); j <= Math.min(half - 1, k + 1); j++) m = Math.max(m, amplitude[j] ?? 0);
     return m;
   };
   const fundamental = { frequency: frequency[best] ?? 0, amplitude: peakAt(best) };

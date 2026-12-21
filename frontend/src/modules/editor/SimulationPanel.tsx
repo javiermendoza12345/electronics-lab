@@ -1,6 +1,7 @@
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 import { Activity, PanelBottomClose, PanelBottomOpen, Play, Square } from 'lucide-react';
+import { bodeMetrics, type BodeMetrics } from '@elab/analog';
 import { useMemo, useState } from 'react';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
@@ -11,6 +12,9 @@ import { useEditor } from './editor-context';
 import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
 import { Labeled, NumberField, SimulationError } from './fields';
 import { PanelButton } from './PanelToggle';
+import { ListenButton } from './analysis/ListenButton';
+import { ScopeView } from './analysis/ScopeView';
+import { SpectrumView } from './analysis/SpectrumView';
 import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
 
@@ -34,7 +38,7 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const interactive = choice === 'interactive';
   // Contraído (Ctrl+J) solo queda la barra de análisis: se puede seguir lanzando y parando.
   const collapsed = usePanelLayout().simulation;
-  const height = collapsed ? '' : interactive || choice === 'digital' ? 'h-80' : 'h-72';
+  const height = collapsed ? '' : choice === 'tran' ? 'h-[27rem]' : interactive || choice === 'digital' || choice === 'ac' ? 'h-80' : 'h-72';
 
   return (
     <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label="Simulación">
@@ -252,15 +256,26 @@ function ValueTable({ title, rows, empty }: { readonly title: string; readonly r
   );
 }
 
+type WaveView = 'plots' | 'scope' | 'fft';
+const WAVE_VIEWS: readonly (readonly [WaveView, string])[] = [
+  ['plots', 'Gráficas'],
+  ['scope', 'Osciloscopio'],
+  ['fft', 'Espectro (FFT)'],
+];
+
 function Waveforms({ output }: { readonly output: SimulationOutput }) {
   const all = useMemo(() => signalsOf(output.circuit), [output.circuit]);
   const [selected, setSelected] = useState<readonly string[]>(() => defaultSignals(output.circuit));
+  const [view, setView] = useState<WaveView>('plots');
   const axis = output.result.axis ?? new Float64Array();
   const isAc = output.result.analysis === 'ac';
   const chosen = all.filter((s) => selected.includes(s.id));
   const color = (s: Signal): string => SERIES_COLORS[all.indexOf(s) % SERIES_COLORS.length] ?? '#000';
+  const first = chosen[0] ?? null;
+  const firstValues = first ? signalValues(output.circuit, output.result, first.id) : undefined;
 
   const plots: { label: string; unit: string; series: Series[] }[] = [];
+  const bodes: { signal: Signal; metrics: BodeMetrics }[] = [];
   if (isAc) {
     const mags: Series[] = [];
     const phases: Series[] = [];
@@ -271,6 +286,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       const b = bode(re, im);
       mags.push({ name: s.label, color: color(s), x: axis, y: b.db });
       phases.push({ name: s.label, color: color(s), x: axis, y: b.phase });
+      bodes.push({ signal: s, metrics: bodeMetrics(axis, b.db, b.phase) });
     }
     plots.push({ label: 'Magnitud (dB)', unit: 'dB', series: mags }, { label: 'Fase (°)', unit: '°', series: phases });
   } else {
@@ -285,31 +301,86 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
     }
   }
 
+  const scopeInitial = useMemo((): readonly [string | null, string | null] => {
+    const ids = defaultSignals(output.circuit).filter((id) => all.find((s) => s.id === id)?.unit === 'V');
+    return [ids[0] ?? null, ids[1] ?? null];
+  }, [output.circuit, all]);
+
   return (
-    <div className="flex gap-3">
-      <fieldset className="w-44 shrink-0 space-y-0.5 text-xs">
-        <legend className="mb-1 font-semibold uppercase tracking-wide text-slate-500">Señales</legend>
-        {all.map((s) => (
-          <label key={s.id} className="flex items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={selected.includes(s.id)}
-              onChange={(e) => setSelected(e.target.checked ? [...selected, s.id] : selected.filter((x) => x !== s.id))}
-            />
-            <span className="inline-block h-2 w-2 rounded-full" style={{ background: color(s) }} />
-            <span className={s.fromInstrument ? 'font-medium' : ''}>{s.label}</span>
-          </label>
-        ))}
-      </fieldset>
-      <div className="min-w-0 flex-1 space-y-2">
-        {plots.length === 0 ? <p className="text-sm text-slate-500">Marca alguna señal para verla.</p> : null}
-        {plots.map((p) => (
-          <div key={p.label}>
-            <h3 className="text-xs font-medium text-slate-600">{p.label}</h3>
-            <Plot series={p.series} xUnit={isAc ? 'Hz' : 's'} yUnit={p.unit} logX={isAc && output.result.analysis === 'ac'} height={plots.length > 1 ? 150 : 190} label={`Gráfica de ${p.label.toLowerCase()}`} />
+    <div className="space-y-2">
+      {isAc ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="tablist" aria-label="Vista de las formas de onda" className="inline-flex rounded-md border border-slate-300 p-0.5 text-xs">
+            {WAVE_VIEWS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`rounded px-2 py-0.5 ${view === id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                {label}
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+          {view === 'plots' && first && firstValues ? <ListenButton id={`plot:${first.id}`} axis={axis} values={firstValues} label={first.label} /> : null}
+        </div>
+      )}
+      {view === 'scope' && !isAc ? <ScopeView output={output} signals={all} initial={scopeInitial} /> : null}
+      {view === 'fft' && !isAc ? <SpectrumView output={output} signals={all} initial={first?.id ?? scopeInitial[0]} /> : null}
+      {view === 'plots' || isAc ? (
+        <div className="flex gap-3">
+          <fieldset className="w-44 shrink-0 space-y-0.5 text-xs">
+            <legend className="mb-1 font-semibold uppercase tracking-wide text-slate-500">Señales</legend>
+            {all.map((s) => (
+              <label key={s.id} className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(s.id)}
+                  onChange={(e) => setSelected(e.target.checked ? [...selected, s.id] : selected.filter((x) => x !== s.id))}
+                />
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: color(s) }} />
+                <span className={s.fromInstrument ? 'font-medium' : ''}>{s.label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="min-w-0 flex-1 space-y-2">
+            {plots.length === 0 ? <p className="text-sm text-slate-500">Marca alguna señal para verla.</p> : null}
+            {isAc && bodes.length > 0 ? <BodeTable rows={bodes} /> : null}
+            {plots.map((p) => (
+              <div key={p.label}>
+                <h3 className="text-xs font-medium text-slate-600">{p.label}</h3>
+                <Plot series={p.series} xUnit={isAc ? 'Hz' : 's'} yUnit={p.unit} logX={isAc && output.result.analysis === 'ac'} height={plots.length > 1 ? 150 : 190} label={`Gráfica de ${p.label.toLowerCase()}`} />
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+/** Lectura del diagrama de Bode de cada señal: ganancia máxima y frecuencias de corte a −3 dB. */
+function BodeTable({ rows }: { readonly rows: readonly { signal: Signal; metrics: BodeMetrics }[] }) {
+  const hz = (v: number) => (Number.isFinite(v) ? formatEngineering(v, 'Hz', 4) : '—');
+  return (
+    <table className="w-full font-mono text-xs" aria-label="Lectura del diagrama de Bode">
+      <thead>
+        <tr className="text-left text-slate-500">
+          <th className="font-normal">Señal</th>
+          <th className="font-normal">Ganancia máx.</th>
+          <th className="font-normal">en</th>
+          <th className="font-normal">Corte inferior (−3 dB)</th>
+          <th className="font-normal">Corte superior (−3 dB)</th>
+          <th className="font-normal">Fase en el corte</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ signal, metrics: m }) => (
+          <tr key={signal.id} className="border-b border-slate-100" data-bode={signal.label}>
+            <td>{signal.label}</td>
+            <td>{m.peakDb.toFixed(2)} dB</td>
+            <td>{hz(m.peakFrequency)}</td>
+            <td>{hz(m.lowCutoff)}</td>
+            <td data-bode-high>{hz(m.highCutoff)}</td>
+            <td>{Number.isFinite(m.phaseAtCutoff) ? `${m.phaseAtCutoff.toFixed(1)}°` : '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
