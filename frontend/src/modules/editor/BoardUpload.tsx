@@ -14,6 +14,13 @@ type Status =
   | { readonly kind: 'done'; readonly text: string }
   | { readonly kind: 'error'; readonly text: string };
 
+const STATUS_CLASS: Record<Status['kind'], string> = {
+  idle: '',
+  busy: 'text-slate-600',
+  done: 'text-emerald-800',
+  error: 'rounded bg-red-50 px-2 py-1 text-red-800',
+};
+
 const kb = (bytes: number) => (bytes / 1024).toFixed(1);
 
 function progressText(p: UploadProgress): string {
@@ -120,7 +127,7 @@ export function BoardUpload({ boardId, boardRef }: { readonly boardId: string; r
         </button>
       </div>
       {status.kind !== 'idle' ? (
-        <p role={status.kind === 'error' ? 'alert' : 'status'} className={status.kind === 'error' ? 'rounded bg-red-50 px-2 py-1 text-red-800' : status.kind === 'done' ? 'text-emerald-800' : 'text-slate-600'}>
+        <p role={status.kind === 'error' ? 'alert' : 'status'} className={STATUS_CLASS[status.kind]}>
           {status.text}
         </p>
       ) : null}

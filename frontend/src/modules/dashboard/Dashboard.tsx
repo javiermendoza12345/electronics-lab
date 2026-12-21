@@ -321,7 +321,11 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
           <RowButton label={t('Renombrar')} onClick={() => setMode('rename')}>
             <Pencil size={16} />
           </RowButton>
-          <RowButton label={t('Duplicar')} onClick={() => void run(async () => void (await projects().duplicate(project.id)))}>
+          <RowButton label={t('Duplicar')} onClick={() =>
+              void run(async () => {
+                await projects().duplicate(project.id);
+              })
+            }>
             <Copy size={16} />
           </RowButton>
           <RowButton

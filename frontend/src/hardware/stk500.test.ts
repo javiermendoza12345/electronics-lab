@@ -87,7 +87,7 @@ function sampleHex(): string {
 describe('subida STK500 a un Arduino real', () => {
   it('la imagen va del byte 0 al último usado, en páginas completas', () => {
     const img = flashImage(sampleHex());
-    expect(img.length).toBe(384);
+    expect(img).toHaveLength(384);
     expect(img[299]).toBe(299 & 0xff);
     expect(img[300]).toBe(0xff);
   });

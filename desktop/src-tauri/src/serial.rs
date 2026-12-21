@@ -5,12 +5,12 @@
 use serde::Serialize;
 use serialport::{SerialPort, SerialPortType};
 use std::io::{ErrorKind, Read, Write};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Un solo puerto abierto a la vez: la subida es una operación exclusiva.
 #[derive(Default)]
-pub struct SerialState(Mutex<Option<Box<dyn SerialPort>>>);
+pub struct SerialState(Arc<Mutex<Option<Box<dyn SerialPort>>>>);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +51,16 @@ fn with_port<T>(state: &SerialState, f: impl FnOnce(&mut Box<dyn SerialPort>) ->
     f(port)
 }
 
+/// Igual que `with_port`, pero en un hilo aparte: para lo que espera (leer, pausas)
+/// sin bloquear el ejecutor asíncrono de Tauri.
+async fn blocking<T: Send + 'static>(
+    state: &SerialState,
+    f: impl FnOnce(&mut Box<dyn SerialPort>) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let shared = SerialState(Arc::clone(&state.0));
+    tauri::async_runtime::spawn_blocking(move || with_port(&shared, f)).await.map_err(err)?
+}
+
 #[tauri::command]
 pub fn serial_ports() -> Result<Vec<PortInfo>, String> {
     let mut ports: Vec<PortInfo> = serialport::available_ports().map_err(err)?.iter().map(|p| describe(&p.port_name, &p.port_type)).collect();
@@ -87,25 +97,30 @@ pub async fn serial_write(state: tauri::State<'_, SerialState>, data: Vec<u8>) -
 pub async fn serial_read(state: tauri::State<'_, SerialState>, max: usize, timeout_ms: u64) -> Result<Vec<u8>, String> {
     let deadline = Instant::now() + Duration::from_millis(timeout_ms.min(5000));
     let mut buf = vec![0u8; max.clamp(1, 4096)];
-    loop {
-        let got = with_port(&state, |port| match port.read(&mut buf) {
-            Ok(n) => Ok(n),
-            Err(e) if e.kind() == ErrorKind::TimedOut => Ok(0),
-            Err(e) => Err(err(e)),
-        })?;
+    blocking(&state, move |port| loop {
+        let got = match port.read(&mut buf) {
+            Ok(n) => n,
+            Err(e) if e.kind() == ErrorKind::TimedOut => 0,
+            Err(e) => return Err(err(e)),
+        };
         if got > 0 {
             return Ok(buf[..got].to_vec());
         }
         if Instant::now() >= deadline {
             return Ok(Vec::new());
         }
-    }
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn serial_clear(state: tauri::State<'_, SerialState>) -> Result<(), String> {
-    std::thread::sleep(Duration::from_millis(20));
-    with_port(&state, |port| port.clear(serialport::ClearBuffer::Input).map_err(err))
+    blocking(&state, |port| {
+        // Deja llegar lo que la placa aún esté enviando antes de vaciar la entrada.
+        std::thread::sleep(Duration::from_millis(20));
+        port.clear(serialport::ClearBuffer::Input).map_err(err)
+    })
+    .await
 }
 
 #[tauri::command]

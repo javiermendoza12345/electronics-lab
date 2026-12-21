@@ -329,41 +329,18 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const button = evt.button;
     if (button === 1 || (button === 0 && spaceDown.current)) {
       evt.preventDefault();
-      gesture.current = { type: 'pan', pointer: stage.getPointerPosition() ?? { x: 0, y: 0 }, view: s.viewport };
+      gesture.current = panGesture(stage, s.viewport);
       return;
     }
     if (button !== 0) return;
     const target = parseTarget(node);
-    const at = snap(p);
-
     if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !evt.shiftKey && pressComponent(s.history.present, target.id)) return;
-
-    if (s.tool.kind === 'place') {
-      s.place(s.tool.typeId, at);
-      if (!evt.shiftKey) s.setTool({ kind: 'select' });
-      return;
-    }
-
-    const ct = connectTarget(target, p);
-    if (s.draft) {
-      if (ct) s.finishWire(ct);
-      else s.addDraftPoint(at);
-      return;
-    }
-    if (s.tool.kind === 'label') {
-      if (ct) s.addLabelAt(ct);
-      return;
-    }
-    if (s.tool.kind === 'wire' || target.kind === 'pin') {
-      if (ct) s.startWire(ct);
-      return;
-    }
+    // Un pin siempre lo consume applyTool (empieza o termina un cable).
+    if (applyTool(s, target, p, evt.shiftKey) || target.kind === 'pin') return;
 
     if (target.kind === 'empty') {
       if (!evt.shiftKey) s.select(new Set());
-      gesture.current = touch
-        ? { type: 'pan', pointer: stage.getPointerPosition() ?? { x: 0, y: 0 }, view: s.viewport }
-        : { type: 'band', origin: p, additive: evt.shiftKey };
+      gesture.current = touch ? panGesture(stage, s.viewport) : { type: 'band', origin: p, additive: evt.shiftKey };
       return;
     }
     const item = key(target.kind, target.id);
@@ -373,6 +350,40 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     }
     if (!s.selection.has(item)) s.select(new Set([item]));
     if (target.kind !== 'l') gesture.current = { type: 'drag', origin: p, item };
+  };
+
+  const panGesture = (stage: Konva.Stage, view: Viewport): Gesture => ({
+    type: 'pan',
+    pointer: stage.getPointerPosition() ?? { x: 0, y: 0 },
+    view,
+  });
+
+  /**
+   * La herramienta activa consume el clic: colocar una pieza, seguir o empezar un cable,
+   * poner una etiqueta. Devuelve false si el clic queda para seleccionar o arrastrar.
+   */
+  const applyTool = (s: ReturnType<typeof store.getState>, target: Target, p: Point, shift: boolean): boolean => {
+    const at = snap(p);
+    if (s.tool.kind === 'place') {
+      s.place(s.tool.typeId, at);
+      if (!shift) s.setTool({ kind: 'select' });
+      return true;
+    }
+    const ct = connectTarget(target, p);
+    if (s.draft) {
+      if (ct) s.finishWire(ct);
+      else s.addDraftPoint(at);
+      return true;
+    }
+    if (s.tool.kind === 'label') {
+      if (ct) s.addLabelAt(ct);
+      return true;
+    }
+    if (s.tool.kind === 'wire' || target.kind === 'pin') {
+      if (ct) s.startWire(ct);
+      return true;
+    }
+    return false;
   };
 
   const onMouseMove = () => {
