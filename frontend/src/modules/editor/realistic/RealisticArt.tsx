@@ -1,10 +1,11 @@
 import type { ComponentDefinition, PinDef } from '@elab/component-sdk';
-import { BOARD_LED } from '@elab/catalog';
+import { BOARD_LEDS } from '@elab/catalog';
 import type { ComponentInstance } from '@elab/schema';
 import type { ReactNode } from 'react';
 import { Circle, Ellipse, Group, Line, Path, Rect, Text } from 'react-konva';
 import { resistorBands } from './color-code';
 import type { ArtLive } from './art-kit';
+import { BOARD_ARTS, BOARD_BOUNDS } from './BoardArt';
 import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 import { RADIO_ARTS, RADIO_BOUNDS } from './RadioArt';
@@ -382,6 +383,7 @@ const Battery: Art = ({ u }) => (
 /** Placa de desarrollo con headers, conector USB, cristal, microcontrolador y serigrafía. */
 function boardArt(variant: 'uno' | 'nano'): Art {
   return function BoardArt({ def, u }) {
+    const led = BOARD_LEDS[def.typeId] ?? { x: 3, y: 3.6 };
     const top = 0;
     const bottom = Math.max(...def.pins.map((p) => p.position.y));
     const topPins = def.pins.filter((p) => p.position.y === top);
@@ -485,8 +487,8 @@ function boardArt(variant: 'uno' | 'nano'): Art {
           </>
         )}
         {/* LED «L» (D13), en la misma posición que el símbolo: el brillo en vivo cae encima. */}
-        <Rect x={(BOARD_LED.x - 0.5) * u} y={(BOARD_LED.y - 0.3) * u} width={1 * u} height={0.6 * u} fill="#fef3c7" stroke="#a16207" strokeWidth={0.5} />
-        <Text x={(BOARD_LED.x + 0.7) * u} y={(BOARD_LED.y - 0.3) * u} text="L" fontSize={0.6 * u} fill="#e0f2fe" />
+        <Rect x={(led.x - 0.5) * u} y={(led.y - 0.3) * u} width={1 * u} height={0.6 * u} fill="#fef3c7" stroke="#a16207" strokeWidth={0.5} />
+        <Text x={(led.x + 0.7) * u} y={(led.y - 0.3) * u} text="L" fontSize={0.6 * u} fill="#e0f2fe" />
         <Rect x={(nano ? 20 : 22.5) * u} y={(nano ? y0 + 3 : 5) * u} width={0.8 * u} height={0.5 * u} fill="#86efac" />
         <Text x={(nano ? 21 : 23.5) * u} y={(nano ? y0 + 3 : 5) * u} text="ON" fontSize={0.55 * u} fill="#e0f2fe" />
         {/* Serigrafía (texto propio, sin logotipos). */}
@@ -521,6 +523,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   'board.arduino-uno': boardArt('uno'),
   'board.arduino-nano': boardArt('nano'),
   'board.breadboard': Breadboard,
+  ...BOARD_ARTS,
   ...MORE_ARTS,
   ...RADIO_ARTS,
   ...INSTRUMENT_ARTS,
@@ -544,6 +547,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   'board.arduino-uno': [-2.6, 0, 31.6, 14],
   'board.arduino-nano': [-2, 0, 31, 12],
   'board.breadboard': BREADBOARD_BOUNDS,
+  ...BOARD_BOUNDS,
   ...MORE_BOUNDS,
   ...RADIO_BOUNDS,
   ...INSTRUMENT_BOUNDS,

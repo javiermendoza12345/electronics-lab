@@ -5,32 +5,84 @@ import { resolveType } from '../../app/catalog';
 import { expandCircuit } from '../../app/user-parts';
 import { realtimeSession } from '../../app/engines';
 import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '../../simulation';
-import type { EditorStore } from '../../stores/editor-store';
+import type { DebugCommand, DebugInfo } from '@elab/arduino';
+import { boardOf } from '../../stores/boards';
+import { appendLogic, resetLogic } from '../../stores/logic';
+import type { EditorState, EditorStore } from '../../stores/editor-store';
 import type { Project } from '@elab/schema';
-import { compileBoard } from '../../stores/compile';
-import { HEX_FILE, boardProgram, needsCompile } from '../../stores/programs';
+import { compileBoard, compileForDebug } from '../../stores/compile';
+import { HEX_FILE, META_FILE, boardProgram, executable, needsCompile, type BoardProgram } from '../../stores/programs';
 import { t } from '../../app/i18n';
 
 /** Programas cargados en las placas: editar el sketch no cambia lo que se ejecuta. */
 function hexSignature(project: Project): string {
-  return (project.code ?? []).map((u) => `${u.boardComponentId}=${u.files[HEX_FILE] ?? ''}`).join('\u0000');
+  // En MicroPython no hay .hex: cuenta el ejemplo que se cargó.
+  return (project.code ?? []).map((u) => `${u.boardComponentId}=${u.files[HEX_FILE] ?? (u.language === 'micropython' ? u.files[META_FILE] : '') ?? ''}`).join('\u0000');
 }
 
-function programsOf(project: Project, circuit: AnalogCircuit): Record<string, string> {
+const programOf = (s: EditorState, boardId: string): BoardProgram => boardProgram(s.project, boardId, boardOf(s, boardId)?.language);
+
+function programsOf(state: EditorState, circuit: AnalogCircuit): Record<string, string> {
   const programs: Record<string, string> = {};
   for (const m of circuit.mcus ?? []) {
-    const hex = boardProgram(project, m.componentId).hex;
-    if (hex !== null) programs[m.componentId] = hex;
+    const program = executable(programOf(state, m.componentId));
+    if (program !== null) programs[m.componentId] = program;
   }
   return programs;
+}
+
+interface Prepared {
+  /** Programas de esta ejecución que no son los guardados en la placa: el compilado para depurar. */
+  readonly programs: Readonly<Record<string, string>>;
+  readonly debug: Readonly<Record<string, DebugInfo | true>>;
+}
+
+/**
+ * Como «Subir» en el IDE: antes de ejecutar se compila el código que ha cambiado; el de la
+ * placa que se depura, siempre y con información para el depurador. Devuelve null si algo no
+ * compila, con el motivo ya en pantalla.
+ */
+async function prepare(store: EditorStore, boards: readonly string[], debugBoard: string | null): Promise<Prepared | null> {
+  const programs: Record<string, string> = {};
+  const debug: Record<string, DebugInfo | true> = {};
+  for (const id of boards) {
+    const program = programOf(store.getState(), id);
+    const debugging = id === debugBoard;
+    if (debugging && program.language === 'micropython') debug[id] = true;
+    if (program.language === 'micropython' || !(debugging || needsCompile(program))) continue;
+    store.getState().setLive({ status: 'loading' });
+    const result = await (debugging ? compileForDebug(store, id) : compileBoard(store, id));
+    if (!result?.ok) {
+      const ref = store.getState().history.present.components.find((c) => c.id === id)?.ref ?? id;
+      const errors = result ? result.diagnostics.filter((d) => d.severity === 'error') : [];
+      store.getState().setLive({
+        status: 'error',
+        message: result ? t('El programa de {0} no compila: revisa la pestaña de su código.', { 0: ref }) : t('No se pudo compilar el programa de {0}.', { 0: ref }),
+        detail: result
+          ? errors
+              .slice(0, 5)
+              .map((d) => `${d.line > 0 ? t('Línea {0}: ', { 0: d.line }) : ''}${d.hint ?? d.message}`)
+              .join('\n')
+          : t('El compilador no está disponible: hace falta conexión la primera vez que se usa.'),
+        diagnostics: [],
+      });
+      return null;
+    }
+    if (!debugging) continue;
+    programs[id] = result.hex;
+    if (result.debug) debug[id] = result.debug;
+  }
+  return { programs, debug };
 }
 
 /** Lleva los fotogramas, el puerto serie y el final de una ejecución al estado del editor. */
 function runHandlers(store: EditorStore, circuit: AnalogCircuit, run: { readonly current: () => boolean; readonly release: () => void }): RealtimeHandlers {
   const decoders = new Map<string, TextDecoder>();
   return {
-    onFrame: (frame) => {
-      if (run.current()) store.getState().setLive({ status: 'running', frame: { ...frame, circuit } });
+    onFrame: ({ logic, ...frame }) => {
+      if (!run.current()) return;
+      if (logic) appendLogic(logic, frame.time);
+      store.getState().setLive({ status: 'running', frame: { ...frame, circuit } });
     },
     onSerial: (componentId, bytes) => {
       let d = decoders.get(componentId);
@@ -51,12 +103,18 @@ function runHandlers(store: EditorStore, circuit: AnalogCircuit, run: { readonly
 }
 
 export interface RealtimeControls {
-  readonly start: () => Promise<void>;
+  /** Ejecuta; con el identificador de una placa, su programa va con el depurador. */
+  readonly start: (debugBoard?: string) => Promise<void>;
   readonly stop: () => void;
   readonly press: (componentId: string, down: boolean) => void;
   readonly setPot: (componentId: string, position: number) => void;
   readonly setSensor: (componentId: string, value: number) => void;
   readonly sendSerial: (componentId: string, text: string) => void;
+  /** Orden del depurador para la placa que se depura. */
+  readonly debug: (componentId: string, command: DebugCommand) => void;
+  readonly setBreakpoints: (componentId: string, lines: readonly number[]) => void;
+  /** Placa cuyos pines registra el analizador lógico, o null para dejar de hacerlo. */
+  readonly captureLogic: (componentId: string | null) => void;
   /** Velocidad elegida (1 = tiempo real); vale para la ejecución en curso y las siguientes. */
   readonly rate: number;
   readonly setRate: (rate: number) => void;
@@ -90,7 +148,7 @@ function remember(key: string, value: number): void {
 }
 
 /**
- * Ejecución en tiempo real del circuito con sus placas Arduino y mandos. Cualquier cambio
+ * Ejecución en tiempo real del circuito con sus placas y mandos. Cualquier cambio
  * del circuito o de un programa la detiene: lo simulado dejaría de corresponder al esquema.
  */
 export function useRealtime(store: EditorStore): RealtimeControls {
@@ -98,12 +156,13 @@ export function useRealtime(store: EditorStore): RealtimeControls {
   const [rate, setRateState] = useState(() => stored(RATE_KEY, 1));
   const [stepSize, setStepState] = useState(() => stored(STEP_KEY, 0.01));
   const rateRef = useRef(rate);
+  const logicRef = useRef<string | null>(null);
 
   const stop = useCallback(() => {
     session.current?.stop();
   }, []);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (debugBoard?: string) => {
     const s = store.getState();
     if (s.live.status === 'loading' || s.live.status === 'running') return;
     let expanded;
@@ -126,38 +185,17 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       });
       return;
     }
-    // Como «Subir» en el IDE: antes de ejecutar se compila el código que ha cambiado.
-    const stale = (circuit.mcus ?? []).map((m) => m.componentId).filter((id) => needsCompile(boardProgram(s.project, id)));
-    if (stale.length > 0) {
-      s.setLive({ status: 'loading' });
-      for (const id of stale) {
-        const result = await compileBoard(store, id);
-        if (result?.ok) continue;
-        const ref = s.history.present.components.find((c) => c.id === id)?.ref ?? id;
-        const errors = result ? result.diagnostics.filter((d) => d.severity === 'error') : [];
-        store.getState().setLive({
-          status: 'error',
-          message: result ? t('El programa de {0} no compila: revisa la pestaña de su código.', { 0: ref }) : t('No se pudo compilar el programa de {0}.', { 0: ref }),
-          detail: result
-            ? errors
-                .slice(0, 5)
-                .map((d) => `${d.line > 0 ? t('Línea {0}: ', { 0: d.line }) : ''}${d.hint ?? d.message}`)
-                .join('\n')
-            : t('El compilador no está disponible: hace falta conexión la primera vez que se usa.'),
-          diagnostics: [],
-        });
-        return;
-      }
-    }
+    const prepared = await prepare(store, (circuit.mcus ?? []).map((m) => m.componentId), debugBoard ?? null);
+    if (!prepared) return;
     const now = store.getState();
-    const programs = programsOf(now.project, circuit);
+    const programs = { ...programsOf(now, circuit), ...prepared.programs };
     const revision = s.circuitRevision;
     const programs0 = hexSignature(now.project);
     const run = realtimeSession();
     session.current = run;
     s.setLive({ status: 'loading' });
     try {
-      await run.load(circuit, programs);
+      await run.load(circuit, programs, prepared.debug);
     } catch (e) {
       if (session.current === run) session.current = null;
       const diagnostics = e instanceof RealtimeLoadError ? e.diagnostics : [];
@@ -179,6 +217,14 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     }
     for (const m of circuit.mcus ?? []) st.clearSerial(m.componentId);
     st.setLive({ status: 'running', frame: null });
+    if (debugBoard !== undefined) {
+      st.setDebugging(debugBoard);
+      run.setBreakpoints(debugBoard, st.breakpoints[debugBoard] ?? []);
+    }
+    if (logicRef.current !== null) {
+      resetLogic(logicRef.current);
+      run.captureLogic(logicRef.current, true);
+    }
     if (rateRef.current !== 1) run.setRate(rateRef.current);
     run.start(
       runHandlers(store, circuit, {
@@ -225,8 +271,23 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     setStepState(seconds);
     remember(STEP_KEY, seconds);
   }, []);
+  const debug = useCallback((componentId: string, command: DebugCommand) => session.current?.debug(componentId, command), []);
+  const setBreakpoints = useCallback(
+    (componentId: string, lines: readonly number[]) => {
+      store.getState().setBreakpoints(componentId, lines);
+      if (store.getState().debugging === componentId) session.current?.setBreakpoints(componentId, lines);
+    },
+    [store],
+  );
+  const captureLogic = useCallback((componentId: string | null) => {
+    const previous = logicRef.current;
+    logicRef.current = componentId;
+    if (componentId !== null) resetLogic(componentId);
+    if (componentId !== null) session.current?.captureLogic(componentId, true);
+    else if (previous !== null) session.current?.captureLogic(previous, false);
+  }, []);
   const pause = useCallback(() => session.current?.pause(), []);
   const resume = useCallback(() => session.current?.resume(), []);
   const step = useCallback(() => session.current?.step(stepSize), [stepSize]);
-  return { start, stop, press, setPot, setSensor, sendSerial, rate, setRate, stepSize, setStepSize, pause, resume, step };
+  return { start, stop, debug, setBreakpoints, captureLogic, press, setPot, setSensor, sendSerial, rate, setRate, stepSize, setStepSize, pause, resume, step };
 }

@@ -20,5 +20,5 @@ for t in cc1plus as ld objcopy; do
   cp "$HERE/out/$t.mjs" "$DEST/$t.mjs"
   gzip -9n -c "$HERE/out/$t.wasm" > "$DEST/$t.wasm.gzip"
 done
-( cd "$DEST" && sha256sum -- *.mjs *.wasm.gzip sysroot.tar.gzip > SHA256SUMS 2>/dev/null || true )
+( cd "$DEST" && sha256sum -- *.mjs *.wasm.gzip sysroot*.tar.gzip > SHA256SUMS 2>/dev/null || true )
 echo "Publicado en $DEST. Recuerda actualizar AVR_GCC_VERSION (frontend/src/simulation/engines/avr-gcc/protocol.ts): $(sha256sum "$DEST/SHA256SUMS" | cut -c1-12)"

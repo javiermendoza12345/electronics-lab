@@ -1,0 +1,230 @@
+// Declaración ambiental: así la ven también los paquetes que compilan este archivo.
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./raw.d.ts" />
+import type { DebugCommand, DebugPause } from '../chip.js';
+import asyncioInit from './lib/asyncio/__init__.py?raw';
+import asyncioCore from './lib/asyncio/core.py?raw';
+import asyncioEvent from './lib/asyncio/event.py?raw';
+import asyncioFuncs from './lib/asyncio/funcs.py?raw';
+import asyncioLock from './lib/asyncio/lock.py?raw';
+import boardEsp32 from './lib/board_esp32.py?raw';
+import boardPico from './lib/board_pico.py?raw';
+import dht from './lib/dht.py?raw';
+import lcdI2c from './lib/lcd_i2c.py?raw';
+import machine from './lib/machine.py?raw';
+import neopixel from './lib/neopixel.py?raw';
+import network from './lib/network.py?raw';
+
+/**
+ * Módulos de Python de la placa: el hardware (`machine`), los periféricos del catálogo y
+ * asyncio, que es el de MicroPython sin cambios (sin `stream`, porque no hay red).
+ */
+const MODULES: Readonly<Record<string, string>> = {
+  machine,
+  neopixel,
+  dht,
+  lcd_i2c: lcdI2c,
+  network,
+  'asyncio/__init__': asyncioInit,
+  'asyncio/core': asyncioCore,
+  'asyncio/event': asyncioEvent,
+  'asyncio/funcs': asyncioFuncs,
+  'asyncio/lock': asyncioLock,
+};
+
+/** Operación del módulo `machine` sobre el hardware simulado: `w` son los datos que salen y `r` los que llegan. */
+export type HostCall = (op: number, a: number, b: number, c: number, d: number, w: Uint8Array, r: Uint8Array) => number;
+
+export interface VmHost {
+  readonly call: HostCall;
+  stdout(bytes: Uint8Array): void;
+}
+
+interface EmscriptenBridge {
+  suspended(wakeUp: () => void): void;
+  call(op: number, a: number, b: number, c: number, d: number, wptr: number, wlen: number, rptr: number, rlen: number): number;
+  stdout(ptr: number, len: number): void;
+  paused(ptr: number, len: number): void;
+}
+
+/** Lo que exporta engines-build/micropython (Emscripten). */
+export interface MicroPythonExports {
+  readonly HEAPU8: Uint8Array;
+  _malloc(bytes: number): number;
+  _elab_init(heapBytes: number, usPerOp: number, platform: number): void;
+  _elab_run(): void;
+  _elab_file(name: number, data: number, length: number): void;
+  _elab_now(): number;
+  _elab_wake(): number;
+  _elab_is_halted(): number;
+  _elab_set_target(us: number): void;
+  _elab_event(id: number): void;
+  _elab_stdin(char: number): void;
+  _elab_debug_mode(mode: number): void;
+  _elab_breakpoint(line: number): void;
+  _elab_breakpoints_clear(): void;
+}
+
+export type MicroPythonFactory = (options: { readonly elab: EmscriptenBridge; readonly instantiateWasm: (imports: WebAssembly.Imports, done: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void) => object }) => Promise<MicroPythonExports>;
+
+interface VmBoard {
+  /** Texto de `sys.platform`. */
+  readonly platform: string;
+  /** Módulo `_board`: los pines que ofrece `machine`. */
+  readonly module: string;
+  readonly heapBytes: number;
+  /** Tiempo simulado que cuesta cada instrucción del intérprete, en microsegundos. */
+  readonly usPerOp: number;
+}
+
+/** Memoria libre y velocidad aproximadas de MicroPython en cada placa. */
+const VM_BOARDS: Readonly<Record<string, VmBoard>> = {
+  pico: { platform: 'rp2', module: boardPico, heapBytes: 192 * 1024, usPerOp: 0.5 },
+  esp32: { platform: 'esp32', module: boardEsp32, heapBytes: 160 * 1024, usPerOp: 0.3 },
+};
+
+const DEBUG_MODES: Readonly<Record<DebugCommand, number>> = { continue: 0, into: 1, over: 2, out: 3, pause: 4 };
+const NO_HOST: VmHost = { call: () => 0, stdout: () => undefined };
+
+/**
+ * Intérprete de MicroPython compilado a WebAssembly. Corre como una corrutina: `run(objetivo)`
+ * ejecuta el programa hasta que su reloj simulado alcanza el objetivo, y ahí queda suspendido.
+ */
+export class MicroPythonVm {
+  readonly #module: MicroPythonExports;
+  readonly #bridge: { host: VmHost; resume: (() => void) | null; paused: DebugPause | null };
+  #started = false;
+  #signalled = false;
+  #running = false;
+  #target = 0;
+
+  private constructor(module: MicroPythonExports, bridge: { host: VmHost; resume: (() => void) | null; paused: DebugPause | null }) {
+    this.#module = module;
+    this.#bridge = bridge;
+  }
+
+  /** Crea un intérprete nuevo (una placa recién encendida) con su propia memoria. */
+  static async create(factory: MicroPythonFactory, wasm: WebAssembly.Module, board: string): Promise<MicroPythonVm> {
+    const options = VM_BOARDS[board];
+    if (!options) throw new Error(`La placa «${board}» no usa MicroPython.`);
+    const bridge: { host: VmHost; resume: (() => void) | null; paused: DebugPause | null } = { host: NO_HOST, resume: null, paused: null };
+    const decoder = new TextDecoder();
+    // La memoria puede crecer: la vista se pide en cada llamada.
+    const bytes = (ptr: number, len: number): Uint8Array => module.HEAPU8.subarray(ptr, ptr + len);
+    const module: MicroPythonExports = await factory({
+      elab: {
+        suspended: (wakeUp) => (bridge.resume = wakeUp),
+        call: (op, a, b, c, d, wptr, wlen, rptr, rlen) => bridge.host.call(op, a, b, c, d, bytes(wptr, wlen), bytes(rptr, rlen)),
+        stdout: (ptr, len) => bridge.host.stdout(bytes(ptr, len).slice()),
+        paused: (ptr, len) => (bridge.paused = JSON.parse(decoder.decode(bytes(ptr, len))) as DebugPause),
+      },
+      instantiateWasm: (imports, done) => {
+        void WebAssembly.instantiate(wasm, imports).then((instance) => done(instance, wasm));
+        return {};
+      },
+    });
+    const vm = new MicroPythonVm(module, bridge);
+    module._elab_init(options.heapBytes, options.usPerOp, vm.#text(options.platform));
+    for (const [name, source] of Object.entries(MODULES)) vm.addFile(`${name}.py`, source);
+    vm.addFile('_board.py', options.module);
+    return vm;
+  }
+
+  set host(host: VmHost) {
+    this.#bridge.host = host;
+  }
+
+  /** Copia un texto a la memoria del intérprete, terminado en cero. */
+  #text(text: string): number {
+    const data = new TextEncoder().encode(text);
+    const ptr = this.#module._malloc(data.length + 1);
+    this.#module.HEAPU8.set(data, ptr);
+    this.#module.HEAPU8[ptr + data.length] = 0;
+    return ptr;
+  }
+
+  addFile(name: string, source: string): void {
+    this.#module._elab_file(this.#text(name), this.#text(source), new TextEncoder().encode(source).length);
+  }
+
+  /** Reloj del intérprete, en microsegundos simulados. */
+  get now(): number {
+    return this.#module._elab_now();
+  }
+
+  /** ¿Está ejecutando Python ahora mismo (y por tanto llamando al anfitrión)? */
+  get running(): boolean {
+    return this.#running;
+  }
+
+  /** Ejecuta hasta `target` (µs). Si el programa duerme y nada lo despierta antes, no hace nada. */
+  run(target: number): void {
+    const { _elab_set_target: setTarget } = this.#module;
+    if (!this.#started) {
+      this.#started = true;
+      this.#target = target;
+      setTarget(target);
+      this.#enter(() => this.#module._elab_run());
+      return;
+    }
+    const resume = this.#bridge.resume;
+    if (!resume || this.halted) return;
+    // Un programa detenido por el depurador vuelve con su propio reloj, sin mirar la hora.
+    if (!this.#signalled && this.#module._elab_wake() > target) return;
+    this.#signalled = false;
+    this.#bridge.resume = null;
+    this.#target = target;
+    setTarget(target);
+    this.#enter(resume);
+  }
+
+  #enter(run: () => void): void {
+    this.#running = true;
+    try {
+      run();
+    } finally {
+      this.#running = false;
+    }
+  }
+
+  /** Durante una llamada del programa: que no pase de `target`, porque ahí ocurre algo. */
+  limit(target: number): void {
+    if (target >= this.#target) return;
+    this.#target = target;
+    this.#module._elab_set_target(target);
+  }
+
+  /** Avisa de un evento del hardware (interrupción de pin, temporizador): despierta al programa. */
+  event(id: number): void {
+    this.#module._elab_event(id);
+    this.#signalled = true;
+  }
+
+  /** Un carácter llega por la consola. */
+  stdin(char: number): void {
+    this.#module._elab_stdin(char);
+    this.#signalled = true;
+  }
+
+  enableDebugger(): void {
+    this.#module._elab_debug_mode(DEBUG_MODES.continue);
+  }
+
+  setBreakpoints(lines: readonly number[]): void {
+    this.#module._elab_breakpoints_clear();
+    for (const line of lines) this.#module._elab_breakpoint(line);
+  }
+
+  command(command: DebugCommand): void {
+    this.#module._elab_debug_mode(DEBUG_MODES[command]);
+    if (!this.halted) this.#bridge.paused = null;
+  }
+
+  get halted(): boolean {
+    return this.#module._elab_is_halted() !== 0;
+  }
+
+  get paused(): DebugPause | null {
+    return this.halted ? this.#bridge.paused : null;
+  }
+}

@@ -1,5 +1,5 @@
 import type { CompileResult } from '@elab/arduino/compiler';
-import type { CompilerRequest, CompilerResponse, CompilerStage } from '../engines/avr-gcc/protocol';
+import type { CompileJob, CompilerRequest, CompilerResponse, CompilerStage } from '../engines/avr-gcc/protocol';
 
 export interface CompileOutcome {
   readonly result: CompileResult;
@@ -47,8 +47,8 @@ export class ArduinoCompiler {
     });
   }
 
-  async compile(source: string, onStage?: (s: CompilerStage) => void): Promise<CompileOutcome> {
-    const m = await this.#request({ type: 'compile', source }, onStage);
+  async compile(job: CompileJob, onStage?: (s: CompilerStage) => void): Promise<CompileOutcome> {
+    const m = await this.#request({ ...job, type: 'compile' }, onStage);
     if (m.type === 'result') return { result: m.result, ms: m.ms };
     throw new Error(m.type === 'failure' ? m.message : 'Respuesta inesperada del compilador');
   }

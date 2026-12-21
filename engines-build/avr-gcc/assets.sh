@@ -107,6 +107,6 @@ python3 "$HERE/manifest.py" > "$S/manifest.json"
 mkdir -p "$OUT"
 # tar reproducible: orden, fechas y dueños fijos.
 tar --sort=name --mtime='2026-01-01 00:00Z' --owner=0 --group=0 --numeric-owner -C "$S" -cf - . | gzip -9n > "$OUT/sysroot.tar.gzip"
-( cd "$OUT" && sha256sum -- *.mjs *.wasm.gzip sysroot.tar.gzip > SHA256SUMS 2>/dev/null || true )
+( cd "$OUT" && sha256sum -- *.mjs *.wasm.gzip sysroot*.tar.gzip > SHA256SUMS 2>/dev/null || true )
 echo "sysroot: $(du -h "$OUT/sysroot.tar.gzip" | cut -f1)"
 echo "Recuerda actualizar AVR_GCC_VERSION (frontend/src/simulation/engines/avr-gcc/protocol.ts): $(sha256sum "$OUT/SHA256SUMS" | cut -c1-12)"

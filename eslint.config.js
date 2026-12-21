@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 const UI_LIBS = ['react', 'react-dom', 'react/*', 'konva', 'react-konva', '@xyflow/*', 'monaco-editor', '@monaco-editor/*'];
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'frontend/public/engines/**', 'engines-build/*/work/**', 'engines-build/*/out/**', 'coverage/**', 'desktop/src-tauri/target/**', 'desktop/src-tauri/gen/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'frontend/public/engines/**', 'engines-build/*/work/**', 'engines-build/*/out/**', 'engines-build/micropython/{src,build}/**', 'coverage/**', 'desktop/src-tauri/target/**', 'desktop/src-tauri/gen/**'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

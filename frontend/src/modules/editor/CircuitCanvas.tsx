@@ -5,7 +5,7 @@ import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Circle, Group, Layer, Line, Path, Rect, Shape, Stage, Text } from 'react-konva';
-import { BOARD_LED } from '@elab/catalog';
+import { BOARD_LEDS } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useIsActiveTab } from '../../app/active-tab';
@@ -1063,8 +1063,9 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
           const color = LED_LIGHT[String(inst.props['color'] ?? 'rojo')] ?? '#ef4444';
           return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={18 + 22 * b} color={color} strength={b} />;
         }
-        if (live.litBoards.has(inst.id)) {
-          const c = toWorld(inst, BOARD_LED);
+        const boardLed = live.litBoards.has(inst.id) ? BOARD_LEDS[inst.typeId] : undefined;
+        if (boardLed) {
+          const c = toWorld(inst, boardLed);
           return <Glow key={inst.id} name={`glow:${inst.ref}.L`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={12} color="#f59e0b" strength={1} />;
         }
         if (live.litProbes.has(inst.id)) {

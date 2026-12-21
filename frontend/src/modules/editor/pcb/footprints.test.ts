@@ -70,6 +70,16 @@ describe('huellas reales', () => {
       }
   });
 
+  it('el ATtiny85 va en un DIP-8 con las patillas en su orden real', () => {
+    const { inst: i, def } = inst('board.attiny85');
+    const fp = placeFootprint(i, def);
+    const order = ['PB5', 'PB3', 'PB4', 'GND', 'PB0', 'PB1', 'PB2', 'VCC'].map((id) => fp.pads.get(id)!);
+    order.slice(1).forEach((p, k) => expect(mm(order[k], p)).toBeCloseTo(k === 3 ? 7.62 : 2.54, 2));
+    // Vista desde arriba, las patillas van en sentido antihorario (y hacia abajo).
+    const area = order.reduce((sum, p, k) => sum + p.x * order[(k + 1) % 8]!.y - order[(k + 1) % 8]!.x * p.y, 0);
+    expect(area).toBeLessThan(0);
+  });
+
   it('el operacional deja agujeros libres para las patillas sin conectar', () => {
     const { inst: i, def } = inst('analog.opamp');
     const fp = placeFootprint(i, def);

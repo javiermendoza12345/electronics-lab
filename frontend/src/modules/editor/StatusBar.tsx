@@ -35,13 +35,16 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
   if (interactive) {
     if (live.status === 'loading') [phase, detail] = ['running', 'Preparando…'];
     else if (live.status === 'running' && live.frame?.paused) [phase, detail] = ['paused', `En pausa · t = ${formatSimTime(live.frame.time)}`];
+    else if (live.status === 'running' && live.frame?.halt) [phase, detail] = ['paused', t('Detenido en la línea {0} · t = {1}', { 0: live.frame.halt.line, 1: formatSimTime(live.frame.time) })];
     else if (live.status === 'running') [phase, detail] = ['running', live.frame ? `t = ${formatSimTime(live.frame.time)}` : t('En marcha')];
     else if (live.status === 'error') [phase, detail] = ['error', t('Se detuvo con un error')];
   } else if (simulation === 'running') [phase, detail] = ['running', 'Calculando…'];
   else if (simulation === 'error') [phase, detail] = ['error', t('Error en la última simulación')];
 
   const paused = phase === 'paused';
-  const play = () => (interactive ? (paused ? realtime.resume() : void realtime.start()) : onRun());
+  const stopped = live.status === 'running' ? live.frame?.halt : null;
+  const resume = () => (stopped ? realtime.debug(stopped.componentId, 'continue') : realtime.resume());
+  const play = () => (interactive ? (paused ? resume() : void realtime.start()) : onRun());
   const halt = () => (interactive ? realtime.stop() : onStop());
   const active = phase === 'running' || paused;
   const light = { idle: 'text-slate-400', running: 'animate-pulse text-emerald-500', paused: 'text-amber-500', error: 'text-red-500' }[phase];

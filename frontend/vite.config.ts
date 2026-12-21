@@ -59,15 +59,15 @@ const pwa = VitePWA({
   },
   workbox: {
     globPatterns: ['**/*.{js,mjs,css,html,svg,png,wasm,webmanifest,txt}'],
-    // El compilador de Arduino (~5,5 MB) no se descarga con la aplicación: solo al compilar por
-    // primera vez. Desde entonces queda en su propia caché y funciona sin conexión. Las URL
+    // El compilador de Arduino (~5,5 MB) y MicroPython (~0,3 MB) no se descargan con la
+    // aplicación: solo al usarlos por primera vez. Desde entonces queda en su propia caché y funciona sin conexión. Las URL
     // llevan la versión (?v=), así una versión nueva no se mezcla con la anterior.
-    globIgnores: ['engines/avr-gcc/**'],
+    globIgnores: ['engines/avr-gcc/**', 'engines/micropython/**'],
     runtimeCaching: [
       {
-        urlPattern: ({ url }) => url.pathname.includes('/engines/avr-gcc/'),
+        urlPattern: ({ url }) => /\/engines\/(avr-gcc|micropython)\//.test(url.pathname),
         handler: 'CacheFirst',
-        options: { cacheName: 'elab-avr-gcc', expiration: { maxEntries: 12 }, cacheableResponse: { statuses: [200] } },
+        options: { cacheName: 'elab-avr-gcc', expiration: { maxEntries: 24 }, cacheableResponse: { statuses: [200] } },
       },
     ],
     // ngspice.wasm ocupa ~4,5 MB: se precachea entero para que funcione offline.
