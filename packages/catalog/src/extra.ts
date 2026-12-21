@@ -1,4 +1,5 @@
 import { defineComponent, type PinDef, type PinKind, type SymbolShape } from '@elab/component-sdk';
+import { HEATSINK } from './heatsink.js';
 import { arc, arrow, line, text } from './shapes.js';
 
 /**
@@ -103,12 +104,12 @@ export const regulator7805 = defineComponent({
   category: 'power',
   refPrefix: 'U',
   pins: [pin('IN', 0, 0, 'power'), pin('GND', 3, 3, 'power'), pin('OUT', 6, 0, 'power')],
-  properties: [],
+  properties: [HEATSINK],
   symbol: { width: 6, height: 4, shapes: regulatorSymbol('7805') },
   models: analog('REG', { variant: '7805' }),
   docs: {
     description:
-      'Regulador lineal fijo de 5 V: amplificador de error con referencia interna y transistor de paso. Necesita unos 2 V más en la entrada que en la salida; la diferencia por la corriente se disipa en calor. No modela la limitación térmica ni de corriente.',
+      'Regulador lineal fijo de 5 V: amplificador de error con referencia interna y transistor de paso. Necesita unos 2 V más en la entrada que en la salida; la diferencia por la corriente se disipa en calor. No modela la limitación de corriente; el panel «Temperatura» dice si necesita disipador.',
   },
 });
 
@@ -119,7 +120,7 @@ export const lm317 = defineComponent({
   category: 'power',
   refPrefix: 'U',
   pins: [pin('IN', 0, 0, 'power'), pin('ADJ', 3, 3, 'passive'), pin('OUT', 6, 0, 'power')],
-  properties: [],
+  properties: [HEATSINK],
   symbol: { width: 6, height: 4, shapes: regulatorSymbol('LM317') },
   models: analog('REG', { variant: 'LM317' }),
   docs: {

@@ -1,3 +1,4 @@
+import { envelope } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import { useEffect, useRef, useState } from 'react';
 
@@ -6,6 +7,8 @@ export interface Series {
   readonly color: string;
   readonly x: Float64Array;
   readonly y: Float64Array;
+  /** Curva de contexto: no aparece en la lectura del ratón. */
+  readonly quiet?: boolean;
 }
 
 export interface PlotProps {
@@ -14,6 +17,8 @@ export interface PlotProps {
   readonly yUnit: string;
   readonly logX?: boolean;
   readonly height?: number;
+  /** Marca cada punto además de unirlos con líneas (pocas muestras, como un barrido). */
+  readonly markers?: boolean;
   readonly label: string;
 }
 
@@ -60,7 +65,7 @@ function nearest(x: Float64Array, value: number): number {
 }
 
 /** Gráfica de líneas en canvas: eje X lineal o logarítmico, rejilla y lectura con el ratón. */
-export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }: PlotProps) {
+export function Plot({ series, xUnit, yUnit, logX = false, markers = false, height = 200, label }: PlotProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(600);
@@ -134,7 +139,9 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
     ctx.rect(PAD.left, PAD.top, width - PAD.left - PAD.right, height - PAD.top - PAD.bottom);
     ctx.clip();
     ctx.lineWidth = 1.5;
-    for (const s of series) {
+    for (const full of series) {
+      // Con millones de puntos se dibuja la envolvente: dos por píxel, sin perder ningún pico.
+      const s = { color: full.color, ...envelope(full.x, full.y, Math.max(1000, 4 * width), logX) };
       ctx.strokeStyle = s.color;
       ctx.beginPath();
       let started = false;
@@ -147,6 +154,7 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
         started = true;
       }
       ctx.stroke();
+      if (markers) drawMarkers(ctx, s, fx, fy);
     }
     ctx.restore();
 
@@ -164,7 +172,7 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
   const readout =
     hover === null
       ? null
-      : series.map((s) => {
+      : series.filter((s) => !s.quiet).map((s) => {
           const i = nearest(s.x, hover);
           return { name: s.name, color: s.color, value: s.y[i] ?? Number.NaN, at: s.x[i] ?? Number.NaN };
         });
@@ -192,6 +200,23 @@ export function Plot({ series, xUnit, yUnit, logX = false, height = 200, label }
       ) : null}
     </div>
   );
+}
+
+/** Punto de 8 px con un borde del color del fondo, para que destaque sobre la línea. */
+function drawMarkers(ctx: CanvasRenderingContext2D, s: Pick<Series, 'x' | 'y' | 'color'>, fx: (v: number) => number, fy: (v: number) => number): void {
+  ctx.save();
+  ctx.fillStyle = s.color;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  s.x.forEach((x, i) => {
+    const y = s.y[i] ?? Number.NaN;
+    if (!Number.isFinite(y)) return;
+    ctx.beginPath();
+    ctx.arc(fx(x), fy(y), 5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.restore();
 }
 
 function logTicks(min: number, max: number): number[] {

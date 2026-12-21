@@ -69,21 +69,25 @@ export function diodeCurrent(model: DiodeModel, v: number): number {
 
 /**
  * Transistores bipolares: IS, BF y BR de los modelos SPICE de fabricante más difundidos
- * (sin resistencias internas, capacidades ni efecto Early).
+ * (sin resistencias internas, capacidades ni efecto Early). El TIP31C, de potencia, está
+ * aproximado con su hoja de datos: VBE ≈ 0,72 V y una ganancia de unas 80 veces a 1 A.
  */
 export const BJT_MODELS: Readonly<Record<string, BjtModel>> = {
   '2N2222': { name: 'Q2N2222', polarity: 'npn', is: 14.34e-15, bf: 255.9, br: 6.092 },
   '2N3904': { name: 'Q2N3904', polarity: 'npn', is: 6.734e-15, bf: 416.4, br: 0.7371 },
+  TIP31C: { name: 'QTIP31C', polarity: 'npn', is: 1e-12, bf: 80, br: 4 },
   '2N3906': { name: 'Q2N3906', polarity: 'pnp', is: 1.41e-15, bf: 180.7, br: 4.977 },
 };
 
 /**
  * MOSFET de acumulación, aproximados con el nivel 1 a partir de la hoja de datos:
  * 2N7000: VGS(th) ≈ 2,1 V y RDS(on) ≈ 1,7 Ω con VGS = 5 V.
+ * IRLZ44N (potencia, nivel lógico): VGS(th) ≈ 1,5 V y RDS(on) ≈ 25 mΩ con VGS = 5 V.
  * BS250 (canal P): VGS(th) ≈ −2,5 V y RDS(on) ≈ 5 Ω con VGS = −10 V.
  */
 export const MOS_MODELS: Readonly<Record<string, MosModel>> = {
   '2N7000': { name: 'M2N7000', polarity: 'nmos', vto: 2.1, kp: 0.2, lambda: 0.01, is: 1e-14 },
+  IRLZ44N: { name: 'MIRLZ44N', polarity: 'nmos', vto: 1.5, kp: 11.4, lambda: 0.01, is: 1e-14 },
   BS250: { name: 'MBS250', polarity: 'pmos', vto: -2.5, kp: 0.027, lambda: 0.01, is: 1e-14 },
 };
 

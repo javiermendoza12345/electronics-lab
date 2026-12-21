@@ -269,6 +269,11 @@ export function cloneWithNewIds(project: Project, newId: () => string = defaultI
       labels: circuit.labels.map((l) => ({ ...l, id: remap(`l:${l.id}`), attachedTo: end(l.attachedTo) })),
     },
   };
+  const variation = project.simulation.variation;
+  if (variation?.sweep) {
+    const sweep = { ...variation.sweep, componentId: remap(`c:${variation.sweep.componentId}`) };
+    copy.simulation = { ...project.simulation, variation: { ...variation, sweep } };
+  }
   if (project.code) {
     copy.code = project.code.map((u) => ({ ...u, id: remap(`k:${u.id}`), boardComponentId: remap(`c:${u.boardComponentId}`) }));
   }

@@ -1,4 +1,4 @@
-import { GROUND, waveValue, type AmStation, type AnalogCircuit, type FmStation, type AnalogResult, type Element } from '../ir.js';
+import { GROUND, noiseTones, waveValue, type AmStation, type AnalogCircuit, type FmStation, type NoiseTone, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
 import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
@@ -53,6 +53,10 @@ const SPICE: Tolerance = { rel: 1e-3, abs: 1e-6 };
 const STRICT_ITERATIONS = 50;
 /** Veces que un paso de transitorio que no converge puede partirse por la mitad. */
 const MAX_HALVINGS = 12;
+
+/** Paso inicial y mínimo del escalado de fuentes, como fracción de la excitación total. */
+const SOURCE_STEP = 1 / 20;
+const MIN_SOURCE_STEP = SOURCE_STEP / 2 ** 10;
 
 /** Pin de MCU visto desde el circuito: conductancia `g` (S) hacia una fuente de `v` voltios. */
 export interface PinDrive {
@@ -111,9 +115,9 @@ function stampCurrent(sys: DenseSystem, a: number, b: number, i: number): void {
   sys.addRhs(b, i);
 }
 
-function sourceValue(e: Extract<Element, { kind: 'V' }>, mode: Mode): number {
+function sourceValue(e: Extract<Element, { kind: 'V' }>, mode: Mode, noise: readonly NoiseTone[] = []): number {
   if (mode.kind === 'dc') return e.dc * mode.scale;
-  if (e.am || e.fm) return e.dc + amValue(e.am ?? [], mode.t) + fmValue(e.fm ?? [], mode.t);
+  if (e.am || e.fm || e.noise) return e.dc + amValue(e.am ?? [], mode.t) + fmValue(e.fm ?? [], mode.t) + noiseValue(noise, mode.t);
   if (e.wave) return waveValue(e.wave, mode.t);
   if (!e.sine) return e.dc;
   const s = e.sine;
@@ -131,6 +135,17 @@ export function amValue(stations: readonly AmStation[], t: number): number {
 export function fmValue(stations: readonly FmStation[], t: number): number {
   let v = 0;
   for (const s of stations) v += s.amplitude * Math.sin(2 * Math.PI * s.carrier * t + (s.deviation / s.audio) * Math.sin(2 * Math.PI * s.audio * t));
+  return v;
+}
+
+/** Suma de las portadoras del ruido de una antena en el instante t. */
+export function noiseValue(tones: readonly NoiseTone[], t: number): number {
+  let v = 0;
+  for (const s of tones) {
+    let phase = 2 * Math.PI * s.frequency * t + s.phase;
+    for (const w of s.wander) phase += w.index * Math.sin(2 * Math.PI * w.rate * t + w.shift);
+    v += s.amplitude * Math.sin(phase);
+  }
   return v;
 }
 
@@ -196,11 +211,14 @@ export class Solver {
   readonly #resistance = new Map<string, number>();
   /** Estado de cada pin de MCU: conductancia a su tensión de Thevenin. */
   readonly #pins = new Map<string, PinDrive>();
+  /** Portadoras del ruido de cada antena, calculadas una sola vez. */
+  readonly #noise = new Map<string, readonly NoiseTone[]>();
 
   constructor(circuit: AnalogCircuit, options: MnaOptions) {
     const spice = circuit.elements.find((e) => e.kind === 'X');
     if (spice) throw new MnaError('INVALID_ANALYSIS', `${spice.name}: las piezas con modelo SPICE propio solo se simulan con ngspice.`);
     this.#c = circuit;
+    for (const e of circuit.elements) if (e.kind === 'V' && e.noise) this.#noise.set(e.name, noiseTones(e.noise));
     this.#l = layout(circuit);
     this.#sys = new DenseSystem(this.#l.size);
     this.#maxIter = options.maxIterations ?? 150;
@@ -283,7 +301,7 @@ export class Solver {
           sys.add(n, k, -1);
           sys.add(k, p, 1);
           sys.add(k, n, -1);
-          sys.addRhs(k, sourceValue(e, mode));
+          sys.addRhs(k, sourceValue(e, mode, this.#noise.get(e.name)));
           break;
         }
         case 'I': {
@@ -482,14 +500,28 @@ export class Solver {
     this.#lim.clear();
     const direct = this.#newton(zero, { kind: 'dc', scale: 1 });
     if (direct) return direct;
-    // Escalado de fuentes: se sube la excitación poco a poco reutilizando cada solución.
+    // Escalado de fuentes: se sube la excitación poco a poco reutilizando cada solución. Un
+    // operacional con mucha ganancia que entra en su zona lineal (un regulador, por ejemplo)
+    // salta entre sus dos topes si el paso es grande: se parte por la mitad y se reintenta.
     let x: Float64Array = zero;
     this.#vd.clear();
     this.#lim.clear();
-    for (let s = 1; s <= 20; s++) {
-      const next = this.#newton(x, { kind: 'dc', scale: s / 20 });
-      if (!next) throw new MnaError('NO_CONVERGENCE', 'El punto de operación no converge.');
-      x = next;
+    let scale = 0;
+    let step = SOURCE_STEP;
+    while (scale < 1) {
+      const target = Math.min(1, scale + step);
+      const [vd, lim] = [new Map(this.#vd), new Map(this.#lim)];
+      const next = this.#newton(x, { kind: 'dc', scale: target });
+      if (next) {
+        x = next;
+        scale = target;
+        step = Math.min(SOURCE_STEP, step * 2);
+        continue;
+      }
+      step /= 2;
+      if (step < MIN_SOURCE_STEP) throw new MnaError('NO_CONVERGENCE', 'El punto de operación no converge.');
+      restore(this.#vd, vd);
+      restore(this.#lim, lim);
     }
     return x;
   }
@@ -534,6 +566,12 @@ export class Solver {
       }
     }
   }
+}
+
+/** Deja `target` con el contenido de `saved`. */
+function restore<K, V>(target: Map<K, V>, saved: ReadonlyMap<K, V>): void {
+  target.clear();
+  for (const [k, v] of saved) target.set(k, v);
 }
 
 function converged(a: Float64Array, b: Float64Array, tol: Tolerance): boolean {

@@ -26,9 +26,30 @@
 | Amperímetro | V de 0 V | Mide la corriente que entra por `+` |
 | Osciloscopio | 2 sondas | CH1 y CH2 respecto a la referencia |
 
+## Varias emisoras y ruido
+
+Cada antena suma hasta cuatro emisoras (frecuencia, tono e intensidad propios) y un ruido de fondo. El ruido es una suma determinista de 16 portadoras cercanas a las emisoras, con la frecuencia moviéndose despacio (`noiseTones` en `ir.ts`): el mismo proyecto da siempre el mismo resultado y en los dos motores. No se usa `TRNOISE` de ngspice porque recorta el paso de tiempo y altera la amplitud del circuito LC.
+
+La vista **Emisoras** (`tuning.ts`) reconoce cada emisora por su tono de audio en la señal que se escucha, y da la separación entre las dos más fuertes y la relación con el ruido. Necesita tonos distintos.
+
+## Barrido y Monte Carlo
+
+`frontend/src/stores/variation.ts` prepara la lista de circuitos y `useSimulation` los resuelve uno tras otro con el motor elegido; se puede detener y se conservan los ya resueltos.
+
+- **Barrido:** una propiedad numérica de una pieza entre dos valores, lineal o logarítmico (2 a 100 circuitos).
+- **Monte Carlo:** cada resistencia, condensador, bobina y ganancia de transistor se multiplica por un factor de una normal cuya σ es un tercio de la tolerancia, recortada en la tolerancia (2 a 500 circuitos). La semilla se guarda en el proyecto, así que el sorteo se puede repetir.
+
+## Análisis térmico
+
+`thermal.ts` calcula la potencia que disipa cada diodo, transistor y regulador con las tensiones ya resueltas, y la temperatura de su unión: `Tj = Ta + P · RθJA`, o `Ta + P · (RθJC + 0,5 + Rθ del disipador)` si lleva uno. En un transitorio se usa la media de la segunda mitad. Las resistencias térmicas son valores típicos de las hojas de datos (`PACKAGE_THERMAL`). No hay realimentación: los modelos eléctricos siguen a 27 °C.
+
+## ngspice nativo (escritorio)
+
+La versión de escritorio lleva la misma versión de ngspice como ejecutable aparte, más rápido y sin el límite de memoria de WebAssembly. Es lo que permite simular FM a su frecuencia real (88 a 108 MHz: paso de 0,25 ns y más de un millón de puntos). `native.ts` envía la netlist al lado Rust (`desktop/src-tauri/src/spice.rs`), que solo admite una lista cerrada de instrucciones (una pieza SPICE importada no puede leer archivos ni ejecutar órdenes), la ejecuta y devuelve el archivo binario de resultados. Si el ejecutable falta, se usa el de WebAssembly.
+
 ## Límites
 
-- Transitorio de paso fijo con un máximo de 200 000 puntos.
+- Transitorio de paso fijo con un máximo de 200 000 puntos. En la versión de escritorio con el motor ngspice, 4 000 000 (y 40 millones de valores guardados en total).
 - AC solo con ngspice (de 1 a 1000 puntos por década).
 - Sin ruptura inversa ni capacidad de unión en los diodos.
 
@@ -36,4 +57,6 @@
 
 - `packages/analog/src/analog.test.ts`: solver MNA frente a soluciones analíticas, traducción del esquema y netlist SPICE exacta.
 - `frontend/src/simulation/analog/cross-engine.test.ts`: ngspice WASM real frente a MNA y frente a la solución analítica (RC, RLC, diodos, rectificador, filtro AC).
+- `frontend/src/simulation/analog/radio.test.ts`: radios de AM y FM, cuatro emisoras con ruido y, si está compilado el ngspice nativo, FM a 92, 98 y 104 MHz.
+- `e2e/advanced-simulation.spec.ts`: Monte Carlo, barrido, temperatura y emisoras en el navegador.
 - `e2e/simulation.spec.ts`: el circuito dibujado con el ratón se simula en el navegador con los dos motores.

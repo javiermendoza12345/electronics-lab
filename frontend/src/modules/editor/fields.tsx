@@ -17,13 +17,13 @@ export function Labeled({ label, children }: { readonly label: string; readonly 
 }
 
 /** Campo numérico con prefijos SI; confirma con Intro o al salir. */
-export function NumberField({ label, value, unit, onCommit }: { readonly label: string; readonly value: number; readonly unit: string; readonly onCommit: (v: number) => void }) {
+export function NumberField({ label, value, unit, min, onCommit }: { readonly label: string; readonly value: number; readonly unit: string; /** Mínimo admitido; sin él, el valor debe ser mayor que cero. */ readonly min?: number; readonly onCommit: (v: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const commit = () => {
     if (draft === null) return;
     const v = parseEngineering(draft, unit);
-    if (v === null || Number.isNaN(v) || v <= 0) {
+    if (v === null || Number.isNaN(v) || (min === undefined ? v <= 0 : v < min)) {
       setInvalid(true);
       return;
     }

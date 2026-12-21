@@ -4,7 +4,7 @@
  * coincidir entre sí, sintonizar la emisora elegida y rechazar la otra.
  */
 import { resolveType, withProps } from '@elab/academy';
-import { amValue, fmValue, lowerToAnalog, probeValues, toSpice, type AnalogResult, type Probe } from '@elab/analog';
+import { amValue, fmValue, lowerToAnalog, probeValues, toSpice, tuningReport, type AnalogResult, type Probe } from '@elab/analog';
 import { buildNetlist } from '@elab/netlist';
 import type { Project } from '@elab/schema';
 import { readFileSync } from 'node:fs';
@@ -16,6 +16,7 @@ import { connectInMemory } from '../core/in-memory-worker';
 import { MnaEngine } from '../engines/mna/mna-engine';
 import { NgspiceEngine } from '../engines/ngspice/ngspice-engine';
 import type { NgspiceFactory } from '../engines/ngspice/ngspice-module';
+import { nodeSpice } from '../engines/ngspice/native-harness.test-util';
 import { AnalogSimulator } from './simulator';
 
 const dir = new URL('../../../public/engines/ngspice/', import.meta.url);
@@ -142,5 +143,68 @@ describe('radio de FM (ngspice y MNA)', () => {
     if (!probe) throw new Error('sin lectura del auricular');
     const r = (await sim.run(circuit, FM_ANALYSIS, 'ngspice')).result;
     expect(toneAmplitude(r, probe, 5000, 1e-4)).toBeLessThan(0.2);
+  });
+});
+
+/** Mando del condensador variable que pone la resonancia en `f`. */
+const positionFor = (f: number, L: number, min: number, max: number) => ((1 / ((2 * Math.PI * f) ** 2 * L) - min) / (max - min)) * 100;
+
+function heard(project: Project, r: AnalogResult) {
+  const circuit = lower(project);
+  const probe = circuit.probes.find((p) => p.componentId === 'aur1');
+  const values = probe && probeValues(r, probe);
+  const report = values && r.axis ? tuningReport(circuit, r.axis, values) : 'no-stations';
+  if (typeof report === 'string') throw new Error(report);
+  return report;
+}
+
+describe('cuatro emisoras y ruido a la vez', () => {
+  const band = withProps(radioAm.project, 'ant1', { carrier1: 0.9e6, audio1: 1000, carrier2: 1.2e6, audio2: 2000, carrier3: 1.5e6, audio3: 3000, level3: 60, carrier4: 1.8e6, audio4: 4000, level4: 40, noise: 0.5 });
+  const tuned = (f: number, noise = 0.5) => withProps(withProps(band, 'ant1', { noise }), 'cv1', { position: positionFor(f, 100e-6, 10e-12, 365e-12) });
+  const analysis = { kind: 'tran', step: 25e-9, stop: 2e-3 } as const;
+
+  it.each([0.9e6, 1.2e6, 1.5e6, 1.8e6])('sintonizada en %d Hz, esa es la que más se oye', { timeout: 60_000 }, async (f) => {
+    const project = tuned(f);
+    const report = heard(project, (await sim.run(lower(project), analysis, 'ngspice')).result);
+    expect(report.stations[0]?.carrier).toBe(f);
+    expect(report.separationDb).toBeGreaterThan(5);
+  });
+
+  it('los dos motores resuelven el mismo ruido', { timeout: 60_000 }, async () => {
+    const project = tuned(1.2e6);
+    const n = heard(project, (await sim.run(lower(project), analysis, 'ngspice')).result);
+    const m = heard(project, (await sim.run(lower(project), analysis, 'mna')).result);
+    expect(m.stations[0]?.level).toBeCloseTo(n.stations[0]?.level ?? 0, 2);
+    expect(m.signalToNoiseDb).toBeCloseTo(n.signalToNoiseDb, 0);
+  });
+
+  it('con más ruido la emisora se oye peor', { timeout: 60_000 }, async () => {
+    const snr = async (noise: number) => {
+      const project = tuned(1.5e6, noise);
+      return heard(project, (await sim.run(lower(project), analysis, 'ngspice')).result).signalToNoiseDb;
+    };
+    const [clean, noisy] = [await snr(0), await snr(2)];
+    expect(clean - noisy).toBeGreaterThan(15);
+  });
+});
+
+// Solo donde se haya preparado el ejecutable (engines-build/ngspice/native.sh).
+describe.skipIf(nodeSpice === null)('FM a su frecuencia real con ngspice nativo', () => {
+  const native = new AnalogSimulator({ native: nodeSpice });
+  const L = 50e-9;
+  const stations = { amplitude: 3, resistance: 10_000, carrier1: 98e6, audio1: 5000, carrier2: 92e6, audio2: 10_000, carrier3: 104e6, audio3: 15_000 };
+  const receiver = withProps(withProps(radioFm.project, 'ant1', stations), 'l1', { inductance: L });
+
+  it.each([
+    [92e6, 92.2e6],
+    [98e6, 98.3e6],
+    [104e6, 104.4e6],
+  ])('separa la emisora de %d Hz', { timeout: 60_000 }, async (carrier, resonance) => {
+    const project = withProps(receiver, 'cv1', { minCapacitance: 40e-12, maxCapacitance: 65e-12, position: positionFor(resonance, L, 40e-12, 65e-12) });
+    const run = await native.run(lower(project), { kind: 'tran', step: 0.25e-9, stop: 0.35e-3 }, 'ngspice');
+    expect(run.native).toBe(true);
+    const report = heard(project, run.result);
+    expect(report.stations[0]?.carrier).toBe(carrier);
+    expect(report.separationDb).toBeGreaterThan(20);
   });
 });

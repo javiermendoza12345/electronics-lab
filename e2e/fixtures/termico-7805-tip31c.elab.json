@@ -1,0 +1,330 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.1.0"
+  },
+  "exportedAt": "2026-12-21T20:30:45.264Z",
+  "project": {
+    "id": "termico",
+    "name": "Disipadores para 7805 y TIP31C",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "v1",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 12
+          }
+        },
+        {
+          "id": "u1",
+          "typeId": "power.regulator-7805",
+          "typeVersion": 1,
+          "ref": "U1",
+          "position": {
+            "x": 8,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "heatsink": 0
+          }
+        },
+        {
+          "id": "i1",
+          "typeId": "power.dc-current",
+          "typeVersion": 1,
+          "ref": "I1",
+          "position": {
+            "x": 24,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "current": 0.5
+          }
+        },
+        {
+          "id": "gnd1",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND1",
+          "position": {
+            "x": 0,
+            "y": 14
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "v2",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V2",
+          "position": {
+            "x": 36,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 5.7
+          }
+        },
+        {
+          "id": "v3",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V3",
+          "position": {
+            "x": 58,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 12
+          }
+        },
+        {
+          "id": "q1",
+          "typeId": "semiconductor.npn",
+          "typeVersion": 1,
+          "ref": "Q1",
+          "position": {
+            "x": 46,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "model": "TIP31C",
+            "heatsink": 15
+          }
+        },
+        {
+          "id": "i2",
+          "typeId": "power.dc-current",
+          "typeVersion": 1,
+          "ref": "I2",
+          "position": {
+            "x": 50,
+            "y": 8
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "current": 0.6
+          }
+        },
+        {
+          "id": "gnd2",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND2",
+          "position": {
+            "x": 36,
+            "y": 18
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "v1",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "IN"
+          },
+          "points": []
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "u1",
+            "pinId": "OUT"
+          },
+          "to": {
+            "componentId": "i1",
+            "pinId": "+"
+          },
+          "points": []
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "v1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "points": [
+            {
+              "x": 11,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "i1",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 24,
+              "y": 3
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "i1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "gnd1",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 0,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "v2",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "q1",
+            "pinId": "B"
+          },
+          "points": []
+        },
+        {
+          "id": "w7",
+          "from": {
+            "componentId": "q1",
+            "pinId": "C"
+          },
+          "to": {
+            "componentId": "v3",
+            "pinId": "+"
+          },
+          "points": [
+            {
+              "x": 58,
+              "y": -3
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "from": {
+            "componentId": "q1",
+            "pinId": "E"
+          },
+          "to": {
+            "componentId": "i2",
+            "pinId": "+"
+          },
+          "points": []
+        },
+        {
+          "id": "w9",
+          "from": {
+            "componentId": "v2",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "i2",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 50,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "from": {
+            "componentId": "i2",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "v3",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 58,
+              "y": 14
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "from": {
+            "componentId": "v3",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "gnd2",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 36,
+              "y": 6
+            }
+          ]
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "simulation": {
+      "analysis": "op"
+    },
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "d1810d0226b6d29c2ae11bcafc4154566be85637f6d3fbe4ebf099073f3bc8d2"
+  }
+}

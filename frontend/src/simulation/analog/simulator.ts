@@ -5,6 +5,7 @@ import { EngineClient, EngineClientError } from '../core/engine-client';
 import { mnaDescriptor } from '../engines/mna/descriptor';
 import type { MnaInput } from '../engines/mna/mna-engine';
 import { ngspiceDescriptor } from '../engines/ngspice/descriptor';
+import { NativeSpiceError, type NativeSpice } from '../engines/ngspice/native';
 import type { SpiceInput, SpiceResult } from '../engines/ngspice/ngspice-engine';
 
 export type AnalogEngineId = 'ngspice' | 'mna';
@@ -15,7 +16,12 @@ export interface AnalogRun {
   readonly elapsedMs: number;
   /** Netlist SPICE enviada a ngspice (para inspeccionarla); null con MNA. */
   readonly spice: string | null;
+  /** Se simuló con el ngspice nativo de la versión de escritorio. */
+  readonly native: boolean;
 }
+
+/** Números que puede devolver el ngspice nativo de una vez (320 MB). */
+export const MAX_NATIVE_VALUES = 40_000_000;
 
 /** Fallo de simulación ya traducido para el usuario. */
 export class SimulationFailure extends Error {
@@ -41,11 +47,14 @@ export class AnalogSimulator {
   #ngspice: EngineClient<SpiceInput, SpiceResult> | null = null;
   #mna: EngineClient<MnaInput, AnalogResult> | null = null;
   #running: EngineClient<unknown, unknown> | null = null;
+  readonly #native: NativeSpice | null;
+  #nativeRunning = false;
   /** Las ejecuciones (de varias pestañas del editor) comparten Worker: van de una en una. */
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(options: { limits?: ResourceLimits; factories?: Partial<Record<AnalogEngineId, Factory>> } = {}) {
+  constructor(options: { limits?: ResourceLimits; factories?: Partial<Record<AnalogEngineId, Factory>>; native?: NativeSpice | null } = {}) {
     this.#limits = options.limits ?? DEFAULT_LIMITS;
+    this.#native = options.native ?? null;
     this.#factories = {
       ngspice: options.factories?.ngspice ?? ngspiceDescriptor.createWorker,
       mna: options.factories?.mna ?? mnaDescriptor.createWorker,
@@ -61,22 +70,40 @@ export class AnalogSimulator {
   async #run(circuit: AnalogCircuit, analysis: Analysis, engine: AnalogEngineId): Promise<AnalogRun> {
     const t0 = performance.now();
     try {
+      if (engine === 'ngspice' && this.#native && (await this.#native.available())) {
+        return await this.#runNative(this.#native, circuit, analysis, t0);
+      }
       if (engine === 'ngspice') {
         const deck = toSpice(circuit, analysis);
         const client = await this.#client('ngspice');
         const raw = await this.#execute(client, { netlist: deck.text }, analysis);
-        return { engine, result: fromSpice(deck, analysis, raw.vectors), elapsedMs: performance.now() - t0, spice: deck.text };
+        return { engine, result: fromSpice(deck, analysis, raw.vectors), elapsedMs: performance.now() - t0, spice: deck.text, native: false };
       }
       const client = await this.#client('mna');
       const result = await this.#execute(client, { circuit, analysis }, analysis);
-      return { engine, result, elapsedMs: performance.now() - t0, spice: null };
+      return { engine, result, elapsedMs: performance.now() - t0, spice: null, native: false };
     } catch (e) {
       throw toFailure(e);
     }
   }
 
-  /** Detiene la simulación en curso terminando su Worker. */
+  async #runNative(native: NativeSpice, circuit: AnalogCircuit, analysis: Analysis, t0: number): Promise<AnalogRun> {
+    const deck = toSpice(circuit, analysis, undefined, true);
+    if (analysis.kind === 'tran' && (analysis.stop / analysis.step) * (deck.nodeOf.size + deck.branchOf.size) > MAX_NATIVE_VALUES) {
+      throw new SimulationFailure('El resultado no cabría en memoria: reduce el tiempo final o aumenta el paso.', undefined);
+    }
+    this.#nativeRunning = true;
+    try {
+      const vectors = await native.run(deck.text);
+      return { engine: 'ngspice', result: fromSpice(deck, analysis, vectors), elapsedMs: performance.now() - t0, spice: deck.text, native: true };
+    } finally {
+      this.#nativeRunning = false;
+    }
+  }
+
+  /** Detiene la simulación en curso terminando su Worker o el ngspice nativo. */
   stop(): void {
+    if (this.#nativeRunning) this.#native?.stop();
     this.#running?.abort('Simulación detenida por el usuario.');
   }
 
@@ -123,6 +150,7 @@ export class AnalogSimulator {
 
 function toFailure(e: unknown): SimulationFailure {
   if (e instanceof SimulationFailure) return e;
+  if (e instanceof NativeSpiceError) return new SimulationFailure('ngspice no pudo completar el análisis.', e.message);
   if (e instanceof EngineClientError) return new SimulationFailure(e.error.message, (e.error as EngineError).detail);
   return new SimulationFailure('Error inesperado del simulador.', e instanceof Error ? e.message : String(e));
 }

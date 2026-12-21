@@ -157,9 +157,9 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const digitalOutput = useEditor((s) => s.digitalOutput);
   const digitalFresh = useEditor((s) => s.digitalOutput !== null && s.digitalOutput.circuitRevision === s.circuitRevision);
   const shownDigital = digitalMode && digitalFresh ? digitalOutput : null;
-  const { run, stop } = useSimulation(store);
+  const { run, runOnce, stop } = useSimulation(store);
   const realtime = useRealtime(store);
-  const tune = useTune(store, run, realtime);
+  const tune = useTune(store, runOnce, realtime);
   const live = useEditor((s) => s.live);
   const pressed = useEditor((s) => s.pressed);
   const liveFrame = live.status === 'running' ? live.frame : null;

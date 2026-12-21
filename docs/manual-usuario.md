@@ -231,6 +231,29 @@ Las señales aparecen en una gráfica. A la izquierda puedes marcar qué señale
 (instrumentos y tensiones de red). El **osciloscopio** de la biblioteca hace lo mismo para la
 señal que mida.
 
+### Barrido y Monte Carlo
+
+Con **Simular** eliges cuántas veces se resuelve el circuito:
+
+- **Barrido de un valor:** elige una pieza y una propiedad, y entre qué valores cambia. Verás cómo
+  depende de ella la medida que elijas y todas las curvas superpuestas.
+- **Monte Carlo (tolerancias):** las piezas reales no valen exactamente lo que dicen. Se simulan
+  muchos circuitos con valores al azar dentro de la tolerancia, y se muestra el reparto de los
+  resultados, cuántos quedan dentro del margen que aceptes y qué piezas influyen más.
+
+### Temperatura y disipadores
+
+La pestaña **Temperatura** calcula cuánto se calienta cada diodo, transistor y regulador, y qué
+disipador necesita (en °C/W: cuanto menor, más grande). El disipador se pone en las propiedades
+de la pieza. Sin él, un transistor que pasa de su límite se quema y un regulador se apaga.
+
+### Radio: varias emisoras y ruido
+
+Las antenas de AM y FM admiten hasta cuatro emisoras y ruido de fondo en sus propiedades. Tras un
+transitorio, la vista **Emisoras** dice cuál se oye, y cuánto se cuelan las demás. Para simular FM
+entre 88 y 108 MHz usa la [versión de escritorio](../desktop/README.md) con el motor ngspice, un
+paso de 0,25 ns y unos 0,35 ms: tarda unos segundos.
+
 ## 6. Arduino y otras placas
 
 Coloca un **Arduino Uno** o **Arduino Nano** (categoría Placas), conecta tus piezas a sus pines

@@ -151,6 +151,12 @@ function to92(def: ComponentDefinition, order: readonly [string, string, string]
   return { name: 'TO-92', pads, padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'to92', length: 4.8, width: 3.8, height: 4.8, color: '#1f2937', mark: { kind: 'front', order } };
 }
 
+/** TO-220 vertical de un transistor, en x = 3 local: patillas 1, 2 y 3 mirando la cara con el rótulo. */
+function to220(order: readonly [string, string, string]): FootprintSpec {
+  const pads: Record<string, Point> = Object.fromEntries(order.map((id, i) => [id, { x: 3, y: i - 1 }]));
+  return { name: 'TO-220', pads, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order } };
+}
+
 function dip8(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
   const pads: Record<string, Point> = {};
   const free: { label: string; at: Point }[] = [];
@@ -204,9 +210,11 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return { name: 'Potenciómetro (5,08 mm)', pads: { '1': { x: 1, y: 0 }, W: { x: 3, y: 0 }, '2': { x: 5, y: 0 } }, padMm: PAD_MM, drillMm: DRILL_WIRE_MM, style: 'pot', length: 10, width: 10, height: 7, color: '#1d4ed8' };
     case 'semiconductor.npn':
     case 'semiconductor.pnp':
+      if (str(inst, def, 'model') === 'TIP31C') return to220(['B', 'C', 'E']);
       // 2N2222, 2N3904 y 2N3906 en TO-92: E, B, C mirando la cara plana.
       return to92(def, ['E', 'B', 'C']);
     case 'semiconductor.nmos':
+      if (str(inst, def, 'model') === 'IRLZ44N') return to220(['G', 'D', 'S']);
       return to92(def, ['S', 'G', 'D']); // 2N7000
     case 'semiconductor.pmos':
       return to92(def, ['D', 'G', 'S']); // BS250

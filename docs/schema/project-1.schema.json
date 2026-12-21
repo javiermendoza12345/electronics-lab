@@ -823,6 +823,717 @@
           ],
           "additionalProperties": false
         },
+        "library": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "typeId": {
+                "type": "string",
+                "pattern": "^user\\.[a-z0-9][a-z0-9-]{0,62}$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "refPrefix": {
+                "type": "string",
+                "pattern": "^[A-Z]{1,4}$"
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "pins": {
+                "minItems": 1,
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_+-]{1,16}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 32
+                    },
+                    "position": {
+                      "type": "object",
+                      "properties": {
+                        "x": {
+                          "type": "integer",
+                          "minimum": -200,
+                          "maximum": 200
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": -200,
+                          "maximum": 200
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "label",
+                    "position"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "symbol": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 400
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 400
+                  },
+                  "shapes": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "line"
+                            },
+                            "points": {
+                              "minItems": 4,
+                              "maxItems": 400,
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": -200,
+                                "maximum": 200
+                              }
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "points"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "rect"
+                            },
+                            "x": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "y": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "width": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 400
+                            },
+                            "height": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 400
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "x",
+                            "y",
+                            "width",
+                            "height"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "circle"
+                            },
+                            "x": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "y": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "radius": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "maximum": 200
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "x",
+                            "y",
+                            "radius"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "polygon"
+                            },
+                            "points": {
+                              "minItems": 6,
+                              "maxItems": 400,
+                              "type": "array",
+                              "items": {
+                                "type": "number",
+                                "minimum": -200,
+                                "maximum": 200
+                              }
+                            },
+                            "filled": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "points"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "text"
+                            },
+                            "x": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "y": {
+                              "type": "number",
+                              "minimum": -200,
+                              "maximum": 200
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "size": {
+                              "type": "number",
+                              "minimum": 4,
+                              "maximum": 64
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "x",
+                            "y",
+                            "text"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "width",
+                  "height",
+                  "shapes"
+                ],
+                "additionalProperties": false
+              },
+              "params": {
+                "maxItems": 16,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_]\\w{0,31}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "default": {
+                      "type": "number"
+                    },
+                    "unit": {
+                      "type": "string",
+                      "maxLength": 8
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "label",
+                    "default"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "model": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "spice"
+                      },
+                      "subckt": {
+                        "type": "string",
+                        "pattern": "^[^\\s]{1,64}$"
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200000
+                      },
+                      "ports": {
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 16
+                        }
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "subckt",
+                      "text",
+                      "ports"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "block"
+                      },
+                      "circuit": {
+                        "type": "object",
+                        "properties": {
+                          "components": {
+                            "maxItems": 5000,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                },
+                                "typeId": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$"
+                                },
+                                "typeVersion": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
+                                "ref": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                },
+                                "position": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    },
+                                    "y": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "rotation": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "const": 0
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 90
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 180
+                                    },
+                                    {
+                                      "type": "number",
+                                      "const": 270
+                                    }
+                                  ]
+                                },
+                                "flipped": {
+                                  "type": "boolean"
+                                },
+                                "props": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "additionalProperties": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number"
+                                      },
+                                      {
+                                        "type": "string",
+                                        "maxLength": 10000
+                                      },
+                                      {
+                                        "type": "boolean"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "group": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "typeId",
+                                "typeVersion",
+                                "ref",
+                                "position",
+                                "rotation",
+                                "flipped",
+                                "props"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "wires": {
+                            "maxItems": 20000,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                },
+                                "from": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "componentId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        },
+                                        "pinId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        }
+                                      },
+                                      "required": [
+                                        "componentId",
+                                        "pinId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "junctionId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "junctionId"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "to": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "componentId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        },
+                                        "pinId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        }
+                                      },
+                                      "required": [
+                                        "componentId",
+                                        "pinId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "junctionId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "junctionId"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "points": {
+                                  "maxItems": 1000,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "y": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "color": {
+                                  "type": "string",
+                                  "pattern": "^#[0-9a-fA-F]{6}$"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "from",
+                                "to",
+                                "points"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "junctions": {
+                            "maxItems": 20000,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                },
+                                "position": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    },
+                                    "y": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "position"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "labels": {
+                            "maxItems": 5000,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "attachedTo": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "componentId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        },
+                                        "pinId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        }
+                                      },
+                                      "required": [
+                                        "componentId",
+                                        "pinId"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "junctionId": {
+                                          "type": "string",
+                                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                                        }
+                                      },
+                                      "required": [
+                                        "junctionId"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  ]
+                                },
+                                "position": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    },
+                                    "y": {
+                                      "type": "number",
+                                      "minimum": -1000000,
+                                      "maximum": 1000000
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "attachedTo",
+                                "position"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "components",
+                          "wires",
+                          "junctions",
+                          "labels"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "circuit"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "typeId",
+              "version",
+              "name",
+              "refPrefix",
+              "description",
+              "pins",
+              "symbol",
+              "params",
+              "model"
+            ],
+            "additionalProperties": false
+          }
+        },
         "simulation": {
           "type": "object",
           "properties": {
@@ -898,6 +1609,113 @@
               },
               "required": [
                 "stop"
+              ],
+              "additionalProperties": false
+            },
+            "ambient": {
+              "type": "number",
+              "minimum": -55,
+              "maximum": 150
+            },
+            "variation": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "sweep",
+                    "montecarlo"
+                  ]
+                },
+                "sweep": {
+                  "type": "object",
+                  "properties": {
+                    "componentId": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "property": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "from": {
+                      "type": "number"
+                    },
+                    "to": {
+                      "type": "number"
+                    },
+                    "steps": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 100
+                    },
+                    "scale": {
+                      "type": "string",
+                      "enum": [
+                        "lin",
+                        "log"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "componentId",
+                    "property",
+                    "from",
+                    "to",
+                    "steps",
+                    "scale"
+                  ],
+                  "additionalProperties": false
+                },
+                "monteCarlo": {
+                  "type": "object",
+                  "properties": {
+                    "runs": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 500
+                    },
+                    "seed": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "resistor": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "capacitor": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "inductor": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "gain": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "runs",
+                    "seed",
+                    "resistor",
+                    "capacitor",
+                    "inductor",
+                    "gain"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "mode"
               ],
               "additionalProperties": false
             }

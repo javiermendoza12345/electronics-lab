@@ -86,3 +86,10 @@ licencia MIT o Apache-2.0. `serialport` (acceso al puerto USB), `cssparser`, `se
 `dtoa-short` y `option-ext` usan MPL-2.0: su código fuente está en crates.io y no se ha
 modificado. La vista web es la del sistema (WebView2, WebKit o WebKitGTK) y no se incluye.
 
+Los instaladores llevan además el ejecutable de ngspice 47 (`engines-build/ngspice/native.sh`),
+un programa aparte que la aplicación lanza para simular. En Linux y macOS se compila de la
+fuente oficial con las mismas exclusiones que la versión WebAssembly (solo BSD-3-Clause y
+licencias permisivas). En Windows es el binario oficial del proyecto ngspice, que incluye KLU
+(LGPL-2.1-or-later) y usa las DLL de libsndfile (LGPL-2.1-or-later), libsamplerate
+(BSD-2-Clause) y el entorno OpenMP de LLVM (Apache-2.0 con excepción LLVM); su código fuente
+está en https://sourceforge.net/projects/ngspice/.

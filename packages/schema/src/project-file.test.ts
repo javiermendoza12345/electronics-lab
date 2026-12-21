@@ -153,6 +153,14 @@ describe('exportar e importar', () => {
     const r1 = c.circuit.components.find((x) => x.ref === 'R1')!.id;
     expect(c.code?.[0]?.boardComponentId).toBe(r1);
   });
+
+  it('cloneWithNewIds mantiene el barrido sobre la misma pieza', () => {
+    const sweep = { componentId: 'r1', property: 'resistance', from: 100, to: 1000, steps: 5, scale: 'lin' as const };
+    const c = cloneWithNewIds({ ...project, simulation: { analysis: 'op', variation: { mode: 'sweep', sweep } } });
+    const r1 = c.circuit.components.find((x) => x.ref === 'R1')!.id;
+    expect(r1).not.toBe('r1');
+    expect(c.simulation.variation?.sweep).toEqual({ ...sweep, componentId: r1 });
+  });
 });
 
 describe('migrate', () => {
