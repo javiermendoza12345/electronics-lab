@@ -27,7 +27,7 @@ export function guessBaud(line: Channel): number | null {
   }
   if (!Number.isFinite(shortest) || shortest <= 0) return null;
   const error = (baud: number): number => Math.abs(Math.log(shortest * baud));
-  return BAUD_RATES.reduce((best, b) => (error(b) < error(best) ? b : best), BAUD_RATES[0]);
+  return BAUD_RATES.reduce((best, b) => (error(b) < error(best) ? b : best), 9600);
 }
 
 /** Tramas 8N1: cada una empieza con la línea a 0 y termina con un bit de parada a 1. */
