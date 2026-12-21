@@ -12,12 +12,13 @@ import {
   type AnalogResult,
   type Element,
 } from '@elab/analog';
-import { BOARDS, PIN_ELECTRICAL } from '@elab/arduino';
+import { BOARDS } from '@elab/arduino';
 import { formatEngineering, type ComponentDefinition } from '@elab/component-sdk';
 import { buildNetlist, pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { Circuit, CodeUnit, ComponentInstance, SimulationConfig } from '@elab/schema';
 import { t } from '../app/i18n';
 import { adviseCircuit } from '../stores/advice';
+import { boardSpec } from '../stores/boards';
 import { SKETCH_FILE } from '../stores/programs';
 import { LED_VISIBLE_CURRENT } from '../stores/simulation';
 import { OPEN_OHMS, conductingEdges, findPath, reach, type Edge } from './paths';
@@ -119,7 +120,8 @@ export function diagnose(input: TutorInput): TutorReport {
 
   const netlist = buildNetlist(circuit, { resolve });
   const byId = new Map(circuit.components.map((c) => [c.id, c]));
-  const sketches = new Map(input.code.flatMap((u) => (u.files[SKETCH_FILE] ? [[u.boardComponentId, readSketch(u.files[SKETCH_FILE])] as const] : [])));
+  // Solo se leen los sketches de Uno y Nano: en las demás placas cualquier pin puede ser salida.
+  const sketches = new Map(input.code.flatMap((u) => (u.files[SKETCH_FILE] && byId.get(u.boardComponentId)?.typeId.startsWith('board.arduino') ? [[u.boardComponentId, readSketch(u.files[SKETCH_FILE])] as const] : [])));
   const ctx: Ctx = {
     input,
     netlist,
@@ -268,14 +270,17 @@ function floatingFinding(ctx: Ctx, id: string, pins: readonly string[]): Finding
   };
 }
 
+/** Pines de alimentación que dan las placas (cada una tiene los suyos). */
+const BOARD_SUPPLIES = [['5V', 5], ['VBUS', 5], ['VIN', 5], ['3V3', 3.3]] as const;
+
 /** Fuentes con sus dos bornes en la misma red, y fuentes distintas en paralelo. */
 function shortedSources(ctx: Ctx): Finding[] {
   const out: Finding[] = [];
   const seen = new Map<string, { id: string; volts: number }>();
   for (const c of ctx.netlist.components) {
-    const board = c.typeId.startsWith('board.arduino');
+    const board = boardSpec(c.typeId) !== null;
     if (c.typeId !== 'power.dc-voltage' && !board) continue;
-    const pairs = board ? ([['5V', 5], ['3V3', 3.3]] as const).map(([pin, v]) => ({ p: ctx.net(c.id, pin), n: GROUND, v })) : [{ p: ctx.net(c.id, '+'), n: ctx.net(c.id, '-'), v: Number(c.props['voltage'] ?? 0) }];
+    const pairs = board ? BOARD_SUPPLIES.map(([pin, v]) => ({ p: ctx.net(c.id, pin), n: GROUND, v })) : [{ p: ctx.net(c.id, '+'), n: ctx.net(c.id, '-'), v: Number(c.props['voltage'] ?? 0) }];
     for (const { p, n, v } of pairs) {
       if (p === undefined || n === undefined) continue;
       if (p === n) {
@@ -338,7 +343,7 @@ function ammetersAcrossSources(ctx: Ctx): Finding[] {
 const IGNORED_NEIGHBOURS = new Set(['instrument.voltmeter', 'instrument.oscilloscope', 'instrument.multimeter', 'board.breadboard']);
 
 function sketchFindings(ctx: Ctx): Finding[] {
-  const boards = ctx.netlist.components.filter((c) => c.typeId.startsWith('board.arduino'));
+  const boards = ctx.netlist.components.filter((c) => boardSpec(c.typeId) !== null);
   const out: Finding[] = [];
   if (boards.length > 0 && ctx.input.analysis !== 'interactive') {
     out.push({
@@ -346,7 +351,7 @@ function sketchFindings(ctx: Ctx): Finding[] {
       severity: 'error',
       components: boards.map((b) => b.id),
       what: t('El análisis elegido no ejecuta el programa de la placa.'),
-      why: t('Con una placa Arduino hay que simular a la vez el circuito y el programa, y eso solo lo hace el modo de tiempo real.'),
+      why: t('Con una placa programable hay que simular a la vez el circuito y el programa, y eso solo lo hace el modo de tiempo real.'),
       fix: t('En el panel de abajo elige el análisis «Tiempo real (Arduino y mandos)» y pulsa Ejecutar.'),
       tutorial: 'arduino',
     });
@@ -450,7 +455,7 @@ interface Load {
 }
 
 function electricalFindings(ctx: Ctx, blocked: boolean): { findings: Finding[]; pieces: ReadonlyMap<string, PieceFacts> } {
-  const hasBoard = ctx.netlist.components.some((c) => c.typeId.startsWith('board.arduino'));
+  const hasBoard = ctx.netlist.components.some((c) => boardSpec(c.typeId) !== null);
   // Con una placa los interruptores abiertos quedan como 1 TΩ; sin ella desaparecen. Las dos valen.
   const lowered = lowerToAnalog(ctx.netlist, ctx.input.resolve, { realtime: hasBoard, ...(ctx.input.damaged ? { damaged: ctx.input.damaged } : {}) });
   const known = new Set(ctx.netlist.diagnostics);
@@ -560,17 +565,20 @@ type Drive = 'high' | 'low' | 'input';
 function withPins(circuit: AnalogCircuit, drive: (e: Extract<Element, { kind: 'P' }>) => Drive): AnalogCircuit {
   if (!circuit.elements.some((e) => e.kind === 'P')) return circuit;
   const nodes = [...circuit.nodes];
+  const boards = new Map((circuit.mcus ?? []).map((m) => [m.componentId, BOARDS[m.board]?.electrical]));
   const elements = circuit.elements.flatMap((e): Element[] => {
     if (e.kind !== 'P') return [e];
+    const electrical = boards.get(e.componentId);
+    if (!electrical) return [];
     const level = drive(e);
     if (level === 'input') return [];
     const base = { componentId: e.componentId, part: e.pin };
-    if (level === 'low') return [{ ...base, kind: 'R', name: `${e.name}_r`, a: e.node, b: GROUND, value: PIN_ELECTRICAL.outputOhms }];
-    const inner = `${e.name}~5V`;
+    if (level === 'low') return [{ ...base, kind: 'R', name: `${e.name}_r`, a: e.node, b: GROUND, value: electrical.outputOhms }];
+    const inner = `${e.name}~vcc`;
     nodes.push(inner);
     return [
-      { ...base, kind: 'V', name: `${e.name}_v`, p: inner, n: GROUND, dc: PIN_ELECTRICAL.vcc },
-      { ...base, kind: 'R', name: `${e.name}_r`, a: inner, b: e.node, value: PIN_ELECTRICAL.outputOhms },
+      { ...base, kind: 'V', name: `${e.name}_v`, p: inner, n: GROUND, dc: electrical.vcc },
+      { ...base, kind: 'R', name: `${e.name}_r`, a: inner, b: e.node, value: electrical.outputOhms },
     ];
   });
   return { ...circuit, nodes, elements };
@@ -712,8 +720,8 @@ function explainLoad(ctx: Ctx, circuit: AnalogCircuit, load: Load, timeVarying: 
     'weak-drive',
     'warning',
     t('Sin él habría {0} en sus terminales, pero al conectarlo la tensión cae a {1}: lo que lo alimenta tiene demasiada resistencia para la corriente que pide.', { 0: volts(voc), 1: volts(v) }),
-    ctx.netlist.components.some((c) => c.typeId.startsWith('board.arduino'))
-      ? t('Un pin de Arduino da como mucho 20–40 mA. Usa un transistor: el pin controla la base o la puerta y la carga se alimenta de la fuente.')
+    ctx.netlist.components.some((c) => boardSpec(c.typeId) !== null)
+      ? t('Un pin de la placa da como mucho entre 12 y 40 mA. Usa un transistor: el pin controla la base o la puerta y la carga se alimenta de la fuente.')
       : t('Quita o reduce la resistencia en serie, o usa una fuente de más tensión.'),
     path.filter((e) => e.element?.kind === 'R').map((e) => e.componentId),
   );

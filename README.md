@@ -18,7 +18,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - Lienzo con rejilla, zoom y desplazamiento, cables ortogonales con codos redondeados y colores, uniones en T y etiquetas de red.
 - **Vista realista** (piezas como son, con polaridad marcada y LED que brillan) y **vista de esquema** con símbolos normalizados. Se cambia con un botón y el circuito no se toca.
-- 69 componentes: pasivos, semiconductores, fuentes y reguladores, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, piezas de radio (antenas con emisoras AM y FM, condensador variable, auricular), lógica digital, protoboard y placas Arduino.
+- 76 componentes: pasivos, semiconductores, fuentes y reguladores, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, piezas de radio (antenas con emisoras AM y FM, condensador variable, auricular), lógica digital, protoboard y placas Arduino, ATtiny85, Raspberry Pi Pico y ESP32.
 - Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
 - Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
 - Exportar a imagen PNG o a SVG.
@@ -51,6 +51,18 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - **Monitor serie**, mandos (pulsadores, potenciómetros, sensores) y lecturas de pines y LED.
 
 ![Monitor serie con el ejemplo «Eco serie»](docs/img/arduino-monitor-serie.png)
+
+### ATtiny85, Raspberry Pi Pico y ESP32
+
+- **ATtiny85** emulado instrucción a instrucción, programado en Arduino y alimentado por VCC como el chip real.
+- **Raspberry Pi Pico y ESP32** con **MicroPython 1.26.1** real en WebAssembly: `machine` (Pin, PWM, ADC, I2C, SPI, UART, Timer), `neopixel`, `dht`, `lcd_i2c` y `asyncio`. El procesador no se emula (los tiempos por instrucción son aproximados) y no hay WiFi ni Bluetooth.
+
+### Depurador y analizador lógico
+
+- **Depurador** para sketches y MicroPython: puntos de parada con un clic, línea siguiente, entrar, salir, variables y pila de llamadas; el circuito se detiene con el programa.
+- **Analizador lógico** por placa: disparo por flanco, decodificación de **UART, I2C y SPI** y exportación a CSV y VCD (GTKWave, PulseView).
+
+![Analizador lógico decodificando el I2C entre una Pico y una pantalla LCD](docs/img/analizador-logico-i2c.png)
 
 ### Electrónica digital
 
@@ -128,9 +140,9 @@ packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
   component-sdk/     defineComponent(), registro de componentes, unidades SI
-  catalog/           Catálogo de componentes (69 piezas, incluidas 2 placas Arduino)
+  catalog/           Catálogo de componentes (76 piezas, incluidas 5 placas con microcontrolador)
   analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
-  arduino/           ATmega328P (avr8js), co-simulación con el solver MNA, periféricos y ejemplos compilados
+  arduino/           ATmega328P y ATtiny85 (avr8js), MicroPython, depurador, analizador lógico, co-simulación con el solver MNA, periféricos y ejemplos compilados
   digital/           Motor digital por eventos (0/1/X/Z), tablas de verdad y cronogramas
   plc/               PLC: compilador de ST, Ladder y FBD, intérprete con ciclo determinista y procesos
   academy/           Formato de los tutoriales y corrección de resultados con los motores
@@ -189,7 +201,7 @@ Cualquier otro hosting estático sirve igual: basta con subir el contenido de `f
 
 - [Manual de usuario](docs/manual-usuario.md)
 - [Visión general de la arquitectura](docs/architecture/overview.md) y [decisiones (ADR)](docs/architecture/adr)
-- Motores: [contrato](docs/simulation/engine-contract.md), [analógico](docs/simulation/analog.md), [ngspice WASM](docs/simulation/ngspice-wasm.md), [Arduino](docs/simulation/arduino.md), [digital](docs/simulation/digital.md), [PLC](docs/simulation/plc.md)
+- Motores: [contrato](docs/simulation/engine-contract.md), [analógico](docs/simulation/analog.md), [ngspice WASM](docs/simulation/ngspice-wasm.md), [Arduino](docs/simulation/arduino.md), [MicroPython](docs/simulation/micropython.md), [depurador y analizador lógico](docs/simulation/depurador-analizador.md), [digital](docs/simulation/digital.md), [PLC](docs/simulation/plc.md)
 - [Academia](docs/tutorials/academia.md) y [esquema del formato de proyecto](docs/schema/project-1.schema.json)
 
 ## Licencia

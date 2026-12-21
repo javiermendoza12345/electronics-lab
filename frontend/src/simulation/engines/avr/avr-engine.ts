@@ -1,13 +1,16 @@
 import { MnaError, type AnalogCircuit, type McuBinding } from '@elab/analog';
-import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot } from '@elab/arduino';
+import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot, type DebugCommand, type DebugInfo, type DebugPause, type LogicEdges, type MicroPythonVm } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import type { InitOptions, InputValue, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
+import type { MicroPythonLoader } from '../micropython/loader';
 import { defaultClock, type RealtimeClock } from '../realtime-clock';
 
 export interface RealtimeInput {
   readonly circuit: AnalogCircuit;
-  /** Programa de cada placa en formato Intel HEX, por id de componente. */
+  /** Programa de cada placa, por id de componente: Intel HEX, o el texto de main.py en las de MicroPython. */
   readonly programs: Readonly<Record<string, string>>;
+  /** Placas que se ejecutan con el depurador; las de Arduino, con la información de su compilación. */
+  readonly debug?: Readonly<Record<string, DebugInfo | true>>;
 }
 
 /** Fotograma que el motor envía unas 30 veces por segundo mientras corre. */
@@ -18,7 +21,13 @@ export interface RealtimeFrame extends CosimSnapshot {
   readonly rate: number;
   /** En pausa: el tiempo simulado no avanza salvo con un paso. */
   readonly paused: boolean;
+  /** Dónde ha detenido el depurador un programa, si lo ha hecho. */
+  readonly halt: (DebugPause & { readonly componentId: string }) | null;
+  /** Flancos de los pines de la placa que mira el analizador lógico. */
+  readonly logic: (LogicEdges & { readonly componentId: string }) | null;
 }
+
+const DEBUG_COMMANDS: ReadonlySet<string> = new Set<DebugCommand>(['continue', 'into', 'over', 'out', 'pause']);
 
 /** Límites de la velocidad pedida: de cámara lenta ×1000 a ×10 más rápido que el real. */
 export const MIN_RATE = 0.001;
@@ -34,14 +43,15 @@ const MAX_LAG_S = 0.25;
 /** En pausa se manda un fotograma de vez en cuando para que el cliente sepa que el motor vive. */
 const PAUSED_FRAME_MS = 500;
 
-/** Imagen de la flash de una placa, o el diagnóstico de por qué no se puede cargar. */
-function programFlash(m: McuBinding, text: string | undefined): Uint8Array | Diagnostic {
+/** Programa de una placa en bytes, o el diagnóstico de por qué no se puede cargar. */
+function programBytes(m: McuBinding, text: string | undefined): Uint8Array | Diagnostic {
   const targets = [{ componentId: m.componentId }];
   const board = BOARDS[m.board];
   if (!board) return { source: 'circuit', severity: 'error', code: 'UNSUPPORTED_BOARD', message: `${m.ref}: placa no soportada.`, targets };
   if (text === undefined || text.trim() === '') {
-    return { source: 'code', severity: 'error', code: 'NO_PROGRAM', message: `${m.ref}: no tiene programa. Elige un ejemplo o carga un archivo .hex.`, targets };
+    return { source: 'code', severity: 'error', code: 'NO_PROGRAM', message: `${m.ref}: no tiene programa. Escríbelo o elige un ejemplo.`, targets };
   }
+  if (board.language === 'micropython') return new TextEncoder().encode(text);
   try {
     return parseIntelHex(text, board.flashBytes);
   } catch (e) {
@@ -51,12 +61,13 @@ function programFlash(m: McuBinding, text: string | undefined): Uint8Array | Dia
 }
 
 /**
- * Co-simulación en tiempo real de placas Arduino (avr8js) con el circuito (solver MNA),
+ * Co-simulación en tiempo real de placas (avr8js o MicroPython) con el circuito (solver MNA),
  * dentro de un Worker. Avanza el tiempo simulado al ritmo del reloj real; si el equipo no
  * da para tanto, va más despacio y lo dice con `speed`, en vez de saltarse tiempo.
  */
 export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame> {
   readonly #clock: () => RealtimeClock;
+  readonly #micropython: MicroPythonLoader | null;
   #sim: ArduinoSimulation | null = null;
   #mcuOrder: readonly string[] = [];
   #stopped = false;
@@ -69,28 +80,36 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
   /** Hay un fotograma pendiente de mandar ya (al pausar o al acabar un paso). */
   #frameDue = false;
 
-  constructor(clock: () => RealtimeClock = defaultClock) {
-    this.#clock = clock;
+  constructor(options: { readonly clock?: () => RealtimeClock; readonly micropython?: MicroPythonLoader } = {}) {
+    this.#clock = options.clock ?? defaultClock;
+    this.#micropython = options.micropython ?? null;
   }
 
   async init(_options: InitOptions): Promise<void> {
-    // Nada que descargar: avr8js va dentro del propio Worker.
+    // avr8js va dentro del propio Worker; MicroPython se descarga al cargar una placa que lo use.
   }
 
   async load(input: RealtimeInput): Promise<readonly Diagnostic[]> {
     this.#sim = null;
     const diagnostics: Diagnostic[] = [];
-    const flashes = new Map<string, Uint8Array>();
+    const programs = new Map<string, Uint8Array>();
     const mcus = input.circuit.mcus ?? [];
     // Sin placas también vale: el circuito corre en tiempo real con sus mandos (pulsadores, potenciómetros).
     for (const m of mcus) {
-      const flash = programFlash(m, input.programs[m.componentId]);
-      if (flash instanceof Uint8Array) flashes.set(m.componentId, flash);
-      else diagnostics.push(flash);
+      const program = programBytes(m, input.programs[m.componentId]);
+      if (program instanceof Uint8Array) programs.set(m.componentId, program);
+      else diagnostics.push(program);
     }
     if (diagnostics.length > 0) return diagnostics;
+    let micropython: ReadonlyMap<string, MicroPythonVm>;
     try {
-      this.#sim = new ArduinoSimulation(input.circuit, flashes);
+      micropython = await this.#interpreters(mcus);
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : String(e);
+      return [{ source: 'engine', severity: 'error', code: 'MICROPYTHON_UNAVAILABLE', message: `No se pudo cargar MicroPython: ${detail}. Hace falta conexión a internet la primera vez.`, targets: [] }];
+    }
+    try {
+      this.#sim = new ArduinoSimulation(input.circuit, programs, { micropython, debug: new Map(Object.entries(input.debug ?? {})) });
     } catch (e) {
       if (e instanceof CosimError || e instanceof MnaError) {
         return [{ source: 'engine', severity: 'error', code: 'COSIM_FAILED', message: e.message, targets: [] }];
@@ -99,6 +118,15 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     }
     this.#mcuOrder = mcus.map((m) => m.componentId);
     return [];
+  }
+
+  /** Un intérprete de MicroPython para cada placa que lo usa. */
+  async #interpreters(mcus: readonly McuBinding[]): Promise<ReadonlyMap<string, MicroPythonVm>> {
+    const out = new Map<string, MicroPythonVm>();
+    for (const m of mcus) {
+      if (BOARDS[m.board]?.language === 'micropython' && this.#micropython) out.set(m.componentId, await this.#micropython(m.board));
+    }
+    return out;
   }
 
   run(_request: RunRequest): AsyncIterable<SimulationEvent<RealtimeFrame>> {
@@ -127,9 +155,9 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
           frameWall = start;
           frameSim = sim.time;
         }
-        if (this.#paused) {
+        if (this.#paused || sim.paused) {
           // Solo avanza lo que quede del paso pedido, sin mirar el reloj.
-          while (this.#stepLeft > 1e-12 && clock.now() - start < SLICE_MS && !this.#stopped) {
+          while (this.#stepLeft > 1e-12 && !sim.paused && clock.now() - start < SLICE_MS && !this.#stopped) {
             const dt = Math.min(0.002, this.#stepLeft);
             const before = sim.time;
             sim.run(dt);
@@ -143,7 +171,8 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
             frameWall = now;
             frameSim = sim.time;
           }
-          if (this.#stepLeft > 1e-12) await clock.yieldNow();
+          this.#reanchor = !this.#paused;
+          if (this.#stepLeft > 1e-12 && !sim.paused) await clock.yieldNow();
           else await clock.sleep(8);
           continue;
         }
@@ -154,9 +183,11 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
           sim0 = sim.time;
           target = sim.time;
         }
-        while (sim.time < target && clock.now() - start < SLICE_MS && !this.#stopped) {
+        while (sim.time < target && !sim.paused && clock.now() - start < SLICE_MS && !this.#stopped) {
           sim.run(Math.min(0.002, target - sim.time));
         }
+        // El depurador acaba de detener el programa: se enseña ya.
+        if (sim.paused) this.#frameDue = true;
         const now = clock.now();
         if (this.#frameDue || now - frameWall >= FRAME_MS) {
           this.#frameDue = false;
@@ -179,7 +210,7 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
 
   *#emit(sim: ArduinoSimulation, speed: number, final = false): Generator<SimulationEvent<RealtimeFrame>> {
     for (const [id, bytes] of sim.takeSerial()) yield { type: 'serial', port: this.#mcuOrder.indexOf(id), bytes };
-    const frame: RealtimeFrame = { ...sim.snapshot(), speed, rate: this.#rate, paused: this.#paused };
+    const frame: RealtimeFrame = { ...sim.snapshot(), speed, rate: this.#rate, paused: this.#paused, halt: sim.paused, logic: sim.takeLogic() };
     yield final ? { type: 'done', result: frame } : { type: 'partial', data: frame };
   }
 
@@ -188,7 +219,8 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
    * 1), `sensor:<id>` (lx o °C que mide un sensor) y `serial:<id>` (texto para el puerto
    * serie de la placa). Mandos de la ejecución: `control:pause` (booleano),
    * `control:rate` (velocidad, 1 = tiempo real) y `control:step` (segundos que avanzar; si
-   * corría, se pausa antes).
+   * corría, se pausa antes). Depurador: `breakpoints:<id>` (líneas separadas por comas) y
+   * `debug:<id>` (una orden). Analizador lógico: `logic:<id>` (mirar esa placa o dejar de hacerlo).
    */
   setInput(signal: string, value: InputValue): void {
     const sep = signal.indexOf(':');
@@ -204,6 +236,18 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     else if (kind === 'pot' && typeof value === 'number') sim.setPosition(id, value);
     else if (kind === 'sensor' && typeof value === 'number') sim.setSensor(id, value);
     else if (kind === 'serial' && typeof value === 'string') sim.serialWrite(id, new TextEncoder().encode(value));
+    else if (kind === 'logic') sim.captureLogic(value === true ? id : null);
+    else if (typeof value === 'string') this.#debug(sim, kind, id, value);
+  }
+
+  #debug(sim: ArduinoSimulation, kind: string, id: string, value: string): void {
+    if (kind === 'breakpoints') sim.setBreakpoints(id, value.split(',').map(Number).filter((n) => n > 0));
+    else if (kind === 'debug' && DEBUG_COMMANDS.has(value)) {
+      sim.debugCommand(id, value as DebugCommand);
+      // Avanzar por el programa también quita la pausa del tiempo.
+      if (value !== 'pause') this.#paused = false;
+      this.#reanchor = true;
+    }
   }
 
   #control(command: string, value: InputValue): void {

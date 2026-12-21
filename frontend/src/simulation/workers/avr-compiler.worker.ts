@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { compileSketch } from '@elab/arduino/compiler';
+import { compileSketch, type CompileTarget } from '@elab/arduino/compiler';
 import { AVR_GCC_PATH, AVR_GCC_TOOLS, type CompilerRequest, type CompilerResponse } from '../engines/avr-gcc/protocol';
 import { createToolchain } from '../engines/avr-gcc/loader';
 
@@ -9,9 +9,9 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const toolchain = createToolchain(new URL(`${import.meta.env.BASE_URL}${AVR_GCC_PATH}`, self.location.origin));
 const post = (m: CompilerResponse) => scope.postMessage(m);
 
-async function ready(id: number) {
+async function ready(id: number, target: CompileTarget) {
   post({ id, type: 'stage', stage: 'download' });
-  await Promise.all([toolchain.sysroot(), ...AVR_GCC_TOOLS.map((t) => toolchain.host.binary(t))]);
+  await Promise.all([toolchain.sysroot(target), ...AVR_GCC_TOOLS.map((t) => toolchain.host.binary(t))]);
 }
 
 // Las compilaciones se atienden de una en una.
@@ -21,13 +21,16 @@ scope.onmessage = (e: MessageEvent<CompilerRequest>) => {
   const req = e.data;
   queue = queue.then(async () => {
     try {
-      await ready(req.id);
+      const target = req.type === 'compile' ? req.target : 'atmega328p';
+      await ready(req.id, target);
       if (req.type === 'prefetch') {
         post({ id: req.id, type: 'ready' });
         return;
       }
       const t0 = performance.now();
-      const result = await compileSketch(req.source, toolchain.host, await toolchain.sysroot(), {
+      const result = await compileSketch(req.source, toolchain.host, await toolchain.sysroot(target), {
+        target,
+        debug: req.type === 'compile' && req.debug,
         onStage: (stage) => post({ id: req.id, type: 'stage', stage }),
       });
       post({ id: req.id, type: 'result', result, ms: performance.now() - t0 });

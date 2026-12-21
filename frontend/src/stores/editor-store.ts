@@ -1,7 +1,7 @@
 import type { Damage } from './damage';
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
-import type { DeviceState } from '@elab/arduino';
+import type { DebugPause, DeviceState } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
@@ -89,6 +89,8 @@ export interface LiveFrame {
   /** Velocidad pedida (1 = tiempo real) y si la ejecución está en pausa. */
   readonly rate: number;
   readonly paused: boolean;
+  /** Dónde ha detenido el depurador un programa. */
+  readonly halt: (DebugPause & { readonly componentId: string }) | null;
   readonly pins: Readonly<Record<string, string>>;
   readonly diodeCurrents: Readonly<Record<string, number>>;
   readonly probes: readonly number[];
@@ -133,6 +135,10 @@ export interface EditorState {
   readonly variationOutput: VariationOutput | null;
   readonly digitalOutput: DigitalOutput | null;
   readonly live: LiveState;
+  /** Placa que se está depurando. */
+  readonly debugging: string | null;
+  /** Líneas con punto de parada en el programa de cada placa (no se guardan con el proyecto). */
+  readonly breakpoints: Readonly<Record<string, readonly number[]>>;
   /** Texto recibido por el monitor serie de cada placa. */
   readonly serialLog: Readonly<Record<string, string>>;
   /** Pulsadores mantenidos y posición actual de los potenciómetros durante la ejecución. */
@@ -184,6 +190,8 @@ export interface EditorActions {
   setVariationOutput(output: VariationOutput): void;
   setDigitalOutput(output: DigitalOutput): void;
   setLive(live: LiveState): void;
+  setDebugging(componentId: string | null): void;
+  setBreakpoints(componentId: string, lines: readonly number[]): void;
   setPressed(componentId: string, pressed: boolean): void;
   /** Marca piezas como dañadas (las que ya lo estaban conservan su instante). */
   addDamage(list: readonly Damage[]): void;
@@ -275,6 +283,8 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       variationOutput: null,
       digitalOutput: null,
       live: { status: 'idle' },
+      debugging: null,
+      breakpoints: {},
       serialLog: {},
       pressed: new Set(),
       damaged: new Map(),
@@ -460,7 +470,9 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         }
       },
       setDigitalOutput: (digitalOutput) => set({ digitalOutput, simulation: { status: 'idle' } }),
-      setLive: (live) => set(live.status === 'running' || live.status === 'loading' ? { live } : { live, pressed: new Set() }),
+      setLive: (live) => set(live.status === 'running' || live.status === 'loading' ? { live } : { live, pressed: new Set(), debugging: null }),
+      setDebugging: (debugging) => set({ debugging }),
+      setBreakpoints: (componentId, lines) => set({ breakpoints: { ...get().breakpoints, [componentId]: lines } }),
       setPressed: (componentId, pressed) => {
         const next = new Set(get().pressed);
         if (pressed) next.add(componentId);

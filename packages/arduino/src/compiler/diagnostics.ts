@@ -13,9 +13,20 @@ export interface CompileDiagnostic {
 
 const LOCATED = /^(.+?):(\d+):(?:(\d+):)? (fatal error|error|warning|note): (.*)$/;
 
+interface ChipLimits {
+  readonly name: string;
+  readonly flash: string;
+  readonly ram: string;
+}
+
+const CHIPS = {
+  atmega328p: { name: 'ATmega328P', flash: '32 KB', ram: '2 KB' },
+  attiny85: { name: 'ATtiny85', flash: '8 KB', ram: '512 bytes' },
+} as const;
+
 interface Hint {
   readonly test: RegExp;
-  readonly text: (m: RegExpExecArray) => string;
+  readonly text: (m: RegExpExecArray, chip: ChipLimits) => string;
 }
 
 const q = (s: string | undefined) => `«${s ?? ''}»`;
@@ -43,15 +54,18 @@ const HINTS: readonly Hint[] = [
   { test: /stray '\\(\d+)' in program/, text: () => 'Hay un carácter raro (comillas tipográficas, tildes...) fuera de un texto: escríbelo de nuevo con el teclado.' },
   { test: /missing terminating (["']) character/, text: () => 'Un texto o carácter no está cerrado: falta la comilla final.' },
   { test: /undefined reference to `(.+?)'/, text: (m) => `Se usa ${q(m[1])}, pero no está definida en ningún sitio.` },
-  { test: /(?:region `?text'? overflowed|will not fit in region `?text'?)/, text: () => 'El programa no cabe en la memoria flash del ATmega328P (32 KB).' },
-  { test: /(?:region `?data'? overflowed|will not fit in region `?data'?)/, text: () => 'Las variables no caben en la RAM del ATmega328P (2 KB).' },
+  { test: /(?:region `?text'? overflowed|will not fit in region `?text'?)/, text: (_, c) => `El programa no cabe en la memoria flash del ${c.name} (${c.flash}).` },
+  { test: /(?:region `?data'? overflowed|will not fit in region `?data'?)/, text: (_, c) => `Las variables no caben en la RAM del ${c.name} (${c.ram}).` },
   { test: /control reaches end of non-void function/, text: () => 'La función debe devolver un valor con «return» en todos los casos.' },
 ];
 
-export function hintFor(message: string): string | undefined {
+export function hintFor(message: string, mcu: keyof typeof CHIPS = 'atmega328p'): string | undefined {
+  if (mcu === 'attiny85' && /'Serial' was not declared/.test(message)) {
+    return 'El ATtiny85 no tiene puerto serie: incluye SoftwareSerial.h y crea uno con dos pines, por ejemplo SoftwareSerial Serial(3, 4).';
+  }
   for (const h of HINTS) {
     const m = h.test.exec(message);
-    if (m) return h.text(m);
+    if (m) return h.text(m, CHIPS[mcu]);
   }
   return undefined;
 }
@@ -60,7 +74,7 @@ export function hintFor(message: string): string | undefined {
  * Convierte la salida de cc1plus o ld en diagnósticos. Solo se conservan los mensajes del
  * sketch (`fileName`); los de cabeceras de bibliotecas se atribuyen a la línea 0.
  */
-export function parseDiagnostics(output: string, fileName = 'sketch.ino'): CompileDiagnostic[] {
+export function parseDiagnostics(output: string, fileName = 'sketch.ino', mcu: keyof typeof CHIPS = 'atmega328p'): CompileDiagnostic[] {
   const out: CompileDiagnostic[] = [];
   for (const raw of output.split('\n')) {
     const line = raw.trimEnd();
@@ -70,7 +84,7 @@ export function parseDiagnostics(output: string, fileName = 'sketch.ino'): Compi
       const ours = file === fileName || file.endsWith(`/${fileName}`);
       const severity = sev === 'fatal error' ? 'error' : (sev as CompileDiagnostic['severity']);
       const message = ours ? msg : `${file.replace(/^\/sysroot\/arduino\/(?:libraries\/)?/, '')}:${ln}: ${msg}`;
-      let hint = hintFor(msg);
+      let hint = hintFor(msg, mcu);
       const missing = /^(.+?): No such file or directory$/.exec(msg);
       if (missing) hint = `No se encuentra ${q(missing[1])}: esa biblioteca no está disponible en el navegador o el nombre está mal escrito.`;
       out.push({ severity, line: ours ? Number(ln) : 0, column: ours ? Number(col) : 0, message, ...(hint ? { hint } : {}) });
@@ -81,7 +95,7 @@ export function parseDiagnostics(output: string, fileName = 'sketch.ino'): Compi
     if (ld?.[1]) {
       const message = ld[1];
       if (out.some((d) => d.message === message)) continue;
-      const hint = hintFor(message) ?? (message.startsWith('multiple definition') ? 'Hay dos definiciones con el mismo nombre.' : undefined);
+      const hint = hintFor(message, mcu) ?? (message.startsWith('multiple definition') ? 'Hay dos definiciones con el mismo nombre.' : undefined);
       out.push({ severity: 'error', line: 0, column: 0, message, ...(hint ? { hint } : {}) });
     }
   }

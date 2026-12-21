@@ -1,4 +1,4 @@
-import { BOARD_LED } from '@elab/catalog';
+import { BOARDS } from '@elab/arduino';
 import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
@@ -199,7 +199,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   }, [liveFrame, shownDigital, output, fresh]);
   const overlay = useMemo((): LiveOverlayState | undefined => {
     if (liveFrame) {
-      const lit = (liveFrame.circuit.mcus ?? []).filter((m) => liveFrame.pins[`${m.componentId}:${BOARD_LED.pin}`] === 'high');
+      const lit = (liveFrame.circuit.mcus ?? []).filter((m) => liveFrame.pins[`${m.componentId}:${BOARDS[m.board]?.ledPin ?? ''}`] === 'high');
       return { ledCurrents: new Map(Object.entries(liveFrame.diodeCurrents)), litBoards: new Set(lit.map((m) => m.componentId)), pressed, litProbes: new Set() };
     }
     if (live.status === 'running' || live.status === 'loading') return { ledCurrents: new Map(), litBoards: new Set(), pressed, litProbes: new Set() };

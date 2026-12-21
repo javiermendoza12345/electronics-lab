@@ -15,7 +15,7 @@ para seguir los pasos.
 3. [El editor de circuitos](#3-el-editor-de-circuitos)
 4. [Dibujar un circuito](#4-dibujar-un-circuito)
 5. [Simulación analógica](#5-simulación-analógica)
-6. [Arduino Uno y Nano](#6-arduino-uno-y-nano)
+6. [Arduino y otras placas](#6-arduino-y-otras-placas)
 7. [Electrónica digital](#7-electrónica-digital)
 8. [Programas de PLC](#8-programas-de-plc)
 9. [Academia y proyectos de práctica](#9-academia)
@@ -254,7 +254,7 @@ transitorio, la vista **Emisoras** dice cuál se oye, y cuánto se cuelan las de
 entre 88 y 108 MHz usa la [versión de escritorio](../desktop/README.md) con el motor ngspice, un
 paso de 0,25 ns y unos 0,35 ms: tarda unos segundos.
 
-## 6. Arduino Uno y Nano
+## 6. Arduino y otras placas
 
 Coloca un **Arduino Uno** o **Arduino Nano** (categoría Placas), conecta tus piezas a sus pines
 y elige el análisis **Tiempo real (Arduino y mandos)**. El microcontrolador ATmega328P se emula
@@ -298,6 +298,51 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
+
+### ATtiny85, Raspberry Pi Pico y ESP32
+
+Están también en la categoría Placas y se usan igual, con estas diferencias:
+
+- **ATtiny85:** se programa en Arduino, pero es un chip suelto: aliméntalo entre **VCC** y **GND**
+  (de 2,7 a 5,5 V). En el código los pines son 0 a 4 (PB0 a PB4). No tiene puerto serie; para
+  enviar texto usa `SoftwareSerial`. Bibliotecas: SoftwareSerial y EEPROM.
+- **Raspberry Pi Pico y ESP32:** se programan en **MicroPython**. Tu programa es `main.py` y se
+  ejecuta al pulsar **Ejecutar**, sin compilar. Los errores y lo que escribas con `print` salen en
+  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c` y `asyncio`. Sus
+  pines trabajan a 3,3 V.
+
+En la Pico y el ESP32 el intérprete de MicroPython es el real, pero el procesador no se emula: el
+tiempo que tarda cada instrucción es aproximado. No hay WiFi ni Bluetooth, y no se pueden cargar
+programas `.uf2` ni sketches de Arduino en ellas.
+
+### Depurar paso a paso
+
+1. En la pestaña **Programa**, haz clic en el margen junto a un número de línea (o pulsa **F9**) para
+   poner un punto de parada.
+2. Pulsa **Depurar**. Cuando el programa llega a esa línea, se detiene antes de ejecutarla, y con él
+   todo el circuito.
+3. Usa **Línea siguiente**, **Entrar** (en la función a la que llama), **Salir** (de la función
+   actual) y **Continuar**. **Terminar** cierra el depurador.
+
+A la izquierda se ven las variables de la función, las globales y la pila de llamadas; en rojo, las
+que han cambiado desde la parada anterior. Al depurar un sketch se compila sin optimizar, así que
+va algo más lento y ocupa más que el programa normal, que no se toca.
+
+![Depurador detenido en una línea, con las variables a la vista](img/depurador.png)
+
+### Analizador lógico
+
+La pestaña **Analizador lógico U1** dibuja los niveles de los pines de la placa mientras está abierta.
+
+- **Ventana** (o la rueda del ratón) cambia la escala y **Parar vista** congela el dibujo; arrastra
+  para moverte por la captura.
+- **Disparo** espera a que un pin suba o baje y deja la vista fija en ese momento; **Rearmar** espera
+  otro.
+- **Decodificar** traduce los pulsos: bytes de un puerto serie (**UART**, con la velocidad detectada
+  sola), direcciones y datos **I2C**, o bytes **SPI**.
+- **CSV** abre la captura en una hoja de cálculo y **VCD** en GTKWave o PulseView.
+
+![Analizador lógico decodificando I2C](img/analizador-logico-i2c.png)
 
 ## 7. Electrónica digital
 
@@ -540,6 +585,7 @@ El panel de propiedades muestra una chuleta cuando no hay nada seleccionado.
 | Ctrl+B · Ctrl+J | Ocultar biblioteca · ocultar resultados |
 | Ctrl+Alt+B | Ocultar la barra derecha |
 | Ctrl+Mayús+F | Modo foco |
+| F9 (en el editor de código) | Poner o quitar un punto de parada |
 
 En macOS usa **Cmd** en lugar de Ctrl.
 

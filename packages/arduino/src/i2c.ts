@@ -1,9 +1,6 @@
-import type { AVRTWI, TWIEventHandler } from 'avr8js';
-
 /**
- * Bus I2C entre el TWI del ATmega328P (maestro) y los dispositivos del circuito. Cada
- * operación (inicio, dirección, byte, parada) se completa en cuanto el programa la pide:
- * se simula el protocolo y los datos, no la temporización de SDA y SCL.
+ * Dispositivos I2C del circuito. El maestro (el TWI del ATmega328P o el módulo `machine` de
+ * MicroPython) les entrega bytes enteros; SDA y SCL solo se dibujan en el analizador lógico.
  */
 
 export interface I2cDevice {
@@ -17,42 +14,6 @@ export interface I2cDevice {
   /** Byte que el dispositivo entrega al maestro. */
   read(): number;
   end(): void;
-}
-
-export class I2cBus implements TWIEventHandler {
-  readonly #twi: AVRTWI;
-  readonly #devices: readonly I2cDevice[];
-  #current: I2cDevice | null = null;
-
-  constructor(twi: AVRTWI, devices: readonly I2cDevice[]) {
-    this.#twi = twi;
-    this.#devices = devices;
-  }
-
-  start(): void {
-    this.#twi.completeStart();
-  }
-
-  stop(): void {
-    this.#current?.end();
-    this.#current = null;
-    this.#twi.completeStop();
-  }
-
-  connectToSlave(addr: number, write: boolean): void {
-    this.#current?.end();
-    this.#current = this.#devices.find((d) => d.address === addr && d.powered()) ?? null;
-    this.#current?.begin(write);
-    this.#twi.completeConnect(this.#current !== null);
-  }
-
-  writeByte(value: number): void {
-    this.#twi.completeWrite(this.#current?.write(value) ?? false);
-  }
-
-  readByte(): void {
-    this.#twi.completeRead(this.#current?.read() ?? 0xff);
-  }
 }
 
 /**

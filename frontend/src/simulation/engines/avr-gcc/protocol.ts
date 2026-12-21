@@ -1,7 +1,14 @@
-import type { CompileResult, CompileStage } from '@elab/arduino/compiler';
+import type { CompileResult, CompileStage, CompileTarget } from '@elab/arduino/compiler';
+
+export interface CompileJob {
+  readonly source: string;
+  readonly target: CompileTarget;
+  /** Compilar con información para el depurador. */
+  readonly debug: boolean;
+}
 
 /** Mensajes entre la aplicación y el Worker del compilador de Arduino. */
-export type CompilerRequest = { readonly id: number; readonly type: 'compile'; readonly source: string } | { readonly id: number; readonly type: 'prefetch' };
+export type CompilerRequest = ({ readonly id: number; readonly type: 'compile' } & CompileJob) | { readonly id: number; readonly type: 'prefetch' };
 
 export type CompilerStage = CompileStage | 'download';
 
@@ -20,4 +27,4 @@ export const AVR_GCC_TOOLS = ['cc1plus', 'as', 'ld', 'objcopy'] as const;
  * SHA256SUMS. Va en la URL de cada descarga, así la caché sin conexión nunca mezcla versiones.
  * Una prueba comprueba que coincide.
  */
-export const AVR_GCC_VERSION = '9598c94aa390';
+export const AVR_GCC_VERSION = '53d142902c70';

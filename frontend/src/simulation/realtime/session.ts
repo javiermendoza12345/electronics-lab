@@ -1,4 +1,5 @@
 import type { AnalogCircuit } from '@elab/analog';
+import type { DebugCommand } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import { DEFAULT_LIMITS, type SimulationEvent, type WorkerLike } from '../core/engine';
 import { EngineClient, EngineClientError } from '../core/engine-client';
@@ -28,7 +29,7 @@ export class RealtimeLoadError extends Error {
 }
 
 /**
- * Una ejecución en tiempo real de placas Arduino con su circuito. Crea su propio Worker
+ * Una ejecución en tiempo real de placas con su circuito. Crea su propio Worker
  * (avr8js + MNA) y lo libera al terminar; las entradas del usuario llegan sin esperar.
  */
 export class RealtimeSession {
@@ -46,10 +47,10 @@ export class RealtimeSession {
   }
 
   /** Prepara el circuito y los programas; lanza RealtimeLoadError con los diagnósticos. */
-  async load(circuit: AnalogCircuit, programs: Readonly<Record<string, string>>): Promise<void> {
+  async load(circuit: AnalogCircuit, programs: Readonly<Record<string, string>>, debug: RealtimeInput['debug'] = {}): Promise<void> {
     try {
       await this.#client.init();
-      const diagnostics = await this.#client.load({ circuit, programs });
+      const diagnostics = await this.#client.load({ circuit, programs, debug });
       if (diagnostics.some((d) => d.severity === 'error')) throw new RealtimeLoadError(diagnostics);
     } catch (e) {
       this.dispose();
@@ -98,6 +99,20 @@ export class RealtimeSession {
 
   sendSerial(componentId: string, text: string): void {
     this.#client.setInput(`serial:${componentId}`, text);
+  }
+
+  /** Líneas del programa de una placa donde debe detenerse. */
+  setBreakpoints(componentId: string, lines: readonly number[]): void {
+    this.#client.setInput(`breakpoints:${componentId}`, lines.join(','));
+  }
+
+  debug(componentId: string, command: DebugCommand): void {
+    this.#client.setInput(`debug:${componentId}`, command);
+  }
+
+  /** Registra los flancos de los pines de una placa (llegan en cada fotograma), o deja de hacerlo. */
+  captureLogic(componentId: string, on: boolean): void {
+    this.#client.setInput(`logic:${componentId}`, on);
   }
 
   /** Congela el tiempo simulado; las entradas se aplican al reanudar o al dar un paso. */

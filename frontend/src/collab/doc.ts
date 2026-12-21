@@ -87,7 +87,7 @@ function writeList(map: Y.Map<unknown>, before: readonly { readonly id: string }
   for (const id of old.keys()) map.delete(id);
 }
 
-const isText = (name: string): boolean => name.endsWith('.ino');
+const isText = (name: string): boolean => /\.(ino|py)$/.test(name);
 const fileKey = (board: string, name: string): string => `${board}/${name}`;
 
 function writeCode(doc: Y.Doc, before: readonly CodeUnit[], after: readonly CodeUnit[]): void {

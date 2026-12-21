@@ -1,10 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { crowdedBand, hotParts, openProject, rcFilter } from './advanced-projects';
+import { fileURLToPath } from 'node:url';
 import { watchConsole } from './helpers';
 
 /** Barrido, Monte Carlo, temperatura y emisoras, desde el panel de simulación. */
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Simulación' });
+
+/** Importa un proyecto de `fixtures` como lo haría una persona y lo abre en el editor. */
+async function openProject(page: Page, file: string, name: string) {
+  await page.goto('/');
+  await page.getByTestId('import-input').setInputFiles(fileURLToPath(new URL(`./fixtures/${file}.elab.json`, import.meta.url)));
+  await page.getByRole('link', { name: new RegExp(name) }).click();
+  await expect(page.getByTestId('circuit-canvas').locator('canvas').first()).toBeVisible();
+}
 
 async function simulate(page: Page) {
   await panel(page).getByRole('button', { name: 'Simular', exact: true }).click();
@@ -13,7 +21,7 @@ async function simulate(page: Page) {
 
 test('Monte Carlo y barrido de un filtro RC', async ({ page }) => {
   const problems = watchConsole(page);
-  await openProject(page, rcFilter);
+  await openProject(page, 'monte-carlo-filtro-rc', 'Monte Carlo de un filtro RC');
   await expect(panel(page).getByLabel('Simular', { exact: true })).toHaveValue('montecarlo');
   await simulate(page);
   const results = panel(page).getByRole('region', { name: 'Resultados de las variaciones' });
@@ -37,9 +45,10 @@ test('Monte Carlo y barrido de un filtro RC', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+// La carga es una fuente de corriente: una resistencia de 1/4 W se quemaría antes.
 test('la temperatura dice qué pieza necesita disipador', async ({ page }) => {
   const problems = watchConsole(page);
-  await openProject(page, hotParts);
+  await openProject(page, 'termico-7805-tip31c', 'Disipadores para 7805 y TIP31C');
   await simulate(page);
   await panel(page).getByRole('tab', { name: /Temperatura/ }).click();
   const row = (ref: string) => panel(page).locator(`[data-thermal="${ref}"]`);
@@ -53,7 +62,7 @@ test('la temperatura dice qué pieza necesita disipador', async ({ page }) => {
 
 test('con cuatro emisoras y ruido se oye la sintonizada', async ({ page }) => {
   const problems = watchConsole(page);
-  await openProject(page, crowdedBand);
+  await openProject(page, 'radio-am-cuatro-emisoras', 'Radio AM con cuatro emisoras');
   await simulate(page);
   await panel(page).getByRole('tab', { name: 'Emisoras' }).click();
   const stations = panel(page).getByRole('region', { name: 'Emisoras que se oyen' });

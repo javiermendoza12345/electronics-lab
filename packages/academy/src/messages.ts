@@ -39,6 +39,7 @@ export const VERIFY_EN: Readonly<Record<string, string>> = {
   'Falta el componente que se comprueba.': 'The component being checked is missing.',
   'Falta el instrumento {0} o no está conectado.': 'Instrument {0} is missing or not connected.',
   'La placa {0} no tiene un programa cargado.': 'Board {0} has no program loaded.',
+  'La comprobación automática no ejecuta programas de MicroPython ({0}).': 'The automatic check does not run MicroPython programs ({0}).',
   'No hay lectura de {0}.': 'There is no reading from {0}.',
   'No se encuentra el LED {0}.': 'LED {0} was not found.',
   'No se encuentra el actuador {0}.': 'Actuator {0} was not found.',

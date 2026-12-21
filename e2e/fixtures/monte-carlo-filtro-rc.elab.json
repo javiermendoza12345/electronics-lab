@@ -1,0 +1,200 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.1.0"
+  },
+  "exportedAt": "2026-12-21T20:30:45.259Z",
+  "project": {
+    "id": "montecarlo-rc",
+    "name": "Monte Carlo de un filtro RC",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "v1",
+          "typeId": "power.ac-voltage",
+          "typeVersion": 1,
+          "ref": "V1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "amplitude": 1,
+            "frequency": 1000,
+            "offset": 0,
+            "phase": 0
+          }
+        },
+        {
+          "id": "r1",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R1",
+          "position": {
+            "x": 6,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 1000
+          }
+        },
+        {
+          "id": "c1",
+          "typeId": "passive.capacitor",
+          "typeVersion": 1,
+          "ref": "C1",
+          "position": {
+            "x": 18,
+            "y": 0
+          },
+          "rotation": 90,
+          "flipped": false,
+          "props": {
+            "capacitance": 1e-7,
+            "initialVoltage": 0
+          }
+        },
+        {
+          "id": "vm1",
+          "typeId": "instrument.voltmeter",
+          "typeVersion": 1,
+          "ref": "VM1",
+          "position": {
+            "x": 26,
+            "y": 0
+          },
+          "rotation": 90,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "gnd1",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND1",
+          "position": {
+            "x": 0,
+            "y": 12
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "v1",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "r1",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "r1",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "c1",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "c1",
+            "pinId": "1"
+          },
+          "to": {
+            "componentId": "vm1",
+            "pinId": "+"
+          },
+          "points": []
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "v1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "c1",
+            "pinId": "2"
+          },
+          "points": []
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "c1",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "vm1",
+            "pinId": "-"
+          },
+          "points": []
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "vm1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "gnd1",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 0,
+              "y": 6
+            }
+          ]
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "simulation": {
+      "analysis": "ac",
+      "ac": {
+        "sweep": "dec",
+        "points": 20,
+        "fStart": 10,
+        "fStop": 1000000
+      },
+      "variation": {
+        "mode": "montecarlo",
+        "monteCarlo": {
+          "runs": 100,
+          "seed": 1,
+          "resistor": 5,
+          "capacitor": 10,
+          "inductor": 10,
+          "gain": 50
+        }
+      }
+    },
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "a264a97a23ae237b588c124a7a368ddc26e016d8d8d63b2437894e25e39d5469"
+  }
+}

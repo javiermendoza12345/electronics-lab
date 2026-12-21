@@ -1,4 +1,6 @@
+import type { DebugInfo } from '../debug-info.js';
 import { parseDiagnostics, type CompileDiagnostic } from './diagnostics.js';
+import { readDebugInfo } from './dwarf.js';
 import { elfSize, type ProgramSize } from './elf.js';
 import { prepareSketch } from './sketch.js';
 import { untar } from './tar.js';
@@ -58,6 +60,15 @@ export class Sysroot {
     return new Sysroot(new Map(untar(tar).map((e) => [e.path, e.data])));
   }
 
+  /**
+   * Sysroot de otro microcontrolador: las cabeceras comunes de este con los archivos de
+   * `overlay` encima. Las bibliotecas de Arduino son solo las del nuevo.
+   */
+  extend(overlay: Uint8Array): Sysroot {
+    const common = [...this.files].filter(([p]) => !p.startsWith('arduino/libraries/') && !p.endsWith('.a'));
+    return new Sysroot(new Map([...common, ...untar(overlay).map((e): [string, Uint8Array] => [e.path, e.data])]));
+  }
+
   get headers(): ReadonlyMap<string, Uint8Array> {
     return this.#headers;
   }
@@ -86,10 +97,37 @@ const SYSROOT = '/sysroot';
 const WORK = '/work';
 const FILE = 'sketch.ino';
 
-/** Opciones del IDE de Arduino 1.8 para el Uno/Nano (arduino:avr 1.8.6), sin LTO. */
-const DEFINES = ['-D__AVR_ATmega328P__', '-D__AVR_DEVICE_NAME__=atmega328p', '-DF_CPU=16000000L', '-DARDUINO=10819', '-DARDUINO_AVR_UNO', '-DARDUINO_ARCH_AVR'];
+export type CompileTarget = 'atmega328p' | 'attiny85';
+
+interface TargetSpec {
+  /** Familia del núcleo AVR: elige instrucciones, bibliotecas y guion del enlazador. */
+  readonly arch: string;
+  readonly defines: readonly string[];
+  /** Comienzo de la SRAM en el espacio de direcciones del enlazador. */
+  readonly data: string;
+}
+
+const TARGETS: Readonly<Record<CompileTarget, TargetSpec>> = {
+  // Opciones del IDE de Arduino 1.8 para el Uno/Nano (arduino:avr 1.8.6), sin LTO.
+  atmega328p: {
+    arch: 'avr5',
+    defines: ['-D__AVR_ATmega328P__', '-D__AVR_DEVICE_NAME__=atmega328p', '-DF_CPU=16000000L', '-DARDUINO=10819', '-DARDUINO_AVR_UNO', '-DARDUINO_ARCH_AVR'],
+    data: '0x800100',
+  },
+  attiny85: {
+    arch: 'avr25',
+    defines: ['-D__AVR_ATtiny85__', '-D__AVR_DEVICE_NAME__=attiny85', '-DF_CPU=8000000L', '-DARDUINO=10819', '-DARDUINO_AVR_ATTINYX5', '-DARDUINO_ARCH_AVR'],
+    data: '0x800060',
+  },
+};
+
+/**
+ * Para depurar: el sketch sin optimizar, con código para cada línea y todas sus variables en
+ * memoria, y tablas DWARF. El núcleo y las bibliotecas siguen optimizados. El sketch ocupa más
+ * y va más despacio que el normal.
+ */
+const DEBUG_FLAGS = ['-O0', '-gdwarf-4'];
 const CXXFLAGS = [
-  '-Os',
   '-w',
   '-std=gnu++11',
   '-fpermissive',
@@ -115,24 +153,30 @@ export type CompileResult =
       readonly libraries: readonly string[];
       readonly warnings: readonly CompileDiagnostic[];
       readonly log: string;
+      /** Solo si se pidió compilar para depurar. */
+      readonly debug?: DebugInfo;
     }
   | { readonly ok: false; readonly stage: CompileStage; readonly diagnostics: readonly CompileDiagnostic[]; readonly log: string };
 
 export interface CompileOptions {
   readonly onStage?: (stage: CompileStage) => void;
+  readonly target?: CompileTarget;
+  readonly debug?: boolean;
 }
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-/** Compila un sketch de Arduino (un .ino) para el ATmega328P y devuelve el Intel HEX. */
+/** Compila un sketch de Arduino (un .ino) y devuelve el Intel HEX. El sysroot es el del microcontrolador elegido. */
 export async function compileSketch(source: string, host: ToolHost, sysroot: Sysroot, options: CompileOptions = {}): Promise<CompileResult> {
+  const mcu = options.target ?? 'atmega328p';
+  const target = TARGETS[mcu];
   const prepared = prepareSketch(source, FILE);
   const libs = sysroot.librariesFor(prepared.includes);
   const libDir = (l: LibraryInfo) => `${SYSROOT}/arduino/libraries/${l.name}`;
   let log = '';
   const fail = (stage: CompileStage, output: string): CompileResult => {
-    const diagnostics = parseDiagnostics(output, FILE);
+    const diagnostics = parseDiagnostics(output, FILE, mcu);
     return {
       ok: false,
       stage,
@@ -159,14 +203,15 @@ export async function compileSketch(source: string, host: ToolHost, sysroot: Sys
       `${SYSROOT}/arduino/core`,
       ...libs.flatMap((l) => ['-I', libDir(l)]),
       '-imultilib',
-      'avr5',
-      ...DEFINES,
+      target.arch,
+      ...target.defines,
       cpp,
       '-dumpbase',
       `${FILE}.cpp`,
-      '-mmcu=avr5',
+      `-mmcu=${target.arch}`,
       '-auxbase-strip',
       `${WORK}/sketch.o`,
+      ...(options.debug ? DEBUG_FLAGS : ['-Os']),
       ...CXXFLAGS,
       '-o',
       asm,
@@ -181,7 +226,7 @@ export async function compileSketch(source: string, host: ToolHost, sysroot: Sys
 
   options.onStage?.('assemble');
   const obj = `${WORK}/sketch.o`;
-  const as = await host.run('as', ['-mmcu=avr5', '-mno-skip-bug', '-o', obj, asm], new Map([[asm, asmText]]), [obj]);
+  const as = await host.run('as', [`-mmcu=${target.arch}`, '-mno-skip-bug', '-o', obj, asm], new Map([[asm, asmText]]), [obj]);
   log += as.output;
   const objData = as.files.get(obj);
   if (as.exitCode !== 0 || !objData) return fail('assemble', as.output);
@@ -196,19 +241,19 @@ export async function compileSketch(source: string, host: ToolHost, sysroot: Sys
     linkInputs.set(lib(p), data);
     return lib(p);
   };
-  for (const p of ['lib/libgcc.a', 'lib/libc.a', 'lib/libm.a', 'lib/libatmega328p.a']) need(p);
+  for (const p of ['lib/libgcc.a', 'lib/libc.a', 'lib/libm.a', `lib/lib${mcu}.a`]) need(p);
   const archives = libs.filter((l) => l.archive !== null).map((l) => need(`arduino/libraries/${l.name}/${l.archive ?? ''}`));
   const ld = await host.run(
     'ld',
     [
-      '-mavr5',
+      `-m${target.arch}`,
       '-T',
-      need('lib/avr5.xn'),
+      need(`lib/${target.arch}.xn`),
       '-Tdata',
-      '0x800100',
+      target.data,
       '-o',
       elf,
-      need('lib/crtatmega328p.o'),
+      need(`lib/crt${mcu}.o`),
       `-L${SYSROOT}/lib`,
       '--gc-sections',
       obj,
@@ -221,7 +266,7 @@ export async function compileSketch(source: string, host: ToolHost, sysroot: Sys
       '-lgcc',
       '-lm',
       '-lc',
-      '-latmega328p',
+      `-l${mcu}`,
       '--end-group',
     ],
     linkInputs,
@@ -238,5 +283,6 @@ export async function compileSketch(source: string, host: ToolHost, sysroot: Sys
   const hex = oc.files.get(hexPath);
   if (oc.exitCode !== 0 || !hex) return fail('hex', oc.output);
 
-  return { ok: true, hex: dec.decode(hex), size: elfSize(elfData), libraries: libs.map((l) => l.name), warnings, log };
+  const debug = options.debug ? readDebugInfo(elfData, FILE) : null;
+  return { ok: true, hex: dec.decode(hex), size: elfSize(elfData), libraries: libs.map((l) => l.name), warnings, log, ...(debug ? { debug } : {}) };
 }
