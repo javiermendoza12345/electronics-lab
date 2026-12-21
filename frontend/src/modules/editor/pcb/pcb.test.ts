@@ -135,6 +135,14 @@ describe('diseño de placa', () => {
     expect(a.some((t) => t.a.x === t.b.x && Math.min(t.a.y, t.b.y) < 3 && Math.max(t.a.y, t.b.y) > 3 && t.a.x >= -3 && t.a.x <= 3)).toBe(false);
   });
 
+  it('la hoja para calcar rotula cada pad con la pieza y la patilla que se sueldan', () => {
+    const [copper] = pcbSheets(layout, 'x');
+    const texts = copper!.prims.flatMap((p) => (p.t === 'text' ? [p.text] : []));
+    for (const t of ['R1', 'C2', 'Q1 B', 'Q2 E', 'V1 +', 'V1 -', 'P1']) expect(texts).toContain(t);
+    // Uno por pad (los pads compartidos llevan un solo rótulo).
+    expect(texts.filter((t) => /^(R|C|Q|V|P)\d/.test(t))).toHaveLength(layout.pads.length);
+  });
+
   it('los textos del PDF van en Latin-1 escapado', () => {
     expect(pdfString('Ø (1) ñ −')).toBe('(\\330 \\(1\\) \\361 -)');
   });

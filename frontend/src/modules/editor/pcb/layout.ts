@@ -25,8 +25,8 @@ const SKIPPED = new Set(['power.ground', 'board.breadboard', 'instrument.voltmet
 const EXTERNAL_PREFIXES = ['power.dc-', 'power.ac-voltage', 'power.am-antenna', 'power.fm-antenna', 'board.arduino', 'instrument.ammeter', 'logic.input', 'logic.clock'];
 
 export const isExternal = (typeId: string): boolean => EXTERNAL_PREFIXES.some((p) => typeId.startsWith(p));
-/** Nombre corto de un pin en las hojas: «R1.1», «V1.+», «Q1.B». */
-export const pinName = (ref: string, pin: { readonly id: string; readonly label: string }): string => `${ref}.${pin.label.length <= 4 ? pin.label : pin.id}`;
+/** Nombre corto de un pin en las hojas: «R1.1», «V1.+», «Q1.B» (el identificador, que es corto). */
+export const pinName = (ref: string, pin: { readonly id: string; readonly label: string }): string => `${ref}.${pin.id.length <= 4 ? pin.id : pin.label}`;
 
 export const isSkipped = (typeId: string): boolean => SKIPPED.has(typeId);
 
