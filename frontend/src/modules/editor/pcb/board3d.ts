@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Point } from '../../../stores/circuit/geometry';
 import type { PlacedFootprint } from './footprints';
 import { PITCH_MM, type PcbLayout } from './layout';
+import { PLANE_BRUSH_MM } from './plane';
 import { TRACE_MM } from './sheets';
 import { layoutSilk } from './silk';
 import { strokeText } from './stroke-font';
@@ -327,7 +328,7 @@ function boardMesh(layout: PcbLayout, at: (p: Point) => THREE.Vector3): THREE.Me
   ].map(at);
   // La forma se dibuja en (X, −Z) y se extruye hacia +Z; después se gira para que quede en XZ.
   const shape = new THREE.Shape(corner.map((v) => new THREE.Vector2(v.x, -v.z)));
-  for (const p of layout.pads) {
+  for (const p of [...layout.pads, ...layout.vias]) {
     const c = at(p);
     const hole = new THREE.Path();
     hole.absarc(c.x, -c.z, p.drill / 2, 0, Math.PI * 2, true);
@@ -339,6 +340,21 @@ function boardMesh(layout: PcbLayout, at: (p: Point) => THREE.Vector3): THREE.Me
   const m = mesh(geo, mat(MASK));
   m.receiveShadow = true;
   return m;
+}
+
+/** Rectángulos planos unidos en una sola malla (el plano de tierra tiene miles). */
+function flatRects(rects: readonly { x0: number; x1: number; z0: number; z1: number }[], y: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const normal: number[] = [];
+  for (const { x0, x1, z0, z1 } of rects) {
+    // Mirando hacia abajo (−Y).
+    pos.push(x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1);
+    for (let i = 0; i < 6; i++) normal.push(0, -1, 0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  return geo;
 }
 
 export interface Board3D {
@@ -355,19 +371,47 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
   const c: Ctx = { at, group };
   group.add(boardMesh(layout, at));
 
-  // Cobre estañado en la cara de abajo.
+  // Cobre estañado en la cara de abajo (y en la de arriba, si la placa es de dos caras).
   const tin = mat(COPPER, { metal: true });
   const yCu = -BOARD_MM - 0.02;
   for (const t of layout.traces) {
     const a = at(t.a);
     const b = at(t.b);
     const len = a.distanceTo(b);
-    const seg = mesh(new THREE.BoxGeometry(len + TRACE_MM, 0.04, TRACE_MM), tin);
-    seg.position.set((a.x + b.x) / 2, yCu, (a.z + b.z) / 2);
+    const width = t.width ?? TRACE_MM;
+    const seg = mesh(new THREE.BoxGeometry(len + width, 0.04, width), tin);
+    seg.position.set((a.x + b.x) / 2, t.layer === 'top' ? 0.01 : yCu, (a.z + b.z) / 2);
     seg.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     group.add(seg);
   }
+  if (layout.plane) {
+    const half = PLANE_BRUSH_MM / 2;
+    const rects = [...layout.plane.runs, ...layout.plane.spokes].map((s) => {
+      const a = at(s.a);
+      const b = at(s.b);
+      return { x0: Math.min(a.x, b.x) - half, x1: Math.max(a.x, b.x) + half, z0: Math.min(a.z, b.z) - half, z1: Math.max(a.z, b.z) + half };
+    });
+    group.add(new THREE.Mesh(flatRects(rects, yCu), tin));
+  }
+  for (const v of layout.vias) {
+    const c0 = at(v);
+    const barrel = mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, BOARD_MM + 0.08, 20, 1, true), tin);
+    barrel.position.set(c0.x, -BOARD_MM / 2, c0.z);
+    group.add(barrel);
+    for (const top of [true, false]) {
+      const ring = mesh(new THREE.RingGeometry(v.drill / 2, v.diameter / 2, 20), tin);
+      ring.rotateX(top ? -Math.PI / 2 : Math.PI / 2);
+      ring.position.set(c0.x, top ? 0.04 : yCu - 0.03, c0.z);
+      group.add(ring);
+    }
+  }
   for (const p of layout.pads) {
+    if (layout.sides === 2) {
+      const upper = mesh(new THREE.RingGeometry(p.drill / 2, p.diameter / 2, 24), mat(TIN, { metal: true }));
+      upper.rotateX(-Math.PI / 2);
+      upper.position.set(at(p).x, 0.04, at(p).z);
+      group.add(upper);
+    }
     const ring = mesh(new THREE.RingGeometry(p.drill / 2, p.diameter / 2, 24), mat(TIN, { metal: true }));
     ring.rotateX(Math.PI / 2);
     const v = at(p);
