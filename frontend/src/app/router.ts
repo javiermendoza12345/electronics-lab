@@ -8,7 +8,8 @@ export type Route =
   | { readonly page: 'tutorial'; readonly tutorialId: string }
   | { readonly page: 'practice' }
   | { readonly page: 'practice-detail'; readonly practiceId: string }
-  | { readonly page: 'shared'; readonly payload: string };
+  | { readonly page: 'shared'; readonly payload: string }
+  | { readonly page: 'calculators' };
 
 const EDITOR = /^#\/proyecto\/([A-Za-z0-9_-]{1,64})$/;
 const TUTORIAL = /^#\/academia\/([a-z0-9-]{1,64})$/;
@@ -27,6 +28,7 @@ export function parseRoute(hash: string): Route {
   if (payload) return { page: 'shared', payload };
   if (hash === '#/academia') return { page: 'academy' };
   if (hash === '#/practicas') return { page: 'practice' };
+  if (hash === '#/calculadoras') return { page: 'calculators' };
   return { page: 'dashboard' };
 }
 
@@ -36,6 +38,7 @@ export const tutorialHref = (tutorialId: string): string => `#/academia/${tutori
 export const practicesHref = '#/practicas';
 export const practiceHref = (practiceId: string): string => `#/practicas/${practiceId}`;
 export const dashboardHref = '#/';
+export const calculatorsHref = '#/calculadoras';
 
 export function navigate(href: string): void {
   window.location.hash = href;

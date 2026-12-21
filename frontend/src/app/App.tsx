@@ -11,6 +11,7 @@ const AcademyPage = lazy(() => import('../modules/academy/AcademyPage').then((m)
 const SharedProject = lazy(() => import('../modules/dashboard/SharedProject').then((m) => ({ default: m.SharedProject })));
 const PracticePage = lazy(() => import('../modules/practice/PracticePage').then((m) => ({ default: m.PracticePage })));
 const PracticeDetail = lazy(() => import('../modules/practice/PracticeDetail').then((m) => ({ default: m.PracticeDetail })));
+const CalculatorsPage = lazy(() => import('../modules/tools/CalculatorsPage').then((m) => ({ default: m.CalculatorsPage })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
@@ -62,6 +63,13 @@ function Page() {
     return (
       <Suspense fallback={loading('el proyecto de práctica')}>
         <PracticeDetail key={route.practiceId} practiceId={route.practiceId} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'calculators') {
+    return (
+      <Suspense fallback={loading('las calculadoras')}>
+        <CalculatorsPage />
       </Suspense>
     );
   }
