@@ -34,7 +34,7 @@ export function SpectrumView({ output, signals, initial }: { readonly output: Si
     <div className="flex flex-col gap-2" data-testid="spectrum">
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <label className="flex items-center gap-1">
-          {t('Señal')}
+          <span>{t('Señal')}</span>
           <select aria-label={t('Señal del espectro')} value={signal ?? ''} onChange={(e) => setSignal(e.target.value || null)} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
             <option value="">—</option>
             {signals.map((s) => (

@@ -10,7 +10,7 @@ const PNG_RATIO = 2;
 /** Lado máximo de un PNG, para no agotar la memoria del navegador. */
 const PNG_MAX = 8000;
 
-const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = (s: string): string => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const n = (v: number): string => (Math.round(v * 100) / 100).toString();
 
 export function displayValue(def: ComponentDefinition, inst: ComponentInstance): string | undefined {

@@ -27,11 +27,11 @@ const HINTS: readonly Hint[] = [
   { test: /expected (?:unqualified-id|declaration) before '\}'/, text: () => 'Sobra una llave «}» o falta abrir una antes.' },
   { test: /expected primary-expression before '(.+?)'/, text: (m) => `Falta un valor o una variable antes de ${q(m[1])}.` },
   {
-    test: /'(.+?)' was not declared in this scope/,
+    test: /'([^']+)' was not declared in this scope/,
     text: (m) =>
       `${q(m[1])} no existe en esta parte del programa: revisa que esté bien escrito (las mayúsculas cuentan), que la variable esté declarada antes de usarla o que hayas incluido su biblioteca.`,
   },
-  { test: /'(.+?)' does not name a type/, text: (m) => `${q(m[1])} no es un tipo conocido: ¿está mal escrito o falta un #include de su biblioteca?` },
+  { test: /'([^']+)' does not name a type/, text: (m) => `${q(m[1])} no es un tipo conocido: ¿está mal escrito o falta un #include de su biblioteca?` },
   { test: /redefinition of '(.+?)'/, text: (m) => `${q(m[1])} está definido dos veces.` },
   { test: /too few arguments to function '(.+?)'/, text: (m) => `Faltan argumentos al llamar a ${q(m[1])}.` },
   { test: /too many arguments to function '(.+?)'/, text: (m) => `Sobran argumentos al llamar a ${q(m[1])}.` },
@@ -39,7 +39,7 @@ const HINTS: readonly Hint[] = [
   { test: /invalid conversion from '(.+?)' to '(.+?)'/, text: (m) => `No se puede usar un ${q(m[1])} donde se espera un ${q(m[2])}.` },
   { test: /lvalue required as left operand of assignment/, text: () => 'Solo se puede asignar (=) a una variable. ¿Querías comparar con «==»?' },
   { test: /assignment of read-only variable '(.+?)'/, text: (m) => `${q(m[1])} es constante (const): no se puede cambiar.` },
-  { test: /'(.+?)' was not declared/, text: (m) => `${q(m[1])} no está declarado.` },
+  { test: /'([^']+)' was not declared/, text: (m) => `${q(m[1])} no está declarado.` },
   { test: /stray '\\(\d+)' in program/, text: () => 'Hay un carácter raro (comillas tipográficas, tildes...) fuera de un texto: escríbelo de nuevo con el teclado.' },
   { test: /missing terminating (["']) character/, text: () => 'Un texto o carácter no está cerrado: falta la comilla final.' },
   { test: /undefined reference to `(.+?)'/, text: (m) => `Se usa ${q(m[1])}, pero no está definida en ningún sitio.` },

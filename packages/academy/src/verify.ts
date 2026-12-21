@@ -324,11 +324,30 @@ function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number } |
   return null;
 }
 
+/**
+ * Número con que termina una línea («Temp: -12.5 » → −12,5), o null. Se recorre desde el final
+ * en lugar de usar una expresión regular anclada en `$`, que es cuadrática con líneas largas.
+ */
+export function trailingNumber(line: string): number | null {
+  const text = line.trimEnd();
+  const digit = (i: number): boolean => (text[i] ?? '') >= '0' && (text[i] ?? '') <= '9';
+  let i = text.length;
+  while (i > 0 && digit(i - 1)) i--;
+  if (i === text.length) return null;
+  // Parte decimal: «12.5» → retrocede hasta el punto y los dígitos de antes.
+  if (i > 1 && text[i - 1] === '.' && digit(i - 2)) {
+    i--;
+    while (i > 0 && digit(i - 1)) i--;
+  }
+  if (i > 0 && text[i - 1] === '-') i--;
+  return Number(text.slice(i));
+}
+
 /** Comprueba el último número que llegó en una línea completa del monitor serie. */
 function serialValue(serial: string, range: Range): string | null {
   const lines = serial.split('\r\n').slice(0, -1);
-  const last = lines.findLast((l) => /-?\d+(\.\d+)?\s*$/.test(l));
-  const value = last === undefined ? Number.NaN : Number(/(-?\d+(?:\.\d+)?)\s*$/.exec(last)?.[1]);
+  const numbers = lines.map(trailingNumber);
+  const value = numbers.findLast((n) => n !== null) ?? Number.NaN;
   if (Number.isNaN(value)) return 'El monitor serie no ha recibido ningún número.';
   return inRange(value, range) ? null : `El monitor serie muestra ${value}; se esperaba entre ${range.min} y ${range.max}.`;
 }

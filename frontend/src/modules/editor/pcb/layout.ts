@@ -560,10 +560,12 @@ function tracePath(end: number, prev: Int32Array, w: number, area: Rect, crossab
   const copper: Point[][] = [];
   const jumps: { a: Point; b: Point }[] = [];
   let run: Point[] = [];
-  for (let i = 0; i < cells.length; i++) {
+  let i = 0;
+  while (i < cells.length) {
     const c = cells[i] as { p: Point; over: boolean };
     if (!c.over) {
       run.push(c.p);
+      i++;
       continue;
     }
     let j = i;
@@ -573,7 +575,7 @@ function tracePath(end: number, prev: Int32Array, w: number, area: Rect, crossab
     if (before && after) jumps.push({ a: before, b: after });
     if (run.length > 1) copper.push(run);
     run = [];
-    i = j - 1;
+    i = j;
   }
   if (run.length > 1) copper.push(run);
   // Solo los vértices: los puntos alineados con sus vecinos sobran.
@@ -605,7 +607,7 @@ function mergeCollinear(traces: PcbSegment[]): void {
   const seen = new Set<string>();
   for (let i = traces.length - 1; i >= 0; i--) {
     const t = traces[i] as PcbSegment;
-    const id = [key(t.a), key(t.b)].sort().join('|') + t.net;
+    const id = [key(t.a), key(t.b)].sort((x, y) => x.localeCompare(y)).join('|') + t.net;
     if (same(t.a, t.b) || seen.has(id)) traces.splice(i, 1);
     else seen.add(id);
   }
