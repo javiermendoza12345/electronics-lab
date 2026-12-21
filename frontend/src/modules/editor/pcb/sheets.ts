@@ -3,6 +3,7 @@ import { componentBounds, toWorld, type Point } from '../../../stores/circuit/ge
 import { displayValue } from '../export-image';
 import { DRILL_MM, DRILL_WIRE_MM } from './footprints';
 import { PITCH_MM, pinName, type PcbLayout } from './layout';
+import { PLANE_BRUSH_MM } from './plane';
 import { t } from '../../../app/i18n';
 import { layoutSilk, type SilkShape } from './silk';
 
@@ -31,6 +32,7 @@ const MUTED = '#475569';
 const PART_INK = '#1e3a8a';
 const JUMPER_INK = '#b45309';
 const COPPER_HINT = '#cbd5e1';
+const TOP_HINT = '#bfdbfe';
 
 interface Frame {
   readonly width: number;
@@ -90,9 +92,21 @@ function scaleBar(f: Frame, layout: PcbLayout): Prim[] {
   return out;
 }
 
+/** Lo que hay de cobre en una cara: sus pistas y, abajo, el plano de tierra. */
+export function sideOf(layout: PcbLayout, side: 'top' | 'bottom'): PcbLayout {
+  const { plane, ...rest } = layout;
+  const traces = layout.traces.filter((s) => (s.layer === 'top') === (side === 'top'));
+  return { ...rest, traces, ...(plane && side === 'bottom' ? { plane } : {}) };
+}
+
 function copperPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   const out: Prim[] = [];
-  for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: TRACE_MM, color: INK });
+  for (const s of [...(layout.plane?.runs ?? []), ...(layout.plane?.spokes ?? [])]) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: PLANE_BRUSH_MM, color: INK });
+  for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: s.width ?? TRACE_MM, color: INK });
+  for (const v of layout.vias) {
+    out.push({ t: 'circle', ...at(v), r: v.diameter / 2, fill: INK });
+    out.push({ t: 'circle', ...at(v), r: v.drill / 2, fill: '#ffffff' });
+  }
   for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.diameter / 2, fill: INK });
   // El agujero en blanco sirve de guía para el punzón y la broca.
   for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.drill / 2, fill: '#ffffff' });
@@ -236,7 +250,9 @@ function silkPrim(s: SilkShape, at: (p: Point) => Point, color: string): Prim {
 
 function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   const out: Prim[] = [];
-  for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: TRACE_MM, color: COPPER_HINT });
+  // El cobre de abajo en gris y el de arriba en azul claro, para orientarse.
+  for (const s of [...layout.traces].sort((a, b) => Number(a.layer === 'top') - Number(b.layer === 'top')))
+    out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: s.width ?? TRACE_MM, color: s.layer === 'top' ? TOP_HINT : COPPER_HINT });
   const silk = new Map(layoutSilk(layout).map((s) => [s.ref, s]));
   for (const { inst, def, footprint } of layout.parts) {
     if (!footprint) continue;
@@ -255,6 +271,10 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     const c = at(p);
     out.push({ t: 'circle', ...c, r: p.diameter / 2, fill: '#ffffff', stroke: INK, w: 0.25 });
     out.push({ t: 'circle', ...c, r: p.drill / 2, fill: INK });
+  }
+  for (const v of layout.vias) {
+    out.push({ t: 'circle', ...at(v), r: v.diameter / 2, fill: '#ffffff', stroke: MUTED, w: 0.25 });
+    out.push({ t: 'circle', ...at(v), r: v.drill / 2, fill: MUTED });
   }
   layout.jumpers.forEach((j, i) => {
     const a = at(j.a);
@@ -296,7 +316,7 @@ const dec = (v: number): string => (Math.round(v * 10) / 10).toString().replace(
 /** Agujeros agrupados por broca: «Agujeros: 18 de 0,8 mm y 6 de 1 mm.» */
 export function drillGroups(layout: PcbLayout): { readonly drill: number; readonly count: number }[] {
   const by = new Map<number, number>();
-  for (const p of layout.pads) by.set(p.drill, (by.get(p.drill) ?? 0) + 1);
+  for (const p of [...layout.pads, ...layout.vias]) by.set(p.drill, (by.get(p.drill) ?? 0) + 1);
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([drill, count]) => ({ drill, count }));
 }
 
@@ -319,6 +339,7 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
   const size = t('Placa de {0} × {1} mm, tamaño real.{2}', { 0: dec(layout.board.width * PITCH_MM), 1: dec(layout.board.height * PITCH_MM), 2: a4 ? '' : t(' No cabe en A4: imprime en A3 o pide «Póster / varias hojas» sin reducir.') });
   const copperSide = mapper(layout, f, true);
   const top = mapper(layout, f, false);
+  if (layout.sides === 2) return doubleSheets(layout, name, f, size);
   const sheets: Sheet[] = [
     {
       title: t('Cobre para calcar (visto desde el lado del cobre)'),
@@ -371,6 +392,55 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
   return sheets;
 }
 
+/** Las dos caras de cobre para calcar y para tóner, el lado de las piezas y la lista. */
+function doubleSheets(layout: PcbLayout, name: string, f: Frame, size: string): Sheet[] {
+  const straight = mapper(layout, f, false);
+  const mirrored = mapper(layout, f, true);
+  const bottom = sideOf(layout, 'bottom');
+  const top = sideOf(layout, 'top');
+  const page = (title: string, lines: readonly string[], at: (p: Point) => Point, prims: Prim[]): Sheet => ({
+    title,
+    width: f.width,
+    height: f.height,
+    prims: [...header(name, title, [size, ...lines]), outline(layout, at), ...prims, ...scaleBar(f, layout)],
+  });
+  const align = t('Alinea las dos caras con los agujeros: perfora primero y usa tres pads alejados como guía. La esquina recortada es la misma en todas.');
+  return [
+    page(t('Cobre de abajo para calcar (visto desde abajo)'), [t('Es la cara donde se sueldan las patillas.'), align], mirrored, [...copperPrims(bottom, mirrored), ...(layout.plane ? [] : padLabels(bottom, mirrored))]),
+    page(t('Cobre de arriba para calcar (visto desde arriba)'), [t('Es la cara de las piezas.'), align], straight, [...copperPrims(top, straight), ...padLabels(top, straight)]),
+    page(
+      t('Lado de las piezas y perforado (visto desde arriba)'),
+      [t('{0} Perfora en el centro de cada pad.', { 0: countHoles(layout) }), t('Pistas de abajo en gris y de arriba en azul. Los círculos grises sin nombre son las {0} vías.', { 0: layout.vias.length })],
+      straight,
+      partsPrims(layout, straight),
+    ),
+    page(t('Cobre de abajo para tóner'), [t('Imprime con láser en papel satinado, apoya la hoja boca abajo sobre el cobre y plancha: queda en el sentido correcto.'), align], straight, copperPrims(bottom, straight)),
+    page(t('Cobre de arriba para tóner'), [t('Imprime con láser en papel satinado, apoya la hoja boca abajo sobre el cobre y plancha: queda en el sentido correcto.'), align], mirrored, copperPrims(top, mirrored)),
+    infoSheet(layout, name, f),
+  ];
+}
+
+const singleSteps = (): string[] => [
+  t('1. Imprime al 100 % y comprueba la barra de 50 mm.'),
+  t('2. Lija la placa con lana de acero y límpiala con alcohol.'),
+  t('3. Calca la hoja 1 sobre el cobre (o plancha la hoja 3 si usas tóner) y repasa con rotulador indeleble.'),
+  t('4. Graba en cloruro férrico (o persulfato), enjuaga y quita la tinta con alcohol o acetona.'),
+  t('5. Marca el centro de cada pad con un punzón y perfora: {0} mm para patillas finas, {1} mm para patillas gruesas, cables y puentes.', { 0: dec(DRILL_MM), 1: dec(DRILL_WIRE_MM) }),
+  t('6. Coloca las piezas según la hoja 2, suelda los puentes primero y luego las piezas.'),
+  t('Cada pieza usa su huella real (entre corchetes): la separación entre agujeros es la de la pieza de verdad.'),
+  t('Respeta las marcas: banda del diodo, cara plana del transistor y del LED, franja «−» del electrolítico y muesca del integrado.'),
+];
+
+const doubleSteps = (): string[] => [
+  t('1. Imprime al 100 % y comprueba la barra de 50 mm.'),
+  t('2. Lija las dos caras con lana de acero y límpialas con alcohol.'),
+  t('3. Perfora los agujeros con la hoja de las piezas como guía: sirven para alinear las dos caras.'),
+  t('4. Pasa el dibujo de cada cara (calcado o con tóner), graba en cloruro férrico y quita la tinta.'),
+  t('5. En casa los agujeros no quedan metalizados: mete un hilo en cada vía y suéldalo por las dos caras.'),
+  t('6. Por lo mismo, suelda cada patilla por arriba y por abajo si le llega una pista en las dos caras.'),
+  t('Si la encargas a un fabricante, usa el Gerber: las vías y los agujeros ya vienen metalizados.'),
+];
+
 function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
   const lines: { text: string; bold?: boolean; color?: string }[] = [];
   lines.push({ text: t('Piezas'), bold: true });
@@ -391,16 +461,7 @@ function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
     lines.push({ text: '' });
   }
   lines.push({ text: t('Pasos'), bold: true });
-  [
-    t('1. Imprime al 100 % y comprueba la barra de 50 mm.'),
-    t('2. Lija la placa con lana de acero y límpiala con alcohol.'),
-    t('3. Calca la hoja 1 sobre el cobre (o plancha la hoja 3 si usas tóner) y repasa con rotulador indeleble.'),
-    t('4. Graba en cloruro férrico (o persulfato), enjuaga y quita la tinta con alcohol o acetona.'),
-    t('5. Marca el centro de cada pad con un punzón y perfora: {0} mm para patillas finas, {1} mm para patillas gruesas, cables y puentes.', { 0: dec(DRILL_MM), 1: dec(DRILL_WIRE_MM) }),
-    t('6. Coloca las piezas según la hoja 2, suelda los puentes primero y luego las piezas.'),
-    t('Cada pieza usa su huella real (entre corchetes): la separación entre agujeros es la de la pieza de verdad.'),
-    t('Respeta las marcas: banda del diodo, cara plana del transistor y del LED, franja «−» del electrolítico y muesca del integrado.'),
-  ].forEach((text) => lines.push({ text }));
+  (layout.sides === 2 ? doubleSteps() : singleSteps()).forEach((text) => lines.push({ text }));
 
   const prims: Prim[] = header(name, t('Piezas, puentes y pasos'), [countHoles(layout)]);
   let y = 42;

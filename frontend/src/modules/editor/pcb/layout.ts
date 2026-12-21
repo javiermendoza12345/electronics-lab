@@ -2,7 +2,10 @@ import type { ComponentDefinition } from '@elab/component-sdk';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, WireEnd } from '@elab/schema';
 import { boundsOf, pinPosition, wirePath, type Point, type Rect, type Resolver } from '../../../stores/circuit/geometry';
+import { routeDouble } from './double';
 import { DRILL_WIRE_MM, PAD_MM, placeFootprint, type PlacedFootprint } from './footprints';
+import type { GroundPlane } from './plane';
+import { PCB_RULES, type PcbRules } from './rules';
 
 /**
  * Diseño de placa de una cara (cobre abajo, piezas arriba) a partir del esquema.
@@ -18,6 +21,9 @@ import { DRILL_WIRE_MM, PAD_MM, placeFootprint, type PlacedFootprint } from './f
  *    laberinto busca la pista más corta y con menos codos que no toque otras redes;
  *    si no la hay, un puente.
  * Todo queda en unidades de rejilla; el dibujo pasa a milímetros.
+ *
+ * Con `sides: 2` solo se conserva la colocación de las piezas: las pistas las traza desde cero
+ * el autoenrutador de dos caras (double.ts), con vías y, si se pide, plano de tierra (plane.ts).
  */
 
 export const PITCH_MM = 2.54;
@@ -51,6 +57,19 @@ export interface PcbSegment {
   readonly net: string;
   readonly a: Point;
   readonly b: Point;
+  /** Cara de la pista; sin indicar, la de abajo (la única en las placas de una cara). */
+  readonly layer?: 'top';
+  /** Ancho en mm (por defecto, TRACE_MM). */
+  readonly width?: number;
+}
+
+/** Agujero metalizado que une las pistas de las dos caras. */
+export interface PcbVia {
+  readonly x: number;
+  readonly y: number;
+  readonly net: string;
+  readonly diameter: number;
+  readonly drill: number;
 }
 
 export interface PcbJumper {
@@ -75,6 +94,19 @@ export interface PcbLayout {
   readonly warnings: readonly string[];
   /** Contorno de la placa, en unidades de rejilla (con margen). */
   readonly board: Rect;
+  readonly sides: 1 | 2;
+  readonly vias: readonly PcbVia[];
+  /** Relleno de tierra de la cara de abajo. */
+  readonly plane?: GroundPlane;
+  /** Pads donde coinciden patillas de redes distintas (piezas encimadas en el esquema). */
+  readonly clashes: readonly { readonly x: number; readonly y: number; readonly pins: readonly string[] }[];
+}
+
+export interface PcbOptions {
+  readonly sides?: 1 | 2;
+  /** Plano de tierra (solo a dos caras y si el circuito tiene tierra). */
+  readonly plane?: boolean;
+  readonly rules?: PcbRules;
 }
 
 const key = (p: Point): string => `${p.x},${p.y}`;
@@ -128,12 +160,14 @@ class UnionFind {
   }
 }
 
-export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
+export function pcbLayout(circuit: Circuit, resolve: Resolver, options: PcbOptions = {}): PcbLayout {
+  const sides = options.sides ?? 1;
   const netlist = buildNetlist(circuit, { resolve });
   const warnings: string[] = [];
   const byId = new Map(circuit.components.map((c) => [c.id, c]));
   const parts: PcbPart[] = [];
   const pads = new Map<string, { x: number; y: number; net: string; kind: PadKind; pins: string[]; diameter: number; drill: number }>();
+  const clashes = new Map<string, { x: number; y: number; pins: string[] }>();
   /** Puntos donde estaban los pines del esquema: los cables llegan ahí hasta unirlos con la huella. */
   const pinSpots: Point[] = [];
 
@@ -142,7 +176,10 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
     const pad = pads.get(k);
     if (pad) {
       pad.pins.push(name);
-      if (pad.net !== net) warnings.push(`${pad.pins.join(' y ')} están en el mismo punto pero en redes distintas: sepáralos en el esquema.`);
+      if (pad.net !== net) {
+        warnings.push(`${pad.pins.join(' y ')} están en el mismo punto pero en redes distintas: sepáralos en el esquema.`);
+        clashes.set(k, { x: pos.x, y: pos.y, pins: pad.pins });
+      }
       if (kind === 'part') {
         pad.kind = 'part';
         pad.diameter = Math.min(pad.diameter, diameter);
@@ -173,7 +210,7 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
   const traces: PcbSegment[] = [];
   const jumpers: PcbJumper[] = [];
   const jumperPads: Point[] = [];
-  for (const w of circuit.wires) {
+  for (const w of sides === 1 ? circuit.wires : []) {
     if (measuring(w.from) || measuring(w.to)) continue;
     const net = netOfGroup.get(ends.find(endKey(w.from)));
     const path = wirePath(circuit, w, resolve);
@@ -211,6 +248,14 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
     if (used > 0) parts.push({ inst, def, external, ...(footprint ? { footprint } : {}) });
   }
 
+  if (sides === 2) {
+    const list = [...pads.values()];
+    const b = list.length > 0 ? boundsOf(list) : { x: 0, y: 0, width: 0, height: 0 };
+    const board = { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 };
+    const routed = routeDouble(list, board, options.rules ?? PCB_RULES.fab, options.plane ?? false);
+    return { pads: list, parts, warnings: [...new Set(warnings)], board, sides, clashes: [...clashes.values()], ...routed };
+  }
+
   // 5. Islas de cobre de cada red y unión de las islas por la pista más corta.
   pruneStubs(traces, new Set([...pads.keys(), ...jumperPads.map(key), ...pinSpots.map(key)]));
   bridgeIslands([...pads.values()], traces, jumpers, jumperPads, netlist.nets.map((n) => n.id));
@@ -239,7 +284,7 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
   const pts: Point[] = [...padList, ...traces.flatMap((t) => [t.a, t.b])];
   const b = pts.length > 0 ? boundsOf(pts) : { x: 0, y: 0, width: 0, height: 0 };
   const board = { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 };
-  return { pads: padList, traces, jumpers, parts, warnings: [...new Set(warnings)], board };
+  return { pads: padList, traces, jumpers, parts, warnings: [...new Set(warnings)], board, sides, vias: [], clashes: [...clashes.values()] };
 }
 
 /** La huella movida (dx, dy) puntos de rejilla. */
