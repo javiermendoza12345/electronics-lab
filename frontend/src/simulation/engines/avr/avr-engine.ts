@@ -244,6 +244,8 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     if (kind === 'breakpoints') sim.setBreakpoints(id, value.split(',').map(Number).filter((n) => n > 0));
     else if (kind === 'debug' && DEBUG_COMMANDS.has(value)) {
       sim.debugCommand(id, value as DebugCommand);
+      // Avanzar por el programa también quita la pausa del tiempo.
+      if (value !== 'pause') this.#paused = false;
       this.#reanchor = true;
     }
   }

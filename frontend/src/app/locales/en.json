@@ -103,7 +103,7 @@
   "Arcoíris que avanza en 8 LED direccionables.": "A moving rainbow on 8 addressable LEDs.",
   "Arduino Nano": "Arduino Nano",
   "Arduino Uno": "Arduino Uno",
-  "Arduino Uno y Nano": "Arduino Uno and Nano",
+  "Arduino, Pico y ESP32": "Arduino, Pico and ESP32",
   "Arrastra cualquiera de ellos para mover el grupo. En Organizar (barra superior) puedes alinearlos, repartirlos y agruparlos.": "Drag any of them to move the group. Under Arrange (top bar) you can align, distribute and group them.",
   "Arrastra los bloques para moverlos. Para cablear, haz clic en un pin de salida (derecha) y luego en uno de entrada (izquierda).": "Drag blocks to move them. To wire, click an output pin (right) and then an input pin (left).",
   "Arrastra para girar, rueda para acercar, botón derecho para desplazar. Esc para cerrar.": "Drag to rotate, wheel to zoom, right button to pan. Esc to close.",

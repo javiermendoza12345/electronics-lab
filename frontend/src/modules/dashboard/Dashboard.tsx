@@ -81,7 +81,7 @@ export function Dashboard() {
               </p>
               <ul className="mt-4 flex flex-wrap gap-2 text-xs text-slate-600">
                 <Feature icon={<Activity size={13} />}>{t('ngspice y MNA')}</Feature>
-                <Feature icon={<Cpu size={13} />}>{t('Arduino Uno y Nano')}</Feature>
+                <Feature icon={<Cpu size={13} />}>{t('Arduino, Pico y ESP32')}</Feature>
                 <Feature icon={<CircuitBoard size={13} />}>{t('Lógica digital')}</Feature>
                 <Feature icon={<FolderOpen size={13} />}>{t('PLC: Ladder, FBD y ST')}</Feature>
               </ul>

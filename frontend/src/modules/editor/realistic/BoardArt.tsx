@@ -49,7 +49,7 @@ function longBoard({ typeId, title, pcb, edge, ink, ledLabel, details: Details }
         {def.pins.map(({ id, position: { x, y } }) => (
           <Lead key={id} points={[x, y, x, y === 0 ? Y0 + 0.6 : Y1 - 0.6]} u={u} />
         ))}
-        <Rect x={X0 * u} y={Y0 * u} width={width * u} height={(Y1 - Y0) * u} cornerRadius={0.4 * u} {...verticalGradient(Y0, Y1, u, pcb)} stroke={edge} strokeWidth={1} />
+        <Rect x={X0 * u} y={Y0 * u} width={width * u} height={(Y1 - Y0) * u} cornerRadius={0.4 * u} {...verticalGradient(0, Y1 - Y0, u, pcb)} stroke={edge} strokeWidth={1} />
         {def.pins.map(({ id, label, position: { x, y } }) => {
           const pad = y === 0 ? Y0 + 0.7 : Y1 - 0.7;
           return (
@@ -60,7 +60,7 @@ function longBoard({ typeId, title, pcb, edge, ink, ledLabel, details: Details }
             </Group>
           );
         })}
-        <Rect x={-1.7 * u} y={4.7 * u} width={2.6 * u} height={2.6 * u} cornerRadius={0.15 * u} {...verticalGradient(4.7, 7.3, u, PIN_METAL.flatMap((c, i) => [i / 2, c]))} stroke="#64748b" strokeWidth={0.8} />
+        <Rect x={-1.7 * u} y={4.7 * u} width={2.6 * u} height={2.6 * u} cornerRadius={0.15 * u} {...verticalGradient(0, 2.6, u, PIN_METAL.flatMap((c, i) => [i / 2, c]))} stroke="#64748b" strokeWidth={0.8} />
         <Details u={u} />
         {led ? (
           <>
@@ -111,7 +111,7 @@ function Esp32Details({ u }: { readonly u: number }) {
       <Label cx={9} cy={4.6} text="BOOT" size={0.45} u={u} fill="#e2e8f0" />
       {/* Módulo con blindaje metálico y antena impresa, a la derecha. */}
       <Rect x={15.6 * u} y={3.6 * u} width={13 * u} height={4.8 * u} fill="#0f172a" stroke="#334155" strokeWidth={0.8} />
-      <Rect x={16 * u} y={3.9 * u} width={8.6 * u} height={4.2 * u} cornerRadius={0.15 * u} {...verticalGradient(3.9, 8.1, u, [0, '#e5e7eb', 0.5, '#cbd5e1', 1, '#94a3b8'])} stroke="#64748b" strokeWidth={0.8} />
+      <Rect x={16 * u} y={3.9 * u} width={8.6 * u} height={4.2 * u} cornerRadius={0.15 * u} {...verticalGradient(0, 4.2, u, [0, '#e5e7eb', 0.5, '#cbd5e1', 1, '#94a3b8'])} stroke="#64748b" strokeWidth={0.8} />
       <Label cx={20.3} cy={6} text="ESP32" size={1} u={u} fill="#334155" bold />
       <Line points={[25.2, 7.8, 25.2, 4.2, 26, 4.2, 26, 7, 26.8, 7, 26.8, 4.2, 27.6, 4.2, 27.6, 7, 28.2, 7, 28.2, 4.2].map((v) => v * u)} stroke="#ca8a04" strokeWidth={0.25 * u} />
     </>
