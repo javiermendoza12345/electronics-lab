@@ -17,7 +17,7 @@ export function DamageToggle() {
           setOn(e.target.checked);
         }}
       />
-      Daños reales
+      <span>Daños reales</span>
     </label>
   );
 }

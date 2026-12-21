@@ -109,8 +109,10 @@ export default function Board3DView({ layout, name, onClose }: { readonly layout
 
   const parts = layout.parts.filter((p) => !p.external).length;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Placa montada en 3D" className="card flex h-[85vh] w-[min(1200px,95vw)] flex-col overflow-hidden shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {/* Clic fuera del diálogo: cierra. Es un botón de verdad, fuera del orden de tabulación (Escape también cierra). */}
+      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default bg-slate-950/70" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label="Placa montada en 3D" className="card relative flex h-[85vh] w-[min(1200px,95vw)] flex-col overflow-hidden shadow-xl">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-sm">
           <h2 className="mr-auto font-semibold text-slate-800">
             {name}: placa montada en 3D{' '}

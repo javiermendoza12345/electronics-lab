@@ -42,7 +42,7 @@ export function thirdPartyLicenses(): Plugin {
     generateBundle() {
       const roots = new Set<string>();
       for (const id of this.getModuleIds()) {
-        const root = packageRoot(id.replace(/\?.*$/, ''));
+        const root = packageRoot(id.split('?')[0] ?? id);
         if (root) roots.add(existsSync(join(root, 'package.json')) ? root : dirname(root));
       }
       const packages = [...roots]

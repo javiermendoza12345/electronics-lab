@@ -242,7 +242,7 @@ export function taskKey(payload: string): string {
   // FNV-1a de 32 bits: basta para distinguir las tareas de un mismo navegador.
   let h = 0x811c9dc5;
   for (let i = 0; i < payload.length; i++) {
-    h ^= payload.charCodeAt(i);
+    h ^= payload.codePointAt(i) ?? 0;
     h = Math.imul(h, 0x01000193);
   }
   return `tarea:${(h >>> 0).toString(36)}`;

@@ -10,7 +10,7 @@ const PT = 72 / 25.4;
 const n = (v: number): string => (Math.round(v * 1000) / 1000).toString();
 
 function rgb(hex: string): string {
-  const v = parseInt(hex.slice(1), 16);
+  const v = Number.parseInt(hex.slice(1), 16);
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => n(c / 255)).join(' ');
 }
 
@@ -21,7 +21,7 @@ export function pdfString(text: string): string {
   for (const ch of text) {
     const c = map[ch] ?? ch;
     for (const d of c) {
-      const code = d.charCodeAt(0);
+      const code = d.codePointAt(0) ?? 0;
       if (d === '(' || d === ')' || d === '\\') out += `\\${d}`;
       else if (code >= 32 && code < 127) out += d;
       else if (code >= 160 && code <= 255) out += `\\${code.toString(8).padStart(3, '0')}`;
@@ -101,6 +101,6 @@ export function sheetsPdf(sheets: readonly Sheet[], title: string): Uint8Array<A
   out += `trailer\n<< /Size ${objects.length + 1} /Root ${catalog} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   // Todo es ASCII (los acentos van escapados), así que cada carácter es un byte.
   const bytes = new Uint8Array(out.length);
-  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.codePointAt(i) ?? 0;
   return bytes;
 }

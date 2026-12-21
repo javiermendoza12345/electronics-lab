@@ -264,7 +264,7 @@ export class Lcd1602 implements I2cDevice {
     const line = (base: number): string =>
       Array.from({ length: 16 }, (_, i) => {
         const code = this.#ddram[base + ((((i + this.#shift) % 40) + 40) % 40)] ?? 0x20;
-        return code >= 0x20 && code < 0x7f ? String.fromCharCode(code) : code < 8 ? '█' : '?';
+        return code >= 0x20 && code < 0x7f ? String.fromCodePoint(code) : code < 8 ? '█' : '?';
       }).join('');
     return { lines: [line(0), line(0x40)], backlight };
   }

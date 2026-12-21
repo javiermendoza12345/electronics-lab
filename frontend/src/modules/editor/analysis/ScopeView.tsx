@@ -85,7 +85,7 @@ export function ScopeView({ output, signals, initial }: Props) {
               </select>
               <ScaleSelect steps={VOLT_STEPS} value={ch[i].voltsPerDiv} unit={`${unitOf(ch[i].signal)}/div`} label={`Escala del canal ${i + 1}`} onChange={(voltsPerDiv) => setChannel(i, { voltsPerDiv })} />
               <label className="flex items-center gap-0.5" title="Posición vertical del cero (divisiones)">
-                Pos
+                <span>Pos</span>
                 <input type="number" step={0.5} value={ch[i].position} onChange={(e) => setChannel(i, { position: Number(e.target.value) || 0 })} className="w-12 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label={`Posición del canal ${i + 1}`} />
               </label>
               {ch[i].signal && data[i] ? <ListenButton id={`scope:${ch[i].signal}`} axis={axis} values={data[i]} label={labelOf(ch[i].signal)} compact /> : null}
@@ -105,7 +105,7 @@ export function ScopeView({ output, signals, initial }: Props) {
               <option value="falling">↓ Bajada</option>
             </select>
             <label className="flex items-center gap-0.5">
-              Nivel
+              <span>Nivel</span>
               <input type="number" step="any" value={settings.trigger.level} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, level: Number(e.target.value) || 0 } })} className="w-16 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label="Nivel de disparo" />
             </label>
             <select aria-label="Modo de disparo" value={settings.trigger.mode} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, mode: e.target.value === 'normal' ? 'normal' : 'auto' } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">

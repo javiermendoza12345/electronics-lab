@@ -22,8 +22,16 @@ export class PlcRuntimeError extends Error {
   }
 }
 
-const wrap16 = (v: number): number => ((((v | 0) + 32_768) & 0xffff) - 32_768);
-const wrap32 = (v: number): number => v | 0;
+const TWO_32 = 4_294_967_296;
+/** Entero de 32 bits con signo, como `v | 0` (trunca y da la vuelta; NaN e infinitos valen 0). */
+export const wrap32 = (v: number): number => {
+  if (!Number.isFinite(v)) return 0;
+  const m = Math.trunc(v) % TWO_32;
+  if (m >= 2_147_483_648) return m - TWO_32;
+  if (m < -2_147_483_648) return m + TWO_32;
+  return m === 0 ? 0 : m;
+};
+const wrap16 = (v: number): number => ((wrap32(v) + 32_768) & 0xffff) - 32_768;
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 /**

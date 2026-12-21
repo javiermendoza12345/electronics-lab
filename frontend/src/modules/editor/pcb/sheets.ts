@@ -130,7 +130,7 @@ function padNames(layout: PcbLayout): Map<PcbLayout['pads'][number], string> {
         return plain.has(ref) ? ref : `${ref} ${pin.slice(dot + 1)}`;
       })
       .join(' / ')
-      .replace(/−/g, '-');
+      .replaceAll('−', '-');
     names.set(pad, text);
   }
   return names;

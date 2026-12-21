@@ -41,13 +41,16 @@ async function pipe(input: Uint8Array, transform: CompressionStream | Decompress
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
   const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  for (let i = 0; i < bytes.length; i += CHUNK) binary += String.fromCodePoint(...bytes.subarray(i, i + CHUNK));
+  const b64 = btoa(binary).replaceAll('+', '-').replaceAll('/', '_');
+  let end = b64.length;
+  while (end > 0 && b64[end - 1] === '=') end--;
+  return b64.slice(0, end);
 }
 
 function fromBase64Url(text: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(text)) throw new Error('El enlace contiene caracteres no válidos.');
-  const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
+  const b64 = text.replaceAll('-', '+').replaceAll('_', '/');
   const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0);
 }

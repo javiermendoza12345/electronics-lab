@@ -64,7 +64,7 @@ const normalize = (text: string): string =>
   text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/Ω/g, 'OHM')
+    .replaceAll('Ω', 'OHM')
     .replace(/µ|μ/g, 'U')
     .toUpperCase();
 

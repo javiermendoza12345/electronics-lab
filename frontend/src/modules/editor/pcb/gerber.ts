@@ -99,13 +99,24 @@ function outlinePts(layout: PcbLayout, at: (p: Point) => [number, number]): [num
   return pts.map(at);
 }
 
+/** Quita `ch` repetido al principio y al final (sin expresión regular: lineal en cualquier texto). */
+function trimChar(text: string, ch: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === ch) start++;
+  while (end > start && text[end - 1] === ch) end--;
+  return text.slice(start, end);
+}
+
 /** Nombre de archivo seguro: «Mi radio AM» → «Mi_radio_AM». */
 export const safeName = (name: string): string =>
-  name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'placa';
+  trimChar(
+    name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9_-]+/g, '_'),
+    '_',
+  ) || 'placa';
 
 export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
   const at = mapper(layout);
