@@ -140,6 +140,15 @@ describe('tutor: Arduino', () => {
     expect(ids(c, code('INPUT_PULLUP'))).toEqual([]);
   });
 
+  it('en las demás placas no lee el programa, pero conoce su alimentación y sus pines', () => {
+    const pico = (pin: string) =>
+      new CircuitBuilder().add('u1', 'board.raspberry-pi-pico', 0, 0).add('r1', 'passive.resistor', 50, 0, { resistance: 220 }).add('d1', 'semiconductor.led', 60, 0).wire(`u1.${pin}`, 'r1.1').wire('r1.2', 'd1.A').wire('d1.K', 'u1.GND').build();
+    expect(ids(pico('GP15'), { analysis: 'interactive', code: [] })).toEqual([]);
+    expect(ids(pico('GP15'), { analysis: 'op', code: [] })).toContain('not-realtime');
+    const short = new CircuitBuilder().add('u1', 'board.raspberry-pi-pico', 0, 0).wire('u1.VBUS', 'u1.GND').build();
+    expect(ids(short, { analysis: 'interactive', code: [] })).toContain('short:u1');
+  });
+
   it('análisis que no ejecuta el programa', () => {
     expect(ids(boardLed('D9'), { analysis: 'op', code: sketch(blink('9')) })).toContain('not-realtime');
   });

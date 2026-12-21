@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./compiler": "./src/compiler/index.ts",
-    "./examples/*": "./examples/*"
+    "./examples/*": "./examples/*",
+    "./examples-attiny85/*": "./examples-attiny85/*"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

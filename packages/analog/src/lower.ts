@@ -37,7 +37,9 @@ export const R_CLOSED = 1e-3;
 export const R_OPEN = 1e12;
 
 /** Tensiones de los pines de alimentación de una placa. */
-const BOARD_SUPPLIES: Readonly<Record<string, number>> = { '5V': 5, '3V3': 3.3 };
+const BOARD_SUPPLIES: Readonly<Record<string, number>> = { '5V': 5, VBUS: 5, VIN: 5, '3V3': 3.3 };
+/** Consumo de un microcontrolador suelto (ATtiny85), como resistencia entre VCC y GND: unos 5 mA a 5 V. */
+const CHIP_SUPPLY_OHMS = 1000;
 
 export interface LowerOptions {
   /**
@@ -197,7 +199,9 @@ function lowerMcu(c: LowerContext): void {
     const supply = BOARD_SUPPLIES[pin.id];
     if (supply !== undefined) {
       c.out.elements.push({ ...c.base, kind: 'V', name: c.name('V', `${inst.ref}_${pin.id}`), p: c.net(pin.id), n: GROUND, dc: supply });
-    } else if (pin.kind !== 'power') {
+    } else if (pin.kind === 'power') {
+      c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', `${inst.ref}_consumo`), a: c.net(pin.id), b: GROUND, value: CHIP_SUPPLY_OHMS });
+    } else {
       const name = c.name('P', `${inst.ref}_${pin.id}`);
       drivers[pin.id] = name;
       c.out.elements.push({ ...c.base, kind: 'P', name, node: c.net(pin.id), pin: pin.id });

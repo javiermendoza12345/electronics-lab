@@ -118,15 +118,18 @@ describe('edición a la vez de un circuito', () => {
     expect(byId(circuitOf(host))).toBe(byId(circuitOf(guest)));
   });
 
-  it('el código se mezcla letra a letra', () => {
-    const board = addComponent(EMPTY_CIRCUIT, ctx, 'board.arduino-uno', { x: 0, y: 0 });
-    const unit = (text: string) => ({ id: 'k', boardComponentId: board.id, language: 'arduino-cpp' as const, files: { 'sketch.ino': text } });
+  it.each([
+    ['board.arduino-uno', 'arduino-cpp', 'sketch.ino'],
+    ['board.raspberry-pi-pico', 'micropython', 'main.py'],
+  ] as const)('el código de %s se mezcla letra a letra', (typeId, language, file) => {
+    const board = addComponent(EMPTY_CIRCUIT, ctx, typeId, { x: 0, y: 0 });
+    const unit = (text: string) => ({ id: 'k', boardComponentId: board.id, language, files: { [file]: text } });
     const { host, guest, cut, heal } = pair(base(board.circuit, { code: [unit('int a;\nint b;\n')] }));
     cut();
     host.getState().setCode(unit('int alfa;\nint b;\n'));
     guest.getState().setCode(unit('int a;\nint beta;\n'));
     heal();
-    for (const s of [host, guest]) expect(s.getState().project.code?.[0]?.files['sketch.ino']).toBe('int alfa;\nint beta;\n');
+    for (const s of [host, guest]) expect(s.getState().project.code?.[0]?.files[file]).toBe('int alfa;\nint beta;\n');
   });
 
   it('ignora lo que no cumple el formato', () => {

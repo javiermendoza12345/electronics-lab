@@ -1,5 +1,5 @@
 import type { PeripheralBinding, PinDrive } from '@elab/analog';
-import type { Atmega328, PinMode } from './mcu.js';
+import type { Chip, PinMode } from './chip.js';
 
 /**
  * Periféricos digitales atendidos con la temporización exacta del microcontrolador: miden
@@ -22,9 +22,9 @@ export interface DeviceState {
   readonly value?: number;
 }
 
-/** Pin de un Arduino al que va un pin del periférico. */
+/** Pin de una placa a la que va un pin del periférico. */
 export interface PinLink {
-  readonly chip: Atmega328;
+  readonly chip: Chip;
   readonly pin: string;
 }
 
@@ -51,7 +51,7 @@ const LOW: PinDrive = { g: 1 / 25, v: 0 };
 const HIGH: PinDrive = { g: 1 / 25, v: 5 };
 const RELEASED: PinDrive = { g: 0, v: 0 };
 
-const us = (chip: Atmega328, micros: number): number => (micros * chip.board.clockHz) / 1e6;
+const us = (chip: Chip, micros: number): number => (micros * chip.board.clockHz) / 1e6;
 
 /** Salida del periférico hacia el pin del Arduino: nivel exacto en la CPU y conducción en el circuito. */
 function output(host: PeripheralHost, pin: string, link: PinLink | undefined, drive: PinDrive, level: boolean): void {

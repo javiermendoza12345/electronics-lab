@@ -214,6 +214,7 @@ function startArduino(project: Project): { sim: ArduinoSimulation; circuit: Anal
   for (const mcu of circuit.mcus ?? []) {
     const hex = project.code?.find((u) => u.boardComponentId === mcu.componentId)?.files[HEX_FILE];
     const board = BOARDS[mcu.board];
+    if (board?.language === 'micropython') return say('La comprobación automática no ejecuta programas de MicroPython ({0}).', mcu.ref);
     if (!hex || !board) return say('La placa {0} no tiene un programa cargado.', mcu.ref);
     try {
       programs.set(mcu.componentId, parseIntelHex(hex, board.flashBytes));

@@ -1,20 +1,31 @@
 import { cpp } from '@codemirror/lang-cpp';
+import { python } from '@codemirror/lang-python';
 import { StreamLanguage } from '@codemirror/language';
 import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { debugGutter, showBreakpoints, showCurrentLine } from './debug-gutter';
 import { textDelta } from '../stores/diff/text-delta';
 
 export interface CodeEditorProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly label: string;
-  /** Lenguaje del resaltado: C++ (Arduino) o Texto Estructurado (PLC). */
-  readonly language?: 'cpp' | 'st';
+  /** Lenguaje del resaltado: C++ (Arduino), Python (MicroPython) o Texto Estructurado (PLC). */
+  readonly language?: 'cpp' | 'python' | 'st';
   /** Errores y avisos marcados en el texto (líneas desde 1). */
   readonly diagnostics?: readonly CodeDiagnostic[];
+  /** Con depurador: puntos de parada y línea donde está detenido el programa. */
+  readonly debug?: EditorDebug;
+  readonly readOnly?: boolean;
+}
+
+export interface EditorDebug {
+  readonly breakpoints: readonly number[];
+  readonly onBreakpoints: (lines: readonly number[]) => void;
+  readonly line: number | null;
 }
 
 export interface CodeDiagnostic {
@@ -78,6 +89,9 @@ const structuredText = StreamLanguage.define<{ comment: boolean }>({
   },
 });
 
+const LANGUAGES = { cpp, python, st: () => structuredText } as const;
+const editable = new Compartment();
+
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: '12px', backgroundColor: '#ffffff' },
   '.cm-scroller': {
@@ -94,13 +108,18 @@ const theme = EditorView.theme({
  * hojas de estilo construidas (`adoptedStyleSheets`) en vez de insertar un `<style>`, que
  * la política de seguridad de contenidos (`style-src 'self'`) bloquearía.
  */
-export function CodeEditor({ value, onChange, label, language = 'cpp', diagnostics }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, label, language = 'cpp', diagnostics, debug, readOnly = false }: CodeEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);
+  const onBreakpointsRef = useRef(debug?.onBreakpoints);
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
-  }, [onChange]);
+    onBreakpointsRef.current = debug?.onBreakpoints;
+  }, [onChange, debug?.onBreakpoints]);
+  const debuggable = debug !== undefined;
+  const breakpoints = debug?.breakpoints;
+  const line = debug?.line ?? null;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -120,7 +139,9 @@ export function CodeEditor({ value, onChange, label, language = 'cpp', diagnosti
         extensions: [
           basicSetup,
           lintGutter(),
-          language === 'st' ? structuredText : cpp(),
+          debuggable ? debugGutter((lines) => onBreakpointsRef.current?.(lines)) : [],
+          editable.of(EditorState.readOnly.of(false)),
+          LANGUAGES[language](),
           theme,
           EditorView.contentAttributes.of({ 'aria-label': label }),
           EditorView.updateListener.of((u) => {
@@ -136,7 +157,7 @@ export function CodeEditor({ value, onChange, label, language = 'cpp', diagnosti
     };
     // El documento inicial solo se usa al montar; los cambios externos se aplican abajo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [label, language]);
+  }, [label, language, debuggable]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -151,6 +172,19 @@ export function CodeEditor({ value, onChange, label, language = 'cpp', diagnosti
     if (!view) return;
     view.dispatch(setDiagnostics(view.state, toCodeMirror(view.state.doc, diagnostics ?? [])));
   }, [diagnostics, value]);
+
+  // Si el documento cambia desde fuera (otro ejemplo), los puntos de parada se vuelven a poner.
+  useEffect(() => {
+    if (viewRef.current && breakpoints) showBreakpoints(viewRef.current, breakpoints);
+  }, [breakpoints]);
+
+  useEffect(() => {
+    if (viewRef.current && debuggable) showCurrentLine(viewRef.current, line);
+  }, [line, debuggable]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: editable.reconfigure(EditorState.readOnly.of(readOnly)) });
+  }, [readOnly]);
 
   return <div ref={hostRef} className="paper h-full min-h-0 overflow-hidden rounded-md border border-slate-300" data-testid="code-editor" />;
 }

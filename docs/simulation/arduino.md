@@ -2,7 +2,8 @@
 
 ## Qué se simula
 
-- **Placas**: Arduino Uno y Arduino Nano (ATmega328P a 16 MHz) con avr8js 0.21.1 (MIT).
+- **Placas**: Arduino Uno y Arduino Nano (ATmega328P a 16 MHz) y ATtiny85 (8 MHz) con avr8js 0.21.1 (MIT). La Raspberry Pi Pico y el ESP32 van con MicroPython: ver [micropython.md](micropython.md).
+- **ATtiny85**: se alimenta por VCC (por debajo de 2,7 V queda en reinicio) y sus salidas siguen esa tensión. Tiene puerto B, timers 0 y 1, ADC, interrupciones y EEPROM. No se simulan el USI (I2C o SPI por hardware) ni el puerto serie, que el chip no tiene.
 - **Periféricos con pruebas**: puertos B, C y D (E/S digital, `INPUT_PULLUP`), timers 0, 1 y 2 (`millis`, `delay`, PWM de `analogWrite`), USART0 (`Serial`), conversor analógico de 10 bits (`analogRead`). EEPROM, SPI, TWI y watchdog están instanciados porque el núcleo de Arduino los toca, pero todavía no hay dispositivos externos que hablen SPI o I²C.
 - **Circuito**: el mismo `AnalogCircuit` de la Fase 3, resuelto por el solver MNA en modo tiempo real (Euler implícito, solo se vuelve a resolver cuando algo cambia o hay condensadores o bobinas).
 
@@ -50,5 +51,4 @@ Las entradas del usuario (pulsar, mover un potenciómetro, escribir en el monito
 
 ## Límites
 
-- Sin Arduino Mega, ESP32 ni Raspberry Pi Pico (ver ADR 0006).
-- Sin dispositivos SPI o I²C, pantallas ni sensores todavía.
+- Sin Arduino Mega.

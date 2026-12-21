@@ -1,7 +1,15 @@
+import type { BoardSpec } from './boards.js';
+
 /** Archivos de la unidad de código de una placa dentro del proyecto. */
 export const SKETCH_FILE = 'sketch.ino';
+export const PYTHON_FILE = 'main.py';
 export const HEX_FILE = 'programa.hex';
 export const META_FILE = 'programa.json';
+
+/** Archivo con el programa que escribe el usuario, según el lenguaje de la placa. */
+export function sourceFile(board: Pick<BoardSpec, 'language'>): string {
+  return board.language === 'micropython' ? PYTHON_FILE : SKETCH_FILE;
+}
 
 /** Huella FNV-1a de 32 bits del sketch: basta para saber si el texto cambió. */
 export function textHash(text: string): string {

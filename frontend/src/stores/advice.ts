@@ -148,7 +148,7 @@ function sourceAdvice(ctx: Ctx): Advice[] {
   for (const e of ctx.circuit.elements) {
     if (e.kind !== 'V' || seen.has(e.componentId)) continue;
     const type = ctx.typeOf(e.componentId);
-    const board = type.startsWith('board.arduino');
+    const board = type.startsWith('board.');
     if (type !== 'power.dc-voltage' && !board) continue;
     const values = ctx.result.currents[e.name];
     if (!values) continue;

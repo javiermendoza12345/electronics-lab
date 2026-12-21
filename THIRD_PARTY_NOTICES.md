@@ -39,6 +39,13 @@ los scripts de `engines-build/avr-gcc/` y los paquetes fuente de Ubuntu de `SOUR
 compilador es un programa aparte de la aplicación (agregado, GPL-3.0 §5); la aplicación sigue
 siendo MIT. Detalles en `docs/simulation/avr-gcc-wasm.md`.
 
+## MicroPython
+
+`frontend/public/engines/micropython/` contiene MicroPython 1.26.1 compilado a WebAssembly con un
+port propio (`engines-build/micropython/port/`), y `packages/arduino/src/micropython/lib/asyncio/`
+su biblioteca asyncio. Fuente: https://github.com/micropython/micropython. Licencia: MIT,
+Copyright (c) 2013-2025 Damien P. George; texto en `frontend/public/engines/micropython/LICENSE.txt`.
+
 ## ArduinoCore-avr (ejemplos de Arduino)
 
 Los `.hex` de `packages/arduino/examples/` enlazan estáticamente el núcleo de Arduino

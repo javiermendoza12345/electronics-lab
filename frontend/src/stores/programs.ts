@@ -1,8 +1,11 @@
-import { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
+import { HEX_FILE, META_FILE, SKETCH_FILE, sourceFile, textHash, type BoardSpec } from '@elab/arduino';
 import type { CodeUnit, Project } from '@elab/schema';
 
 // Nombres de archivo y huella del sketch: compartidos con los proyectos de la Academia.
-export { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
+export { HEX_FILE, META_FILE, SKETCH_FILE, sourceFile, textHash } from '@elab/arduino';
+
+/** Lenguaje de una placa: Arduino (se compila) o MicroPython (se ejecuta tal cual). */
+export type ProgramLanguage = BoardSpec['language'];
 
 /** De dónde salió el .hex cargado y con qué versión del código fuente se corresponde. */
 export interface ProgramOrigin {
@@ -13,6 +16,8 @@ export interface ProgramOrigin {
 }
 
 export interface BoardProgram {
+  readonly language: ProgramLanguage;
+  /** Código fuente: el .ino o el main.py. */
   readonly sketch: string;
   readonly hex: string | null;
   readonly origin: ProgramOrigin | null;
@@ -25,6 +30,14 @@ export const NEW_SKETCH = `void setup() {
 void loop() {
   // Se repite sin parar.
 }
+`;
+
+export const NEW_PYTHON = `from machine import Pin
+import time
+
+while True:
+    # Se repite sin parar.
+    time.sleep(1)
 `;
 
 function parseOrigin(text: string | undefined): ProgramOrigin | null {
@@ -40,10 +53,11 @@ function parseOrigin(text: string | undefined): ProgramOrigin | null {
   return null;
 }
 
-export function boardProgram(project: Project, boardId: string): BoardProgram {
+export function boardProgram(project: Project, boardId: string, language: ProgramLanguage = 'arduino'): BoardProgram {
   const unit = project.code?.find((u) => u.boardComponentId === boardId);
   const hex = unit?.files[HEX_FILE];
-  return { sketch: unit?.files[SKETCH_FILE] ?? NEW_SKETCH, hex: hex && hex.trim() !== '' ? hex : null, origin: parseOrigin(unit?.files[META_FILE]) };
+  const source = unit?.files[sourceFile({ language })] ?? (language === 'micropython' ? NEW_PYTHON : NEW_SKETCH);
+  return { language, sketch: source, hex: hex && hex.trim() !== '' ? hex : null, origin: parseOrigin(unit?.files[META_FILE]) };
 }
 
 /** true si el .hex se compiló de otra versión del sketch que se está viendo. */
@@ -51,13 +65,27 @@ export function programIsStale(p: BoardProgram): boolean {
   return p.hex !== null && p.origin?.sketchHash != null && p.origin.sketchHash !== textHash(p.sketch);
 }
 
-function unitFor(boardId: string, files: Record<string, string>): CodeUnit {
-  return { id: `code-${boardId}`.slice(0, 64), boardComponentId: boardId, language: 'arduino-cpp', files };
+function unitFor(boardId: string, files: Record<string, string>, language: ProgramLanguage = 'arduino'): CodeUnit {
+  return { id: `code-${boardId}`.slice(0, 64), boardComponentId: boardId, language: language === 'arduino' ? 'arduino-cpp' : 'micropython', files };
 }
 
-export function exampleUnit(boardId: string, example: { readonly name: string; readonly sketch: string; readonly hex: string }): CodeUnit {
+/** Lo que ejecuta la placa: el .hex compilado o el propio main.py. */
+export function executable(p: BoardProgram): string | null {
+  return p.language === 'micropython' ? p.sketch : p.hex;
+}
+
+export interface ProgramExample {
+  readonly name: string;
+  readonly sketch: string;
+  /** Compilado del mismo sketch, si viene hecho; si no, se compila al ejecutar. */
+  readonly hex?: string;
+}
+
+export function exampleUnit(boardId: string, example: ProgramExample, language: ProgramLanguage = 'arduino'): CodeUnit {
   const origin: ProgramOrigin = { kind: 'example', name: example.name, sketchHash: textHash(example.sketch) };
-  return unitFor(boardId, { [SKETCH_FILE]: example.sketch, [HEX_FILE]: example.hex, [META_FILE]: JSON.stringify(origin) });
+  const files: Record<string, string> = { [sourceFile({ language })]: example.sketch, [META_FILE]: JSON.stringify(origin) };
+  if (example.hex !== undefined) files[HEX_FILE] = example.hex;
+  return unitFor(boardId, files, language);
 }
 
 /**
@@ -74,7 +102,7 @@ export function compiledUnit(boardId: string, current: string, compiled: string,
  * tiene salió de otra versión del código. Un .hex cargado de un archivo se respeta.
  */
 export function needsCompile(p: BoardProgram): boolean {
-  return p.hex === null || programIsStale(p);
+  return p.language === 'arduino' && (p.hex === null || programIsStale(p));
 }
 
 export function hexFileUnit(boardId: string, current: BoardProgram, fileName: string, hex: string): CodeUnit {
@@ -83,8 +111,8 @@ export function hexFileUnit(boardId: string, current: BoardProgram, fileName: st
 }
 
 export function sketchUnit(boardId: string, current: BoardProgram, sketch: string): CodeUnit {
-  const files: Record<string, string> = { [SKETCH_FILE]: sketch };
+  const files: Record<string, string> = { [sourceFile(current)]: sketch };
   if (current.hex !== null) files[HEX_FILE] = current.hex;
   if (current.origin) files[META_FILE] = JSON.stringify(current.origin);
-  return unitFor(boardId, files);
+  return unitFor(boardId, files, current.language);
 }

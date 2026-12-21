@@ -1,24 +1,35 @@
 import { R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
-import { BOARDS } from './boards.js';
-import { I2cBus, Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { AvrChip } from './avr-chip.js';
+import { BOARDS, type BoardSpec } from './boards.js';
+import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
+import type { DebugInfo } from './debug-info.js';
+import { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { LogicCapture, type LogicEdges } from './logic/capture.js';
+import { MicroPythonChip } from './micropython/chip.js';
+import type { MicroPythonVm } from './micropython/vm.js';
 import { createPeripheral, type DeviceState, type Peripheral, type PeripheralHost } from './peripherals.js';
-import { Atmega328, type PinMode } from './mcu.js';
 
-/**
- * Modelo eléctrico de un pin del ATmega328P a 5 V (hoja de datos, valores típicos):
- * - salida: unos 25 Ω de resistencia interna hacia 0 V o 5 V;
- * - pull-up interna entre 20 y 50 kΩ (se usa 35 kΩ);
- * - entrada: disparador con histéresis; sube por encima de 2,6 V y baja por debajo de 2,2 V.
- * Una entrada sin nada conectado queda a 0 V (lee LOW); en una placa real «flota».
- */
-export const PIN_ELECTRICAL = { vcc: 5, outputOhms: 25, pullupOhms: 35_000, risingVolts: 2.6, fallingVolts: 2.2 } as const;
+/** Estado eléctrico de un pin según su modo y la alimentación de su placa. */
+function pinDrive(board: BoardSpec, mode: PinMode, level: number | undefined, vcc: number): PinDrive {
+  const { outputOhms, pullupOhms } = board.electrical;
+  if (level !== undefined) return { g: 1 / outputOhms, v: level * vcc };
+  switch (mode) {
+    case 'low':
+      return { g: 1 / outputOhms, v: 0 };
+    case 'high':
+      return { g: 1 / outputOhms, v: vcc };
+    case 'pullup':
+      return { g: 1 / pullupOhms, v: vcc };
+    case 'pulldown':
+      return { g: 1 / pullupOhms, v: 0 };
+    default:
+      // Una entrada sin nada conectado queda a 0 V (lee LOW); en una placa real «flota».
+      return { g: 0, v: 0 };
+  }
+}
 
-const DRIVES: Readonly<Record<PinMode, PinDrive>> = {
-  low: { g: 1 / PIN_ELECTRICAL.outputOhms, v: 0 },
-  high: { g: 1 / PIN_ELECTRICAL.outputOhms, v: PIN_ELECTRICAL.vcc },
-  input: { g: 0, v: 0 },
-  pullup: { g: 1 / PIN_ELECTRICAL.pullupOhms, v: PIN_ELECTRICAL.vcc },
-};
+/** Cambio de alimentación (V) a partir del cual se recalculan las salidas de un chip suelto. */
+const SUPPLY_STEP = 0.02;
 
 /** Tensión mínima de alimentación del LM75 (hoja de datos: de 3,0 a 5,5 V). */
 export const LM75_MIN_SUPPLY = 2.7;
@@ -30,6 +41,10 @@ export class CosimError extends Error {
 export interface CosimOptions {
   /** Intervalo de sincronización entre el MCU y el circuito, en segundos simulados. */
   readonly syncSeconds?: number;
+  /** Intérprete de MicroPython de cada placa que lo usa (Pico, ESP32), por componentId. */
+  readonly micropython?: ReadonlyMap<string, MicroPythonVm>;
+  /** Placas con depurador: las de Arduino necesitan la información de su compilación. */
+  readonly debug?: ReadonlyMap<string, DebugInfo | true>;
 }
 
 /** Medias desde la última instantánea: así un LED con PWM se ve con su brillo medio. */
@@ -49,13 +64,16 @@ export interface CosimSnapshot {
 
 interface Mcu {
   readonly binding: McuBinding;
-  readonly chip: Atmega328;
+  readonly chip: Chip;
   readonly modes: Map<string, PinMode>;
+  readonly analog: Map<string, number>;
   readonly levels: Map<string, boolean>;
+  /** Alimentación con la que se calcularon las salidas. */
+  vcc: number;
 }
 
 /**
- * Co-simulación de uno o varios Arduino con el circuito analógico: cada intervalo de
+ * Co-simulación de una o varias placas con el circuito analógico: cada intervalo de
  * sincronización ejecuta los ciclos de CPU que le corresponden, aplica el estado de los
  * pines al circuito, avanza el solver MNA y devuelve a los pines de entrada y al
  * conversor analógico las tensiones resultantes.
@@ -82,6 +100,7 @@ export class ArduinoSimulation {
   #accIndicator: number[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
+  #capture: { readonly componentId: string; readonly logic: LogicCapture } | null = null;
 
   constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
     this.#circuit = circuit;
@@ -95,23 +114,40 @@ export class ArduinoSimulation {
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
       const board = BOARDS[binding.board];
       if (!board) throw new CosimError(`${binding.ref}: la placa «${binding.board}» no está soportada.`);
-      const flash = programs.get(binding.componentId);
-      if (!flash) throw new CosimError(`${binding.ref}: no tiene programa cargado.`);
-      const chip = new Atmega328(board, flash);
-      for (const port of Object.values(chip.ports)) port.addListener(() => (this.#portsDirty = true));
-      chip.usart.onByteTransmit = (b) => this.#serial(binding.componentId).push(b);
-      // Dispositivos I2C cuyos SDA y SCL van a los pines del TWI de esta placa.
-      const sda = binding.nets[board.i2c.sda];
-      const scl = binding.nets[board.i2c.scl];
-      const devices = (circuit.i2c ?? []).filter((d) => d.nets.SDA === sda && d.nets.SCL === scl).flatMap((d) => {
-        const dev = this.#i2c.get(d.componentId);
-        return dev ? [dev] : [];
-      });
-      chip.peripherals.twi.eventHandler = new I2cBus(chip.peripherals.twi, devices);
-      return { binding, chip, modes: new Map(), levels: new Map() };
+      const program = programs.get(binding.componentId);
+      if (!program) throw new CosimError(`${binding.ref}: no tiene programa cargado.`);
+      const chip = this.#createChip(board, binding, program, options);
+      return { binding, chip, modes: new Map(), analog: new Map(), levels: new Map(), vcc: board.supply ? 0 : board.electrical.vcc };
     });
     for (const binding of circuit.peripherals ?? []) this.#peripherals.push(createPeripheral(binding, this.#host(binding)));
     this.#applyPins();
+  }
+
+  #createChip(board: BoardSpec, binding: McuBinding, program: Uint8Array, options: CosimOptions): Chip {
+    const net = (pin: string): string | undefined => binding.nets[pin];
+    const host: ChipHost = {
+      pinsChanged: () => (this.#portsDirty = true),
+      serial: (byte) => this.#serial(binding.componentId).push(byte),
+      i2c: (sda, scl) =>
+        (this.#circuit.i2c ?? []).flatMap((d) => {
+          const device = d.nets.SDA === net(sda) && d.nets.SCL === net(scl) ? this.#i2c.get(d.componentId) : undefined;
+          return device ? [device] : [];
+        }),
+      uart: (tx, byte) => {
+        const line = net(tx);
+        for (const m of this.#mcus) {
+          for (const [pin, n] of Object.entries(m.binding.nets)) {
+            if (n === line && !(m.binding === binding && pin === tx)) m.chip.receiveUart(pin, byte);
+          }
+        }
+      },
+      connected: (a, b) => net(a) !== undefined && net(a) === net(b),
+    };
+    const debug = options.debug?.get(binding.componentId);
+    if (board.language === 'arduino') return new AvrChip(board, program, host, debug === true ? undefined : debug);
+    const vm = options.micropython?.get(binding.componentId);
+    if (!vm) throw new CosimError(`${binding.ref}: falta el intérprete de MicroPython.`);
+    return new MicroPythonChip(board, program, host, vm, debug !== undefined);
   }
 
   /** Acceso de un periférico a sus redes: pin de placa en la misma red, tensión y conducción. */
@@ -145,13 +181,15 @@ export class ArduinoSimulation {
     return this.#solver.solves;
   }
 
-  /** Avanza `seconds` de tiempo simulado. */
+  /** Avanza `seconds` de tiempo simulado, o hasta que el depurador detenga un programa. */
   run(seconds: number): void {
     const end = this.#time + seconds;
     while (this.#time < end - 1e-15) {
       const dt = Math.min(this.#sync, end - this.#time);
       const t = this.#time + dt;
-      for (const m of this.#mcus) m.chip.runUntil(Math.round(t * m.chip.board.clockHz));
+      for (const m of this.#mcus) this.#runChip(m, Math.round(t * m.chip.board.clockHz));
+      // Con un programa detenido se para todo: al seguir, se repite este mismo intervalo.
+      if (this.#mcus.some((m) => m.chip.debug?.paused)) return;
       const pinsChanged = this.#portsDirty && this.#applyPins();
       this.#solver.advance(dt);
       this.#time = t;
@@ -165,6 +203,50 @@ export class ArduinoSimulation {
       for (const m of this.#mcus) m.chip.pump();
       this.#accumulate(dt);
     }
+  }
+
+  #runChip(m: Mcu, target: number): void {
+    const { supply } = m.chip.board;
+    if (supply && this.#solver.voltage(m.binding.nets[supply.pin] ?? '') < supply.minVolts) m.chip.holdReset(target);
+    else m.chip.runUntil(target);
+  }
+
+  // ───────────────────────── Depurador ─────────────────────────
+
+  #debugger(componentId: string): Chip['debug'] {
+    return this.#mcus.find((m) => m.binding.componentId === componentId)?.chip.debug ?? null;
+  }
+
+  setBreakpoints(componentId: string, lines: readonly number[]): void {
+    this.#debugger(componentId)?.setBreakpoints(lines);
+  }
+
+  debugCommand(componentId: string, command: DebugCommand): void {
+    this.#debugger(componentId)?.command(command);
+  }
+
+  /** Placa cuyo programa está detenido y dónde, o null si todas corren. */
+  get paused(): (DebugPause & { readonly componentId: string }) | null {
+    for (const m of this.#mcus) {
+      const pause = m.chip.debug?.paused;
+      if (pause) return { ...pause, componentId: m.binding.componentId };
+    }
+    return null;
+  }
+
+  // ───────────────────────── Analizador lógico ─────────────────────────
+
+  /** Empieza a registrar los flancos de los pines de una placa (o deja de hacerlo, con null). */
+  captureLogic(componentId: string | null): void {
+    if (this.#capture?.componentId === componentId) return;
+    this.#capture?.logic.stop();
+    const chip = this.#mcus.find((m) => m.binding.componentId === componentId)?.chip;
+    this.#capture = chip && componentId !== null ? { componentId, logic: new LogicCapture(chip) } : null;
+  }
+
+  /** Flancos registrados desde la última llamada. */
+  takeLogic(): (LogicEdges & { readonly componentId: string }) | null {
+    return this.#capture && { componentId: this.#capture.componentId, ...this.#capture.logic.take() };
   }
 
   /** Pulsa o suelta un pulsador; abre o cierra un interruptor. `componentId` puede ser `id:parte`. */
@@ -206,7 +288,12 @@ export class ArduinoSimulation {
   /** Estado actual y medias desde la instantánea anterior (que se reinician). */
   snapshot(): CosimSnapshot {
     const pins: Record<string, PinMode> = {};
-    for (const m of this.#mcus) for (const [pin, mode] of m.modes) pins[`${m.binding.componentId}:${pin}`] = mode;
+    for (const m of this.#mcus) {
+      for (const [pin, mode] of m.modes) pins[`${m.binding.componentId}:${pin}`] = mode;
+      // El LED de la Pico va a un pin que no sale al borde de la placa.
+      const led = m.chip.board.ledPin;
+      if (led !== undefined) pins[`${m.binding.componentId}:${led}`] = m.chip.pinMode(led) ?? 'input';
+    }
     const span = this.#accTime;
     const diodeCurrents: Record<string, number> = {};
     for (const d of this.#diodes) {
@@ -243,31 +330,47 @@ export class ArduinoSimulation {
     return list;
   }
 
-  /** Aplica al circuito los pines que cambiaron de modo; devuelve si alguno cambió. */
+  /** Aplica al circuito los pines que cambiaron de estado; devuelve si alguno cambió. */
   #applyPins(): boolean {
     this.#portsDirty = false;
     let changed = false;
     for (const m of this.#mcus) {
       for (const [pin, driver] of Object.entries(m.binding.drivers)) {
         const mode = m.chip.pinMode(pin) ?? 'input';
-        if (m.modes.get(pin) === mode) continue;
+        const level = m.chip.pinLevel(pin);
+        if (m.modes.get(pin) === mode && m.analog.get(pin) === level) continue;
         m.modes.set(pin, mode);
-        this.#solver.setPin(driver, DRIVES[mode]);
+        if (level === undefined) m.analog.delete(pin);
+        else m.analog.set(pin, level);
+        this.#solver.setPin(driver, pinDrive(m.chip.board, mode, level, m.vcc));
         changed = true;
       }
     }
     return changed;
   }
 
+  /** Las salidas de un chip suelto siguen a su alimentación (una pila, un regulador...). */
+  #followSupply(m: Mcu): void {
+    const { supply } = m.chip.board;
+    if (!supply) return;
+    const vcc = Math.max(0, this.#solver.voltage(m.binding.nets[supply.pin] ?? ''));
+    if (Math.abs(vcc - m.vcc) < SUPPLY_STEP) return;
+    m.vcc = vcc;
+    m.modes.clear();
+    this.#portsDirty = true;
+  }
+
   #readBack(): void {
     for (const m of this.#mcus) {
+      this.#followSupply(m);
+      const { rising, falling } = m.chip.board.electrical;
       for (const [pin, net] of Object.entries(m.binding.nets)) {
         const v = this.#solver.voltage(net);
         m.chip.setAnalog(pin, v);
         const mode = m.modes.get(pin);
-        if (mode !== 'input' && mode !== 'pullup') continue;
+        if (mode === 'low' || mode === 'high' || mode === undefined) continue;
         const was = m.levels.get(pin) ?? false;
-        const high = was ? v > PIN_ELECTRICAL.fallingVolts : v > PIN_ELECTRICAL.risingVolts;
+        const high = v > (was ? falling : rising) * m.vcc;
         if (high !== was || !m.levels.has(pin)) {
           m.levels.set(pin, high);
           m.chip.setInput(pin, high);

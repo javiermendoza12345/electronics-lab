@@ -219,6 +219,12 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return dip8([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
     case 'semiconductor.timer-555':
       return dip8(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
+    case 'board.attiny85': {
+      const pads: Record<string, Point> = {};
+      ['PB5', 'PB3', 'PB4', 'GND'].forEach((id, i) => (pads[id] = { x: 1 + i, y: 4 }));
+      ['VCC', 'PB2', 'PB1', 'PB0'].forEach((id, i) => (pads[id] = { x: 1 + i, y: 1 }));
+      return { name: 'DIP-8', pads, padMm: 1.6, drillMm: DRILL_MM, style: 'dip', length: 9.8, width: 6.4, height: 3.6, color: '#111827', axis: { x: 1, y: 0 }, rigid: true, mark: { kind: 'notch', pin: 'PB5' } };
+    }
     case 'semiconductor.led-rgb':
       return { name: 'LED RGB de 5 mm (4 patillas)', pads: { R: { x: 2, y: 2 }, COM: { x: 3, y: 2 }, G: { x: 4, y: 2 }, B: { x: 5, y: 2 } }, padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'led', length: 5.8, width: 5.8, height: 8.6, color: '#f1f5f9' };
     case 'display.seven-segment': {

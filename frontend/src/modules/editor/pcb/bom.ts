@@ -63,6 +63,9 @@ const QUERIES: Readonly<Record<string, string>> = {
   'actuator.earphone': 'crystal earphone',
   'board.arduino-uno': 'Arduino Uno',
   'board.arduino-nano': 'Arduino Nano',
+  'board.attiny85': 'ATtiny85-20PU',
+  'board.raspberry-pi-pico': 'Raspberry Pi Pico',
+  'board.esp32-devkit': 'ESP32 DevKit V1 30 pin',
 };
 const LED_EN: Readonly<Record<string, string>> = { rojo: 'red', verde: 'green', amarillo: 'yellow', azul: 'blue', blanco: 'white' };
 

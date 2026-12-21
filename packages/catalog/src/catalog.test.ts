@@ -20,7 +20,7 @@ describe('catálogo', () => {
       expect(def.models.ngspice, def.typeId).toBeUndefined();
       expect(def.models.mna, def.typeId).toEqual({ kind: 'analog', element: 'MCU' });
       expect(def.models.avr?.kind, def.typeId).toBe('mcu');
-      expect(def.pins.filter((p) => p.ground === true).map((p) => p.id), def.typeId).toEqual(['GND2', 'GND']);
+      expect(def.pins.some((p) => p.ground === true && p.id === 'GND'), def.typeId).toBe(true);
     }
   });
 

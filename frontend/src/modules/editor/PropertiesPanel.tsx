@@ -112,7 +112,7 @@ function DeleteButton() {
 function circuitKind(circuit: Circuit): string {
   // La tierra vale en cualquier tipo de circuito (en digital es el 0 lógico).
   const categories = new Set(circuit.components.filter((c) => c.typeId !== 'power.ground').map((c) => resolveType(c.typeId)?.category));
-  if (circuit.components.some((c) => resolveType(c.typeId)?.models.avr !== undefined)) return t('Circuito con Arduino');
+  if (circuit.components.some((c) => resolveType(c.typeId)?.models.avr !== undefined)) return t('Circuito con microcontrolador');
   const digital = [...categories].filter((c) => c === 'digital' || c === 'display').length;
   if (digital > 0 && digital === categories.size) return t('Circuito digital');
   return t('Circuito analógico');

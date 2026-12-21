@@ -1,0 +1,36 @@
+import tinyBrillo from '@elab/arduino/examples-attiny85/brillo-pwm.ino?raw';
+import tinyParpadeo from '@elab/arduino/examples-attiny85/parpadeo.ino?raw';
+import tinySerie from '@elab/arduino/examples-attiny85/serie-por-programa.ino?raw';
+import { MICROPYTHON_EXAMPLES, micropythonExample, type BoardSpec, type MicroPythonExampleId } from '@elab/arduino';
+import type { ProgramExample } from '../stores/programs';
+import { ARDUINO_EXAMPLES } from './arduino-examples';
+import { t } from './i18n';
+
+export interface BoardExample extends ProgramExample {
+  readonly id: string;
+  readonly summary: string;
+}
+
+const ATTINY85_EXAMPLES: readonly BoardExample[] = [
+  { id: 'parpadeo', name: t('Parpadeo'), summary: t('Un LED en PB1 se enciende y apaga cada medio segundo.'), sketch: tinyParpadeo },
+  { id: 'brillo-pwm', name: t('Brillo con PWM'), summary: t('Un potenciómetro en PB2 regula el brillo de un LED en PB0.'), sketch: tinyBrillo },
+  { id: 'serie-por-programa', name: t('Serie por programa'), summary: t('Envía texto por PB3 con SoftwareSerial: se ve en el analizador lógico.'), sketch: tinySerie },
+];
+
+const PYTHON_TEXTS: Readonly<Record<MicroPythonExampleId, Pick<BoardExample, 'name' | 'summary'>>> = {
+  parpadeo: { name: t('Parpadeo'), summary: t('El LED de la placa se enciende y apaga cada medio segundo.') },
+  pulsador: { name: t('Pulsador con interrupción'), summary: t('Un pulsador a GND enciende el LED y cuenta las pulsaciones.') },
+  'brillo-pwm': { name: t('Brillo con PWM'), summary: t('Un potenciómetro regula el brillo de un LED.') },
+  servo: { name: t('Servo SG90'), summary: t('Barre un servo de 0° a 180° en pasos de 30°.') },
+  'lcd-i2c': { name: t('Pantalla LCD I2C'), summary: t('Escribe un saludo y los segundos en una LCD 16x2.') },
+  'distancia-ultrasonidos': { name: t('Distancia HC-SR04'), summary: t('Mide la distancia y la escribe en la consola.') },
+  dht11: { name: t('Temperatura y humedad DHT11'), summary: t('Lee el sensor cada segundo y lo escribe en la consola.') },
+  'tira-ws2812': { name: t('Tira WS2812'), summary: t('Arcoíris que avanza en 8 LED direccionables.') },
+  'tareas-asyncio': { name: t('Dos tareas con asyncio'), summary: t('Un LED que parpadea y un contador, a la vez.') },
+};
+
+/** Ejemplos para una placa, con sus pines. */
+export function examplesFor(board: BoardSpec): readonly BoardExample[] {
+  if (board.language === 'micropython') return MICROPYTHON_EXAMPLES.map((id) => ({ id, ...PYTHON_TEXTS[id], sketch: micropythonExample(id, board.id) }));
+  return board.mcu === 'attiny85' ? ATTINY85_EXAMPLES : ARDUINO_EXAMPLES;
+}

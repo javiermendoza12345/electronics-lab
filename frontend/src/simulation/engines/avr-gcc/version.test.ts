@@ -11,6 +11,6 @@ describe('archivos del compilador de Arduino', () => {
     expect(createHash('sha256').update(sums).digest('hex').slice(0, 12)).toBe(AVR_GCC_VERSION);
     const listed = sums.toString('utf8');
     for (const t of AVR_GCC_TOOLS) for (const f of [`${t}.mjs`, `${t}.wasm.gzip`]) expect(listed).toContain(`  ${f}\n`);
-    expect(listed).toContain('  sysroot.tar.gzip\n');
+    for (const f of ['sysroot.tar.gzip', 'sysroot-attiny85.tar.gzip']) expect(listed).toContain(`  ${f}\n`);
   });
 });
