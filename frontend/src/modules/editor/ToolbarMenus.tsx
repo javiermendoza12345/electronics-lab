@@ -13,6 +13,7 @@ import {
   Copy,
   Factory,
   GitCompare,
+  Layers,
   CopyPlus,
   Group as GroupIcon,
   History,
@@ -209,8 +210,8 @@ export function HistoryMenu({ onVersions }: { readonly onVersions: () => void })
   );
 }
 
-/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar o vista 3D. */
-export type PcbExport = 'pdf' | 'gerber' | '3d';
+/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar, vista 3D o la ventana de diseño. */
+export type PcbExport = 'pdf' | 'gerber' | '3d' | 'studio';
 
 /**
  * Guardar el esquema como imagen o como diseño de placa para fabricarla.
@@ -232,6 +233,14 @@ export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void;
             label={t('Dibujo SVG (esquema)')}
             onClick={() => {
               onSvg();
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Diseñar la placa: dos caras, reglas y materiales')}
+            icon={<Layers size={16} />}
+            onClick={() => {
+              onPcb('studio');
               close();
             }}
           />

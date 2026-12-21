@@ -1,6 +1,6 @@
 import { BOARD_LED } from '@elab/catalog';
 import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
-import type { Project } from '@elab/schema';
+import type { Circuit, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -61,6 +61,8 @@ const Board3DView = lazy(() => import('./pcb/Board3DView'));
 /** Yjs y la conexión entre navegadores solo se descargan al invitar a alguien. */
 const CollabDialog = lazy(() => import('../collab/CollabDialog'));
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
+/** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
+const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 /**
@@ -269,9 +271,15 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const onSvg = () => downloadText(imageName('svg'), circuitSvg(store.getState().history.present, resolveType, GRID_PX), 'image/svg+xml');
   const [board3d, setBoard3d] = useState<{ layout: PcbLayout; name: string } | null>(null);
   const closeBoard3d = useCallback(() => setBoard3d(null), []);
+  const [studio, setStudio] = useState<{ circuit: Circuit; name: string } | null>(null);
+  const closeStudio = useCallback(() => setStudio(null), []);
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
-    const layout = pcbLayout(history.present, resolveType);
+    if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else outputPcb(kind, pcbLayout(history.present, resolveType));
+  };
+  const outputPcb = (kind: Exclude<PcbExport, 'studio'>, layout: PcbLayout) => {
+    const { project } = store.getState();
     if (kind === '3d') {
       setBoard3d({ layout, name: project.name });
       return;
@@ -309,6 +317,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     <div className="flex h-full flex-col bg-slate-50">
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
       {paletteOpen ? <CommandPalette getCommands={getCommands} onClose={() => setPaletteOpen(false)} /> : null}
+      {studio ? (
+        <Suspense fallback={null}>
+          {/* Con la vista 3D encima, Esc cierra primero la vista. */}
+          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={outputPcb} />
+        </Suspense>
+      ) : null}
       {board3d ? (
         <Suspense fallback={null}>
           <Board3DView layout={board3d.layout} name={board3d.name} onClose={closeBoard3d} />

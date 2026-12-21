@@ -106,5 +106,25 @@ test('historial, organizar, color de cable e imagen del esquema', async ({ page 
   await viewer.getByRole('button', { name: 'Cobre (abajo)' }).click();
   await page.keyboard.press('Escape');
   await expect(viewer).toBeHidden();
+  // Diseño a dos caras: plano de tierra, revisión de reglas y lista de materiales.
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  await page.getByRole('menuitem', { name: /dos caras/ }).click();
+  const studio = page.getByRole('dialog', { name: 'Diseño de placa' });
+  await expect(studio.getByRole('status')).toContainText('Sin errores');
+  await studio.getByRole('button', { name: 'Materiales' }).click();
+  await studio.getByLabel('Precio unitario de R1, R2').fill('0.5');
+  await studio.getByLabel('Precio unitario de R1, R2').press('Tab');
+  await expect(studio.getByText('Total: $1.00 USD')).toBeVisible();
+  const [csv] = await Promise.all([page.waitForEvent('download'), studio.getByRole('button', { name: 'CSV' }).click()]);
+  expect(csv.suggestedFilename()).toMatch(/-materiales\.csv$/);
+  const [gerber2] = await Promise.all([page.waitForEvent('download'), studio.getByRole('button', { name: 'Gerber para fabricar' }).click()]);
+  expect(Buffer.concat(await (await gerber2.createReadStream()).toArray()).toString('latin1')).toContain('-F_Cu.gtl');
+  await studio.getByRole('button', { name: 'Ver en 3D' }).click();
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
+  await expect(studio).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(studio).toBeHidden();
   expect(problems).toEqual([]);
 });

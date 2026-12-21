@@ -68,8 +68,7 @@ const astable555: PracticeProject = {
       .chain('c1.+', 'vm1.+')
       .wire('u1.OUT', 'r3.1')
       .chain('r3.2', 'led1.A')
-      .chain('led1.A', 'vm2.+')
-      .wire('u1.OUT', 'vm2.+', [{ x: 22, y: 4 }, { x: 30, y: 4 }])
+      .wire('r3.1', 'vm2.+', [{ x: 32, y: 0 }, { x: 48, y: 0 }])
       .wire('vm2.-', 'led1.K')
       .wire('led1.K', 'u1.GND', [{ x: 42, y: 20 }, { x: 20, y: 20 }])
       .wire('u1.GND', 'c1.-', [{ x: 20, y: 20 }, { x: 6, y: 20 }])
@@ -80,9 +79,9 @@ const astable555: PracticeProject = {
     simulation: { analysis: 'tran', tran: { step: 1e-4, stop: 0.5 } },
   }),
   checks: [
-    { kind: 'reading', label: 'Salida alta en el primer ciclo (LED encendido)', component: 'vm2', at: 0.1, range: between(2.5, 3.6) },
+    { kind: 'reading', label: 'Salida alta en el primer ciclo (LED encendido)', component: 'vm2', at: 0.1, range: between(8, 9.1) },
     { kind: 'reading', label: 'Salida baja durante la descarga (LED apagado)', component: 'vm2', at: 0.3, range: between(-0.1, 0.5) },
-    { kind: 'reading', label: 'Vuelve a subir: el circuito oscila', component: 'vm2', at: 0.37, range: between(2.5, 3.6) },
+    { kind: 'reading', label: 'Vuelve a subir: el circuito oscila', component: 'vm2', at: 0.37, range: between(8, 9.1) },
     { kind: 'reading', label: 'El condensador queda entre 3 V y 6 V', component: 'vm1', at: 0.3, range: between(2.9, 6.1) },
   ],
 };
