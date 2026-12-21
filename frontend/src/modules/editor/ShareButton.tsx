@@ -59,7 +59,7 @@ export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<str
         <Link2 size={18} />
       </button>
       {open ? (
-        <div role="dialog" aria-label={t('Enlace para compartir')} className="card animate-pop-in absolute right-0 top-full z-30 mt-1 w-96 p-3 text-sm shadow-lg">
+        <dialog open aria-label={t('Enlace para compartir')} className="card animate-pop-in absolute left-auto right-0 top-full z-30 mt-1 w-96 p-3 text-sm text-inherit shadow-lg">
           {state.kind === 'busy' ? <p className="text-slate-600">{t('Preparando el enlace…')}</p> : null}
           {state.kind === 'error' ? <p className="text-red-800">{state.message}</p> : null}
           {state.kind === 'ready' ? (
@@ -85,7 +85,7 @@ export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<str
               </p>
             </>
           ) : null}
-        </div>
+        </dialog>
       ) : null}
     </div>
   );

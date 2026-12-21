@@ -259,6 +259,11 @@ function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; 
 
 function ProjectRow({ project, run }: { readonly project: ProjectSummary; readonly run: (fn: () => Promise<void>) => Promise<void> }) {
   const [mode, setMode] = useState<'view' | 'rename' | 'confirm-delete'>('view');
+  const renameInput = useRef<HTMLInputElement>(null);
+  // Al pasar a renombrar, el cursor va directo al campo del nombre.
+  useEffect(() => {
+    if (mode === 'rename') renameInput.current?.focus();
+  }, [mode]);
   const [name, setName] = useState(project.name);
   const updated = new Date(project.updatedAt).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -272,7 +277,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
             void run(() => projects().rename(project.id, name)).then(() => setMode('view'));
           }}
         >
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Nuevo nombre')} maxLength={200} autoFocus className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Nuevo nombre')} ref={renameInput} maxLength={200} className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
           <button type="submit" className="btn-primary py-1">
             {t('Guardar')}
           </button>

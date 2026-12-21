@@ -23,7 +23,7 @@ test('con el dedo se colocan piezas, se cablean y se amplía con dos dedos', asy
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
   const canvas = page.getByTestId('circuit-canvas');
   await expect(canvas.locator('canvas').first()).toBeVisible();
-  await page.waitForTimeout(200);
+  await nextFrames(page);
   const at = await gridMapper(page);
   const tap = async (x: number, y: number) => {
     const p = at(x, y);

@@ -126,11 +126,12 @@ export function BoardUpload({ boardId, boardRef }: { readonly boardId: string; r
           <Download size={12} /> {t('Descargar .hex')}
         </button>
       </div>
-      {status.kind !== 'idle' ? (
-        <p role={status.kind === 'error' ? 'alert' : 'status'} className={STATUS_CLASS[status.kind]}>
+      {status.kind === 'error' ? (
+        <p role="alert" className={STATUS_CLASS.error}>
           {status.text}
         </p>
       ) : null}
+      {status.kind === 'busy' || status.kind === 'done' ? <output className={`block ${STATUS_CLASS[status.kind]}`}>{status.text}</output> : null}
     </section>
   );
 }

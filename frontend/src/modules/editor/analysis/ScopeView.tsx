@@ -319,15 +319,19 @@ function ScopeScreen({ axis, data, settings, start, waiting, triggered, cursors,
     });
   }, [axis, data, settings, start, span, width, waiting, triggered, cursors]);
 
-  const onClick = (e: MouseEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const offset = ((e.clientX - rect.left) / rect.width) * span;
+  /** Clic: cursor A; Mayús+clic: cursor B. Con el teclado (Intro/Espacio) va al centro. */
+  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
+    const rect = (canvas.current ?? e.currentTarget).getBoundingClientRect();
+    const fraction = e.detail === 0 ? 0.5 : (e.clientX - rect.left) / rect.width;
+    const offset = Math.min(1, Math.max(0, fraction)) * span;
     onCursor(e.shiftKey ? { ...cursors, b: offset } : { ...cursors, a: offset });
   };
 
   return (
     <div ref={wrap} className="w-full overflow-hidden rounded-md border border-slate-700 bg-slate-950">
-      <canvas ref={canvas} style={{ width, height: HEIGHT }} role="img" aria-label={t('Pantalla del osciloscopio')} onClick={onClick} className="block cursor-crosshair" />
+      <button type="button" aria-label={t('Pantalla del osciloscopio')} onClick={onClick} className="block cursor-crosshair p-0">
+        <canvas ref={canvas} style={{ width, height: HEIGHT }} aria-hidden="true" className="block" />
+      </button>
     </div>
   );
 }
