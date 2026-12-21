@@ -87,13 +87,9 @@ function pairs<T extends { readonly id: string }>(before: readonly T[], after: r
   return [...after.map((x) => ({ before: old.get(x.id), after: x })), ...before.filter((x) => !ids.has(x.id)).map((x) => ({ before: x, after: undefined }))];
 }
 
-export function diffCircuits(before: Circuit, after: Circuit, resolve: Resolver): { items: Map<ItemKey, ChangeKind>; changes: CircuitChange[] } {
-  const items = new Map<ItemKey, ChangeKind>();
-  const changes: CircuitChange[] = [];
-  const add = (kind: ChangeKind, item: ItemKey, text: string | null) => {
-    items.set(item, kind);
-    if (text !== null) changes.push({ kind, item, text });
-  };
+type Add = (kind: ChangeKind, item: ItemKey, text: string | null) => void;
+
+function diffComponents(before: Circuit, after: Circuit, resolve: Resolver, add: Add): void {
   for (const { before: a, after: b } of pairs(before.components, after.components)) {
     if (a && b) {
       const change = a === b ? null : componentChanges(a, b, resolve);
@@ -101,6 +97,9 @@ export function diffCircuits(before: Circuit, after: Circuit, resolve: Resolver)
     } else if (b) add('added', key('c', b.id), describe(b, resolve));
     else if (a) add('removed', key('c', a.id), describe(a, resolve));
   }
+}
+
+function diffWires(before: Circuit, after: Circuit, add: Add): void {
   const oldRefs = new Map(before.components.map((c) => [c.id, c.ref]));
   const newRefs = new Map(after.components.map((c) => [c.id, c.ref]));
   for (const { before: a, after: b } of pairs(before.wires, after.wires)) {
@@ -111,12 +110,27 @@ export function diffCircuits(before: Circuit, after: Circuit, resolve: Resolver)
     } else if (b) add('added', key('w', b.id), t('Cable {0}', { 0: wireName(b, newRefs) }));
     else if (a) add('removed', key('w', a.id), t('Cable {0}', { 0: wireName(a, oldRefs) }));
   }
+}
+
+function diffLabels(before: Circuit, after: Circuit, add: Add): void {
   for (const { before: a, after: b } of pairs(before.labels, after.labels)) {
     if (a && b) {
       if (a.name !== b.name) add('changed', key('l', b.id), t('Etiqueta {0} → {1}', { 0: a.name, 1: b.name }));
     } else if (b) add('added', key('l', b.id), t('Etiqueta {0}', { 0: b.name }));
     else if (a) add('removed', key('l', a.id), t('Etiqueta {0}', { 0: a.name }));
   }
+}
+
+export function diffCircuits(before: Circuit, after: Circuit, resolve: Resolver): { items: Map<ItemKey, ChangeKind>; changes: CircuitChange[] } {
+  const items = new Map<ItemKey, ChangeKind>();
+  const changes: CircuitChange[] = [];
+  const add: Add = (kind, item, text) => {
+    items.set(item, kind);
+    if (text !== null) changes.push({ kind, item, text });
+  };
+  diffComponents(before, after, resolve, add);
+  diffWires(before, after, add);
+  diffLabels(before, after, add);
   return { items, changes };
 }
 

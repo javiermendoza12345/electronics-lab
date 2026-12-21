@@ -21,7 +21,7 @@ const files = import.meta.glob<unknown>('./community/*.json', { eager: true, imp
 
 /** Lee una entrada; devuelve null si no cumple el formato (las pruebas avisan en CI). */
 export function parseEntry(path: string, raw: unknown): CommunityCircuit | null {
-  const id = /([a-z0-9-]+)\.json$/.exec(path)?.[1];
+  const id = /^([a-z0-9-]+)\.json$/.exec(path.slice(path.lastIndexOf('/') + 1))?.[1];
   if (!id || typeof raw !== 'object' || raw === null) return null;
   const d = raw as Record<string, unknown>;
   const file = ProjectFileV1.safeParse(d['project']);

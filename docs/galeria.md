@@ -22,6 +22,8 @@ circuito (o el archivo adjunto, si es grande). Para aceptarla:
      --description "Qué hace y qué probar" --tags radio,analógico
    ```
 
+   Si la propuesta trae un archivo, quita el enlace y añade `< circuito.elab.json` al final.
+
 3. Comprueba la entrada con `pnpm vitest run frontend/src/modules/gallery` y fusiona el cambio.
 
 Las pruebas exigen que cada entrada cumpla el formato, conserve su huella SHA-256 y solo use

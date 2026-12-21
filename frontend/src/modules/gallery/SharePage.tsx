@@ -118,20 +118,29 @@ export function SharePage({ projectId }: { readonly projectId: string | null }) 
               <label htmlFor="gallery-title" className="mb-1 block text-xs font-medium text-slate-600">
                 {t('Título')}
               </label>
-              <input id="gallery-title" value={title} maxLength={LIMITS.title} onChange={(e) => (setTitle(e.target.value), touch())} className={FIELD} />
+              <input id="gallery-title" value={title} maxLength={LIMITS.title} onChange={(e) => {
+                setTitle(e.target.value);
+                touch();
+              }} className={FIELD} />
             </div>
             <div>
               <label htmlFor="gallery-author" className="mb-1 block text-xs font-medium text-slate-600">
                 {t('Autor (opcional)')}
               </label>
-              <input id="gallery-author" value={author} maxLength={40} onChange={(e) => (setAuthor(e.target.value), touch())} className={FIELD} />
+              <input id="gallery-author" value={author} maxLength={40} onChange={(e) => {
+                setAuthor(e.target.value);
+                touch();
+              }} className={FIELD} />
             </div>
           </div>
           <div>
             <label htmlFor="gallery-description" className="mb-1 block text-xs font-medium text-slate-600">
               {t('Descripción')}
             </label>
-            <textarea id="gallery-description" value={description} rows={3} maxLength={LIMITS.description} onChange={(e) => (setDescription(e.target.value), touch())} className={FIELD} />
+            <textarea id="gallery-description" value={description} rows={3} maxLength={LIMITS.description} onChange={(e) => {
+                setDescription(e.target.value);
+                touch();
+              }} className={FIELD} />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={ids.length === 0} onClick={() => void createLink()} className="btn-primary">

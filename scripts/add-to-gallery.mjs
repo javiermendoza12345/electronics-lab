@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Añade un circuito propuesto a la galería de la comunidad:
-//   node scripts/add-to-gallery.mjs <enlace #/compartir/… | archivo.elab.json> \
+//   node scripts/add-to-gallery.mjs '<enlace #/compartir/…>' \
 //     --id mi-circuito --title "…" --author "…" --description "…" --tags radio,analógico
+// Si la propuesta trae un archivo, va por la entrada estándar en lugar del enlace:
+//   node scripts/add-to-gallery.mjs --id … --title … < circuito.elab.json
 // Escribe frontend/src/modules/gallery/community/<id>.json. No ejecuta nada del circuito; la
 // validación completa la hacen las pruebas (pnpm test) al leer todas las entradas.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -19,11 +21,12 @@ const fail = (message) => {
 
 const [source] = positionals;
 const { id, title, author, description, tags } = values;
-if (!source || !id || !title || !author || !description || !tags) fail('Uso: node scripts/add-to-gallery.mjs <enlace o archivo> --id … --title … --author … --description … --tags a,b');
+if (!id || !title || !author || !description || !tags) fail('Uso: node scripts/add-to-gallery.mjs [enlace] --id … --title … --author … --description … --tags a,b [< archivo.elab.json]');
 if (!/^[a-z0-9-]{1,64}$/.test(id)) fail('El id solo admite minúsculas, números y guiones.');
 
-const payload = /#\/compartir\/([A-Za-z0-9_-]+)$/.exec(source)?.[1];
-const text = payload ? inflateRawSync(Buffer.from(payload, 'base64url'), { maxOutputLength: 10 * 1024 * 1024 }).toString('utf8') : readFileSync(source, 'utf8');
+const payload = source === undefined ? undefined : /#\/compartir\/([A-Za-z0-9_-]+)$/.exec(source)?.[1];
+if (source !== undefined && !payload) fail('El enlace no es de un circuito compartido (#/compartir/…). Un archivo se pasa con < archivo.elab.json');
+const text = payload ? inflateRawSync(Buffer.from(payload, 'base64url'), { maxOutputLength: 10 * 1024 * 1024 }).toString('utf8') : readFileSync(0, 'utf8');
 const project = JSON.parse(text);
 if (project?.format !== 'elab.project') fail('No es un proyecto de Electronics Lab.');
 
