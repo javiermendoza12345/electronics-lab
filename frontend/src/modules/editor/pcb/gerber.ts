@@ -1,14 +1,15 @@
 import type { Point } from '../../../stores/circuit/geometry';
 import { PITCH_MM, type PcbLayout } from './layout';
-import { TRACE_MM, drillGroups } from './sheets';
+import { PLANE_BRUSH_MM } from './plane';
+import { TRACE_MM, drillGroups, sideOf } from './sheets';
 import { layoutSilk } from './silk';
 import { strokeText } from './stroke-font';
 import { zip } from './zip';
 
 /**
  * Archivos de fabricación (Gerber RS-274X con atributos X2 y taladros Excellon) de la
- * placa de una cara: cobre abajo, serigrafía arriba. Es lo que piden los fabricantes de
- * placas (JLCPCB, PCBWay, Aisler…): se sube el ZIP tal cual y se elige «1 capa».
+ * placa: cobre abajo (y arriba en las de dos caras), serigrafía arriba. Es lo que piden los fabricantes de
+ * placas (JLCPCB, PCBWay, Aisler…): se sube el ZIP tal cual y se eligen las capas que dice el LEEME.
  *
  * Coordenadas en mm con el origen en la esquina inferior izquierda de la placa e y hacia
  * arriba, vistas desde arriba (también las capas de abajo, como manda el formato).
@@ -122,9 +123,18 @@ export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
   const at = mapper(layout);
   const base = safeName(name);
 
-  const copper = new Layer('Copper,L1,Bot');
-  for (const t of layout.traces) copper.line(TRACE_MM, [at(t.a), at(t.b)]);
-  for (const p of layout.pads) copper.flash(p.diameter, at(p));
+  const copper = (side: 'top' | 'bottom', fileFunction: string) => {
+    const l = new Layer(fileFunction);
+    const { plane, traces } = sideOf(layout, side);
+    for (const s of [...(plane?.runs ?? []), ...(plane?.spokes ?? [])]) {
+      // Una pasada de una sola celda es un punto, no un trazo.
+      if (s.a.x === s.b.x && s.a.y === s.b.y) l.flash(PLANE_BRUSH_MM, at(s.a));
+      else l.line(PLANE_BRUSH_MM, [at(s.a), at(s.b)]);
+    }
+    for (const s of traces) l.line(s.width ?? TRACE_MM, [at(s.a), at(s.b)]);
+    for (const p of [...layout.pads, ...layout.vias]) l.flash(p.diameter, at(p));
+    return l;
+  };
 
   const mask = (side: 'Bot' | 'Top') => {
     const l = new Layer(`Soldermask,${side}`, 'Negative');
@@ -176,7 +186,8 @@ export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
   edge.line(EDGE_MM, outlinePts(layout, at));
 
   return [
-    { name: `${base}-B_Cu.gbl`, text: copper.text() },
+    ...(layout.sides === 2 ? [{ name: `${base}-F_Cu.gtl`, text: copper('top', 'Copper,L1,Top').text() }] : []),
+    { name: `${base}-B_Cu.gbl`, text: copper('bottom', layout.sides === 2 ? 'Copper,L2,Bot' : 'Copper,L1,Bot').text() },
     { name: `${base}-B_Mask.gbs`, text: mask('Bot').text() },
     { name: `${base}-F_Mask.gts`, text: mask('Top').text() },
     { name: `${base}-F_Silkscreen.gto`, text: silk.text() },
@@ -194,7 +205,7 @@ function excellon(layout: PcbLayout, at: (p: Point) => [number, number]): string
   out.push('%', 'G90', 'G05');
   groups.forEach((g, i) => {
     out.push(`T${i + 1}`);
-    for (const p of layout.pads)
+    for (const p of [...layout.pads, ...layout.vias])
       if (p.drill === g.drill) {
         const [x, y] = at(p);
         out.push(`X${mm3(x)}Y${mm3(y)}`);
@@ -212,10 +223,13 @@ function readme(layout: PcbLayout, name: string, base: string): string {
   return [
     `${name}: archivos para fabricar la placa`,
     '',
-    `Placa de una cara de ${dec(w)} x ${dec(h)} mm. Al pedirla: 1 capa, espesor 1,6 mm, cobre 1 oz.`,
+    layout.sides === 2
+      ? `Placa de dos caras de ${dec(w)} x ${dec(h)} mm. Al pedirla: 2 capas, espesor 1,6 mm, cobre 1 oz.`
+      : `Placa de una cara de ${dec(w)} x ${dec(h)} mm. Al pedirla: 1 capa, espesor 1,6 mm, cobre 1 oz.`,
     'Sube este ZIP tal cual; el fabricante reconoce cada capa por su extensión.',
     '',
-    `${base}-B_Cu.gbl          cobre (cara de abajo)`,
+    ...(layout.sides === 2 ? [`${base}-F_Cu.gtl          cobre (cara de arriba)`] : []),
+    `${base}-B_Cu.gbl          cobre (cara de abajo${layout.plane ? ', con plano de tierra' : ''})`,
     `${base}-B_Mask.gbs        máscara de soldadura de abajo`,
     `${base}-F_Mask.gts        máscara de soldadura de arriba`,
     `${base}-F_Silkscreen.gto  serigrafía (cara de las piezas)`,
@@ -224,6 +238,7 @@ function readme(layout: PcbLayout, name: string, base: string): string {
       .map((g) => `${g.count} de ${dec(g.drill)} mm`)
       .join(', ')}`,
     '',
+    ...(layout.vias.length > 0 ? [`Lleva ${layout.vias.length} vías que unen las dos caras, cubiertas por la máscara.`] : []),
     layout.jumpers.length > 0
       ? `La placa lleva ${layout.jumpers.length} puentes (P1, P2...): trozos de cable que se sueldan por la cara de las piezas.`
       : 'La placa no lleva puentes.',
