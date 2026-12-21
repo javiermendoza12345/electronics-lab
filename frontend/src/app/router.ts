@@ -13,7 +13,11 @@ export type Route =
   | { readonly page: 'challenge'; readonly challengeId: string }
   | { readonly page: 'teacher' }
   | { readonly page: 'task'; readonly payload: string }
-  | { readonly page: 'submission'; readonly payload: string };
+  | { readonly page: 'submission'; readonly payload: string }
+  | { readonly page: 'join'; readonly payload: string }
+  | { readonly page: 'gallery' }
+  | { readonly page: 'gallery-share'; readonly projectId: string | null }
+  | { readonly page: 'collection'; readonly payload: string };
 
 const EDITOR = /^#\/proyecto\/([A-Za-z0-9_-]{1,64})$/;
 const TUTORIAL = /^#\/academia\/([a-z0-9-]{1,64})$/;
@@ -24,6 +28,11 @@ const SHARED = /^#\/compartir\/([A-Za-z0-9_-]+)$/;
 /** Tarea del modo profesor y entrega del alumno (ver modules/teacher/task.ts). */
 const TASK = /^#\/tarea\/([A-Za-z0-9_-]+)$/;
 const SUBMISSION = /^#\/entrega\/([A-Za-z0-9_-]+)$/;
+/** Invitación para editar a la vez (ver collab/signal.ts). */
+const JOIN = /^#\/colaborar\/([A-Za-z0-9_-]+)$/;
+/** Colección de circuitos en un enlace, y la página para crearla desde un proyecto. */
+const COLLECTION = /^#\/galeria\/ver\/([A-Za-z0-9_-]+)$/;
+const GALLERY_SHARE = /^#\/galeria\/publicar(?:\/([A-Za-z0-9_-]{1,64}))?$/;
 
 export function parseRoute(hash: string): Route {
   const id = EDITOR.exec(hash)?.[1];
@@ -40,6 +49,13 @@ export function parseRoute(hash: string): Route {
   if (task) return { page: 'task', payload: task };
   const submission = SUBMISSION.exec(hash)?.[1];
   if (submission) return { page: 'submission', payload: submission };
+  const join = JOIN.exec(hash)?.[1];
+  if (join) return { page: 'join', payload: join };
+  const collection = COLLECTION.exec(hash)?.[1];
+  if (collection) return { page: 'collection', payload: collection };
+  const share = GALLERY_SHARE.exec(hash);
+  if (share) return { page: 'gallery-share', projectId: share[1] ?? null };
+  if (hash === '#/galeria') return { page: 'gallery' };
   if (hash === '#/profesor') return { page: 'teacher' };
   if (hash === '#/academia') return { page: 'academy' };
   if (hash === '#/practicas') return { page: 'practice' };
@@ -58,6 +74,11 @@ export const teacherHref = '#/profesor';
 export const taskHref = (payload: string): string => `#/tarea/${payload}`;
 export const submissionHref = (payload: string): string => `#/entrega/${payload}`;
 export const challengeHref = (challengeId: string): string => `#/retos/${challengeId}`;
+
+export const collabHref = (payload: string): string => `#/colaborar/${payload}`;
+export const galleryHref = '#/galeria';
+export const galleryShareHref = (projectId?: string): string => (projectId ? `#/galeria/publicar/${projectId}` : '#/galeria/publicar');
+export const collectionHref = (payload: string): string => `#/galeria/ver/${payload}`;
 
 export function navigate(href: string): void {
   window.location.hash = href;

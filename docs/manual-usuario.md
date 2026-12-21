@@ -405,7 +405,8 @@ Marca **Es un examen con tiempo límite** para ponerle una duración de 1 a 300 
 - El enunciado no se ve hasta que el alumno escribe su nombre y pulsa **Empezar el examen**. La
   cuenta atrás aparece en la página del examen y en el editor, y no se para al recargar ni al
   cerrar la pestaña.
-- El tutor y la comprobación automática se desactivan, salvo que los permitas al crear el examen.
+- El tutor, la comprobación automática y la edición a la vez con otra persona se desactivan, salvo
+  que permitas las ayudas al crear el examen.
 - Hay una sola entrega. Al acabarse el tiempo se cierra con lo que haya guardado.
 - En la entrega ves la nota, el tiempo empleado y si se cerró por tiempo.
 
@@ -466,6 +467,45 @@ El botón de tema alterna **claro → oscuro → sistema**:
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
+
+### Versiones del proyecto
+
+La aplicación conserva versiones anteriores de cada proyecto mientras trabajas. Ábrelas desde el
+botón **Historial de cambios → Versiones del proyecto…** (en un PLC, el botón **Versiones del
+proyecto**).
+
+![Comparación de una versión con la actual](img/versiones.png)
+
+- **Guardar versión** crea una con nombre, que no caduca. De las automáticas se conservan 40.
+- La comparación pinta en el esquema lo **añadido** (verde), **borrado** (rojo), **modificado**
+  (naranja) y **movido** (morado), superpuesto o lado a lado, y muestra las líneas de código que
+  cambian. En **Comparar con** puedes elegir otra versión en vez de la actual.
+- **Restaurar esta versión** guarda antes lo que tienes ahora. En un circuito, el esquema también
+  vuelve con **Deshacer**.
+
+### Editar con otra persona
+
+Dos personas pueden editar el mismo proyecto a la vez, cada una en su navegador:
+
+1. Quien invita abre **Compartir enlace → Editar a la vez con otra persona…**, pulsa **Crear
+   invitación** y envía el enlace.
+2. La otra persona lo abre, pulsa **Unirme** y devuelve el código que aparece.
+3. Quien invita pega el código y pulsa **Conectar**.
+
+![Dos personas en el mismo circuito](img/colaborar.png)
+
+Se ven el cursor y la selección de la otra persona. **Deshacer** solo deshace lo tuyo. Cada una
+guarda su propia copia, que conserva al terminar. La conexión es directa: si una de las redes la
+bloquea (pasa en algunas empresas y datos móviles), prueben en la misma red. Si se corta, crea
+otra invitación.
+
+### Galería
+
+En **Galería** hay circuitos compartidos por la comunidad para buscar y abrir como copia.
+**Compartir mis circuitos** crea un enlace con uno o varios de tus proyectos, o abre una propuesta
+en GitHub para añadir uno a la galería (hace falta cuenta de GitHub y la propuesta es pública).
+
+![Galería de circuitos](img/galeria.png)
 
 > Si borras los datos del navegador, también se borran tus proyectos. Exporta los importantes.
 

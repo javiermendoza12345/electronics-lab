@@ -1,6 +1,6 @@
 import type { Project } from '@elab/schema';
 import { describe, expect, it } from 'vitest';
-import { contentKey } from './useAutosave';
+import { contentKey } from '../../storage/content-key';
 
 const project: Project = {
   id: 'p1',

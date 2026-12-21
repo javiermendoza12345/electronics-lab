@@ -1,0 +1,307 @@
+{
+ "title": "Diagrama de Bode de un filtro RC",
+ "author": "Electronics Lab",
+ "description": "Barrido en frecuencia de un paso bajo, para medir su frecuencia de corte.",
+ "tags": [
+  "instrumentos",
+  "filtros"
+ ],
+ "addedAt": "2026-12-21",
+ "project": {
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+   "name": "Electronics Lab",
+   "version": "0.2.0"
+  },
+  "exportedAt": "2026-12-21T12:18:19.635Z",
+  "project": {
+   "id": "demo-bode",
+   "name": "Bode de un filtro RC",
+   "kind": "analog",
+   "circuit": {
+    "components": [
+     {
+      "id": "fg",
+      "typeId": "instrument.function-generator",
+      "typeVersion": 1,
+      "ref": "FG1",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "shape": "cuadrada",
+       "frequency": 1000,
+       "amplitude": 2.5,
+       "offset": 2.5,
+       "duty": 50,
+       "sweepTo": 10000,
+       "sweepTime": 0.01
+      }
+     },
+     {
+      "id": "g1",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND1",
+      "position": {
+       "x": 0,
+       "y": 10
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "r",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R1",
+      "position": {
+       "x": 10,
+       "y": 0
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "resistance": 1000
+      }
+     },
+     {
+      "id": "c",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "C1",
+      "position": {
+       "x": 20,
+       "y": 2
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-07,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "g2",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND2",
+      "position": {
+       "x": 20,
+       "y": 12
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "osc",
+      "typeId": "instrument.oscilloscope",
+      "typeVersion": 1,
+      "ref": "OSC1",
+      "position": {
+       "x": 30,
+       "y": -6
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "g3",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND3",
+      "position": {
+       "x": 30,
+       "y": 4
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "mm",
+      "typeId": "instrument.multimeter",
+      "typeVersion": 1,
+      "ref": "MM1",
+      "position": {
+       "x": 26,
+       "y": 6
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "mode": "V alterna (RMS)"
+      }
+     },
+     {
+      "id": "g4",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND4",
+      "position": {
+       "x": 30,
+       "y": 16
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     }
+    ],
+    "wires": [
+     {
+      "id": "w1",
+      "from": {
+       "componentId": "fg",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "g1",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w2",
+      "from": {
+       "componentId": "fg",
+       "pinId": "+"
+      },
+      "to": {
+       "componentId": "r",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w3",
+      "from": {
+       "componentId": "r",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "c",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 20,
+        "y": 0
+       }
+      ]
+     },
+     {
+      "id": "w4",
+      "from": {
+       "componentId": "c",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "g2",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w5",
+      "from": {
+       "componentId": "fg",
+       "pinId": "+"
+      },
+      "to": {
+       "componentId": "osc",
+       "pinId": "CH1"
+      },
+      "points": [
+       {
+        "x": 30,
+        "y": 0
+       }
+      ]
+     },
+     {
+      "id": "w6",
+      "from": {
+       "componentId": "r",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "osc",
+       "pinId": "CH2"
+      },
+      "points": [
+       {
+        "x": 30,
+        "y": 0
+       }
+      ]
+     },
+     {
+      "id": "w7",
+      "from": {
+       "componentId": "osc",
+       "pinId": "REF"
+      },
+      "to": {
+       "componentId": "g3",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w8",
+      "from": {
+       "componentId": "r",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "mm",
+       "pinId": "+"
+      },
+      "points": [
+       {
+        "x": 26,
+        "y": 0
+       }
+      ]
+     },
+     {
+      "id": "w9",
+      "from": {
+       "componentId": "mm",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "g4",
+       "pinId": "G"
+      },
+      "points": []
+     }
+    ],
+    "junctions": [],
+    "labels": []
+   },
+   "simulation": {
+    "analysis": "ac",
+    "ac": {
+     "sweep": "dec",
+     "points": 30,
+     "fStart": 10,
+     "fStop": 1000000
+    }
+   },
+   "createdAt": "2026-12-16T00:00:00.000Z",
+   "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+   "algo": "SHA-256",
+   "digest": "b47f993708015679dbaa2b61ec661afdfaa666fc0649f860b298c8fdc276b25a"
+  }
+ }
+}

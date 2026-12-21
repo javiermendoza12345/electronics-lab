@@ -1,0 +1,362 @@
+{
+ "title": "Un fusible que se funde y un LED sin resistencia",
+ "author": "Electronics Lab",
+ "description": "Dos errores típicos: simula y mira qué se rompe y por qué. Prueba a arreglarlos.",
+ "tags": [
+  "fallas",
+  "principiantes"
+ ],
+ "addedAt": "2026-12-21",
+ "project": {
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+   "name": "Electronics Lab",
+   "version": "0.2.0"
+  },
+  "exportedAt": "2026-12-21T12:18:19.638Z",
+  "project": {
+   "id": "demo-fallas",
+   "name": "Fallas: fusible y LED sin resistencia",
+   "kind": "analog",
+   "circuit": {
+    "components": [
+     {
+      "id": "v",
+      "typeId": "power.dc-voltage",
+      "typeVersion": 1,
+      "ref": "V1",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "voltage": 9
+      }
+     },
+     {
+      "id": "g",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND1",
+      "position": {
+       "x": 0,
+       "y": 10
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "f",
+      "typeId": "passive.fuse",
+      "typeVersion": 1,
+      "ref": "F1",
+      "position": {
+       "x": 6,
+       "y": -2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "rating": 0.5,
+       "resistance": 0.1
+      }
+     },
+     {
+      "id": "r",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R1",
+      "position": {
+       "x": 16,
+       "y": -2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "resistance": 4.7
+      }
+     },
+     {
+      "id": "g2",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND2",
+      "position": {
+       "x": 26,
+       "y": 4
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "rl",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R2",
+      "position": {
+       "x": 16,
+       "y": 6
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "resistance": 470
+      }
+     },
+     {
+      "id": "d",
+      "typeId": "semiconductor.led",
+      "typeVersion": 1,
+      "ref": "D1",
+      "position": {
+       "x": 26,
+       "y": 6
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "color": "verde"
+      }
+     },
+     {
+      "id": "g3",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND3",
+      "position": {
+       "x": 34,
+       "y": 10
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "v2",
+      "typeId": "power.dc-voltage",
+      "typeVersion": 1,
+      "ref": "V2",
+      "position": {
+       "x": 0,
+       "y": 18
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "voltage": 5
+      }
+     },
+     {
+      "id": "g4",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND4",
+      "position": {
+       "x": 0,
+       "y": 28
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "d2",
+      "typeId": "semiconductor.led",
+      "typeVersion": 1,
+      "ref": "D2",
+      "position": {
+       "x": 8,
+       "y": 16
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "color": "rojo"
+      }
+     },
+     {
+      "id": "g5",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND5",
+      "position": {
+       "x": 18,
+       "y": 22
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     }
+    ],
+    "wires": [
+     {
+      "id": "w1",
+      "from": {
+       "componentId": "v",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "g",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w2",
+      "from": {
+       "componentId": "v",
+       "pinId": "+"
+      },
+      "to": {
+       "componentId": "f",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 6,
+        "y": 0
+       }
+      ]
+     },
+     {
+      "id": "w3",
+      "from": {
+       "componentId": "f",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "r",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w4",
+      "from": {
+       "componentId": "r",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "g2",
+       "pinId": "G"
+      },
+      "points": [
+       {
+        "x": 26,
+        "y": -2
+       }
+      ]
+     },
+     {
+      "id": "w5",
+      "from": {
+       "componentId": "f",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "rl",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 16,
+        "y": -2
+       }
+      ]
+     },
+     {
+      "id": "w6",
+      "from": {
+       "componentId": "rl",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "d",
+       "pinId": "A"
+      },
+      "points": []
+     },
+     {
+      "id": "w7",
+      "from": {
+       "componentId": "d",
+       "pinId": "K"
+      },
+      "to": {
+       "componentId": "g3",
+       "pinId": "G"
+      },
+      "points": [
+       {
+        "x": 34,
+        "y": 6
+       }
+      ]
+     },
+     {
+      "id": "w8",
+      "from": {
+       "componentId": "v2",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "g4",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w9",
+      "from": {
+       "componentId": "v2",
+       "pinId": "+"
+      },
+      "to": {
+       "componentId": "d2",
+       "pinId": "A"
+      },
+      "points": [
+       {
+        "x": 8,
+        "y": 18
+       }
+      ]
+     },
+     {
+      "id": "w10",
+      "from": {
+       "componentId": "d2",
+       "pinId": "K"
+      },
+      "to": {
+       "componentId": "g5",
+       "pinId": "G"
+      },
+      "points": [
+       {
+        "x": 18,
+        "y": 16
+       }
+      ]
+     }
+    ],
+    "junctions": [],
+    "labels": []
+   },
+   "simulation": {
+    "analysis": "op"
+   },
+   "createdAt": "2026-12-16T00:00:00.000Z",
+   "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+   "algo": "SHA-256",
+   "digest": "1ac1bf0ab06a34fa56fc83c45d1acaef716019066719600e1f1038cad1563e3f"
+  }
+ }
+}

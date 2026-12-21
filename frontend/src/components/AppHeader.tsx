@@ -1,13 +1,13 @@
-import { BookOpen, Calculator, FolderOpen, PanelsTopLeft, Wrench } from 'lucide-react';
+import { BookOpen, Calculator, FolderOpen, Images, PanelsTopLeft, Wrench } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { academyHref, calculatorsHref, dashboardHref, editorHref, practicesHref } from '../app/router';
+import { academyHref, calculatorsHref, dashboardHref, editorHref, galleryHref, practicesHref } from '../app/router';
 import { lastUsedTab, useTabs } from '../app/tabs';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageToggle } from './LanguageToggle';
 import { t } from '../app/i18n';
 
-type Section = 'projects' | 'academy' | 'practice' | 'tools';
+type Section = 'projects' | 'academy' | 'practice' | 'gallery' | 'tools';
 
 /** Cabecera común del panel principal, la Academia y las prácticas: marca, secciones y tema. */
 export function AppHeader({ section, children }: { readonly section: Section; readonly children?: ReactNode }) {
@@ -36,6 +36,7 @@ export function AppHeader({ section, children }: { readonly section: Section; re
           {link('projects', dashboardHref, t('Proyectos'), <FolderOpen size={16} />)}
           {link('academy', academyHref, t('Academia'), <BookOpen size={16} />)}
           {link('practice', practicesHref, t('Prácticas'), <Wrench size={16} />)}
+          {link('gallery', galleryHref, t('Galería'), <Images size={16} />)}
           {link('tools', calculatorsHref, t('Calculadoras'), <Calculator size={16} />)}
           {last ? (
             <a href={editorHref(last)} title={t('Volver a los proyectos abiertos en pestañas')} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">

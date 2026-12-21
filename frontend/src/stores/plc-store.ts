@@ -41,6 +41,10 @@ export interface PlcState {
   undo(): void;
   redo(): void;
   rename(name: string): void;
+  /** Vuelve al programa de otra versión del proyecto (se puede deshacer). */
+  restore(version: Project): void;
+  /** Lleva el proyecto al estado compartido con otra persona, sin tocar lo que se puede deshacer. */
+  applyRemote(target: Project): void;
   setRun(run: PlcRunState, runRevision?: number): void;
   setOperator(bit: number, on: boolean): void;
   selectCell(sel: LadderSelection | null): void;
@@ -98,6 +102,20 @@ export function createPlcStore(project: Project): PlcStore {
       const trimmed = name.trim().slice(0, 200);
       if (trimmed === '' || trimmed === get().project.name) return;
       set({ project: { ...get().project, name: trimmed }, revision: get().revision + 1 });
+    },
+    restore(version) {
+      const program = version.plc;
+      if (program) get().update(() => program);
+    },
+    applyRemote(target) {
+      const { plc: now, project: mine, past, future, revision } = get();
+      const next = target.plc ?? now;
+      const renamed = target.name !== mine.name;
+      if (next === now && !renamed) return;
+      // Solo los campos que cambió la otra persona, también en los pasos que se pueden deshacer.
+      const fields = Object.fromEntries((Object.keys(next) as (keyof PlcProgram)[]).filter((k) => next[k] !== now[k]).map((k) => [k, next[k]])) as Partial<PlcProgram>;
+      const merge = (p: PlcProgram): PlcProgram => ({ ...p, ...fields });
+      set({ plc: next, past: past.map(merge), future: future.map(merge), project: renamed ? { ...mine, name: target.name } : mine, revision: revision + 1, diagnostics: plcDiagnostics(next) });
     },
     setRun(run, runRevision) {
       set(runRevision === undefined ? { run } : { run, runRevision });

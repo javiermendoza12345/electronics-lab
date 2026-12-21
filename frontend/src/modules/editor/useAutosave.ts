@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsActiveTab } from '../../app/active-tab';
 import { projectEvents, projects, type ProjectChange } from '../../storage';
+import { contentKey } from '../../storage/content-key';
 import type { Project } from '@elab/schema';
 import type { StoreApi } from 'zustand/vanilla';
 
@@ -30,20 +31,6 @@ const DELAY_MS = 600;
 
 let originCounter = 0;
 const newOrigin = (): string => `${globalThis.crypto.randomUUID()}-${++originCounter}`;
-
-/**
- * Huella del contenido de un proyecto sin el nombre ni la fecha, con las claves ordenadas:
- * dos versiones con la misma huella solo se diferencian en el nombre.
- */
-export function contentKey(project: Project): string {
-  const rest: Partial<Project> = { ...project };
-  delete rest.name;
-  delete rest.updatedAt;
-  return JSON.stringify(rest, (_key, value: unknown) => {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  });
-}
 
 /**
  * Guarda el proyecto en IndexedDB poco después de cada cambio, y de inmediato al salir

@@ -1,8 +1,9 @@
 import { Timer } from 'lucide-react';
 import { useEffect } from 'react';
-import { finishExam, formatCountdown, isExpired, useExams, useNow, useRunningExam } from '../../app/exam';
+import { finishExam, formatCountdown, isExpired, useExams, useHelpLocked, useNow, useRunningExam } from '../../app/exam';
 import { t } from '../../app/i18n';
 import { navigate } from '../../app/router';
+import { stopSessions } from '../../collab/registry';
 import { academy } from '../../storage';
 
 /** Lo que tarda el autoguardado en escribir los últimos cambios al salir del editor. */
@@ -14,7 +15,8 @@ const closing = new Set<string>();
 
 /**
  * Cierra los exámenes a los que se les acaba el tiempo: lleva al alumno a la página de
- * entrega (al salir, el editor guarda) y congela el proyecto tal como estaba. No pinta nada.
+ * entrega (al salir, el editor guarda) y congela el proyecto tal como estaba. Si el examen es
+ * sin ayudas, corta además la edición a la vez con otra persona. No pinta nada.
  */
 export function ExamWatcher() {
   const exams = useExams();
@@ -37,6 +39,10 @@ export function ExamWatcher() {
       }, FLUSH_MS);
     }
   }, [exams, now]);
+  const locked = useHelpLocked();
+  useEffect(() => {
+    if (locked) stopSessions();
+  }, [locked]);
   return null;
 }
 
