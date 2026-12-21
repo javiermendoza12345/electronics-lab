@@ -84,5 +84,12 @@ test('historial, organizar, color de cable e imagen del esquema', async ({ page 
   await page.getByRole('button', { name: 'Guardar imagen' }).click();
   const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /PNG/ }).click()]);
   expect(png.suggestedFilename()).toMatch(/\.png$/);
+  // Diseño de placa para calcar: PDF de varias hojas a tamaño real.
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  const [pcb] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /Placa para calcar/ }).click()]);
+  expect(pcb.suggestedFilename()).toMatch(/-placa\.pdf$/);
+  const pdf = Buffer.concat(await (await pcb.createReadStream()).toArray()).toString('latin1');
+  expect(pdf.startsWith('%PDF-')).toBe(true);
+  expect(pdf.match(/\/Type \/Page /g)).toHaveLength(4);
   expect(problems).toEqual([]);
 });

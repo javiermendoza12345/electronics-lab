@@ -32,7 +32,7 @@ import { ShareButton } from './ShareButton';
 import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -119,7 +119,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg }: { reado
       <div className="ml-auto flex shrink-0 items-center gap-1">
       <SaveIndicator status={status} />
       <ThemeToggle />
-      <ImageMenu onPng={onPng} onSvg={onSvg} />
+      <ImageMenu onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <ShareButton makeLink={onShareLink} />
       <button type="button" onClick={onExport} title="Exportar" className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
         <Download size={16} /> <span className="sr-only xl:not-sr-only">Exportar</span>
