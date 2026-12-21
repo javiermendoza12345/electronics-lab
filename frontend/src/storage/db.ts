@@ -23,6 +23,8 @@ export interface TutorialProgress {
   readonly exercises: readonly string[];
   /** Mejor resultado de la evaluación. */
   readonly quiz?: { readonly correct: number; readonly total: number; readonly passed: boolean };
+  /** Cuándo se completó (prácticas y retos: comprobación superada o marcada a mano). */
+  readonly completedAt?: string;
   readonly updatedAt: string;
 }
 

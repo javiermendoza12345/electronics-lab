@@ -69,8 +69,13 @@ export interface PracticeProject {
 }
 
 export function practiceDomain(p: PracticeProject): PracticeDomain {
-  if (p.project.kind === 'plc') return 'plc';
-  if (p.project.kind === 'arduino' || (p.project.code?.length ?? 0) > 0) return 'arduino';
-  if (p.project.kind === 'digital' || p.project.simulation.analysis === 'digital') return 'digital';
+  return projectDomain(p.project);
+}
+
+/** Tipo de simulación de un proyecto cualquiera (práctica, reto o tarea). */
+export function projectDomain(project: Project): PracticeDomain {
+  if (project.kind === 'plc') return 'plc';
+  if (project.kind === 'arduino' || (project.code?.length ?? 0) > 0) return 'arduino';
+  if (project.kind === 'digital' || project.simulation.analysis === 'digital') return 'digital';
   return 'analog';
 }

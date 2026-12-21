@@ -25,7 +25,12 @@ export async function decodeShare(payload: string): Promise<string> {
 
 /** Enlace absoluto que abre el proyecto en esta misma instalación de la aplicación. */
 export function shareUrl(payload: string, location: Pick<Location, 'origin' | 'pathname' | 'search'> = window.location): string {
-  return `${location.origin}${location.pathname}${location.search}${sharedHref(payload)}`;
+  return appUrl(sharedHref(payload), location);
+}
+
+/** Enlace absoluto a una ruta (`#/…`) de esta misma instalación de la aplicación. */
+export function appUrl(hash: string, location: Pick<Location, 'origin' | 'pathname' | 'search'> = window.location): string {
+  return `${location.origin}${location.pathname}${location.search}${hash}`;
 }
 
 async function pipe(input: Uint8Array, transform: CompressionStream | DecompressionStream): Promise<Uint8Array> {

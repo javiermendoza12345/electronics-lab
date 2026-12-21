@@ -11,6 +11,11 @@ const AcademyPage = lazy(() => import('../modules/academy/AcademyPage').then((m)
 const SharedProject = lazy(() => import('../modules/dashboard/SharedProject').then((m) => ({ default: m.SharedProject })));
 const PracticePage = lazy(() => import('../modules/practice/PracticePage').then((m) => ({ default: m.PracticePage })));
 const PracticeDetail = lazy(() => import('../modules/practice/PracticeDetail').then((m) => ({ default: m.PracticeDetail })));
+const CalculatorsPage = lazy(() => import('../modules/tools/CalculatorsPage').then((m) => ({ default: m.CalculatorsPage })));
+const ChallengePage = lazy(() => import('../modules/practice/ChallengePage').then((m) => ({ default: m.ChallengePage })));
+const TeacherPage = lazy(() => import('../modules/teacher/TeacherPage').then((m) => ({ default: m.TeacherPage })));
+const TaskPage = lazy(() => import('../modules/teacher/TaskPage').then((m) => ({ default: m.TaskPage })));
+const SubmissionPage = lazy(() => import('../modules/teacher/SubmissionPage').then((m) => ({ default: m.SubmissionPage })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
 const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
@@ -62,6 +67,41 @@ function Page() {
     return (
       <Suspense fallback={loading('el proyecto de práctica')}>
         <PracticeDetail key={route.practiceId} practiceId={route.practiceId} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'challenge') {
+    return (
+      <Suspense fallback={loading('el reto')}>
+        <ChallengePage key={route.challengeId} challengeId={route.challengeId} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'teacher') {
+    return (
+      <Suspense fallback={loading('el modo profesor')}>
+        <TeacherPage />
+      </Suspense>
+    );
+  }
+  if (route.page === 'task') {
+    return (
+      <Suspense fallback={loading('la tarea')}>
+        <TaskPage key={route.payload} payload={route.payload} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'submission') {
+    return (
+      <Suspense fallback={loading('la entrega')}>
+        <SubmissionPage key={route.payload} payload={route.payload} />
+      </Suspense>
+    );
+  }
+  if (route.page === 'calculators') {
+    return (
+      <Suspense fallback={loading('las calculadoras')}>
+        <CalculatorsPage />
       </Suspense>
     );
   }
