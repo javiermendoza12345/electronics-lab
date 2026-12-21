@@ -1,4 +1,4 @@
-import { GROUND, type AmStation, type AnalogCircuit, type FmStation, type AnalogResult, type Element } from '../ir.js';
+import { GROUND, waveValue, type AmStation, type AnalogCircuit, type FmStation, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
 import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
@@ -114,6 +114,7 @@ function stampCurrent(sys: DenseSystem, a: number, b: number, i: number): void {
 function sourceValue(e: Extract<Element, { kind: 'V' }>, mode: Mode): number {
   if (mode.kind === 'dc') return e.dc * mode.scale;
   if (e.am || e.fm) return e.dc + amValue(e.am ?? [], mode.t) + fmValue(e.fm ?? [], mode.t);
+  if (e.wave) return waveValue(e.wave, mode.t);
   if (!e.sine) return e.dc;
   const s = e.sine;
   return s.offset + s.amplitude * Math.sin(2 * Math.PI * s.frequency * mode.t + (s.phaseDeg * Math.PI) / 180);

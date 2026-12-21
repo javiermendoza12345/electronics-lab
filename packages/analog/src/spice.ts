@@ -1,4 +1,4 @@
-import { GROUND, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
+import { GROUND, wavePulse, type AnalogCircuit, type AnalogResult, type Analysis, type BjtModel, type DiodeModel, type Element, type MosModel } from './ir.js';
 import { OPAMP_MIN_HALF, SWITCH_ARG_LIMIT } from './mna/devices.js';
 
 /**
@@ -113,6 +113,23 @@ function modulatedSourceLines(e: Extract<Element, { kind: 'V' }>, node: (id: str
   return [`${e.name} ${node(e.p)} ${mid} DC 0`, `B${e.name}_am ${mid} ${node(e.n)} V=${num(e.dc)}+${terms.join('+') || '0'}`].join('\n');
 }
 
+/**
+ * Generador de funciones: PULSE para cuadrada, triangular y sierra (los mismos tiempos que
+ * pulseValue del solver MNA) y una fuente B con la fase de sweepPhase para el barrido.
+ */
+function waveSourceLines(e: Extract<Element, { kind: 'V' }>, w: NonNullable<Extract<Element, { kind: 'V' }>['wave']>, node: (id: string) => string): string {
+  const ac = e.ac ? ` AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}` : '';
+  const p = wavePulse(w);
+  if (p) return `${e.name} ${node(e.p)} ${node(e.n)} DC ${num(p.v1)}${ac} PULSE(${num(p.v1)} ${num(p.v2)} 0 ${num(p.rise)} ${num(p.fall)} ${num(p.width)} ${num(p.period)})`;
+  const mid = `${e.name.toLowerCase()}_fg`;
+  const twoPi = num(2 * Math.PI);
+  const T = num(w.sweepTime);
+  const k = num((w.sweepTo - w.frequency) / w.sweepTime);
+  const f0 = num(w.frequency);
+  const phase = `(time<${T} ? ${twoPi}*(${f0}*time+${k}*time*time/2) : ${twoPi}*(${f0}*${T}+${k}*${T}*${T}/2+${num(w.sweepTo)}*(time-${T})))`;
+  return [`${e.name} ${node(e.p)} ${mid} DC 0${ac}`, `B${e.name}_fg ${mid} ${node(e.n)} V=${num(w.offset)}+${num(w.amplitude)}*sin(${phase})`].join('\n');
+}
+
 function elementLine(e: Element, node: (id: string) => string): string {
   switch (e.kind) {
     case 'R':
@@ -133,6 +150,7 @@ function elementLine(e: Element, node: (id: string) => string): string {
       return `${e.name} ${node(e.out)} 0 V=${opampExpression(e, node)}`;
     case 'V': {
       if (e.am || e.fm) return modulatedSourceLines(e, node);
+      if (e.wave) return waveSourceLines(e, e.wave, node);
       const parts = [`${e.name} ${node(e.p)} ${node(e.n)} DC ${num(e.dc)}`];
       if (e.ac) parts.push(`AC ${num(e.ac.magnitude)} ${num(e.ac.phaseDeg)}`);
       if (e.sine) {
