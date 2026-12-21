@@ -6,3 +6,4 @@ export { GMIN_RESISTANCE, fromSpice, toSpice, type RawVector, type SpiceDeck } f
 export { MnaError, amValue, fmValue, mnaOperatingPoint, mnaTransient, pnjlim, type MnaErrorCode, type MnaOptions, type PinDrive } from './mna/solver.js';
 export { RealtimeSolver } from './mna/realtime.js';
 export { probeValues, sampleAt } from './probes.js';
+export { MAX_FFT_POINTS, bodeMetrics, fft, interpolate, lowerBound, measure, resampleUniform, spectrum, triggerTimes, type BodeMetrics, type Measurements, type Spectrum, type TriggerEdge } from './dsp.js';

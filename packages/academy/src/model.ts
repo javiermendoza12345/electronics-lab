@@ -26,6 +26,8 @@ export type ArduinoStep =
   | { readonly serialIn: string }
   | { readonly expectPin: string; readonly level: 'high' | 'low' }
   | { readonly expectLed: string; readonly lit: boolean }
+  /** Simula `window` segundos y mide la frecuencia (Hz) con que se enciende el LED. */
+  | { readonly expectBlink: string; readonly window: number; readonly range: Range }
   | { readonly expectReading: string; readonly range: Range }
   /** Media desde el paso anterior de un motor (rpm) o un zumbador (voltios en bornes). */
   | { readonly expectActuator: string; readonly range: Range }

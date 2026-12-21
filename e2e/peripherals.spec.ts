@@ -91,5 +91,20 @@ test('historial, organizar, color de cable e imagen del esquema', async ({ page 
   const pdf = Buffer.concat(await (await pcb.createReadStream()).toArray()).toString('latin1');
   expect(pdf.startsWith('%PDF-')).toBe(true);
   expect(pdf.match(/\/Type \/Page /g)).toHaveLength(4);
+  // Gerber para fabricar: un ZIP con las capas y los taladros.
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  const [gerber] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: /Gerber/ }).click()]);
+  expect(gerber.suggestedFilename()).toMatch(/-gerber\.zip$/);
+  const zipText = Buffer.concat(await (await gerber.createReadStream()).toArray()).toString('latin1');
+  expect(zipText.startsWith('PK')).toBe(true);
+  for (const layer of ['-B_Cu.gbl', '-F_Silkscreen.gto', '-Edge_Cuts.gm1', '.drl']) expect(zipText).toContain(layer);
+  // Vista 3D de la placa montada: se abre en un diálogo y se cierra con Esc.
+  await page.getByRole('button', { name: 'Guardar imagen' }).click();
+  await page.getByRole('menuitem', { name: /3D/ }).click();
+  const viewer = page.getByRole('dialog', { name: 'Placa montada en 3D' });
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: 'Cobre (abajo)' }).click();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toBeHidden();
   expect(problems).toEqual([]);
 });

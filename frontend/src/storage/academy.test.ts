@@ -52,4 +52,15 @@ describe('progreso de la Academia', () => {
     expect(p.quiz).toEqual({ correct: 3, total: 3, passed: true });
     expect((await academy.all()).get(tutorial.id)?.exercises).toEqual(['a']);
   });
+
+  it('marca prácticas y retos como completados y los lista por prefijo', async () => {
+    const { academy } = setup();
+    const first = await academy.markCompleted('practica:blink-arduino');
+    const again = await academy.markCompleted('practica:blink-arduino');
+    expect(again.completedAt).toBe(first.completedAt);
+    await academy.markCompleted('reto:divisor-3v3');
+    await academy.workingProject('practica:semaforo-arduino', tutorial.project);
+    expect([...(await academy.completed('practica:'))]).toEqual(['blink-arduino']);
+    expect([...(await academy.completed('reto:'))]).toEqual(['divisor-3v3']);
+  });
 });

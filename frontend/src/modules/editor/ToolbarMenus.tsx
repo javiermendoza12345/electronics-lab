@@ -8,8 +8,10 @@ import {
   AlignStartVertical,
   AlignVerticalSpaceAround,
   CircuitBoard,
+  Box,
   Clipboard,
   Copy,
+  Factory,
   CopyPlus,
   Group as GroupIcon,
   History,
@@ -188,11 +190,14 @@ export function HistoryMenu() {
   );
 }
 
+/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar o vista 3D. */
+export type PcbExport = 'pdf' | 'gerber' | '3d';
+
 /**
- * Guardar el esquema como imagen o como diseño de placa para fabricarla a mano.
+ * Guardar el esquema como imagen o como diseño de placa para fabricarla.
  * No se llama «Exportar» para no confundirse con el proyecto.
  */
-export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
+export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   return (
     <Menu label={t('Guardar imagen')} icon={<Image size={18} />} align="right">
       {(close) => (
@@ -215,7 +220,23 @@ export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void;
             label={t('Placa para calcar (PDF a tamaño real)')}
             icon={<CircuitBoard size={16} />}
             onClick={() => {
-              onPcb();
+              onPcb('pdf');
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Placa para fabricar (Gerber en ZIP)')}
+            icon={<Factory size={16} />}
+            onClick={() => {
+              onPcb('gerber');
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Ver la placa montada en 3D')}
+            icon={<Box size={16} />}
+            onClick={() => {
+              onPcb('3d');
               close();
             }}
           />

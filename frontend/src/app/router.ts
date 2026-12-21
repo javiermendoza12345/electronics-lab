@@ -8,13 +8,22 @@ export type Route =
   | { readonly page: 'tutorial'; readonly tutorialId: string }
   | { readonly page: 'practice' }
   | { readonly page: 'practice-detail'; readonly practiceId: string }
-  | { readonly page: 'shared'; readonly payload: string };
+  | { readonly page: 'shared'; readonly payload: string }
+  | { readonly page: 'calculators' }
+  | { readonly page: 'challenge'; readonly challengeId: string }
+  | { readonly page: 'teacher' }
+  | { readonly page: 'task'; readonly payload: string }
+  | { readonly page: 'submission'; readonly payload: string };
 
 const EDITOR = /^#\/proyecto\/([A-Za-z0-9_-]{1,64})$/;
 const TUTORIAL = /^#\/academia\/([a-z0-9-]{1,64})$/;
 const PRACTICE = /^#\/practicas\/([a-z0-9-]{1,64})$/;
+const CHALLENGE = /^#\/retos\/([a-z0-9-]{1,64})$/;
 /** Proyecto compartido: el archivo comprimido en base64url (ver app/share.ts). */
 const SHARED = /^#\/compartir\/([A-Za-z0-9_-]+)$/;
+/** Tarea del modo profesor y entrega del alumno (ver modules/teacher/task.ts). */
+const TASK = /^#\/tarea\/([A-Za-z0-9_-]+)$/;
+const SUBMISSION = /^#\/entrega\/([A-Za-z0-9_-]+)$/;
 
 export function parseRoute(hash: string): Route {
   const id = EDITOR.exec(hash)?.[1];
@@ -23,10 +32,18 @@ export function parseRoute(hash: string): Route {
   if (tutorial) return { page: 'tutorial', tutorialId: tutorial };
   const practice = PRACTICE.exec(hash)?.[1];
   if (practice) return { page: 'practice-detail', practiceId: practice };
+  const challenge = CHALLENGE.exec(hash)?.[1];
+  if (challenge) return { page: 'challenge', challengeId: challenge };
   const payload = SHARED.exec(hash)?.[1];
   if (payload) return { page: 'shared', payload };
+  const task = TASK.exec(hash)?.[1];
+  if (task) return { page: 'task', payload: task };
+  const submission = SUBMISSION.exec(hash)?.[1];
+  if (submission) return { page: 'submission', payload: submission };
+  if (hash === '#/profesor') return { page: 'teacher' };
   if (hash === '#/academia') return { page: 'academy' };
   if (hash === '#/practicas') return { page: 'practice' };
+  if (hash === '#/calculadoras') return { page: 'calculators' };
   return { page: 'dashboard' };
 }
 
@@ -36,6 +53,11 @@ export const tutorialHref = (tutorialId: string): string => `#/academia/${tutori
 export const practicesHref = '#/practicas';
 export const practiceHref = (practiceId: string): string => `#/practicas/${practiceId}`;
 export const dashboardHref = '#/';
+export const calculatorsHref = '#/calculadoras';
+export const teacherHref = '#/profesor';
+export const taskHref = (payload: string): string => `#/tarea/${payload}`;
+export const submissionHref = (payload: string): string => `#/entrega/${payload}`;
+export const challengeHref = (challengeId: string): string => `#/retos/${challengeId}`;
 
 export function navigate(href: string): void {
   window.location.hash = href;

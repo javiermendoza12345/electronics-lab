@@ -248,6 +248,13 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
         sim.run(step.run);
         continue;
       }
+      if ('expectBlink' in step) {
+        elapsed += step.window;
+        if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        const failure = blinkStep(sim, step);
+        if (failure) return { label, ok: false, detail: failure };
+        continue;
+      }
       const failure = arduinoStep(state, step);
       if (failure) return { label, ok: false, detail: failure };
     }
@@ -258,8 +265,34 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
   return { label, ok: true, detail: 'El programa y el circuito se comportan como se espera.' };
 }
 
+/** Intervalo de muestreo al medir un parpadeo: 1 ms basta hasta unos 100 Hz. */
+const BLINK_SAMPLE_S = 1e-3;
+
+/** Mide la frecuencia del LED por sus encendidos (flancos de apagado a encendido). */
+function blinkStep(sim: ArduinoSimulation, step: Extract<ArduinoStep, { expectBlink: string }>): string | null {
+  sim.snapshot();
+  const rises: number[] = [];
+  let lit: boolean | null = null;
+  const samples = Math.round(step.window / BLINK_SAMPLE_S);
+  for (let i = 0; i < samples; i++) {
+    sim.run(BLINK_SAMPLE_S);
+    const now = (sim.snapshot().diodeCurrents[step.expectBlink] ?? 0) > LED_ON_AMPS;
+    if (lit === false && now) rises.push(sim.time);
+    lit = now;
+  }
+  const hz = (v: number): string => `${v.toLocaleString('es', { maximumFractionDigits: 2 })} Hz`;
+  const wanted = `se esperaba entre ${hz(step.range.min)} y ${hz(step.range.max)}`;
+  const first = rises[0];
+  const last = rises.at(-1);
+  if (rises.length < 2 || first === undefined || last === undefined) {
+    return `En ${formatEngineering(step.window, 's', 3)} el LED no llega a parpadear dos veces (${lit ? 'se queda encendido' : 'se queda apagado o casi'}); ${wanted}.`;
+  }
+  const f = (rises.length - 1) / (last - first);
+  return inRange(f, step.range) ? null : `El LED parpadea a ${hz(f)}; ${wanted}.`;
+}
+
 /** Aplica un paso que no es de tiempo; devuelve el motivo del fallo de una expectativa. */
-function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number }>): string | null {
+function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number } | { expectBlink: string }>): string | null {
   if ('press' in step) s.sim.setClosed(step.press, step.closed);
   else if ('pot' in step) s.sim.setPosition(step.pot, step.position);
   else if ('sensor' in step) s.sim.setSensor(step.sensor, step.value);

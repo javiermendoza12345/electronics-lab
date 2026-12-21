@@ -1,3 +1,4 @@
+import type { Damage } from './damage';
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult } from '@elab/analog';
 import type { DeviceState } from '@elab/arduino';
@@ -129,6 +130,8 @@ export interface EditorState {
   readonly serialLog: Readonly<Record<string, string>>;
   /** Pulsadores mantenidos y posición actual de los potenciómetros durante la ejecución. */
   readonly pressed: ReadonlySet<string>;
+  /** Piezas dañadas por una simulación (fallas simuladas), con el instante en que se rompieron. */
+  readonly damaged: ReadonlyMap<string, Damage & { readonly at: number }>;
 }
 
 export interface EditorActions {
@@ -174,6 +177,10 @@ export interface EditorActions {
   setDigitalOutput(output: DigitalOutput): void;
   setLive(live: LiveState): void;
   setPressed(componentId: string, pressed: boolean): void;
+  /** Marca piezas como dañadas (las que ya lo estaban conservan su instante). */
+  addDamage(list: readonly Damage[]): void;
+  /** Cambia una pieza dañada por una nueva, o todas si no se indica. */
+  repair(componentId?: string): void;
   appendSerial(componentId: string, text: string): void;
   clearSerial(componentId: string): void;
   /** Sustituye el código de una placa (programa y fuente). */
@@ -255,6 +262,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       live: { status: 'idle' },
       serialLog: {},
       pressed: new Set(),
+      damaged: new Map(),
 
       setTool: (tool) => {
         get().cancelDraft();
@@ -420,6 +428,21 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setEngine: (engine) => set({ engine }),
       setSimulation: (simulation) => set({ simulation }),
       setOutput: (output) => set({ output, simulation: { status: 'idle' } }),
+      addDamage: (list) => {
+        if (list.length === 0) return;
+        const next = new Map(get().damaged);
+        const at = Date.now();
+        for (const d of list) if (!next.has(d.componentId)) next.set(d.componentId, { ...d, at });
+        set({ damaged: next });
+      },
+      repair: (componentId) => {
+        if (componentId === undefined) set({ damaged: new Map() });
+        else if (get().damaged.has(componentId)) {
+          const next = new Map(get().damaged);
+          next.delete(componentId);
+          set({ damaged: next });
+        }
+      },
       setDigitalOutput: (digitalOutput) => set({ digitalOutput, simulation: { status: 'idle' } }),
       setLive: (live) => set(live.status === 'running' || live.status === 'loading' ? { live } : { live, pressed: new Set() }),
       setPressed: (componentId, pressed) => {

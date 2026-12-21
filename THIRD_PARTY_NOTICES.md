@@ -67,6 +67,7 @@ Incluidas en la aplicación publicada (Fase 2):
 | Workbox (vía vite-plugin-pwa) | MIT | Service worker para uso sin conexión |
 | avr8js | MIT | Emulador del ATmega328P (Fase 4) |
 | CodeMirror 6 (`codemirror`, `@codemirror/*`, `@lezer/*`) | MIT | Editor de código (Fase 4); `@codemirror/lint` marca los errores de compilación |
+| three.js | MIT | Vista 3D de la placa montada (se descarga solo al abrirla) |
 
 Solo de desarrollo: Vite, Tailwind CSS, TypeScript, ESLint, Vitest, fake-indexeddb
 (Apache-2.0) y Playwright (Apache-2.0).

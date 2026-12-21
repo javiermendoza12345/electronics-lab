@@ -1,8 +1,10 @@
 import type { SymbolShape } from '@elab/component-sdk';
 import { componentBounds, toWorld, type Point } from '../../../stores/circuit/geometry';
 import { displayValue } from '../export-image';
+import { DRILL_MM, DRILL_WIRE_MM } from './footprints';
 import { PITCH_MM, pinName, type PcbLayout } from './layout';
 import { t } from '../../../app/i18n';
+import { layoutSilk, type SilkShape } from './silk';
 
 /**
  * Hojas imprimibles de la placa, en milímetros reales (eje y hacia abajo), listas para
@@ -21,11 +23,8 @@ export interface Sheet {
   readonly prims: readonly Prim[];
 }
 
-/** Medidas de fabricación, en mm. */
+/** Ancho de las pistas, en mm (pads y agujeros: ver cada pad y footprints.ts). */
 export const TRACE_MM = 1;
-export const PAD_MM = 2;
-export const DRILL_MM = 0.8;
-export const DRILL_WIRE_MM = 1;
 const CHAMFER_MM = 3;
 const INK = '#000000';
 const MUTED = '#475569';
@@ -94,9 +93,9 @@ function scaleBar(f: Frame, layout: PcbLayout): Prim[] {
 function copperPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   const out: Prim[] = [];
   for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: TRACE_MM, color: INK });
-  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: PAD_MM / 2, fill: INK });
+  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.diameter / 2, fill: INK });
   // El agujero en blanco sirve de guía para el punzón y la broca.
-  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: (p.kind === 'part' ? DRILL_MM : DRILL_WIRE_MM) / 2, fill: '#ffffff' });
+  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.drill / 2, fill: '#ffffff' });
   return out;
 }
 
@@ -151,9 +150,9 @@ function padLabels(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     const b = at(t.b);
     busy.push({ x0: Math.min(a.x, b.x) - half, y0: Math.min(a.y, b.y) - half, x1: Math.max(a.x, b.x) + half, y1: Math.max(a.y, b.y) + half });
   }
-  const r = PAD_MM / 2 + 0.15;
   for (const p of layout.pads) {
     const c = at(p);
+    const r = p.diameter / 2 + 0.15;
     busy.push({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: c.y + r });
   }
   const c0 = at(layout.board);
@@ -169,7 +168,7 @@ function padLabels(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     const c = at(pad);
     const w = text.length * LABEL_MM * 0.56;
     const h = LABEL_MM;
-    const g = PAD_MM / 2 + 0.3;
+    const g = pad.diameter / 2 + 0.3;
     // Esquina superior izquierda de cada sitio candidato.
     const spots: Point[] = [
       { x: c.x + g, y: c.y - h / 2 },
@@ -224,21 +223,38 @@ function symbolPrims(shape: SymbolShape, world: (p: Point) => Point): Prim | und
   }
 }
 
+function silkPrim(s: SilkShape, at: (p: Point) => Point, color: string): Prim {
+  switch (s.t) {
+    case 'poly':
+      return { t: 'poly', pts: s.pts.map(at), w: 0.25, color, ...(s.close ? { close: true } : {}) };
+    case 'circle':
+      return { t: 'circle', ...at(s.c), r: s.r * PITCH_MM, stroke: color, w: 0.25 };
+    case 'text':
+      return { t: 'text', ...at(s.at), text: s.text, size: s.size * 1.4, color, anchor: s.anchor, bold: true };
+  }
+}
+
 function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   const out: Prim[] = [];
   for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: TRACE_MM, color: COPPER_HINT });
-  for (const { inst, def, external } of layout.parts) {
-    if (external) continue;
-    const world = (p: Point) => at(toWorld(inst, p));
-    for (const s of def.symbol.shapes) {
-      const prim = symbolPrims(s, world);
-      if (prim) out.push(prim);
+  const silk = new Map(layoutSilk(layout).map((s) => [s.ref, s]));
+  for (const { inst, def, footprint } of layout.parts) {
+    if (!footprint) continue;
+    if (footprint.generic) {
+      // Sin huella propia: el símbolo del esquema indica dónde va.
+      const world = (p: Point) => at(toWorld(inst, p));
+      for (const s of def.symbol.shapes) {
+        const prim = symbolPrims(s, world);
+        if (prim) out.push(prim);
+      }
+      continue;
     }
+    for (const s of silk.get(inst.ref)?.shapes ?? []) if (s.t !== 'text') out.push(silkPrim(s, at, PART_INK));
   }
   for (const p of layout.pads) {
     const c = at(p);
-    out.push({ t: 'circle', ...c, r: PAD_MM / 2, fill: '#ffffff', stroke: INK, w: 0.25 });
-    out.push({ t: 'circle', ...c, r: (p.kind === 'part' ? DRILL_MM : DRILL_WIRE_MM) / 2, fill: INK });
+    out.push({ t: 'circle', ...c, r: p.diameter / 2, fill: '#ffffff', stroke: INK, w: 0.25 });
+    out.push({ t: 'circle', ...c, r: p.drill / 2, fill: INK });
   }
   layout.jumpers.forEach((j, i) => {
     const a = at(j.a);
@@ -246,7 +262,7 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     out.push({ t: 'poly', pts: [a, b], w: 0.6, color: JUMPER_INK, dash: [1.2, 0.9] });
     out.push({ t: 'text', x: (a.x + b.x) / 2 + 1.2, y: (a.y + b.y) / 2 - 1.2, text: `P${i + 1}`, size: 2.2, color: JUMPER_INK, bold: true });
   });
-  for (const { inst, def, external } of layout.parts) {
+  for (const { inst, def, external, footprint } of layout.parts) {
     if (external) {
       for (const pin of def.pins) {
         const pad = layout.pads.find((p) => p.pins.includes(pinName(inst.ref, pin)));
@@ -256,8 +272,9 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
       }
       continue;
     }
-    // Como en el esquema: en piezas horizontales, referencia arriba y valor abajo; en las verticales, a un lado.
-    const box = componentBounds(inst, def);
+    // En piezas horizontales, referencia arriba y valor abajo; en las verticales, a un lado.
+    const sb = footprint && !footprint.generic ? silk.get(inst.ref)?.box : undefined;
+    const box = sb ? { x: sb.x0, y: sb.y0, width: sb.x1 - sb.x0, height: sb.y1 - sb.y0 } : componentBounds(inst, def);
     const p0 = at({ x: box.x, y: box.y });
     const p1 = at({ x: box.x + box.width, y: box.y + box.height });
     const [left, right, top, bottom] = [Math.min(p0.x, p1.x), Math.max(p0.x, p1.x), Math.min(p0.y, p1.y), Math.max(p0.y, p1.y)];
@@ -276,10 +293,17 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
 
 const dec = (v: number): string => (Math.round(v * 10) / 10).toString().replace('.', ',');
 
+/** Agujeros agrupados por broca: «Agujeros: 18 de 0,8 mm y 6 de 1 mm.» */
+export function drillGroups(layout: PcbLayout): { readonly drill: number; readonly count: number }[] {
+  const by = new Map<number, number>();
+  for (const p of layout.pads) by.set(p.drill, (by.get(p.drill) ?? 0) + 1);
+  return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([drill, count]) => ({ drill, count }));
+}
+
 function countHoles(layout: PcbLayout): string {
-  const parts = layout.pads.filter((p) => p.kind === 'part').length;
-  const wires = layout.pads.length - parts;
-  return t('Agujeros: {0} de {1} mm (patillas){2}.', { 0: parts, 1: dec(DRILL_MM), 2: wires > 0 ? t(' y {0} de {1} mm (cables y puentes)', { 0: wires, 1: dec(DRILL_WIRE_MM) }) : '' });
+  const groups = drillGroups(layout).map((g) => t('{0} de {1} mm', { 0: g.count, 1: dec(g.drill) }));
+  const list = groups.length > 1 ? `${groups.slice(0, -1).join(', ')} y ${groups[groups.length - 1] ?? ''}` : (groups[0] ?? '0');
+  return t('Agujeros: {0}.', { 0: list });
 }
 
 /**
@@ -350,9 +374,10 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
 function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
   const lines: { text: string; bold?: boolean; color?: string }[] = [];
   lines.push({ text: t('Piezas'), bold: true });
-  for (const { inst, def, external } of layout.parts) {
+  for (const { inst, def, external, footprint } of layout.parts) {
     const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
-    lines.push({ text: `${inst.ref}  ${def.name}${value ? ` · ${value}` : ''}${external ? t('  (fuera de la placa: suelda sus cables en los pads marcados)') : ''}` });
+    const where = external ? t('  (fuera de la placa: suelda sus cables en los pads marcados)') : footprint ? `  [${footprint.name}]` : '';
+    lines.push({ text: `${inst.ref}  ${def.name}${value ? ` · ${value}` : ''}${where}` });
   }
   lines.push({ text: '' });
   if (layout.jumpers.length > 0) {
@@ -371,9 +396,10 @@ function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
     t('2. Lija la placa con lana de acero y límpiala con alcohol.'),
     t('3. Calca la hoja 1 sobre el cobre (o plancha la hoja 3 si usas tóner) y repasa con rotulador indeleble.'),
     t('4. Graba en cloruro férrico (o persulfato), enjuaga y quita la tinta con alcohol o acetona.'),
-    t('5. Marca el centro de cada pad con un punzón y perfora: {0} mm para patillas, {1} mm para cables.', { 0: dec(DRILL_MM), 1: dec(DRILL_WIRE_MM) }),
+    t('5. Marca el centro de cada pad con un punzón y perfora: {0} mm para patillas finas, {1} mm para patillas gruesas, cables y puentes.', { 0: dec(DRILL_MM), 1: dec(DRILL_WIRE_MM) }),
     t('6. Coloca las piezas según la hoja 2, suelda los puentes primero y luego las piezas.'),
-    t('La separación entre patillas sigue la rejilla del esquema (2,54 mm por punto): comprueba que tus piezas encajan.'),
+    t('Cada pieza usa su huella real (entre corchetes): la separación entre agujeros es la de la pieza de verdad.'),
+    t('Respeta las marcas: banda del diodo, cara plana del transistor y del LED, franja «−» del electrolítico y muesca del integrado.'),
   ].forEach((text) => lines.push({ text }));
 
   const prims: Prim[] = header(name, t('Piezas, puentes y pasos'), [countHoles(layout)]);

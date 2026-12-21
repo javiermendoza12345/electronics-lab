@@ -101,6 +101,18 @@ test('transitorio y respuesta en frecuencia de un filtro RC con osciloscopio', a
   await expect(panel(page).getByRole('img', { name: 'Gráfica de tensión' })).toBeVisible();
   await expect(panel(page).getByLabel('OSC1 CH1')).toBeChecked();
 
+  // Osciloscopio virtual: disparado, con la frecuencia de la fuente (1 kHz) medida en CH1.
+  await panel(page).getByRole('tab', { name: 'Osciloscopio', exact: true }).click();
+  await expect(panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' })).toBeVisible();
+  await expect(panel(page).locator('[data-scope-frequency]').first()).toHaveText(/^(1(\.00?)? kHz|1000 Hz|99\d(\.\d+)? Hz)$/);
+  await panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 60, y: 40 } });
+  await panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 160, y: 40 }, modifiers: ['Shift'] });
+  await expect(panel(page).locator('[data-cursor-dt]')).not.toBeEmpty();
+  // Espectro: la fundamental es la frecuencia de la fuente.
+  await panel(page).getByRole('tab', { name: 'Espectro (FFT)', exact: true }).click();
+  await expect(panel(page).locator('[data-fft-summary]')).toContainText('Fundamental 1 kHz');
+  await panel(page).getByRole('tab', { name: 'Gráficas', exact: true }).click();
+
   await panel(page).getByLabel('Motor').selectOption('mna');
   await simulate(page, 'MNA');
   await expect(panel(page).getByRole('img', { name: 'Gráfica de tensión' })).toBeVisible();
@@ -110,6 +122,8 @@ test('transitorio y respuesta en frecuencia de un filtro RC con osciloscopio', a
   await simulate(page, 'ngspice');
   await expect(panel(page).getByRole('img', { name: 'Gráfica de magnitud (db)' })).toBeVisible();
   await expect(panel(page).getByRole('img', { name: 'Gráfica de fase (°)' })).toBeVisible();
+  // Lectura del Bode: fc = 1/(2π·1 kΩ·C) con los valores por defecto.
+  await expect(panel(page).getByRole('table', { name: 'Lectura del diagrama de Bode' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

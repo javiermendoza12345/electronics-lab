@@ -38,6 +38,7 @@ import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../..
 import { useEditor, useEditorStore } from './editor-context';
 import { pinchViewport, type TouchPair } from './touch-gestures';
 import { t } from '../../app/i18n';
+import type { Damage } from '../../stores/damage';
 
 /** Píxeles por unidad de rejilla con zoom 1. */
 export const GRID_PX = 10;
@@ -581,6 +582,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
             />
           </Layer>
         ) : null}
+        <DamageLayer circuit={shown} />
         {live ? (
           <Layer listening={false}>
             <LiveOverlay circuit={shown} live={live} />
@@ -962,6 +964,62 @@ function pinHit(ctx: Konva.Context, shape: Konva.Shape) {
   ctx.arc(0, 0, PIN_HIT_RADIUS, 0, Math.PI * 2);
   ctx.closePath();
   ctx.fillStrokeShape(shape);
+}
+
+/** Segundos que echa humo una pieza recién quemada. */
+const SMOKE_SECONDS = 6;
+const DAMAGE_TAG: Readonly<Record<Damage['kind'], string>> = { burnt: 'QUEMADO', blown: 'FUNDIDO', burst: 'REVENTADO' };
+
+/**
+ * Piezas dañadas (fallas simuladas): humo que sube durante unos segundos tras romperse y,
+ * después, una mancha de quemado con una etiqueta hasta que el usuario cambia la pieza.
+ */
+function DamageLayer({ circuit }: { readonly circuit: Circuit }) {
+  const damaged = useEditor((s) => s.damaged);
+  const realistic = useContext(RealisticContext);
+  const [now, setNow] = useState(() => Date.now());
+  const smoking = [...damaged.values()].some((d) => now - d.at < SMOKE_SECONDS * 1000);
+  useEffect(() => {
+    if (!smoking) return;
+    let frame = requestAnimationFrame(function tick() {
+      setNow(Date.now());
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [smoking]);
+  // Un daño nuevo arranca la animación aunque el reloj llevase parado.
+  useEffect(() => setNow(Date.now()), [damaged]);
+  if (damaged.size === 0) return null;
+  return (
+    <Layer listening={false}>
+      {circuit.components.map((inst) => {
+        const d = damaged.get(inst.id);
+        const base = d ? resolveType(inst.typeId) : undefined;
+        if (!d || !base) return null;
+        const b = componentBounds(inst, realistic ? withArtBounds(base) : base);
+        const cx = (b.x + b.width / 2) * GRID_PX;
+        const cy = (b.y + b.height / 2) * GRID_PX;
+        const t = (now - d.at) / 1000;
+        const fade = t < SMOKE_SECONDS - 1 ? 1 : Math.max(0, SMOKE_SECONDS - t);
+        const size = Math.max(1.2, Math.min(b.width, b.height) * 0.5) * GRID_PX;
+        return (
+          <Group key={inst.id} name={`damage:${inst.id}`}>
+            <Circle x={cx} y={cy} radius={size * 0.9} fillRadialGradientStartPoint={{ x: 0, y: 0 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={size * 0.9} fillRadialGradientColorStops={[0, 'rgba(28,25,23,0.75)', 0.6, 'rgba(68,64,60,0.35)', 1, 'rgba(68,64,60,0)']} />
+            {fade > 0
+              ? Array.from({ length: 7 }, (_, k) => {
+                  const phase = (t * 0.55 + k / 7) % 1;
+                  const drift = Math.sin((t + k) * 1.7) * 0.4 * size;
+                  return <Circle key={k} x={cx + drift + (k - 3) * 1.5} y={cy - size * 0.3 - phase * 4 * GRID_PX} radius={size * (0.35 + phase * 0.9)} fill="#9ca3af" opacity={(1 - phase) * 0.55 * fade} />;
+                })
+              : null}
+            {t < 0.6 ? <Circle x={cx} y={cy} radius={size * (0.4 + t)} fill="#f97316" opacity={(0.6 - t) * 1.2} /> : null}
+            <Rect x={cx - 26} y={cy + size * 0.6} width={52} height={14} cornerRadius={7} fill="#b91c1c" opacity={0.92} />
+            <Text x={cx - 26} y={cy + size * 0.6 + 3} width={52} align="center" text={DAMAGE_TAG[d.kind]} fontSize={9} fontStyle="bold" fill="#fff" />
+          </Group>
+        );
+      })}
+    </Layer>
+  );
 }
 
 /** Color de la luz de cada LED según su propiedad `color`. */

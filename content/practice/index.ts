@@ -24,3 +24,5 @@ export function practiceNumber(p: PracticeProject): number {
 }
 
 export { PRACTICE_LEVELS };
+export { CHALLENGES, challengeById, type Challenge } from './challenges';
+export { badges, levelProgress, type Achievements, type Badge, type BadgeIcon, type LevelProgress } from './badges';
