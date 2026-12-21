@@ -8,6 +8,7 @@ import { EXTRA_COMPONENTS } from './extra.js';
 import { INSTRUMENTS } from './instruments.js';
 import { PARTS } from './parts.js';
 import { RADIO_PARTS } from './radio.js';
+import { blockPort } from './user-parts.js';
 
 export * from './analog.js';
 export * from './boards.js';
@@ -18,9 +19,10 @@ export * from './arduino-parts.js';
 export * from './instruments.js';
 export * from './parts.js';
 export * from './radio.js';
+export * from './user-parts.js';
 
 /** Catálogo completo disponible en esta versión. */
-export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard];
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard, blockPort];
 
 /** Crea un registro con todo el catálogo. */
 export function createCatalog(): ComponentRegistry {
@@ -40,4 +42,5 @@ export const CATEGORY_LABELS: Readonly<Record<ComponentCategory, string>> = {
   sensor: 'Sensores',
   actuator: 'Actuadores',
   display: 'Pantallas',
+  custom: 'Mis piezas',
 };

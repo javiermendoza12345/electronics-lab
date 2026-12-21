@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Project, ProjectKind } from '@elab/schema';
+import type { LibraryPart, Project, ProjectKind } from '@elab/schema';
 
 /**
  * Registro persistido de un proyecto. Se guarda el `Project` completo (el mismo objeto
@@ -28,9 +28,17 @@ export interface TutorialProgress {
   readonly updatedAt: string;
 }
 
+/** Pieza de «Mi biblioteca»: piezas propias y bloques guardados en este navegador. */
+export interface StoredPart {
+  readonly typeId: string;
+  readonly updatedAt: string;
+  readonly part: LibraryPart;
+}
+
 export type ElabDatabase = Dexie & {
   projects: EntityTable<StoredProject, 'id'>;
   academy: EntityTable<TutorialProgress, 'tutorialId'>;
+  parts: EntityTable<StoredPart, 'typeId'>;
 };
 
 export const DATABASE_NAME = 'electronics-lab';
@@ -41,5 +49,7 @@ export function openDatabase(name: string = DATABASE_NAME): ElabDatabase {
   db.version(1).stores({ projects: 'id, updatedAt, name' });
   // Versión 2 (Fase 7): progreso de la Academia. Los proyectos no cambian.
   db.version(2).stores({ projects: 'id, updatedAt, name', academy: 'tutorialId' });
+  // Versión 3: «Mi biblioteca» de piezas propias y bloques.
+  db.version(3).stores({ projects: 'id, updatedAt, name', academy: 'tutorialId', parts: 'typeId' });
   return db;
 }

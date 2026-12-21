@@ -3,6 +3,8 @@ import { lowerToDigital } from '@elab/digital';
 import { buildNetlist } from '@elab/netlist';
 import { useCallback } from 'react';
 import { resolveType } from '../../app/catalog';
+import { expandCircuit } from '../../app/user-parts';
+import type { Circuit } from '@elab/schema';
 import { analogSimulator, digitalRunner } from '../../app/engines';
 import { SimulationFailure } from '../../simulation';
 import type { EditorStore } from '../../stores/editor-store';
@@ -48,12 +50,15 @@ async function runAnalog(store: EditorStore): Promise<'damaged' | null> {
     return null;
   }
   const damaged = new Set(s.damaged.keys());
-  const { circuit, diagnostics } = lowerToAnalog(buildNetlist(s.history.present, { resolve: resolveType }), resolveType, { damaged });
+  const expanded = expandOrReport(store);
+  if (!expanded) return null;
+  const { circuit, diagnostics } = lowerToAnalog(buildNetlist(expanded, { resolve: resolveType }), resolveType, { damaged });
   if (diagnostics.length > 0) {
     s.setSimulation({ status: 'error', message: 'Corrige el circuito antes de simular.', diagnostics });
     return null;
   }
-  const engine = analysis.kind === 'ac' ? 'ngspice' : s.engine;
+  // AC y las piezas con modelo SPICE propio solo las resuelve ngspice.
+  const engine = analysis.kind === 'ac' || circuit.elements.some((e) => e.kind === 'X') ? 'ngspice' : s.engine;
   s.setSimulation({ status: 'running', engine });
   try {
     const out = await analogSimulator().run(circuit, analysis, engine);
@@ -76,7 +81,9 @@ async function runAnalog(store: EditorStore): Promise<'damaged' | null> {
 async function runDigital(store: EditorStore): Promise<void> {
   const s = store.getState();
   const circuitRevision = s.circuitRevision;
-  const { circuit, diagnostics } = lowerToDigital(buildNetlist(s.history.present, { resolve: resolveType }), resolveType);
+  const expanded = expandOrReport(store);
+  if (!expanded) return;
+  const { circuit, diagnostics } = lowerToDigital(buildNetlist(expanded, { resolve: resolveType }), resolveType);
   if (diagnostics.length > 0) {
     s.setSimulation({ status: 'error', message: 'Corrige el circuito antes de simular.', diagnostics });
     return;
@@ -89,5 +96,16 @@ async function runDigital(store: EditorStore): Promise<void> {
   } catch (e) {
     const f = e instanceof SimulationFailure ? e : new SimulationFailure('Error inesperado del simulador.', String(e));
     store.getState().setSimulation({ status: 'error', message: f.message, detail: f.detail, diagnostics: f.diagnostics });
+  }
+}
+
+/** El circuito con los bloques sustituidos; si un bloque es imposible (se contiene a sí mismo), lo dice. */
+function expandOrReport(store: EditorStore): Circuit | null {
+  const s = store.getState();
+  try {
+    return expandCircuit(s.history.present);
+  } catch (e) {
+    s.setSimulation({ status: 'error', message: e instanceof Error ? e.message : String(e), diagnostics: [] });
+    return null;
   }
 }

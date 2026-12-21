@@ -341,7 +341,17 @@ const HexDisplay: Art = ({ def, u, live }) => {
   );
 };
 
+/** Puerto de bloque: una etiqueta en forma de flecha con su nombre. */
+const BlockPort: Art = ({ u, inst, def }) => (
+  <Group listening={false}>
+    <Lead points={[0, 0, 1, 0]} u={u} color="#64748b" />
+    <Line points={[1, 0, 1.8, -0.8, 4, -0.8, 4, 0.8, 1.8, 0.8].map((v) => v * u)} closed fill="#e0f2fe" stroke="#0369a1" strokeWidth={0.12 * u} lineJoin="round" />
+    <Label cx={2.75} cy={0} text={String(prop(inst, def, 'name') ?? '').slice(0, 6)} size={0.75} u={u} fill="#075985" bold />
+  </Group>
+);
+
 export const MORE_ARTS: Readonly<Record<string, Art>> = {
+  'custom.block-port': BlockPort,
   'passive.inductor': Inductor,
   'power.ac-voltage': AcSource,
   'power.dc-current': DcCurrentSource,
@@ -384,6 +394,7 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
 };
 
 export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
+  'custom.block-port': [0, -0.8, 4, 1.6],
   'passive.inductor': [0, -0.8, 6, 1.6],
   'power.ac-voltage': [-1.6, 0, 3.2, 6],
   'power.dc-current': [-1.6, 0, 3.2, 6],

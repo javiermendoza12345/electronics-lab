@@ -4,8 +4,15 @@ import '../styles/index.css';
 import { App } from './App';
 import { registerServiceWorker } from './pwa';
 import { initTheme } from './theme';
+import { myParts } from '../storage';
+import { registerParts } from './user-parts';
 
 initTheme();
+// «Mi biblioteca» de piezas propias: disponible en cuanto se lee del navegador.
+void myParts
+  .list()
+  .then((parts) => registerParts(parts, { replace: true }))
+  .catch(() => undefined);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('No se encontró el elemento #root');

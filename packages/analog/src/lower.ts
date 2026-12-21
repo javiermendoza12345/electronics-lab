@@ -15,7 +15,8 @@ export type AnalogElementKind =
   | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
   | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C'
   | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
-  | 'FGEN' | 'DMM' | 'FUSE';
+  | 'FGEN' | 'DMM' | 'FUSE'
+  | 'SUBCKT' | 'BLOCK' | 'PORT';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
@@ -24,6 +25,7 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'SERVO', 'STEPPER', 'SONAR', 'DHT', 'NEOPIXEL', 'LCD_I2C',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
   'FGEN', 'DMM', 'FUSE',
+  'SUBCKT', 'BLOCK', 'PORT',
 ]);
 
 /** Consumo de un LM75 alimentado (hoja de datos: 0,25 mA típicos), como resistencia a 5 V. */
@@ -301,6 +303,36 @@ function lowerI2c(c: LowerContext): void {
   if (c.realtime) c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, sensor: { kind: 'i2c-temperature' }, value: temperature });
 }
 
+/** Pieza con modelo SPICE propio: un subcircuito que solo simula ngspice. */
+function lowerSubckt(c: LowerContext): void {
+  const binding = c.def.models.ngspice;
+  const subckt = binding?.['subckt'];
+  const definition = binding?.['definition'];
+  const ports = binding?.['ports'];
+  if (typeof subckt !== 'string' || typeof definition !== 'string' || !Array.isArray(ports)) {
+    c.bad('su modelo SPICE');
+    return;
+  }
+  if (c.realtime) {
+    c.out.diagnostics.push({
+      source: 'circuit',
+      severity: 'error',
+      code: 'SPICE_ONLY',
+      message: `${c.inst.ref}: ${c.def.name} tiene un modelo SPICE propio y solo se simula con ngspice, no en tiempo real.`,
+      hint: 'Usa el punto de operación, el transitorio o la respuesta en frecuencia.',
+      targets: [{ componentId: c.inst.id }],
+    });
+    return;
+  }
+  const params: Record<string, number> = {};
+  for (const p of c.def.properties) {
+    const v = c.num(p.key);
+    if (!Number.isFinite(v)) c.bad(p.label);
+    params[p.key] = v;
+  }
+  c.out.elements.push({ ...c.base, kind: 'X', name: c.name('X', c.inst.ref), nodes: ports.map((p) => c.net(String(p))), subckt, definition, params });
+}
+
 /** Traducción de cada tipo de elemento analógico. */
 const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> = {
   R: (c) => {
@@ -354,6 +386,10 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
   MOTOR: lowerMotor,
   BUZZER: lowerBuzzer,
   I2C: lowerI2c,
+  SUBCKT: lowerSubckt,
+  // Un bloque se sustituye por su circuito antes de simular; el bloque y sus puertos no añaden nada.
+  BLOCK: () => undefined,
+  PORT: () => undefined,
   FGEN: lowerFunctionGenerator,
   DMM: lowerMultimeter,
   FUSE: (c) => {
@@ -463,6 +499,8 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.a, e.b, e.cp, e.cn];
     case 'XF':
       return [e.p1, e.n1, e.p2, e.n2];
+    case 'X':
+      return e.nodes;
     default:
       return [e.a, e.b];
   }
