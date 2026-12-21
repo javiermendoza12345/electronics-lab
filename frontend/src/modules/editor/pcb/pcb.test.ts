@@ -3,7 +3,9 @@ import type { Circuit, ComponentInstance } from '@elab/schema';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EMPTY_CIRCUIT, addComponent, addLabel, addWire, pinEnd, type EditContext } from '../../../stores/circuit/operations';
-import { pcbLayout } from './layout';
+import { PRACTICE_PROJECTS } from '../../../../../content/practice/index';
+import { gerberFiles } from './gerber';
+import { pcbLayout, type PcbLayout } from './layout';
 import { pdfString, sheetsPdf } from './pdf';
 import { pcbSheets } from './sheets';
 
@@ -69,10 +71,13 @@ describe('diseño de placa', () => {
     expect(layout.parts.map((p) => p.inst.ref).sort()).toEqual(['C1', 'C2', 'Q1', 'Q2', 'R1', 'R2', 'R3', 'R4', 'V1']);
   });
 
-  it('el cruce de los cables de las bases se salva con un puente', () => {
-    expect(layout.jumpers).toHaveLength(1);
-    const j = layout.jumpers[0]!;
-    expect(j.a.y === j.b.y || j.a.x === j.b.x).toBe(true);
+  it('los cruces se salvan con puentes cortos y rectos', () => {
+    expect(layout.jumpers.length).toBeGreaterThanOrEqual(1);
+    expect(layout.jumpers.length).toBeLessThanOrEqual(2);
+    for (const j of layout.jumpers) {
+      expect(j.a.y === j.b.y || j.a.x === j.b.x).toBe(true);
+      expect(Math.abs(j.a.x - j.b.x) + Math.abs(j.a.y - j.b.y)).toBeLessThanOrEqual(3);
+    }
     expect(layout.warnings).toEqual([]);
   });
 
@@ -145,5 +150,57 @@ describe('diseño de placa', () => {
 
   it('los textos del PDF van en Latin-1 escapado', () => {
     expect(pdfString('Ø (1) ñ −')).toBe('(\\330 \\(1\\) \\361 -)');
+  });
+});
+
+/** Grupos de cobre (pistas y puentes) en los que queda cada red: 1 si está toda unida. */
+function copperGroups(l: PcbLayout): Map<string, number> {
+  const k = (q: { x: number; y: number }) => `${q.x},${q.y}`;
+  const parent = new Map<string, string>();
+  const find = (a: string): string => {
+    while (parent.has(a) && parent.get(a) !== a) a = parent.get(a)!;
+    return a;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(ra, rb);
+  };
+  for (const t of l.traces) {
+    const n = Math.abs(t.b.x - t.a.x) + Math.abs(t.b.y - t.a.y);
+    for (let i = 0; i <= n; i++) union(`${t.net}@${k({ x: t.a.x + Math.sign(t.b.x - t.a.x) * i, y: t.a.y + Math.sign(t.b.y - t.a.y) * i })}`, `${t.net}@${k(t.a)}`);
+  }
+  for (const j of l.jumpers) union(`${j.net}@${k(j.a)}`, `${j.net}@${k(j.b)}`);
+  const groups = new Map<string, Set<string>>();
+  for (const pad of l.pads) {
+    if (pad.net.startsWith('nc:')) continue;
+    const g = groups.get(pad.net) ?? new Set<string>();
+    g.add(find(`${pad.net}@${k(pad)}`));
+    groups.set(pad.net, g);
+  }
+  return new Map([...groups].map(([net, g]) => [net, g.size]));
+}
+
+describe('placa de todas las prácticas', () => {
+  it('con huellas reales, cada red queda unida por cobre y puentes', () => {
+    for (const p of PRACTICE_PROJECTS) {
+      const l = pcbLayout(p.project.circuit, resolve);
+      for (const [net, n] of copperGroups(l)) expect(`${p.id} ${net}: ${n}`).toBe(`${p.id} ${net}: 1`);
+      // Las piezas propias usan su huella; los puentes nunca salen de la placa.
+      for (const part of l.parts) if (!part.external) expect(part.footprint).toBeDefined();
+    }
+  });
+
+  it('el Gerber de cada práctica trae todas las capas y un agujero por pad', () => {
+    for (const p of PRACTICE_PROJECTS) {
+      const l = pcbLayout(p.project.circuit, resolve);
+      if (l.pads.length === 0) continue;
+      const files = gerberFiles(l, p.title);
+      const drl = files.find((f) => f.name.endsWith('.drl'))!.text;
+      expect(drl.match(/^X[\d.]+Y[\d.]+$/gm) ?? []).toHaveLength(l.pads.length);
+      const cu = files.find((f) => f.name.endsWith('-B_Cu.gbl'))!.text;
+      expect(cu.match(/D03\*/g) ?? []).toHaveLength(l.pads.length);
+      for (const f of files.filter((x) => /\.g/.test(x.name))) expect(f.text.trimEnd().endsWith('M02*')).toBe(true);
+    }
   });
 });

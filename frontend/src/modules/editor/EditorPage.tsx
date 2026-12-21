@@ -20,7 +20,8 @@ import { createEditorStore, currentProject, type EditorStore } from '../../store
 import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
 import { circuitSvg, downloadUrl, stagePng } from './export-image';
-import { pcbLayout } from './pcb/layout';
+import { gerberZip } from './pcb/gerber';
+import { pcbLayout, type PcbLayout } from './pcb/layout';
 import { sheetsPdf } from './pcb/pdf';
 import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
@@ -32,6 +33,7 @@ import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
+import type { PcbExport } from './ToolbarMenus';
 import { useAutosave } from './useAutosave';
 import { SyncBanner, type SyncActions } from './SyncBanner';
 import { useShortcuts } from './useShortcuts';
@@ -46,6 +48,8 @@ type Loaded =
   | { readonly state: 'plc'; readonly project: Project };
 
 // Los proyectos de PLC tienen su propio editor (Ladder, FBD, ST), que se carga aparte.
+/** Vista 3D de la placa: three.js solo se descarga al abrirla. */
+const Board3DView = lazy(() => import('./pcb/Board3DView'));
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 /**
@@ -223,17 +227,29 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     [store, conn, output, fresh],
   );
   const onSvg = () => downloadText(imageName('svg'), circuitSvg(store.getState().history.present, resolveType, GRID_PX), 'image/svg+xml');
-  const onPcb = () => {
+  const [board3d, setBoard3d] = useState<{ layout: PcbLayout; name: string } | null>(null);
+  const closeBoard3d = useCallback(() => setBoard3d(null), []);
+  const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
-    const pdf = sheetsPdf(pcbSheets(pcbLayout(history.present, resolveType), project.name), project.name);
-    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, '-placa.pdf'), url);
+    const layout = pcbLayout(history.present, resolveType);
+    if (kind === '3d') {
+      setBoard3d({ layout, name: project.name });
+      return;
+    }
+    const [bytes, type, suffix] = kind === 'pdf' ? [sheetsPdf(pcbSheets(layout, project.name), project.name), 'application/pdf', '-placa.pdf'] : [gerberZip(layout, project.name), 'application/zip', '-gerber.zip'];
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
   return (
     <div className="flex h-full flex-col bg-slate-50">
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
+      {board3d ? (
+        <Suspense fallback={null}>
+          <Board3DView layout={board3d.layout} name={board3d.name} onClose={closeBoard3d} />
+        </Suspense>
+      ) : null}
       <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />

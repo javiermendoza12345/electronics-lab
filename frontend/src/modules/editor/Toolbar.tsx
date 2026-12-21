@@ -29,10 +29,10 @@ import { fitViewport, type Tool } from '../../stores/editor-store';
 import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
 import { useEditor, useEditorStore } from './editor-context';
 import { ShareButton } from './ShareButton';
-import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
+import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu, type PcbExport } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);

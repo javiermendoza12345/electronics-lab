@@ -2,13 +2,16 @@ import type { ComponentDefinition } from '@elab/component-sdk';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, WireEnd } from '@elab/schema';
 import { boundsOf, pinPosition, wirePath, type Point, type Rect, type Resolver } from '../../../stores/circuit/geometry';
+import { DRILL_WIRE_MM, PAD_MM, placeFootprint, type PlacedFootprint } from './footprints';
 
 /**
  * Diseño de placa de una cara (cobre abajo, piezas arriba) a partir del esquema.
  *
  * La placa conserva la disposición del esquema: cada unidad de rejilla mide 2,54 mm
- * (la separación de las patillas de los circuitos integrados), cada pin es un pad con
- * su agujero y cada cable es una pista. Lo que en el esquema no es una pista se resuelve así:
+ * (la separación de las patillas de los circuitos integrados) y cada cable es una pista.
+ * Cada pieza deja los agujeros de su huella real (axial de 10,16 mm, TO-92, DIP-8…, ver
+ * footprints.ts), centrada donde estaba el símbolo; el cobre une cada agujero con los
+ * cables que llegaban al pin del esquema. Lo que en el esquema no es una pista se resuelve así:
  *  - dos cables de redes distintas que se cruzan: la pista se corta y el hueco se salva
  *    con un puente (un trozo de cable por el lado de las piezas);
  *  - pines unidos sin cable (tierras, etiquetas de red, protoboard): un enrutador de
@@ -22,7 +25,7 @@ export const PITCH_MM = 2.54;
 /** Piezas que no van en la placa ni dejan agujeros (instrumentos de medida, símbolos). */
 const SKIPPED = new Set(['power.ground', 'board.breadboard', 'instrument.voltmeter', 'instrument.oscilloscope', 'logic.probe']);
 /** Piezas que quedan fuera de la placa: solo dejan pads para soldar sus cables. */
-const EXTERNAL_PREFIXES = ['power.dc-', 'power.ac-voltage', 'power.am-antenna', 'power.fm-antenna', 'board.arduino', 'instrument.ammeter', 'logic.input', 'logic.clock'];
+const EXTERNAL_PREFIXES = ['power.dc-', 'power.ac-voltage', 'power.am-antenna', 'power.fm-antenna', 'board.arduino', 'instrument.ammeter', 'logic.input', 'logic.clock', 'actuator.dc-motor', 'actuator.earphone'];
 
 export const isExternal = (typeId: string): boolean => EXTERNAL_PREFIXES.some((p) => typeId.startsWith(p));
 /** Nombre corto de un pin en las hojas: «R1.1», «V1.+», «Q1.B» (el identificador, que es corto). */
@@ -39,6 +42,9 @@ export interface PcbPad {
   readonly kind: PadKind;
   /** Pines que caen en este pad, como «R1.1». */
   readonly pins: readonly string[];
+  /** Diámetro del pad y del agujero, en mm. */
+  readonly diameter: number;
+  readonly drill: number;
 }
 
 export interface PcbSegment {
@@ -57,6 +63,8 @@ export interface PcbPart {
   readonly inst: ComponentInstance;
   readonly def: ComponentDefinition;
   readonly external: boolean;
+  /** Huella en la placa (las piezas externas no tienen: solo dejan pads para sus cables). */
+  readonly footprint?: PlacedFootprint;
 }
 
 export interface PcbLayout {
@@ -125,33 +133,23 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
   const warnings: string[] = [];
   const byId = new Map(circuit.components.map((c) => [c.id, c]));
   const parts: PcbPart[] = [];
-  const pads = new Map<string, { x: number; y: number; net: string; kind: PadKind; pins: string[] }>();
+  const pads = new Map<string, { x: number; y: number; net: string; kind: PadKind; pins: string[]; diameter: number; drill: number }>();
+  /** Puntos donde estaban los pines del esquema: los cables llegan ahí hasta unirlos con la huella. */
+  const pinSpots: Point[] = [];
 
-  // 1. Pads: un agujero por pin de cada pieza (los de piezas externas, solo si están conectados).
-  const pinsPerNet = new Map<string, number>();
-  for (const net of netlist.nets) pinsPerNet.set(net.id, net.pins.length);
-  for (const inst of circuit.components) {
-    const def = resolve(inst.typeId);
-    if (!def || isSkipped(inst.typeId)) continue;
-    const external = isExternal(inst.typeId);
-    let used = 0;
-    for (const pin of def.pins) {
-      const net = netlist.netOfPin.get(pinKey(inst.id, pin.id));
-      const pos = pinPosition(inst, def, pin.id);
-      if (!pos || net === undefined) continue;
-      if (external && (pinsPerNet.get(net) ?? 0) < 2) continue;
-      const k = key(pos);
-      const pad = pads.get(k);
-      const name = pinName(inst.ref, pin);
-      if (pad) {
-        pad.pins.push(name);
-        if (pad.net !== net) warnings.push(`${pad.pins.join(' y ')} están en el mismo punto pero en redes distintas: sepáralos en el esquema.`);
-        if (!external) pad.kind = 'part';
-      } else pads.set(k, { x: pos.x, y: pos.y, net, kind: external ? 'external' : 'part', pins: [name] });
-      used++;
-    }
-    if (used > 0) parts.push({ inst, def, external });
-  }
+  const addPad = (pos: Point, net: string, kind: PadKind, name: string, diameter: number, drill: number) => {
+    const k = key(pos);
+    const pad = pads.get(k);
+    if (pad) {
+      pad.pins.push(name);
+      if (pad.net !== net) warnings.push(`${pad.pins.join(' y ')} están en el mismo punto pero en redes distintas: sepáralos en el esquema.`);
+      if (kind === 'part') {
+        pad.kind = 'part';
+        pad.diameter = Math.min(pad.diameter, diameter);
+        pad.drill = Math.min(pad.drill, drill);
+      }
+    } else pads.set(k, { x: pos.x, y: pos.y, net, kind, pins: [name], diameter, drill });
+  };
 
   // 2. Red de cada extremo de cable: los pines la traen de la netlist; las uniones, de sus cables.
   const endKey = (e: WireEnd): string => ('junctionId' in e ? `j|${e.junctionId}` : `p|${e.componentId}|${e.pinId}`);
@@ -187,16 +185,51 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
     }
   }
 
-  // 4. Islas de cobre de cada red y unión de las islas por la pista más corta.
-  pruneStubs(traces, new Set([...pads.keys(), ...jumperPads.map(key)]));
+  // 4. Pads: los agujeros de la huella de cada pieza (los de piezas externas, solo si están conectados).
+  const pinsPerNet = new Map<string, number>();
+  for (const net of netlist.nets) pinsPerNet.set(net.id, net.pins.length);
+  for (const inst of circuit.components) {
+    const def = resolve(inst.typeId);
+    if (!def || isSkipped(inst.typeId)) continue;
+    const external = isExternal(inst.typeId);
+    const pinNet = (id: string) => netlist.netOfPin.get(pinKey(inst.id, id));
+    const footprint = external ? undefined : clearSpot(placeFootprint(inst, def), pinNet, traces, jumperPads, pads);
+    let used = 0;
+    for (const pin of def.pins) {
+      const net = netlist.netOfPin.get(pinKey(inst.id, pin.id));
+      const schematic = pinPosition(inst, def, pin.id);
+      if (!schematic || net === undefined) continue;
+      if (external && (pinsPerNet.get(net) ?? 0) < 2) continue;
+      const pos = footprint?.pads.get(pin.id) ?? schematic;
+      if (!same(pos, schematic)) pinSpots.push(schematic);
+      const name = pinName(inst.ref, pin);
+      if (footprint) addPad(pos, net, 'part', name, footprint.padMm, footprint.drillMm);
+      else addPad(pos, net, 'external', name, PAD_MM, DRILL_WIRE_MM);
+      used++;
+    }
+    if (used > 0 && footprint) for (const f of footprint.free) addPad(f.at, `nc:${inst.id}:${f.label}`, 'part', `${inst.ref}.nc${f.label}`, footprint.padMm, footprint.drillMm);
+    if (used > 0) parts.push({ inst, def, external, ...(footprint ? { footprint } : {}) });
+  }
+
+  // 5. Islas de cobre de cada red y unión de las islas por la pista más corta.
+  pruneStubs(traces, new Set([...pads.keys(), ...jumperPads.map(key), ...pinSpots.map(key)]));
   bridgeIslands([...pads.values()], traces, jumpers, jumperPads, netlist.nets.map((n) => n.id));
 
+  // Un tramo que pasa por un pad y sigue hasta el antiguo pin del esquema se corta en el pad,
+  // para quitar solo lo que sobra.
+  splitAt(traces, [...pads.values(), ...jumperPads, ...traces.flatMap((t) => [t.a, t.b])]);
   pruneStubs(traces, new Set([...pads.keys(), ...jumperPads.map(key)]));
+  mergeCollinear(traces);
+  // Dos cables del esquema superpuestos que cruzan la misma pista dejan el mismo puente dos veces.
+  for (let i = jumpers.length - 1; i >= 0; i--) {
+    const j = jumpers[i] as PcbJumper;
+    if (jumpers.some((k, n) => n < i && k.net === j.net && ((same(k.a, j.a) && same(k.b, j.b)) || (same(k.a, j.b) && same(k.b, j.a))))) jumpers.splice(i, 1);
+  }
 
   for (const p of jumperPads) {
     if (pads.has(key(p))) continue;
     const net = jumpers.find((j) => same(j.a, p) || same(j.b, p))?.net ?? '';
-    pads.set(key(p), { x: p.x, y: p.y, net, kind: 'jumper', pins: [] });
+    pads.set(key(p), { x: p.x, y: p.y, net, kind: 'jumper', pins: [], diameter: PAD_MM, drill: DRILL_WIRE_MM });
   }
 
   // 5. Comprobación final: nada de cobre de una red puede tocar el de otra.
@@ -207,6 +240,59 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver): PcbLayout {
   const b = pts.length > 0 ? boundsOf(pts) : { x: 0, y: 0, width: 0, height: 0 };
   const board = { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4 };
   return { pads: padList, traces, jumpers, parts, warnings: [...new Set(warnings)], board };
+}
+
+/** La huella movida (dx, dy) puntos de rejilla. */
+function shifted(fp: PlacedFootprint, dx: number, dy: number): PlacedFootprint {
+  if (dx === 0 && dy === 0) return fp;
+  const mv = (p: Point): Point => ({ x: p.x + dx, y: p.y + dy });
+  return {
+    ...fp,
+    center: mv(fp.center),
+    pads: new Map([...fp.pads].map(([id, p]) => [id, mv(p)] as const)),
+    free: fp.free.map((f) => ({ label: f.label, at: mv(f.at) })),
+    ...(fp.plus ? { plus: mv(fp.plus) } : {}),
+  };
+}
+
+/**
+ * Si algún agujero de la huella cae sobre una pista o un pad de otra red (un cable del
+ * esquema que pasa por donde ahora va la patilla), prueba a correr la pieza un punto
+ * a lo largo de su eje o de lado; si no hay sitio, la deja donde estaba.
+ */
+function clearSpot(
+  fp: PlacedFootprint,
+  netOf: (pin: string) => string | undefined,
+  traces: readonly PcbSegment[],
+  jumperPads: readonly Point[],
+  pads: ReadonlyMap<string, { readonly net: string }>,
+): PlacedFootprint {
+  if (fp.generic) return fp;
+  const clash = (f: PlacedFootprint): boolean => {
+    const holes: { p: Point; net: string | undefined }[] = [...[...f.pads].map(([id, p]) => ({ p, net: netOf(id) })), ...f.free.map((x) => ({ p: x.at, net: undefined }))];
+    return holes.some(
+      ({ p, net }) =>
+        traces.some((t) => t.net !== net && onSegment(p, t.a, t.b)) ||
+        jumperPads.some((j) => same(j, p)) ||
+        (pads.get(key(p)) !== undefined && pads.get(key(p))?.net !== net),
+    );
+  };
+  const ax = Math.round(fp.axis.x);
+  const ay = Math.round(fp.axis.y);
+  const moves: [number, number][] = [
+    [0, 0],
+    [ax, ay],
+    [-ax, -ay],
+    [ay, ax],
+    [-ay, -ax],
+    [2 * ax, 2 * ay],
+    [-2 * ax, -2 * ay],
+  ];
+  for (const [dx, dy] of moves) {
+    const f = shifted(fp, dx, dy);
+    if (!clash(f)) return f;
+  }
+  return fp;
 }
 
 /** Longitud y punto a distancia `s` de `a` sobre un segmento ortogonal. */
@@ -279,10 +365,15 @@ function bridgeIslands(pads: readonly PcbPad[], traces: PcbSegment[], jumpers: P
       if (!best) break;
       const [isl] = rest.splice(best.i, 1);
       if (!isl) break;
-      const path = mazeRoute(net, joined, isl.points, area, pads, traces, jumpers, jumperPads);
-      if (path) {
-        for (let i = 0; i + 1 < path.length; i++) traces.push({ net, a: path[i] as Point, b: path[i + 1] as Point });
-        joined.push(...path);
+      const route = mazeRoute(net, joined, isl.points, area, pads, traces, jumpers, jumperPads);
+      if (route) {
+        for (const run of route.copper) for (let i = 0; i + 1 < run.length; i++) traces.push({ net, a: run[i] as Point, b: run[i + 1] as Point });
+        for (const j of route.jumpers) {
+          if (jumpers.some((k) => k.net === net && ((same(k.a, j.a) && same(k.b, j.b)) || (same(k.a, j.b) && same(k.b, j.a))))) continue;
+          jumpers.push({ net, a: j.a, b: j.b });
+          jumperPads.push(j.a, j.b);
+        }
+        joined.push(...route.copper.flat(), ...route.jumpers.flatMap((j) => [j.a, j.b]));
       } else {
         jumpers.push({ net, a: best.a, b: best.b });
         jumperPads.push(best.a, best.b);
@@ -339,11 +430,22 @@ const DIRS = [
 ];
 /** Coste extra de cada codo: prefiere pistas rectas, más fáciles de calcar. */
 const TURN_COST = 3;
+/** Coste de saltar una pista de otra red con un puente: solo compensa si el rodeo es largo. */
+const JUMP_COST = 14;
+const SHARED_HOLE_COST = 40;
+
+interface Route {
+  /** Tramos de cobre (vértices de cada uno). */
+  readonly copper: readonly Point[][];
+  /** Puentes que saltan pistas de otras redes. */
+  readonly jumpers: readonly { readonly a: Point; readonly b: Point }[];
+}
 
 /**
  * Enrutador de laberinto (Lee/Dijkstra) sobre la rejilla de 2,54 mm: busca el camino
  * más corto, con pocos codos, desde el cobre ya unido hasta la isla nueva sin pisar
- * cobre de otras redes. Devuelve los vértices del camino o undefined si no lo hay.
+ * cobre de otras redes. Si el rodeo es muy largo (o no lo hay), salta en línea recta las
+ * pistas de otras redes con un puente. Devuelve el cobre y los puentes, o undefined.
  */
 function mazeRoute(
   net: string,
@@ -354,14 +456,19 @@ function mazeRoute(
   traces: readonly PcbSegment[],
   jumpers: readonly PcbJumper[],
   jumperPads: readonly Point[],
-): Point[] | undefined {
+): Route | undefined {
   const w = area.width + 1;
   const h = area.height + 1;
   const idx = (p: Point) => (p.y - area.y) * w + (p.x - area.x);
   const inside = (p: Point) => p.x >= area.x && p.y >= area.y && p.x <= area.x + area.width && p.y <= area.y + area.height;
   const blocked = new Uint8Array(w * h);
   const block = (p: Point) => inside(p) && (blocked[idx(p)] = 1);
-  for (const t of traces) if (t.net !== net) gridPoints(t.a, t.b).forEach(block);
+  // Las pistas de otras redes se pueden saltar con un puente; los pads, no.
+  const crossable = new Uint8Array(w * h);
+  for (const t of traces) if (t.net !== net) for (const q of gridPoints(t.a, t.b)) if (inside(q)) crossable[idx(q)] = 1;
+  // Un puente lleva sus propios agujeros; compartir el de una pieza se penaliza mucho.
+  const holes = new Uint8Array(w * h);
+  for (const p of pads) if (inside(p)) holes[idx(p)] = 1;
   for (const p of pads) if (p.net !== net) block(p);
   for (const p of jumperPads) if (!jumpers.some((j) => j.net === net && (same(j.a, p) || same(j.b, p)))) block(p);
   const target = new Uint8Array(w * h);
@@ -403,7 +510,8 @@ function mazeRoute(
     return top;
   };
   for (const p of from) {
-    if (!inside(p)) continue;
+    // Un punto propio que pisa cobre de otra red (un corto del esquema) no sirve de salida.
+    if (!inside(p) || crossable[idx(p)]) continue;
     for (let d = 0; d < 4; d++) {
       const s = idx(p) * 4 + d;
       cost[s] = 0;
@@ -416,14 +524,20 @@ function mazeRoute(
     done[s] = 1;
     const cell = s >> 2;
     const dir = s & 3;
-    if (target[cell] && (cost[s] as number) > 0) return tracePath(s, prev, w, area);
+    if (target[cell] && !crossable[cell] && (cost[s] as number) > 0) return tracePath(s, prev, w, area, crossable);
     const p = { x: (cell % w) + area.x, y: Math.floor(cell / w) + area.y };
+    const jumping = crossable[cell] === 1;
     for (let d = 0; d < 4; d++) {
+      // Sobre un puente no se gira: el cable va recto hasta el otro lado.
+      if (jumping && d !== dir) continue;
       const step = DIRS[d] as Point;
       const q = { x: p.x + step.x, y: p.y + step.y };
       if (!inside(q) || blocked[idx(q)]) continue;
-      const ns = idx(q) * 4 + d;
-      const c = (cost[s] as number) + 1 + (d === dir ? 0 : TURN_COST);
+      const qi = idx(q);
+      // Un puente que sale o llega al agujero de una pieza solo si no queda otra (dos cables en un agujero).
+      const shared = (crossable[qi] && !jumping && holes[cell]) || (jumping && !crossable[qi] && holes[qi]) ? SHARED_HOLE_COST : 0;
+      const ns = qi * 4 + d;
+      const c = (cost[s] as number) + 1 + shared + (d === dir || jumping ? 0 : TURN_COST) + (crossable[qi] && !jumping ? JUMP_COST : 0);
       if (c < (cost[ns] as number)) {
         cost[ns] = c;
         prev[ns] = s;
@@ -434,20 +548,91 @@ function mazeRoute(
   return undefined;
 }
 
-function tracePath(end: number, prev: Int32Array, w: number, area: Rect): Point[] {
-  const cells: Point[] = [];
+function tracePath(end: number, prev: Int32Array, w: number, area: Rect, crossable: Uint8Array): Route {
+  const cells: { p: Point; over: boolean }[] = [];
   for (let s = end; s >= 0; s = prev[s] as number) {
     const cell = s >> 2;
     const p = { x: (cell % w) + area.x, y: Math.floor(cell / w) + area.y };
     const last = cells[cells.length - 1];
-    if (!last || !same(last, p)) cells.push(p);
+    if (!last || !same(last.p, p)) cells.push({ p, over: crossable[cell] === 1 });
   }
+  // Tramos de cobre separados por los puentes (de la celda libre de antes a la de después).
+  const copper: Point[][] = [];
+  const jumps: { a: Point; b: Point }[] = [];
+  let run: Point[] = [];
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i] as { p: Point; over: boolean };
+    if (!c.over) {
+      run.push(c.p);
+      continue;
+    }
+    let j = i;
+    while (j < cells.length && (cells[j] as { over: boolean }).over) j++;
+    const before = run[run.length - 1];
+    const after = cells[j]?.p;
+    if (before && after) jumps.push({ a: before, b: after });
+    if (run.length > 1) copper.push(run);
+    run = [];
+    i = j - 1;
+  }
+  if (run.length > 1) copper.push(run);
   // Solo los vértices: los puntos alineados con sus vecinos sobran.
-  return cells.filter((p, i) => {
-    const a = cells[i - 1];
-    const b = cells[i + 1];
-    return !a || !b || !((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
-  });
+  const corners = (pts: Point[]) =>
+    pts.filter((p, i) => {
+      const a = pts[i - 1];
+      const b = pts[i + 1];
+      return !a || !b || !((a.x === p.x && p.x === b.x) || (a.y === p.y && p.y === b.y));
+    });
+  return { copper: copper.map(corners), jumpers: jumps };
+}
+
+/** Corta cada tramo en los puntos dados que caen en su interior (de cualquier red: el corte no cambia el cobre). */
+function splitAt(traces: PcbSegment[], points: readonly Point[]): void {
+  const seen = new Set<string>();
+  const pts = points.filter((p) => !seen.has(key(p)) && seen.add(key(p)));
+  for (let i = 0; i < traces.length; i++) {
+    const t = traces[i] as PcbSegment;
+    const cut = pts.find((p) => onSegment(p, t.a, t.b) && !same(p, t.a) && !same(p, t.b));
+    if (!cut) continue;
+    traces.splice(i, 1, { net: t.net, a: t.a, b: cut }, { net: t.net, a: cut, b: t.b });
+    i--;
+  }
+}
+
+/** Vuelve a unir los tramos alineados de la misma red que se tocan en un punto de paso (sin T ni pad). */
+function mergeCollinear(traces: PcbSegment[]): void {
+  // Fuera los tramos de longitud cero y los repetidos (cables superpuestos en el esquema).
+  const seen = new Set<string>();
+  for (let i = traces.length - 1; i >= 0; i--) {
+    const t = traces[i] as PcbSegment;
+    const id = [key(t.a), key(t.b)].sort().join('|') + t.net;
+    if (same(t.a, t.b) || seen.has(id)) traces.splice(i, 1);
+    else seen.add(id);
+  }
+  for (;;) {
+    const degree = new Map<string, number>();
+    for (const t of traces) for (const p of [t.a, t.b]) degree.set(key(p), (degree.get(key(p)) ?? 0) + 1);
+    let merged = false;
+    outer: for (let i = 0; i < traces.length; i++)
+      for (let j = i + 1; j < traces.length; j++) {
+        const s = traces[i] as PcbSegment;
+        const t = traces[j] as PcbSegment;
+        if (s.net !== t.net) continue;
+        const shared = [s.a, s.b].find((p) => same(p, t.a) || same(p, t.b));
+        if (!shared || degree.get(key(shared)) !== 2) continue;
+        const far1 = same(s.a, shared) ? s.b : s.a;
+        const far2 = same(t.a, shared) ? t.b : t.a;
+        // Alineados y a lados opuestos del punto común.
+        const opposite = (far1.x - shared.x) * (far2.x - shared.x) + (far1.y - shared.y) * (far2.y - shared.y) < 0;
+        const straight = opposite && ((far1.x === shared.x && shared.x === far2.x) || (far1.y === shared.y && shared.y === far2.y));
+        if (!straight) continue;
+        traces.splice(j, 1);
+        traces.splice(i, 1, { net: s.net, a: far1, b: far2 });
+        merged = true;
+        break outer;
+      }
+    if (!merged) return;
+  }
 }
 
 /**
@@ -476,6 +661,6 @@ function checkShorts(pads: readonly PcbPad[], traces: readonly PcbSegment[], war
     for (let j = i + 1; j < traces.length; j++) {
       const s = traces[i];
       const t = traces[j];
-      if (s && t && s.net !== t.net && touches(s, t)) warnings.push(`Las pistas de ${name(s.net)} y ${name(t.net)} se tocan cerca de (${s.a.x}, ${s.a.y}): separa los cables en el esquema.`);
+      if (s && t && s.net !== t.net && touches(s, t) && !warnings.some((w) => w.includes(`${name(s.net)} y ${name(t.net)} se tocan`))) warnings.push(`Las pistas de ${name(s.net)} y ${name(t.net)} se tocan cerca de (${s.a.x}, ${s.a.y}): separa los cables en el esquema.`);
     }
 }
