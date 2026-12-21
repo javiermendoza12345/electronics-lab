@@ -343,8 +343,13 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       gesture.current = touch ? panGesture(stage, s.viewport) : { type: 'band', origin: p, additive: evt.shiftKey };
       return;
     }
+    selectItem(s, target, p, evt.shiftKey);
+  };
+
+  /** Clic sobre un elemento: con Mayús alterna la selección; sin ella, selecciona y empieza a arrastrar. */
+  const selectItem = (s: ReturnType<typeof store.getState>, target: Exclude<Target, { kind: 'pin' | 'empty' }>, p: Point, shift: boolean) => {
     const item = key(target.kind, target.id);
-    if (evt.shiftKey) {
+    if (shift) {
       s.select(s.selection.has(item) ? deselectWithGroup(s.history.present, s.selection, item) : toggle(s.selection, item));
       return;
     }

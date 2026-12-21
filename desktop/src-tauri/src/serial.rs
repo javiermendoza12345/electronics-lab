@@ -116,8 +116,15 @@ pub async fn serial_read(state: tauri::State<'_, SerialState>, max: usize, timeo
 #[tauri::command]
 pub async fn serial_clear(state: tauri::State<'_, SerialState>) -> Result<(), String> {
     blocking(&state, |port| {
-        // Deja llegar lo que la placa aún esté enviando antes de vaciar la entrada.
-        std::thread::sleep(Duration::from_millis(20));
+        // Descarta lo que la placa aún esté enviando (hasta 20 ms) y vacía la entrada.
+        let deadline = Instant::now() + Duration::from_millis(20);
+        let mut sink = [0u8; 256];
+        while Instant::now() < deadline {
+            match port.read(&mut sink) {
+                Ok(n) if n > 0 => continue,
+                _ => break,
+            }
+        }
         port.clear(serialport::ClearBuffer::Input).map_err(err)
     })
     .await
