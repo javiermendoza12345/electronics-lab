@@ -1,0 +1,16 @@
+{
+  "name": "@elab/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Versión de escritorio (Tauri) de Electronics Lab: la misma aplicación web y subida por USB a un Arduino real.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

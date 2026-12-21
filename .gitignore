@@ -8,3 +8,7 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+
+# Tauri (versión de escritorio)
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

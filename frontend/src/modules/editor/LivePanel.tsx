@@ -17,6 +17,7 @@ import { useEditor, useEditorStore } from './editor-context';
 import type { RealtimeControls } from './useRealtime';
 import { formatRate, formatSimTime } from './sim-time';
 import { t } from '../../app/i18n';
+import { BoardUpload } from './BoardUpload';
 
 const LED_TYPE = 'semiconductor.led';
 const MOTOR_TYPE = 'actuator.dc-motor';
@@ -279,6 +280,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
             <Download size={12} /> {t('Descargar .ino')}
           </button>
         </div>
+        <BoardUpload boardId={boardId} boardRef={boardRef} />
         <p className="text-slate-500">
           {t('El código se compila en tu navegador (avr-gcc 7.3.0, núcleo Arduino 1.8.6), sin servidor; la primera vez se descarga el compilador (unos')} {COMPILER_DOWNLOAD_MB} {t('MB) y luego funciona sin conexión. Bibliotecas:')} {AVAILABLE_LIBRARIES}.
         </p>

@@ -50,8 +50,8 @@ export async function compileBoard(store: EditorStore, boardId: string): Promise
 
 export const STAGE_LABEL: Readonly<Record<CompilerStage, string>> = {
   download: t('Preparando el compilador…'),
-  compile: 'Compilando…',
-  assemble: 'Ensamblando…',
-  link: 'Enlazando…',
+  compile: t('Compilando…'),
+  assemble: t('Ensamblando…'),
+  link: t('Enlazando…'),
   hex: t('Generando el .hex…'),
 };

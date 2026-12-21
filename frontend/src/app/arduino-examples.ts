@@ -31,7 +31,7 @@ export interface ArduinoExample {
 
 /** Ejemplos incluidos: sketches reales compilados con avr-gcc 7.3.0 y ArduinoCore-avr 1.8.6. */
 export const ARDUINO_EXAMPLES: readonly ArduinoExample[] = [
-  { id: 'parpadeo', name: 'Parpadeo', summary: t('El LED del pin 13 se enciende y apaga cada medio segundo.'), sketch: parpadeoIno, hex: parpadeoHex },
+  { id: 'parpadeo', name: t('Parpadeo'), summary: t('El LED del pin 13 se enciende y apaga cada medio segundo.'), sketch: parpadeoIno, hex: parpadeoHex },
   { id: 'pulsador', name: t('Pulsador y LED'), summary: t('Pulsador del pin 2 a GND; el LED del pin 13 sigue al pulsador.'), sketch: pulsadorIno, hex: pulsadorHex },
   { id: 'eco-serie', name: t('Eco serie'), summary: t('Devuelve en mayúsculas lo que escribas en el monitor serie.'), sketch: ecoSerieIno, hex: ecoSerieHex },
   { id: 'lectura-analogica', name: t('Lectura analógica'), summary: t('Lee A0, lo envía por serie y regula con PWM el brillo de un LED en el pin 9.'), sketch: lecturaIno, hex: lecturaHex },
