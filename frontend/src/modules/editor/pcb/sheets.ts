@@ -99,6 +99,106 @@ function copperPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   return out;
 }
 
+const LABEL_INK = '#1d4ed8';
+const LABEL_MM = 1.9;
+
+interface Box {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+const overlaps = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+/**
+ * Nombre de lo que se suelda en cada pad: «R1» si la pieza tiene dos patillas
+ * intercambiables, «Q1 B» o «D1 A» si importa cuál es, «P1» en los puentes.
+ */
+function padNames(layout: PcbLayout): Map<PcbLayout['pads'][number], string> {
+  const plain = new Set(layout.parts.filter(({ def }) => def.pins.length === 2 && def.pins.every((p) => p.polarity === undefined && /^\d$/.test(p.label))).map((p) => p.inst.ref));
+  const names = new Map<PcbLayout['pads'][number], string>();
+  for (const pad of layout.pads) {
+    if (pad.kind === 'jumper') {
+      const i = layout.jumpers.findIndex((j) => (j.a.x === pad.x && j.a.y === pad.y) || (j.b.x === pad.x && j.b.y === pad.y));
+      if (i >= 0) names.set(pad, `P${i + 1}`);
+      continue;
+    }
+    const text = pad.pins
+      .map((pin) => {
+        const dot = pin.indexOf('.');
+        const ref = pin.slice(0, dot);
+        return plain.has(ref) ? ref : `${ref} ${pin.slice(dot + 1)}`;
+      })
+      .join(' / ')
+      .replace(/−/g, '-');
+    names.set(pad, text);
+  }
+  return names;
+}
+
+/**
+ * Rótulos junto a cada pad con la pieza que se suelda en él. Se prueba alrededor del pad
+ * (derecha, izquierda, arriba, abajo y diagonales) y se queda el primer sitio que no pisa
+ * pistas, pads ni otros rótulos y cae dentro de la placa.
+ */
+function padLabels(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
+  const half = TRACE_MM / 2 + 0.15;
+  const busy: Box[] = [];
+  for (const t of layout.traces) {
+    const a = at(t.a);
+    const b = at(t.b);
+    busy.push({ x0: Math.min(a.x, b.x) - half, y0: Math.min(a.y, b.y) - half, x1: Math.max(a.x, b.x) + half, y1: Math.max(a.y, b.y) + half });
+  }
+  const r = PAD_MM / 2 + 0.15;
+  for (const p of layout.pads) {
+    const c = at(p);
+    busy.push({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: c.y + r });
+  }
+  const c0 = at(layout.board);
+  const c1 = at({ x: layout.board.x + layout.board.width, y: layout.board.y + layout.board.height });
+  const board: Box = { x0: Math.min(c0.x, c1.x) + 0.5, y0: Math.min(c0.y, c1.y) + 0.5, x1: Math.max(c0.x, c1.x) - 0.5, y1: Math.max(c0.y, c1.y) - 0.5 };
+  const inside = (b: Box) => b.x0 >= board.x0 && b.y0 >= board.y0 && b.x1 <= board.x1 && b.y1 <= board.y1;
+
+  const out: Prim[] = [];
+  const names = padNames(layout);
+  for (const pad of layout.pads) {
+    const text = names.get(pad);
+    if (!text) continue;
+    const c = at(pad);
+    const w = text.length * LABEL_MM * 0.56;
+    const h = LABEL_MM;
+    const g = PAD_MM / 2 + 0.3;
+    // Esquina superior izquierda de cada sitio candidato.
+    const spots: Point[] = [
+      { x: c.x + g, y: c.y - h / 2 },
+      { x: c.x - g - w, y: c.y - h / 2 },
+      { x: c.x - w / 2, y: c.y - g - h },
+      { x: c.x - w / 2, y: c.y + g },
+      { x: c.x + g * 0.7, y: c.y - g * 0.7 - h },
+      { x: c.x - g * 0.7 - w, y: c.y - g * 0.7 - h },
+      { x: c.x + g * 0.7, y: c.y + g * 0.7 },
+      { x: c.x - g * 0.7 - w, y: c.y + g * 0.7 },
+    ];
+    const boxes = spots.map((s) => ({ x0: s.x, y0: s.y, x1: s.x + w, y1: s.y + h }));
+    const score = (b: Box) => busy.filter((o) => overlaps(o, b)).length + (inside(b) ? 0 : 100);
+    let best: Box | undefined;
+    let bestScore = Infinity;
+    for (const b of boxes) {
+      const sc = score(b);
+      if (sc < bestScore) {
+        best = b;
+        bestScore = sc;
+      }
+      if (sc === 0) break;
+    }
+    if (!best) continue;
+    busy.push({ x0: best.x0 - 0.6, y0: best.y0 - 0.3, x1: best.x1 + 0.6, y1: best.y1 + 0.3 });
+    out.push({ t: 'text', x: best.x0, y: best.y1 - h * 0.18, text, size: LABEL_MM, color: LABEL_INK });
+  }
+  return out;
+}
+
 function symbolPrims(shape: SymbolShape, world: (p: Point) => Point): Prim | undefined {
   const pairs = (pts: readonly number[]) => {
     const out: Point[] = [];
@@ -203,10 +303,11 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
         ...header(name, 'Cobre para calcar (visto desde el lado del cobre)', [
           size,
           'Pon la hoja sobre la cara de cobre, calca pistas y pads (papel carbón o punzón) y repásalos con rotulador indeleble.',
-          'La esquina recortada es la misma esquina en todas las hojas: úsala para orientarte.',
+          'En azul, la pieza y la patilla que se sueldan en cada pad. La esquina recortada es la misma en todas las hojas.',
         ]),
         outline(layout, copperSide),
         ...copperPrims(layout, copperSide),
+        ...padLabels(layout, copperSide),
         ...scaleBar(f, layout),
       ],
     },
