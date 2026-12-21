@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newProject, watchConsole } from './helpers';
+import { createExam, newProject, watchConsole } from './helpers';
 
 /** El tutor del editor y el modo examen del profesor, de punta a punta. */
 
@@ -36,16 +36,6 @@ test('el tutor ve que el programa usa un pin y el LED está en otro', async ({ p
   const tutor = page.getByRole('dialog', { name: 'Tutor' });
   await expect(tutor).toContainText('Hay algo conectado a D9, pero el programa no usa ese pin.');
 });
-
-/** El profesor crea un examen de `minutes` minutos con el reto del divisor y devuelve su enlace. */
-async function createExam(page: Page, minutes: string): Promise<string> {
-  await page.goto('/#/profesor');
-  await page.getByLabel('Proyecto', { exact: true }).selectOption('challenge:divisor-3v3');
-  await page.getByLabel('Es un examen con tiempo límite').check();
-  await page.getByLabel('Duración (minutos)').fill(minutes);
-  await page.getByRole('button', { name: 'Crear enlace de la tarea' }).click();
-  return page.getByLabel('Enlace de la tarea').inputValue();
-}
 
 test('examen: empieza el reloj, el tutor se desactiva y el profesor ve el tiempo empleado', async ({ page }) => {
   const problems = watchConsole(page);

@@ -38,7 +38,7 @@ import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
 import { TutorPanel } from './TutorPanel';
-import { useRunningExam } from '../../app/exam';
+import { useHelpLocked } from '../../app/exam';
 import type { PcbExport } from './ToolbarMenus';
 import { useAutosave } from './useAutosave';
 import { SyncBanner, type SyncActions } from './SyncBanner';
@@ -298,8 +298,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const [tutorOpen, setTutorOpen] = useState(false);
   const closeTutor = useCallback(() => setTutorOpen(false), []);
   // En un examen sin ayudas el tutor no está disponible, ni siquiera en otro proyecto.
-  const exam = useRunningExam();
-  const tutorLocked = exam !== undefined && !exam.help;
+  const tutorLocked = useHelpLocked();
   const viewMode = useViewMode();
   const themePreference = useThemePreference();
   const interactive = useEditor((s) => s.project.simulation.analysis === 'interactive');

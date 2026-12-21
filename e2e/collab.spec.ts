@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { netLines, newProject, waitSaved, watchConsole } from './helpers';
+import { createExam, netLines, newProject, waitSaved, watchConsole } from './helpers';
 
 const counts = (page: Page) => page.getByText(/componentes ·/).filter({ visible: true });
 
@@ -85,4 +85,27 @@ test('dos personas editan el mismo circuito a la vez, sin servidor', async ({ pa
 test('una invitación dañada se explica', async ({ page }) => {
   await page.goto('/#/colaborar/abcdef');
   await expect(page.getByRole('alert')).toContainText('incompleto o dañado');
+});
+
+test('un examen sin ayudas corta la edición a la vez y no deja empezar otra', async ({ page, browser }) => {
+  await newProject(page, 'Práctica');
+  const guest = await connect(page, browser);
+  await expect(guest.getByRole('button', { name: 'En vivo con Ana' })).toBeVisible();
+
+  // El examen empieza en otra pestaña del mismo navegador.
+  const tab = await page.context().newPage();
+  await tab.goto(await createExam(tab, '30'));
+  await tab.getByLabel('Tu nombre').fill('Ana');
+  await tab.getByRole('button', { name: 'Empezar el examen' }).click();
+  await expect(guest.getByText('Ana terminó la sesión.')).toBeVisible();
+
+  // Tampoco puede invitar desde el proyecto del examen, ni aceptar una invitación.
+  const blocked = 'No se puede editar con otra persona durante un examen sin ayudas.';
+  await tab.getByRole('button', { name: 'Abrir en el simulador' }).click();
+  await tab.getByRole('button', { name: 'Compartir enlace' }).click();
+  await tab.getByRole('button', { name: /Editar a la vez/ }).click();
+  await expect(tab.getByText(blocked)).toBeVisible();
+  await expect(tab.getByRole('button', { name: 'Crear invitación' })).toHaveCount(0);
+  await tab.goto('/#/colaborar/loquesea');
+  await expect(tab.getByRole('alert')).toContainText(blocked);
 });

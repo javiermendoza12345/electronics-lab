@@ -382,7 +382,8 @@ Marca **Es un examen con tiempo límite** para ponerle una duración de 1 a 300 
 - El enunciado no se ve hasta que el alumno escribe su nombre y pulsa **Empezar el examen**. La
   cuenta atrás aparece en la página del examen y en el editor, y no se para al recargar ni al
   cerrar la pestaña.
-- El tutor y la comprobación automática se desactivan, salvo que los permitas al crear el examen.
+- El tutor, la comprobación automática y la edición a la vez con otra persona se desactivan, salvo
+  que permitas las ayudas al crear el examen.
 - Hay una sola entrega. Al acabarse el tiempo se cierra con lo que haya guardado.
 - En la entrega ves la nota, el tiempo empleado y si se cerró por tiempo.
 

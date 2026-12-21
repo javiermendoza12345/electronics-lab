@@ -1,21 +1,22 @@
 import { Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { peerLabel, savedName, saveName, useCollabStatus, useSession, type CollabStatus, type LiveSession } from '../../collab/registry';
-import { webRtcAvailable } from '../../collab/peer-link';
 import { startSession } from '../../collab/session';
+import { useHelpLocked } from '../../app/exam';
 import { t } from '../../app/i18n';
 import { Modal } from '../editor/parts/Modal';
 import { LinkBox } from '../teacher/LinkBox';
-import { endedText } from './texts';
+import { collabProblem, endedText } from './texts';
 import { PeerFields } from './PeerFields';
 
 /** Ventana «Editar con otra persona»: invitar, conectar y terminar la sesión. */
 export default function CollabDialog({ projectId, onClose }: { readonly projectId: string; readonly onClose: () => void }) {
   const session = useSession(projectId);
   const status = useCollabStatus(session);
+  const problem = collabProblem(useHelpLocked());
   return (
     <Modal title={t('Editar con otra persona')} onClose={onClose}>
-      {webRtcAvailable() ? <Content projectId={projectId} session={session} status={status} /> : <p className="text-red-800">{t('Este navegador no admite conexiones directas (WebRTC), así que no puede editar a la vez con otra persona.')}</p>}
+      {problem === null ? <Content projectId={projectId} session={session} status={status} /> : <p className="text-red-800">{problem}</p>}
     </Modal>
   );
 }

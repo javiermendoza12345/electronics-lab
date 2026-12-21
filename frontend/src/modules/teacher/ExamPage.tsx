@@ -70,7 +70,7 @@ function Intro({ task, rules, onStart }: { readonly task: Task; readonly rules: 
         <li>{t('El reloj no se para aunque recargues la página o la cierres.')}</li>
         <li>{t('Al acabar el tiempo se entrega lo que tengas guardado; también puedes entregar antes. Solo hay una entrega.')}</li>
         <li>{t('Puntos que se corrigen de forma automática: {0}.', { 0: task.checks.length })}</li>
-        <li>{rules.help ? t('Puedes usar el tutor y comprobar tu trabajo durante el examen.') : t('El tutor y la comprobación automática están desactivados hasta que entregues.')}</li>
+        <li>{rules.help ? t('Puedes usar el tutor y comprobar tu trabajo durante el examen.') : t('El tutor, la comprobación automática y la edición con otra persona están desactivados hasta que entregues.')}</li>
       </ul>
       <div className="flex flex-wrap items-end gap-2">
         <div className="text-sm">

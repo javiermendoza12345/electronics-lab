@@ -78,6 +78,11 @@ export function setSession(projectId: string, session: LiveSession | null): void
   notify();
 }
 
+/** Termina todas las sesiones abiertas (por ejemplo, al empezar un examen sin ayudas). */
+export function stopSessions(): void {
+  for (const s of sessions.values()) s.stop();
+}
+
 export const useSession = (projectId: string): LiveSession | null => useSyncExternalStore(subscribe, () => sessions.get(projectId) ?? null);
 
 const nothing = (): (() => void) => () => undefined;

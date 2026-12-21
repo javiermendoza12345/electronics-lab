@@ -1,14 +1,15 @@
 import { Check, Copy, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { peerLabel, savedName, saveName } from '../../collab/registry';
-import { webRtcAvailable } from '../../collab/peer-link';
 import { joinSession, type JoinHandle } from '../../collab/session';
 import { decodeSignal, type Signal } from '../../collab/signal';
 import { dashboardHref, editorHref, replaceRoute } from '../../app/router';
+import { useHelpLocked } from '../../app/exam';
 import { t } from '../../app/i18n';
 import { AppHeader } from '../../components/AppHeader';
 import { requestPersistentStorage } from '../../storage';
 import { PeerFields } from './PeerFields';
+import { collabProblem } from './texts';
 
 /** Página de `#/colaborar/…`: aceptar la invitación y devolver el código de respuesta. */
 export function JoinPage({ payload }: { readonly payload: string }) {
@@ -27,7 +28,7 @@ export function JoinPage({ payload }: { readonly payload: string }) {
       cancelled = true;
     };
   }, [payload]);
-  const problem = webRtcAvailable() ? error : t('Este navegador no admite conexiones directas (WebRTC), así que no puede editar a la vez con otra persona.');
+  const problem = collabProblem(useHelpLocked()) ?? error;
   return (
     <div className="min-h-screen">
       <AppHeader section="projects" />

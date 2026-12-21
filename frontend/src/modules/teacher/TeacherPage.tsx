@@ -252,7 +252,7 @@ export function TeacherPage() {
                     setLink(null);
                   }}
                 />
-                {t('Permitir el tutor y la comprobación automática durante el examen')}
+                {t('Permitir el tutor, la comprobación automática y la edición con otra persona durante el examen')}
               </label>
               <p className="text-xs text-slate-500">{t('El enunciado no se ve hasta empezar. Al acabar el tiempo el trabajo se cierra solo y el alumno te envía su enlace de entrega. El reloj es el de su equipo: verás cuánto tardó y un aviso si las horas no cuadran.')}</p>
             </div>

@@ -1,3 +1,4 @@
+import { webRtcAvailable } from '../../collab/peer-link';
 import { peerLabel, type CollabStatus } from '../../collab/registry';
 import { t } from '../../app/i18n';
 
@@ -14,4 +15,11 @@ export function endedText(status: Extract<CollabStatus, { state: 'ended' }>): st
     case 'stopped':
       return `${t('Terminaste la sesión.')} ${kept}`;
   }
+}
+
+/** Por qué no se puede editar a la vez ahora mismo, o null si se puede. */
+export function collabProblem(examLocked: boolean): string | null {
+  if (examLocked) return t('No se puede editar con otra persona durante un examen sin ayudas.');
+  if (!webRtcAvailable()) return t('Este navegador no admite conexiones directas (WebRTC), así que no puede editar a la vez con otra persona.');
+  return null;
 }
