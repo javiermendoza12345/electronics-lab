@@ -11,6 +11,7 @@ import { Rich } from '../academy/Rich';
 import { challengeKey } from './achievements';
 import { ResultList } from './ResultList';
 import { DomainBadge } from './PracticePage';
+import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
 const challengeVerifier = (): ExerciseVerifier => (verifier ??= new ExerciseVerifier());
@@ -43,9 +44,9 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
   if (!challenge) {
     return (
       <div className="mx-auto max-w-3xl space-y-3 p-6">
-        <p className="text-slate-700">No existe ese reto.</p>
+        <p className="text-slate-700">{t('No existe ese reto.')}</p>
         <a href={practicesHref} className="text-sm text-blue-800 underline">
-          Volver a las prácticas
+          {t('Volver a las prácticas')}
         </a>
       </div>
     );
@@ -65,7 +66,7 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
     try {
       const project = await academy().savedProject(challengeKey(challenge.id));
       if (!project) {
-        setCorrection({ state: 'error', message: 'Todavía no has empezado el reto: pulsa «Empezar el reto», haz los cambios en el simulador y vuelve.' });
+        setCorrection({ state: 'error', message: t('Todavía no has empezado el reto: pulsa «Empezar el reto», haz los cambios en el simulador y vuelve.') });
         return;
       }
       const results = await challengeVerifier().verify(project, challenge.checks);
@@ -86,11 +87,11 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
       <AppHeader section="practice" />
       <article className="mx-auto max-w-3xl animate-fade-in space-y-6 px-4 py-8" aria-labelledby="challenge-title">
         <a href={`${practicesHref}`} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
-          <ArrowLeft size={14} /> Prácticas y retos
+          <ArrowLeft size={14} /> {t('Prácticas y retos')}
         </a>
         <header className="space-y-2">
           <p className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-wide text-blue-800 uppercase">
-            <Target size={14} /> Reto {index + 1} de {CHALLENGES.length} · nivel {PRACTICE_LEVEL_LABELS[challenge.level].toLowerCase()}
+            <Target size={14} /> {t('Reto')} {index + 1} {t('de')} {CHALLENGES.length} {t('· nivel')} {PRACTICE_LEVEL_LABELS[challenge.level].toLowerCase()}
             <DomainBadge project={challenge.start} />
           </p>
           <h1 id="challenge-title" className="text-2xl font-bold text-slate-900">
@@ -98,13 +99,13 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
           </h1>
           {passed ? (
             <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-medium text-emerald-800" data-testid="challenge-passed">
-              <CheckCircle2 size={14} /> Reto superado
+              <CheckCircle2 size={14} /> {t('Reto superado')}
             </p>
           ) : null}
         </header>
 
         <section className="card space-y-2 border-amber-300 bg-amber-50/40 p-4">
-          <h2 className="text-sm font-semibold tracking-wide text-amber-800 uppercase">Objetivo</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-amber-800 uppercase">{t('Objetivo')}</h2>
           <p className="text-slate-800">
             <Rich text={challenge.goal} />
           </p>
@@ -115,11 +116,11 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void open(false)} className="btn-primary">
-            <ExternalLink size={15} /> {hasCopy ? 'Seguir con mi intento' : 'Empezar el reto'}
+            <ExternalLink size={15} /> {hasCopy ? t('Seguir con mi intento') : t('Empezar el reto')}
           </button>
           {hasCopy ? (
-            <button type="button" onClick={() => void open(true)} title="Crea otra copia del punto de partida; la anterior sigue en Mis proyectos" className="btn-secondary">
-              <RotateCcw size={15} /> Empezar de nuevo
+            <button type="button" onClick={() => void open(true)} title={t('Crea otra copia del punto de partida; la anterior sigue en Mis proyectos')} className="btn-secondary">
+              <RotateCcw size={15} /> {t('Empezar de nuevo')}
             </button>
           ) : null}
           {error ? <span className="text-sm text-red-800">{error}</span> : null}
@@ -127,8 +128,8 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
 
         <StartDiagram challenge={challenge} />
 
-        <Section title="Evaluación automática">
-          <p className="text-sm text-slate-600">Al comprobar, tu copia se simula con los mismos motores que el editor y se mide:</p>
+        <Section title={t('Evaluación automática')}>
+          <p className="text-sm text-slate-600">{t('Al comprobar, tu copia se simula con los mismos motores que el editor y se mide:')}</p>
           <ul className="space-y-0.5 text-sm text-slate-700">
             {challenge.checks.map((c) => (
               <li key={c.label} className="flex items-center gap-1">
@@ -137,26 +138,26 @@ export function ChallengePage({ challengeId }: { readonly challengeId: string })
             ))}
           </ul>
           <button type="button" onClick={() => void check()} disabled={correction.state === 'running'} className="btn-secondary mt-1">
-            {correction.state === 'running' ? 'Comprobando…' : 'Comprobar mi solución'}
+            {correction.state === 'running' ? 'Comprobando…' : t('Comprobar mi solución')}
           </button>
           {correction.state === 'error' ? <p className="text-sm text-red-800">{correction.message}</p> : null}
           {correction.state === 'done' ? <ResultList results={correction.results} /> : null}
         </Section>
 
         <details className="rounded border border-slate-200 bg-surface p-3 text-sm text-slate-700">
-          <summary className="cursor-pointer font-medium">Pista</summary>
+          <summary className="cursor-pointer font-medium">{t('Pista')}</summary>
           <p className="mt-2">
             <Rich text={challenge.hint} />
           </p>
         </details>
         <details open={passed} className="rounded border border-slate-200 bg-surface p-3 text-sm text-slate-700">
-          <summary className="cursor-pointer font-medium">{passed ? 'Solución' : 'Me rindo: ver la solución'}</summary>
+          <summary className="cursor-pointer font-medium">{passed ? t('Solución') : t('Me rindo: ver la solución')}</summary>
           <p className="mt-2">
             <Rich text={challenge.solution} />
           </p>
         </details>
 
-        <nav aria-label="Otros retos" className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-4 text-sm">
+        <nav aria-label={t('Otros retos')} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-4 text-sm">
           {prev ? (
             <a href={challengeHref(prev.id)} className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900">
               <ArrowLeft size={14} /> {prev.title}
@@ -188,14 +189,14 @@ function StartDiagram({ challenge }: { readonly challenge: Challenge }) {
   const { start } = challenge;
   if (start.circuit.components.length > 0) {
     return (
-      <Section title="Punto de partida">
-        <CircuitDiagram circuit={start.circuit} title={`Esquema de partida del reto ${challenge.title}`} />
+      <Section title={t('Punto de partida')}>
+        <CircuitDiagram circuit={start.circuit} title={t('Esquema de partida del reto {0}', { 0: challenge.title })} />
       </Section>
     );
   }
   return (
-    <Section title="Punto de partida">
-      <p className="text-sm text-slate-600">Programa de PLC con su proceso visual. Ábrelo en el simulador para verlo y cambiarlo.</p>
+    <Section title={t('Punto de partida')}>
+      <p className="text-sm text-slate-600">{t('Programa de PLC con su proceso visual. Ábrelo en el simulador para verlo y cambiarlo.')}</p>
     </Section>
   );
 }

@@ -6,6 +6,7 @@ import type { SimulationOutput } from '../../../stores/editor-store';
 import { signalValues, type Signal } from '../../../stores/simulation';
 import { ListenButton } from './ListenButton';
 import { DIVS_X, DIVS_Y, TIME_STEPS, TRIGGER_DIV, VOLT_STEPS, autoSettings, columns, findSweep, type ChannelSettings, type ScopeSettings } from './scope';
+import { t } from '../../../app/i18n';
 
 const EMPTY = new Float64Array();
 
@@ -51,42 +52,42 @@ export function ScopeView({ output, signals, initial }: Props) {
       <div className="min-w-0 flex-1">
         <ScopeScreen axis={axis} data={data} settings={settings} start={sweep.start} waiting={sweep.waiting} triggered={sweep.triggerAt !== null} cursors={cursors} onCursor={setCursors} />
         <p className="mt-1 text-[11px] text-slate-500">
-          <Crosshair size={11} className="mr-0.5 inline" /> Clic: cursor A · Mayús + clic: cursor B.{' '}
+          <Crosshair size={11} className="mr-0.5 inline" /> {t('Clic: cursor A · Mayús + clic: cursor B.')}{' '}
           {cursors.a !== null || cursors.b !== null ? (
             <button type="button" className="underline" onClick={() => setCursors({ a: null, b: null })}>
-              Quitar cursores
+              {t('Quitar cursores')}
             </button>
           ) : null}
         </p>
       </div>
       <div className="w-full shrink-0 space-y-2 text-xs lg:w-72">
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-secondary px-2 py-1 text-xs" onClick={auto} title="Ajustar escalas y disparo a las señales">
-            <Wand2 size={13} /> Autoajuste
+          <button type="button" className="btn btn-secondary px-2 py-1 text-xs" onClick={auto} title={t('Ajustar escalas y disparo a las señales')}>
+            <Wand2 size={13} /> {t('Autoajuste')}
           </button>
           <label className="flex items-center gap-1">
-            Tiempo/div
-            <ScaleSelect steps={TIME_STEPS} value={settings.timePerDiv} unit="s" label="Base de tiempos" onChange={(timePerDiv) => setSettings({ ...settings, timePerDiv })} />
+            {t('Tiempo/div')}
+            <ScaleSelect steps={TIME_STEPS} value={settings.timePerDiv} unit="s" label={t('Base de tiempos')} onChange={(timePerDiv) => setSettings({ ...settings, timePerDiv })} />
           </label>
         </div>
         {([0, 1] as const).map((i) => (
           <fieldset key={i} className="rounded border border-slate-200 px-2 py-1">
             <legend className="px-1 font-semibold" style={{ color: i === 0 ? '#a16207' : '#0e7490' }}>
-              CH{i + 1}
+              {t('CH')}{i + 1}
             </legend>
             <div className="flex flex-wrap items-center gap-1.5">
-              <select aria-label={`Señal del canal ${i + 1}`} value={ch[i].signal ?? ''} onChange={(e) => setChannel(i, { signal: e.target.value || null })} className="min-w-0 max-w-36 rounded border border-slate-300 bg-surface px-1 py-0.5">
-                <option value="">Apagado</option>
+              <select aria-label={t('Señal del canal {0}', { 0: i + 1 })} value={ch[i].signal ?? ''} onChange={(e) => setChannel(i, { signal: e.target.value || null })} className="min-w-0 max-w-36 rounded border border-slate-300 bg-surface px-1 py-0.5">
+                <option value="">{t('Apagado')}</option>
                 {signals.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label}
                   </option>
                 ))}
               </select>
-              <ScaleSelect steps={VOLT_STEPS} value={ch[i].voltsPerDiv} unit={`${unitOf(ch[i].signal)}/div`} label={`Escala del canal ${i + 1}`} onChange={(voltsPerDiv) => setChannel(i, { voltsPerDiv })} />
-              <label className="flex items-center gap-0.5" title="Posición vertical del cero (divisiones)">
-                <span>Pos</span>
-                <input type="number" step={0.5} value={ch[i].position} onChange={(e) => setChannel(i, { position: Number(e.target.value) || 0 })} className="w-12 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label={`Posición del canal ${i + 1}`} />
+              <ScaleSelect steps={VOLT_STEPS} value={ch[i].voltsPerDiv} unit={`${unitOf(ch[i].signal)}/div`} label={t('Escala del canal {0}', { 0: i + 1 })} onChange={(voltsPerDiv) => setChannel(i, { voltsPerDiv })} />
+              <label className="flex items-center gap-0.5" title={t('Posición vertical del cero (divisiones)')}>
+                <span>{t('Pos')}</span>
+                <input type="number" step={0.5} value={ch[i].position} onChange={(e) => setChannel(i, { position: Number(e.target.value) || 0 })} className="w-12 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label={t('Posición del canal {0}', { 0: i + 1 })} />
               </label>
               {ch[i].signal && data[i] ? <ListenButton id={`scope:${ch[i].signal}`} axis={axis} values={data[i]} label={labelOf(ch[i].signal)} compact /> : null}
             </div>
@@ -94,23 +95,23 @@ export function ScopeView({ output, signals, initial }: Props) {
           </fieldset>
         ))}
         <fieldset className="rounded border border-slate-200 px-2 py-1">
-          <legend className="px-1 font-semibold">Disparo</legend>
+          <legend className="px-1 font-semibold">{t('Disparo')}</legend>
           <div className="flex flex-wrap items-center gap-1.5">
-            <select aria-label="Canal de disparo" value={settings.trigger.channel} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, channel: e.target.value === '1' ? 1 : 0 } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
-              <option value={0}>CH1</option>
-              <option value={1}>CH2</option>
+            <select aria-label={t('Canal de disparo')} value={settings.trigger.channel} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, channel: e.target.value === '1' ? 1 : 0 } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
+              <option value={0}>{t('CH1')}</option>
+              <option value={1}>{t('CH2')}</option>
             </select>
-            <select aria-label="Flanco de disparo" value={settings.trigger.edge} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, edge: e.target.value === 'falling' ? 'falling' : 'rising' } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
-              <option value="rising">↑ Subida</option>
-              <option value="falling">↓ Bajada</option>
+            <select aria-label={t('Flanco de disparo')} value={settings.trigger.edge} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, edge: e.target.value === 'falling' ? 'falling' : 'rising' } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
+              <option value="rising">{t('↑ Subida')}</option>
+              <option value="falling">{t('↓ Bajada')}</option>
             </select>
             <label className="flex items-center gap-0.5">
-              <span>Nivel</span>
-              <input type="number" step="any" value={settings.trigger.level} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, level: Number(e.target.value) || 0 } })} className="w-16 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label="Nivel de disparo" />
+              <span>{t('Nivel')}</span>
+              <input type="number" step="any" value={settings.trigger.level} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, level: Number(e.target.value) || 0 } })} className="w-16 rounded border border-slate-300 bg-surface px-1 py-0.5" aria-label={t('Nivel de disparo')} />
             </label>
-            <select aria-label="Modo de disparo" value={settings.trigger.mode} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, mode: e.target.value === 'normal' ? 'normal' : 'auto' } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
-              <option value="auto">Auto</option>
-              <option value="normal">Normal</option>
+            <select aria-label={t('Modo de disparo')} value={settings.trigger.mode} onChange={(e) => setSettings({ ...settings, trigger: { ...settings.trigger, mode: e.target.value === 'normal' ? 'normal' : 'auto' } })} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
+              <option value="auto">{t('Auto')}</option>
+              <option value="normal">{t('Normal')}</option>
             </select>
           </div>
         </fieldset>
@@ -137,13 +138,13 @@ function ChannelMeasures({ axis, values, start, span, unit }: { readonly axis: F
   const f = (v: number, u = unit) => (Number.isFinite(v) ? formatEngineering(v, u, 3) : '—');
   return (
     <dl className="mt-1 grid grid-cols-4 gap-x-1 font-mono text-[11px]" data-scope-measures>
-      <dt className="text-slate-500">Vpp</dt>
+      <dt className="text-slate-500">{t('Vpp')}</dt>
       <dd>{f(m.peakToPeak)}</dd>
-      <dt className="text-slate-500">Media</dt>
+      <dt className="text-slate-500">{t('Media')}</dt>
       <dd>{f(m.mean)}</dd>
-      <dt className="text-slate-500">RMS~</dt>
+      <dt className="text-slate-500">{t('RMS~')}</dt>
       <dd>{f(m.acRms)}</dd>
-      <dt className="text-slate-500">Frec.</dt>
+      <dt className="text-slate-500">{t('Frec.')}</dt>
       <dd data-scope-frequency>{f(m.frequency, 'Hz')}</dd>
     </dl>
   );
@@ -158,7 +159,7 @@ function CursorReadout({ axis, data, channels, units, cursors, start }: { readon
   };
   const dt = cursors.a !== null && cursors.b !== null ? Math.abs(cursors.b - cursors.a) : null;
   return (
-    <table className="w-full font-mono text-[11px]" aria-label="Lecturas de los cursores">
+    <table className="w-full font-mono text-[11px]" aria-label={t('Lecturas de los cursores')}>
       <thead>
         <tr className="text-slate-500">
           <th className="text-left font-normal" />
@@ -174,7 +175,7 @@ function CursorReadout({ axis, data, channels, units, cursors, start }: { readon
         </tr>
         {[0, 1].map((i) => (
           <tr key={i}>
-            <td style={{ color: i === 0 ? '#a16207' : '#0e7490' }}>CH{i + 1}</td>
+            <td style={{ color: i === 0 ? '#a16207' : '#0e7490' }}>{t('CH')}{i + 1}</td>
             <td className="text-right">{at(cursors.a, i)}</td>
             <td className="text-right">{at(cursors.b, i)}</td>
           </tr>
@@ -243,7 +244,7 @@ function ScopeScreen({ axis, data, settings, start, waiting, triggered, cursors,
     ctx.font = '11px ui-monospace, monospace';
     if (waiting) {
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('Esperando disparo…', 10, 18);
+      ctx.fillText(t('Esperando disparo…'), 10, 18);
       return;
     }
     // Trazas.
@@ -281,7 +282,7 @@ function ScopeScreen({ axis, data, settings, start, waiting, triggered, cursors,
       ctx.lineTo(7, y0);
       ctx.lineTo(0, y0 + 5);
       ctx.fill();
-      ctx.fillText(`CH${i + 1} ${formatEngineering(chs.voltsPerDiv, 'V', 3)}/div`, 10 + i * 130, HEIGHT - 8);
+      ctx.fillText(t('CH{0} {1}/div', { 0: i + 1, 1: formatEngineering(chs.voltsPerDiv, 'V', 3) }), 10 + i * 130, HEIGHT - 8);
     });
     // Disparo: posición en el tiempo (arriba) y nivel (derecha).
     const trig = settings.channels[settings.trigger.channel];
@@ -302,7 +303,7 @@ function ScopeScreen({ axis, data, settings, start, waiting, triggered, cursors,
     }
     ctx.fillStyle = triggered ? '#4ade80' : '#f59e0b';
     ctx.textAlign = 'right';
-    ctx.fillText(`${formatEngineering(settings.timePerDiv, 's', 3)}/div  ${triggered ? 'Trig ✓' : 'Sin disparo'}`, width - 10, 16);
+    ctx.fillText(t('{0}/div  {1}', { 0: formatEngineering(settings.timePerDiv, 's', 3), 1: triggered ? 'Trig ✓' : 'Sin disparo' }), width - 10, 16);
     ctx.textAlign = 'left';
     // Cursores.
     (['a', 'b'] as const).forEach((k) => {
@@ -318,15 +319,19 @@ function ScopeScreen({ axis, data, settings, start, waiting, triggered, cursors,
     });
   }, [axis, data, settings, start, span, width, waiting, triggered, cursors]);
 
-  const onClick = (e: MouseEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const offset = ((e.clientX - rect.left) / rect.width) * span;
+  /** Clic: cursor A; Mayús+clic: cursor B. Con el teclado (Intro/Espacio) va al centro. */
+  const onClick = (e: MouseEvent<HTMLButtonElement>) => {
+    const rect = (canvas.current ?? e.currentTarget).getBoundingClientRect();
+    const fraction = e.detail === 0 ? 0.5 : (e.clientX - rect.left) / rect.width;
+    const offset = Math.min(1, Math.max(0, fraction)) * span;
     onCursor(e.shiftKey ? { ...cursors, b: offset } : { ...cursors, a: offset });
   };
 
   return (
     <div ref={wrap} className="w-full overflow-hidden rounded-md border border-slate-700 bg-slate-950">
-      <canvas ref={canvas} style={{ width, height: HEIGHT }} role="img" aria-label="Pantalla del osciloscopio" onClick={onClick} className="block cursor-crosshair" />
+      <button type="button" aria-label={t('Pantalla del osciloscopio')} onClick={onClick} className="block cursor-crosshair p-0">
+        <canvas ref={canvas} style={{ width, height: HEIGHT }} aria-hidden="true" className="block" />
+      </button>
     </div>
   );
 }

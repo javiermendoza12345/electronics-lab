@@ -8,6 +8,7 @@ import { ExerciseVerifier } from '../../simulation/academy/verifier';
 import { projects } from '../../storage';
 import { ResultList } from '../practice/ResultList';
 import { decodeSubmission, type Submission } from './task';
+import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
 const reviewVerifier = (): ExerciseVerifier => (verifier ??= new ExerciseVerifier());
@@ -50,11 +51,11 @@ export function SubmissionPage({ payload }: { readonly payload: string }) {
             <div role="alert" className="card border-red-200 p-4 text-sm text-red-800">
               <p>{s.message}</p>
               <a href={dashboardHref} className="btn-secondary mt-3 inline-flex px-3 py-1">
-                Ir a mis proyectos
+                {t('Ir a mis proyectos')}
               </a>
             </div>
           ) : (
-            <p className="text-slate-600">Abriendo la entrega…</p>
+            <p className="text-slate-600">{t('Abriendo la entrega…')}</p>
           )}
         </main>
       </div>
@@ -78,34 +79,34 @@ export function SubmissionPage({ payload }: { readonly payload: string }) {
       <article className="mx-auto max-w-3xl animate-fade-in space-y-6 px-4 py-8" aria-labelledby="submission-title">
         <header className="space-y-1">
           <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-blue-800 uppercase">
-            <Inbox size={14} /> Entrega de {sub.student}
+            <Inbox size={14} /> {t('Entrega de')} {sub.student}
           </p>
           <h1 id="submission-title" className="text-2xl font-bold text-slate-900">
             {sub.task.title}
           </h1>
-          <p className="text-sm text-slate-600">Entregada el {new Date(sub.submittedAt).toLocaleString('es')}.</p>
+          <p className="text-sm text-slate-600">{t('Entregada el')} {new Date(sub.submittedAt).toLocaleString('es')}.</p>
         </header>
 
-        <section className="card space-y-3 p-5" aria-label="Nota">
+        <section className="card space-y-3 p-5" aria-label={t('Nota')}>
           {results ? (
             <>
               <p className="text-3xl font-bold text-slate-900" data-testid="submission-score">
                 {passed} / {results.length}
-                <span className="ml-2 text-base font-normal text-slate-600">comprobaciones superadas ({Math.round((100 * passed) / Math.max(1, results.length))} %)</span>
+                <span className="ml-2 text-base font-normal text-slate-600">{t('comprobaciones superadas (')}{Math.round((100 * passed) / Math.max(1, results.length))} %)</span>
               </p>
               <ResultList results={results} />
-              <p className="text-xs text-slate-500">La nota se calcula ahora, en tu navegador, simulando el proyecto que entregó el alumno: no depende de lo que diga el enlace.</p>
+              <p className="text-xs text-slate-500">{t('La nota se calcula ahora, en tu navegador, simulando el proyecto que entregó el alumno: no depende de lo que diga el enlace.')}</p>
             </>
           ) : s.failure ? (
-            <p className="text-sm text-red-800">No se pudo corregir: {s.failure}</p>
+            <p className="text-sm text-red-800">{t('No se pudo corregir:')} {s.failure}</p>
           ) : (
-            <p className="text-slate-600">Corrigiendo el proyecto del alumno…</p>
+            <p className="text-slate-600">{t('Corrigiendo el proyecto del alumno…')}</p>
           )}
         </section>
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn-primary" onClick={() => void open()}>
-            <ExternalLink size={15} /> Abrir el proyecto del alumno
+            <ExternalLink size={15} /> {t('Abrir el proyecto del alumno')}
           </button>
           {error ? <span className="text-sm text-red-800">{error}</span> : null}
         </div>

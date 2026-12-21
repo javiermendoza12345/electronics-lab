@@ -23,15 +23,16 @@ import {
   type ESeries,
   type FilterKind,
 } from './calculators';
+import { t } from '../../app/i18n';
 
 const fmt = (v: number, unit: string, digits = 4): string => (Number.isFinite(v) ? formatEngineering(v, unit, digits) : '—');
 const pct = (v: number): string => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 1 })} %`;
 
 const SECTIONS = [
-  { id: 'colores', title: 'Código de colores' },
-  { id: 'divisor', title: 'Divisor de tensión' },
-  { id: 'temporizador-555', title: 'Temporizador 555' },
-  { id: 'filtro-rc', title: 'Filtro RC' },
+  { id: 'colores', title: t('Código de colores') },
+  { id: 'divisor', title: t('Divisor de tensión') },
+  { id: 'temporizador-555', title: t('Temporizador 555') },
+  { id: 'filtro-rc', title: t('Filtro RC') },
 ] as const;
 
 /** Página de calculadoras: código de colores, divisor, 555 y filtros RC. */
@@ -45,11 +46,11 @@ export function CalculatorsPage() {
             <Calculator size={26} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Calculadoras</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Calculadoras')}</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
-              Los cálculos de todos los días al montar un circuito. Escribe los valores con prefijos (<code>4k7</code>, <code>100n</code>, <code>2u2</code>) y el resultado se actualiza al momento.
+              {t('Los cálculos de todos los días al montar un circuito. Escribe los valores con prefijos (')}<code>4k7</code>, <code>100n</code>, <code>2u2</code>{t(') y el resultado se actualiza al momento.')}
             </p>
-            <nav aria-label="Calculadoras" className="mt-3 flex flex-wrap gap-2 text-sm">
+            <nav aria-label={t('Calculadoras')} className="mt-3 flex flex-wrap gap-2 text-sm">
               {SECTIONS.map((s) => (
                 <a key={s.id} href={`#/calculadoras`} onClick={(e) => (e.preventDefault(), document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' }))} className="rounded-full border border-slate-300 px-3 py-1 text-slate-700 hover:bg-slate-100">
                   {s.title}
@@ -149,7 +150,7 @@ const DEFAULT_BANDS: Readonly<Record<BandCount, BandColor[]>> = {
 };
 
 const BAND_NAMES = (count: BandCount): string[] =>
-  count === 4 ? ['1.ª cifra', '2.ª cifra', 'Multiplicador', 'Tolerancia'] : ['1.ª cifra', '2.ª cifra', '3.ª cifra', 'Multiplicador', 'Tolerancia', 'Coef. temperatura'].slice(0, count);
+  count === 4 ? [t('1.ª cifra'), t('2.ª cifra'), 'Multiplicador', t('Tolerancia')] : [t('1.ª cifra'), t('2.ª cifra'), t('3.ª cifra'), 'Multiplicador', t('Tolerancia'), t('Coef. temperatura')].slice(0, count);
 
 function ColorCode() {
   const [count, setCount] = useState<BandCount>(4);
@@ -166,14 +167,14 @@ function ColorCode() {
   };
 
   return (
-    <Card id="colores" title="Código de colores">
-      <Segmented<'4' | '5' | '6'> label="Número de bandas" value={String(count) as '4' | '5' | '6'} options={[['4', '4 bandas'], ['5', '5 bandas'], ['6', '6 bandas']]} onChange={(v) => changeCount(Number(v) as BandCount)} />
+    <Card id="colores" title={t('Código de colores')}>
+      <Segmented<'4' | '5' | '6'> label={t('Número de bandas')} value={String(count) as '4' | '5' | '6'} options={[['4', t('4 bandas')], ['5', t('5 bandas')], ['6', t('6 bandas')]]} onChange={(v) => changeCount(Number(v) as BandCount)} />
       <ResistorDrawing bands={bands} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {BAND_NAMES(count).map((name, i) => (
           <label key={name} className="block text-sm">
             <span className="text-slate-700">
-              Banda {i + 1}: {name}
+              {t('Banda')} {i + 1}: {name}
             </span>
             <select
               value={bands[i]}
@@ -190,24 +191,24 @@ function ColorCode() {
         ))}
       </div>
       <Results
-        label="Valor de la resistencia"
+        label={t('Valor de la resistencia')}
         rows={
           value
             ? [
-                ['Resistencia', fmt(value.ohms, 'Ω')],
-                ['Tolerancia', `± ${value.tolerance.toLocaleString('es')} % (${fmt(value.ohms * (1 - value.tolerance / 100), 'Ω')} a ${fmt(value.ohms * (1 + value.tolerance / 100), 'Ω')})`],
-                ...(value.tempco === undefined ? [] : [['Coef. de temperatura', `${value.tempco} ppm/K`] as const]),
-                ['Serie E12 más cercana', fmt(nearestStandard(value.ohms, 'E12'), 'Ω')],
+                [t('Resistencia'), fmt(value.ohms, 'Ω')],
+                [t('Tolerancia'), `± ${value.tolerance.toLocaleString('es')} % (${fmt(value.ohms * (1 - value.tolerance / 100), 'Ω')} a ${fmt(value.ohms * (1 + value.tolerance / 100), 'Ω')})`],
+                ...(value.tempco === undefined ? [] : [[t('Coef. de temperatura'), t('{0} ppm/K', { 0: value.tempco })] as const]),
+                [t('Serie E12 más cercana'), fmt(nearestStandard(value.ohms, 'E12'), 'Ω')],
               ]
-            : [['Resistencia', 'combinación no válida']]
+            : [[t('Resistencia'), t('combinación no válida')]]
         }
       />
       <div className="space-y-2 border-t border-slate-200 pt-3">
-        <p className="text-sm font-medium text-slate-800">Del valor a los colores</p>
+        <p className="text-sm font-medium text-slate-800">{t('Del valor a los colores')}</p>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Valor" field={target} />
+          <Field label={t('Valor')} field={target} />
           <label className="block text-sm">
-            <span className="text-slate-700">Tolerancia</span>
+            <span className="text-slate-700">{t('Tolerancia')}</span>
             <select value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="mt-1 w-full rounded border border-slate-300 bg-surface px-1 py-1 text-slate-900">
               {toleranceOptions.map((t) => (
                 <option key={t} value={t}>
@@ -220,18 +221,18 @@ function ColorCode() {
         {fromValue ? (
           <div className="flex flex-wrap items-center gap-3">
             <ResistorDrawing bands={fromValue} small />
-            <span className="text-sm text-slate-700" aria-label="Colores del valor">
+            <span className="text-sm text-slate-700" aria-label={t('Colores del valor')}>
               {fromValue.map((c) => COLOR_INFO[c].name).join(' · ')}
             </span>
             <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={() => setBands(fromValue)}>
-              Ver arriba
+              {t('Ver arriba')}
             </button>
           </div>
         ) : (
           <p className="text-sm text-amber-800">
             {Number.isFinite(target.value) && target.value > 0
-              ? `Ese valor no cabe en ${count} bandas. El valor comercial más cercano es ${fmt(nearestStandard(target.value, count === 4 ? 'E24' : 'E96'), 'Ω')}.`
-              : 'Escribe un valor válido, por ejemplo 4k7.'}
+              ? t('Ese valor no cabe en {0} bandas. El valor comercial más cercano es {1}.', { 0: count, 1: fmt(nearestStandard(target.value, count === 4 ? 'E24' : 'E96'), 'Ω') })
+              : t('Escribe un valor válido, por ejemplo 4k7.')}
           </p>
         )}
       </div>
@@ -246,7 +247,7 @@ function ResistorDrawing({ bands, small = false }: { readonly bands: readonly Ba
   // La última banda (tolerancia o coeficiente) va algo separada, como en las resistencias reales.
   const xs = bands.map((_, i) => (i < n - 1 ? 80 + i * 26 : 80 + (n - 2) * 26 + 40));
   return (
-    <svg viewBox="0 0 280 60" width={width} height={60 * scale} role="img" aria-label={`Resistencia con bandas ${bands.map((b) => COLOR_INFO[b].name).join(', ')}`}>
+    <svg viewBox="0 0 280 60" width={width} height={60 * scale} role="img" aria-label={t('Resistencia con bandas {0}', { 0: bands.map((b) => COLOR_INFO[b].name).join(', ') })}>
       <line x1="0" y1="30" x2="280" y2="30" stroke="#9ca3af" strokeWidth="4" />
       <rect x="55" y="10" width="170" height="40" rx="16" fill="#e8d3a6" stroke="#b49863" />
       {bands.map((b, i) => (b === 'ninguno' ? null : <rect key={i} x={xs[i]} y="10" width="12" height="40" fill={COLOR_INFO[b].hex} stroke={b === 'blanco' ? '#9ca3af' : 'none'} />))}
@@ -271,46 +272,46 @@ function Divider() {
     const d = voltageDivider(vin.value, r1.value, r2.value, rl);
     rows = [
       ['Vout', fmt(d.vout, 'V')],
-      ['Corriente', fmt(d.current, 'A')],
-      ['Potencia en R1', fmt(d.p1, 'W')],
-      ['Potencia en R2', fmt(d.p2, 'W')],
-      ['Resistencia de salida', fmt(d.rth, 'Ω')],
+      [t('Corriente'), fmt(d.current, 'A')],
+      [t('Potencia en R1'), fmt(d.p1, 'W')],
+      [t('Potencia en R2'), fmt(d.p2, 'W')],
+      [t('Resistencia de salida'), fmt(d.rth, 'Ω')],
     ];
   } else {
     const ideal = dividerR1(vin.value, vout.value, r2.value);
     const std = nearestStandard(ideal, series);
     const real = voltageDivider(vin.value, std, r2.value).vout;
     rows = [
-      ['R1 exacta', fmt(ideal, 'Ω')],
-      [`R1 comercial (${series})`, fmt(std, 'Ω')],
-      ['Vout con la comercial', `${fmt(real, 'V')} (${Number.isFinite(real) ? ((100 * (real - vout.value)) / vout.value).toLocaleString('es', { maximumFractionDigits: 2, signDisplay: 'always' }) : '—'} %)`],
+      [t('R1 exacta'), fmt(ideal, 'Ω')],
+      [t('R1 comercial ({0})', { 0: series }), fmt(std, 'Ω')],
+      [t('Vout con la comercial'), `${fmt(real, 'V')} (${Number.isFinite(real) ? ((100 * (real - vout.value)) / vout.value).toLocaleString('es', { maximumFractionDigits: 2, signDisplay: 'always' }) : '—'} %)`],
     ];
   }
 
   return (
-    <Card id="divisor" title="Divisor de tensión">
-      <Segmented label="Qué calcular" value={mode} options={[['vout', 'Calcular Vout'], ['r1', 'Calcular R1']]} onChange={setMode} />
-      <svg viewBox="0 0 220 120" className="h-28 w-auto" role="img" aria-label="Esquema: Vin, R1 arriba, R2 abajo y Vout entre ambas">
+    <Card id="divisor" title={t('Divisor de tensión')}>
+      <Segmented label={t('Qué calcular')} value={mode} options={[['vout', t('Calcular Vout')], ['r1', t('Calcular R1')]]} onChange={setMode} />
+      <svg viewBox="0 0 220 120" className="h-28 w-auto" role="img" aria-label={t('Esquema: Vin, R1 arriba, R2 abajo y Vout entre ambas')}>
         <g stroke="currentColor" fill="none" strokeWidth="2" className="text-slate-600">
           <path d="M30 10 V110 M30 10 H110 V25 M110 55 V65 M110 95 V110 H30 M110 60 H170" />
           <rect x="100" y="25" width="20" height="30" />
           <rect x="100" y="65" width="20" height="30" />
         </g>
         <g className="fill-slate-700 text-[11px]">
-          <text x="4" y="64">Vin</text>
+          <text x="4" y="64">{t('Vin')}</text>
           <text x="126" y="44">R1</text>
           <text x="126" y="84">R2</text>
-          <text x="174" y="64">Vout</text>
+          <text x="174" y="64">{t('Vout')}</text>
         </g>
       </svg>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Field label="Vin" field={vin} />
-        {mode === 'vout' ? <Field label="R1" field={r1} /> : <Field label="Vout deseada" field={vout} />}
+        <Field label={t('Vin')} field={vin} />
+        {mode === 'vout' ? <Field label="R1" field={r1} /> : <Field label={t('Vout deseada')} field={vout} />}
         <Field label="R2" field={r2} />
-        {mode === 'vout' ? <Field label="Carga (opcional)" field={load} hint="En paralelo con R2" optional /> : null}
+        {mode === 'vout' ? <Field label={t('Carga (opcional)')} field={load} hint={t('En paralelo con R2')} optional /> : null}
         {mode === 'r1' ? (
           <label className="block text-sm">
-            <span className="text-slate-700">Serie comercial</span>
+            <span className="text-slate-700">{t('Serie comercial')}</span>
             <select value={series} onChange={(e) => setSeries(e.target.value as ESeries)} className="mt-1 w-full rounded border border-slate-300 bg-surface px-1 py-1 text-slate-900">
               <option value="E12">E12 (10 %)</option>
               <option value="E24">E24 (5 %)</option>
@@ -319,8 +320,8 @@ function Divider() {
           </label>
         ) : null}
       </div>
-      <Results label="Resultado del divisor" rows={rows} />
-      <p className="text-xs text-slate-500">Vout = Vin · R2 / (R1 + R2). Con carga, R2 se sustituye por R2 ∥ Rcarga: por eso la salida baja si la carga es pequeña.</p>
+      <Results label={t('Resultado del divisor')} rows={rows} />
+      <p className="text-xs text-slate-500">{t('Vout = Vin · R2 / (R1 + R2). Con carga, R2 se sustituye por R2 ∥ Rcarga: por eso la salida baja si la carga es pequeña.')}</p>
     </Card>
   );
 }
@@ -340,11 +341,11 @@ function Timer555() {
   if (mode === 'astable') {
     const a = astable555(r1.value, r2.value, c.value);
     rows = [
-      ['Frecuencia', fmt(a.frequency, 'Hz')],
-      ['Periodo', fmt(a.period, 's')],
-      ['Tiempo en alto', fmt(a.high, 's')],
-      ['Tiempo en bajo', fmt(a.low, 's')],
-      ['Ciclo de trabajo', Number.isFinite(a.duty) ? pct(a.duty) : '—'],
+      [t('Frecuencia'), fmt(a.frequency, 'Hz')],
+      [t('Periodo'), fmt(a.period, 's')],
+      [t('Tiempo en alto'), fmt(a.high, 's')],
+      [t('Tiempo en bajo'), fmt(a.low, 's')],
+      [t('Ciclo de trabajo'), Number.isFinite(a.duty) ? pct(a.duty) : '—'],
     ];
   } else if (mode === 'design') {
     const d = astable555Design(f.value, duty.value / 100, c.value);
@@ -352,22 +353,22 @@ function Timer555() {
       ? [
           ['R1', `${fmt(d.r1, 'Ω')} → E24: ${fmt(nearestStandard(d.r1, 'E24'), 'Ω')}`],
           ['R2', `${fmt(d.r2, 'Ω')} → E24: ${fmt(nearestStandard(d.r2, 'E24'), 'Ω')}`],
-          ['Frecuencia con las E24', fmt(astable555(nearestStandard(d.r1, 'E24'), nearestStandard(d.r2, 'E24'), c.value).frequency, 'Hz')],
+          [t('Frecuencia con las E24'), fmt(astable555(nearestStandard(d.r1, 'E24'), nearestStandard(d.r2, 'E24'), c.value).frequency, 'Hz')],
         ]
-      : [['Resultado', 'El ciclo de trabajo debe estar entre 50 % y 100 % (con este montaje el tiempo en alto siempre es mayor).']];
+      : [['Resultado', t('El ciclo de trabajo debe estar entre 50 % y 100 % (con este montaje el tiempo en alto siempre es mayor).')]];
   } else {
-    rows = [['Duración del pulso', fmt(monostable555(r.value, c.value), 's')]];
+    rows = [[t('Duración del pulso'), fmt(monostable555(r.value, c.value), 's')]];
   }
 
   return (
-    <Card id="temporizador-555" title="Temporizador 555">
+    <Card id="temporizador-555" title={t('Temporizador 555')}>
       <Segmented
-        label="Modo del 555"
+        label={t('Modo del 555')}
         value={mode}
         options={[
-          ['astable', 'Astable'],
-          ['design', 'Diseñar astable'],
-          ['mono', 'Monoestable'],
+          ['astable', t('Astable')],
+          ['design', t('Diseñar astable')],
+          ['mono', t('Monoestable')],
         ]}
         onChange={setMode}
       />
@@ -380,14 +381,14 @@ function Timer555() {
         ) : null}
         {mode === 'design' ? (
           <>
-            <Field label="Frecuencia" field={f} />
-            <Field label="Ciclo de trabajo" field={duty} />
+            <Field label={t('Frecuencia')} field={f} />
+            <Field label={t('Ciclo de trabajo')} field={duty} />
           </>
         ) : null}
         {mode === 'mono' ? <Field label="R" field={r} /> : null}
         <Field label="C" field={c} />
       </div>
-      <Results label="Resultado del 555" rows={rows} />
+      <Results label={t('Resultado del 555')} rows={rows} />
       <p className="text-xs text-slate-500">
         {mode === 'mono'
           ? 'Monoestable: t = ln 3 · R · C ≈ 1,1 R C.'
@@ -413,47 +414,47 @@ function RcFilter() {
   const bode = Number.isFinite(fc) && fc > 0 ? rcBode(kind, fc) : null;
 
   return (
-    <Card id="filtro-rc" title="Filtro RC">
+    <Card id="filtro-rc" title={t('Filtro RC')}>
       <div className="flex flex-wrap gap-2">
         <Segmented
-          label="Tipo de filtro"
+          label={t('Tipo de filtro')}
           value={kind}
           options={[
-            ['low-pass', 'Paso bajo'],
-            ['high-pass', 'Paso alto'],
+            ['low-pass', t('Paso bajo')],
+            ['high-pass', t('Paso alto')],
           ]}
           onChange={setKind}
         />
         <Segmented
-          label="Qué calcular en el filtro"
+          label={t('Qué calcular en el filtro')}
           value={mode}
           options={[
-            ['fc', 'Calcular fc'],
-            ['r', 'Calcular R'],
+            ['fc', t('Calcular fc')],
+            ['r', t('Calcular R')],
           ]}
           onChange={setMode}
         />
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {mode === 'fc' ? <Field label="R" field={r} /> : <Field label="fc deseada" field={fcTarget} />}
+        {mode === 'fc' ? <Field label="R" field={r} /> : <Field label={t('fc deseada')} field={fcTarget} />}
         <Field label="C" field={c} />
-        <Field label="Frecuencia de prueba" field={f} />
+        <Field label={t('Frecuencia de prueba')} field={f} />
       </div>
       <Results
-        label="Resultado del filtro"
+        label={t('Resultado del filtro')}
         rows={[
           ...(mode === 'r' ? [['R', `${fmt(rValue, 'Ω')} → E24: ${fmt(nearestStandard(rValue, 'E24'), 'Ω')}`] as [string, string]] : []),
-          ['Frecuencia de corte', fmt(fc, 'Hz')],
-          ['Constante de tiempo τ', fmt(rValue * c.value, 's')],
-          [`A ${fmt(f.value, 'Hz', 3)}`, Number.isFinite(at.db) ? `${at.db.toLocaleString('es', { maximumFractionDigits: 1 })} dB · ganancia ${at.gain.toLocaleString('es', { maximumFractionDigits: 3 })} · fase ${at.phase.toLocaleString('es', { maximumFractionDigits: 1 })}°` : '—'],
+          [t('Frecuencia de corte'), fmt(fc, 'Hz')],
+          [t('Constante de tiempo τ'), fmt(rValue * c.value, 's')],
+          [`A ${fmt(f.value, 'Hz', 3)}`, Number.isFinite(at.db) ? t('{0} dB · ganancia {1} · fase {2}°', { 0: at.db.toLocaleString('es', { maximumFractionDigits: 1 }), 1: at.gain.toLocaleString('es', { maximumFractionDigits: 3 }), 2: at.phase.toLocaleString('es', { maximumFractionDigits: 1 }) }) : '—'],
         ]}
       />
       {bode ? (
         <div className="paper rounded border border-slate-200">
-          <Plot label="Diagrama de Bode del filtro (ganancia)" xUnit="Hz" yUnit="dB" logX height={180} series={[{ name: 'Ganancia', color: '#2563eb', x: bode.f, y: bode.db }]} />
+          <Plot label={t('Diagrama de Bode del filtro (ganancia)')} xUnit="Hz" yUnit="dB" logX height={180} series={[{ name: 'Ganancia', color: '#2563eb', x: bode.f, y: bode.db }]} />
         </div>
       ) : null}
-      <p className="text-xs text-slate-500">fc = 1 / (2π R C). En la frecuencia de corte la salida cae 3 dB (70,7 %) y la pendiente es de 20 dB por década.</p>
+      <p className="text-xs text-slate-500">{t('fc = 1 / (2π R C). En la frecuencia de corte la salida cae 3 dB (70,7 %) y la pendiente es de 20 dB por década.')}</p>
     </Card>
   );
 }

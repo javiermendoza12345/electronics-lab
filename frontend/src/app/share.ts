@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /**
  * Compartir un proyecto por enlace, sin servidor: el archivo `.elab.json` se comprime
  * (deflate) y viaja en el fragmento de la URL (`#/compartir/…`), que el navegador nunca
@@ -49,7 +50,7 @@ function toBase64Url(bytes: Uint8Array): string {
 }
 
 function fromBase64Url(text: string): Uint8Array {
-  if (!/^[A-Za-z0-9_-]+$/.test(text)) throw new Error('El enlace contiene caracteres no válidos.');
+  if (!/^[A-Za-z0-9_-]+$/.test(text)) throw new Error(t('El enlace contiene caracteres no válidos.'));
   const b64 = text.replaceAll('-', '+').replaceAll('_', '/');
   const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
   return Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0);

@@ -2,12 +2,13 @@ import { CircleDot, Gauge, Pause, Play, Square, StepForward } from 'lucide-react
 import { RATES, STEP_SIZES, formatRate, formatSimTime, formatStep } from './sim-time';
 import type { RealtimeControls } from './useRealtime';
 import { useEditor } from './editor-context';
+import { t } from '../../app/i18n';
 
 const MODE_LABELS: Readonly<Record<string, string>> = {
-  op: 'Punto de operación',
-  tran: 'Transitorio',
-  ac: 'Respuesta en frecuencia',
-  interactive: 'Tiempo real',
+  op: t('Punto de operación'),
+  tran: t('Transitorio'),
+  ac: t('Respuesta en frecuencia'),
+  interactive: t('Tiempo real'),
   digital: 'Digital',
 };
 
@@ -26,34 +27,34 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
   const analysis = useEditor((s) => s.project.simulation.analysis);
   const simulation = useEditor((s) => s.simulation.status);
   const live = useEditor((s) => s.live);
-  const counts = useEditor((s) => `${s.history.present.components.length} comp. · ${s.history.present.wires.length} cables`);
+  const counts = useEditor((s) => t('{0} comp. · {1} cables', { 0: s.history.present.components.length, 1: s.history.present.wires.length }));
   const interactive = analysis === 'interactive';
 
   let phase: Phase = 'idle';
-  let detail = 'Detenida';
+  let detail = t('Detenida');
   if (interactive) {
     if (live.status === 'loading') [phase, detail] = ['running', 'Preparando…'];
     else if (live.status === 'running' && live.frame?.paused) [phase, detail] = ['paused', `En pausa · t = ${formatSimTime(live.frame.time)}`];
-    else if (live.status === 'running') [phase, detail] = ['running', live.frame ? `t = ${formatSimTime(live.frame.time)}` : 'En marcha'];
-    else if (live.status === 'error') [phase, detail] = ['error', 'Se detuvo con un error'];
+    else if (live.status === 'running') [phase, detail] = ['running', live.frame ? `t = ${formatSimTime(live.frame.time)}` : t('En marcha')];
+    else if (live.status === 'error') [phase, detail] = ['error', t('Se detuvo con un error')];
   } else if (simulation === 'running') [phase, detail] = ['running', 'Calculando…'];
-  else if (simulation === 'error') [phase, detail] = ['error', 'Error en la última simulación'];
+  else if (simulation === 'error') [phase, detail] = ['error', t('Error en la última simulación')];
 
   const paused = phase === 'paused';
   const play = () => (interactive ? (paused ? realtime.resume() : void realtime.start()) : onRun());
   const halt = () => (interactive ? realtime.stop() : onStop());
   const active = phase === 'running' || paused;
   const light = { idle: 'text-slate-400', running: 'animate-pulse text-emerald-500', paused: 'text-amber-500', error: 'text-red-500' }[phase];
-  const playLabel = paused ? 'Reanudar simulación' : 'Iniciar simulación';
+  const playLabel = paused ? t('Reanudar simulación') : t('Iniciar simulación');
 
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-2 border-t border-slate-200 bg-slate-50 px-2 text-xs text-slate-600" aria-label="Barra de estado">
-      <fieldset className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-surface p-0.5 shadow-panel" aria-label="Mandos de la simulación">
+    <footer className="flex h-8 shrink-0 items-center gap-2 border-t border-slate-200 bg-slate-50 px-2 text-xs text-slate-600" aria-label={t('Barra de estado')}>
+      <fieldset className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-surface p-0.5 shadow-panel" aria-label={t('Mandos de la simulación')}>
         <button
           type="button"
           onClick={play}
           disabled={active && !paused}
-          title={paused ? 'Reanudar simulación (sigue a la velocidad elegida)' : 'Iniciar simulación'}
+          title={paused ? t('Reanudar simulación (sigue a la velocidad elegida)') : t('Iniciar simulación')}
           aria-label={playLabel}
           className={`${BUTTON} text-emerald-600 hover:bg-emerald-50`}
         >
@@ -65,8 +66,8 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
               type="button"
               onClick={realtime.pause}
               disabled={phase !== 'running' || live.status !== 'running'}
-              title="Pausar simulación: congela el tiempo simulado"
-              aria-label="Pausar simulación"
+              title={t('Pausar simulación: congela el tiempo simulado')}
+              aria-label={t('Pausar simulación')}
               className={`${BUTTON} text-amber-600 hover:bg-amber-50`}
             >
               <Pause size={14} className="fill-current" />
@@ -75,8 +76,8 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
               type="button"
               onClick={realtime.step}
               disabled={live.status !== 'running'}
-              title={`Avanzar un paso de ${formatStep(realtime.stepSize)} y quedarse en pausa`}
-              aria-label="Avanzar un paso"
+              title={t('Avanzar un paso de {0} y quedarse en pausa', { 0: formatStep(realtime.stepSize) })}
+              aria-label={t('Avanzar un paso')}
               className={`${BUTTON} text-blue-600 hover:bg-blue-50`}
             >
               <StepForward size={14} />
@@ -87,8 +88,8 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
           type="button"
           onClick={halt}
           disabled={!active}
-          title="Parar simulación"
-          aria-label="Parar simulación"
+          title={t('Parar simulación')}
+          aria-label={t('Parar simulación')}
           className={`${BUTTON} text-red-500 hover:bg-red-50`}
         >
           <Square size={14} className="fill-current" />
@@ -98,8 +99,8 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
         <span className="flex items-center gap-1.5">
           <Gauge size={13} className="text-slate-400" aria-hidden="true" />
           <select
-            aria-label="Velocidad de la simulación"
-            title="Velocidad: 1× es tiempo real; por debajo, cámara lenta"
+            aria-label={t('Velocidad de la simulación')}
+            title={t('Velocidad: 1× es tiempo real; por debajo, cámara lenta')}
             value={realtime.rate}
             onChange={(e) => realtime.setRate(Number(e.target.value))}
             className={SELECT}
@@ -111,8 +112,8 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
             ))}
           </select>
           <select
-            aria-label="Duración del paso"
-            title="Tiempo simulado que avanza cada paso"
+            aria-label={t('Duración del paso')}
+            title={t('Tiempo simulado que avanza cada paso')}
             value={realtime.stepSize}
             onChange={(e) => realtime.setStepSize(Number(e.target.value))}
             className={SELECT}

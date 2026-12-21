@@ -2,6 +2,7 @@ import { formatEngineering } from '@elab/component-sdk';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 import { SilentSignalError, signalPlayer } from './audio';
+import { t } from '../../../app/i18n';
 
 /** Frecuencia por encima de la cual casi nadie oye nada. */
 const AUDIBLE_MAX = 18_000;
@@ -28,12 +29,12 @@ export function ListenButton({ id, axis, values, label, compact = false }: { rea
       setNote(
         Number.isFinite(f)
           ? f > AUDIBLE_MAX
-            ? `${formatEngineering(f, 'Hz', 3)}: demasiado agudo para oírse.`
-            : `Sonando ${formatEngineering(f, 'Hz', 3)}.`
+            ? t('{0}: demasiado agudo para oírse.', { 0: formatEngineering(f, 'Hz', 3) })
+            : t('Sonando {0}.', { 0: formatEngineering(f, 'Hz', 3) })
           : 'Sonando.',
       );
     } catch (e) {
-      setNote(e instanceof SilentSignalError ? e.message : 'El navegador no deja reproducir audio.');
+      setNote(e instanceof SilentSignalError ? e.message : t('El navegador no deja reproducir audio.'));
     }
   };
   return (
@@ -42,11 +43,11 @@ export function ListenButton({ id, axis, values, label, compact = false }: { rea
         type="button"
         onClick={toggle}
         aria-pressed={on}
-        title={on ? `Silenciar ${label}` : `Escuchar ${label} por los altavoces`}
+        title={on ? t('Silenciar {0}', { 0: label }) : t('Escuchar {0} por los altavoces', { 0: label })}
         className={`btn ${on ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'btn-secondary'} px-2 py-0.5 text-xs`}
       >
         {on ? <VolumeX size={13} /> : <Volume2 size={13} />}
-        {compact ? null : on ? 'Silenciar' : 'Escuchar'}
+        {compact ? null : on ? t('Silenciar') : t('Escuchar')}
       </button>
       {!compact && note ? (
         <span role="status" className="text-[11px] text-slate-500">

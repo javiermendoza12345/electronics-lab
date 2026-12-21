@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react';
 import { tutorialHref } from '../../app/router';
 import { AppHeader } from '../../components/AppHeader';
 import { academy, type TutorialProgress } from '../../storage';
+import { t } from '../../app/i18n';
 
 const LEVEL_TEXT: Readonly<Record<(typeof LEVELS)[number], string>> = {
-  principiante: 'Electricidad básica: tensión, corriente, resistencia, instrumentos y LEDs.',
-  intermedio: 'Componentes reactivos, semiconductores, lógica digital y primeros pasos con Arduino.',
-  avanzado: 'Circuitos analógicos, periféricos del microcontrolador, PLC y automatización.',
+  principiante: t('Electricidad básica: tensión, corriente, resistencia, instrumentos y LEDs.'),
+  intermedio: t('Componentes reactivos, semiconductores, lógica digital y primeros pasos con Arduino.'),
+  avanzado: t('Circuitos analógicos, periféricos del microcontrolador, PLC y automatización.'),
 };
 
 /** Índice de la Academia: tutoriales por nivel con el progreso guardado en este navegador. */
@@ -37,9 +38,9 @@ export function AcademyPage() {
           <GraduationCap size={26} />
         </span>
         <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Academia</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Academia')}</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          {TUTORIALS.length} tutoriales con su circuito o programa listo para abrir en el simulador, ejercicios con corrección automática y una evaluación. El progreso se guarda solo en este navegador.
+          {TUTORIALS.length} {t('tutoriales con su circuito o programa listo para abrir en el simulador, ejercicios con corrección automática y una evaluación. El progreso se guarda solo en este navegador.')}
         </p>
         </div>
       </header>
@@ -87,11 +88,11 @@ function TutorialCard({ tutorial, progress }: { readonly tutorial: Tutorial; rea
         />
         <span className="mt-2 flex flex-wrap gap-2 text-xs">
           <span className={done === tutorial.exercises.length ? 'text-emerald-800' : 'text-slate-500'}>
-            Ejercicios: {done}/{tutorial.exercises.length}
+            {t('Ejercicios:')} {done}/{tutorial.exercises.length}
           </span>
           {passed ? (
             <span className="inline-flex items-center gap-1 text-emerald-800">
-              <CheckCircle2 size={12} /> Evaluación aprobada
+              <CheckCircle2 size={12} /> {t('Evaluación aprobada')}
             </span>
           ) : null}
         </span>

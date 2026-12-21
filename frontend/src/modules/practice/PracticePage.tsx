@@ -22,6 +22,7 @@ import { Award, CheckCircle2, Crown, Flame, GraduationCap, Layers, Sparkles, Tar
 import { useState } from 'react';
 import { challengeHref, practiceHref, teacherHref } from '../../app/router';
 import { AppHeader } from '../../components/AppHeader';
+import { t } from '../../app/i18n';
 import { useAchievements } from './achievements';
 
 const DOMAINS = Object.keys(PRACTICE_DOMAIN_LABELS) as PracticeDomain[];
@@ -49,10 +50,9 @@ export function PracticePage() {
             <Wrench size={26} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Proyectos de práctica</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Proyectos de práctica')}</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
-              {PRACTICE_PROJECTS.length} proyectos de novato a experto, cada uno con su circuito o programa listo para abrir en el simulador y la explicación de cómo funciona. El resultado de todos se comprueba con los
-              motores de simulación.
+              {PRACTICE_PROJECTS.length} {t('proyectos de novato a experto, cada uno con su circuito o programa listo para abrir en el simulador y la explicación de cómo funciona. El resultado de todos se comprueba con los motores de simulación.')}
             </p>
             <p className="mt-3 flex flex-wrap gap-2 text-sm">
               <a
@@ -63,10 +63,10 @@ export function PracticePage() {
                 }}
                 className="btn-secondary"
               >
-                <Target size={15} /> {CHALLENGES.length} retos con evaluación automática
+                <Target size={15} /> {CHALLENGES.length} {t('retos con evaluación automática')}
               </a>
               <a href={teacherHref} className="btn-secondary">
-                <GraduationCap size={15} /> Modo profesor
+                <GraduationCap size={15} /> {t('Modo profesor')}
               </a>
             </p>
           </div>
@@ -74,9 +74,9 @@ export function PracticePage() {
 
         <ProgressPanel achievements={achievements} />
 
-        <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t('Filtrar por tipo')} className="flex flex-wrap items-center gap-2">
           <FilterChip active={domain === null} onClick={() => setDomain(null)}>
-            Todos
+            {t('Todos')}
           </FilterChip>
           {DOMAINS.map((d) => (
             <FilterChip key={d} active={domain === d} onClick={() => setDomain(d)}>
@@ -109,9 +109,9 @@ export function PracticePage() {
           <section aria-labelledby="retos" className="space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h2 id="retos" className="flex items-center gap-2 text-lg font-semibold text-slate-800">
-                <Target size={18} className="text-amber-800" /> Retos
+                <Target size={18} className="text-amber-800" /> {t('Retos')}
               </h2>
-              <p className="text-sm text-slate-500">Un circuito o programa que no funciona como debe: arréglalo y la evaluación automática te dice si lo has conseguido.</p>
+              <p className="text-sm text-slate-500">{t('Un circuito o programa que no funciona como debe: arréglalo y la evaluación automática te dice si lo has conseguido.')}</p>
             </div>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {visibleChallenges.map((c) => (
@@ -157,7 +157,7 @@ function PracticeCard({ practice, done }: { readonly practice: PracticeProject; 
           </span>
           <span className="block font-medium text-slate-900 group-hover:text-blue-800">
             <span className="sr-only">
-              {n}. {done ? '(completada) ' : ''}
+              {n}. {done ? t('(completada) ') : ''}
             </span>
             {practice.title}
           </span>
@@ -185,7 +185,7 @@ function ChallengeCard({ challenge, done }: { readonly challenge: Challenge; rea
             {done ? <CheckCircle2 size={15} /> : <Target size={15} />}
           </span>
           <span className="block font-medium text-slate-900 group-hover:text-blue-800">
-            {done ? <span className="sr-only">(superado) </span> : null}
+            {done ? <span className="sr-only">{t('(superado)')} </span> : null}
             {challenge.title}
           </span>
         </span>
@@ -212,7 +212,7 @@ function ProgressPanel({ achievements }: { readonly achievements: Achievements }
     <section aria-labelledby="progreso" className="card grid gap-6 p-5 lg:grid-cols-[2fr_3fr]">
       <div className="space-y-3">
         <h2 id="progreso" className="text-lg font-semibold text-slate-900">
-          Tu progreso
+          {t('Tu progreso')}
         </h2>
         <ul className="space-y-2">
           {levels.map((l) => (
@@ -220,13 +220,13 @@ function ProgressPanel({ achievements }: { readonly achievements: Achievements }
               <div className="flex justify-between text-slate-700">
                 <span>{PRACTICE_LEVEL_LABELS[l.level]}</span>
                 <span className="text-slate-500">
-                  {l.done}/{l.total} prácticas{l.challengesTotal > 0 ? ` · ${l.challengesDone}/${l.challengesTotal} retos` : ''}
+                  {l.done}/{l.total} {t('prácticas')}{l.challengesTotal > 0 ? t(' · {0}/{1} retos', { 0: l.challengesDone, 1: l.challengesTotal }) : ''}
                 </span>
               </div>
               <div
                 className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"
                 role="progressbar"
-                aria-label={`Progreso del nivel ${PRACTICE_LEVEL_LABELS[l.level].toLowerCase()}`}
+                aria-label={t('Progreso del nivel {0}', { 0: PRACTICE_LEVEL_LABELS[l.level].toLowerCase() })}
                 aria-valuemin={0}
                 aria-valuemax={l.total + l.challengesTotal}
                 aria-valuenow={l.done + l.challengesDone}
@@ -236,13 +236,13 @@ function ProgressPanel({ achievements }: { readonly achievements: Achievements }
             </li>
           ))}
         </ul>
-        <p className="text-xs text-slate-500">Una práctica cuenta como hecha al pasar «Comprobar mi copia» (o al marcarla tú, si no tiene comprobación automática). Se guarda en este navegador.</p>
+        <p className="text-xs text-slate-500">{t('Una práctica cuenta como hecha al pasar «Comprobar mi copia» (o al marcarla tú, si no tiene comprobación automática). Se guarda en este navegador.')}</p>
       </div>
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-800">
-          Insignias <span className="font-normal text-slate-500">({earned} de {all.length})</span>
+          {t('Insignias')} <span className="font-normal text-slate-500">({earned} {t('de')} {all.length})</span>
         </h3>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Insignias">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t('Insignias')}>
           {all.map((b) => (
             <BadgeItem key={b.id} badge={b} />
           ))}
@@ -267,7 +267,7 @@ function BadgeItem({ badge }: { readonly badge: Badge }) {
       <span className="min-w-0 text-xs">
         <span className="block font-medium text-slate-800">
           {badge.title}
-          <span className="sr-only">{badge.earned ? ' (ganada)' : ' (pendiente)'}</span>
+          <span className="sr-only">{badge.earned ? t(' (ganada)') : t(' (pendiente)')}</span>
         </span>
         <span className="block text-slate-500">{badge.earned ? badge.description : `${badge.done}/${badge.total}`}</span>
       </span>

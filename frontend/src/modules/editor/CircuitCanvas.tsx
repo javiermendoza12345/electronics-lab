@@ -36,6 +36,8 @@ import { key, toggle, type ItemKey, type Selection } from '../../stores/circuit/
 import { ledBrightness } from '../../stores/simulation';
 import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
+import { pinchViewport, type TouchPair } from './touch-gestures';
+import { t } from '../../app/i18n';
 import type { Damage } from '../../stores/damage';
 
 /** Píxeles por unidad de rejilla con zoom 1. */
@@ -156,7 +158,16 @@ type Gesture =
   | { readonly type: 'press'; readonly componentId: string }
   | { readonly type: 'drag'; readonly origin: Point; readonly item: ItemKey }
   | { readonly type: 'band'; readonly origin: Point; readonly additive: boolean }
-  | { readonly type: 'pan'; readonly pointer: Point; readonly view: Viewport };
+  | { readonly type: 'pan'; readonly pointer: Point; readonly view: Viewport }
+  /** Dos dedos sobre una pantalla táctil: zoom y desplazamiento a la vez. */
+  | { readonly type: 'pinch'; readonly start: TouchPair; readonly view: Viewport };
+
+/** Lo que el gesto necesita del evento de ratón o táctil que lo empieza. */
+interface PressEvent {
+  readonly button: number;
+  readonly shiftKey: boolean;
+  preventDefault(): void;
+}
 
 export interface CanvasProps {
   readonly connectivity: Connectivity;
@@ -304,56 +315,80 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     return false;
   };
 
-  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => pointerDown(e.evt, e.target, false);
+
+  /**
+   * Empieza un gesto con el ratón o con un dedo. Con el dedo, arrastrar sobre una zona
+   * vacía desplaza el lienzo (como en cualquier tableta) en vez de dibujar un recuadro.
+   */
+  const pointerDown = (evt: PressEvent, node: Konva.Node, touch: boolean) => {
     const p = gridPointer();
     const stage = stageRef.current;
     if (!p || !stage) return;
     const s = store.getState();
-    const button = e.evt.button;
+    const button = evt.button;
     if (button === 1 || (button === 0 && spaceDown.current)) {
-      e.evt.preventDefault();
-      gesture.current = { type: 'pan', pointer: stage.getPointerPosition() ?? { x: 0, y: 0 }, view: s.viewport };
+      evt.preventDefault();
+      gesture.current = panGesture(stage, s.viewport);
       return;
     }
     if (button !== 0) return;
-    const target = parseTarget(e.target);
-    const at = snap(p);
-
-    if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !e.evt.shiftKey && pressComponent(s.history.present, target.id)) return;
-
-    if (s.tool.kind === 'place') {
-      s.place(s.tool.typeId, at);
-      if (!e.evt.shiftKey) s.setTool({ kind: 'select' });
-      return;
-    }
-
-    const ct = connectTarget(target, p);
-    if (s.draft) {
-      if (ct) s.finishWire(ct);
-      else s.addDraftPoint(at);
-      return;
-    }
-    if (s.tool.kind === 'label') {
-      if (ct) s.addLabelAt(ct);
-      return;
-    }
-    if (s.tool.kind === 'wire' || target.kind === 'pin') {
-      if (ct) s.startWire(ct);
-      return;
-    }
+    const target = parseTarget(node);
+    if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !evt.shiftKey && pressComponent(s.history.present, target.id)) return;
+    // Un pin siempre lo consume applyTool (empieza o termina un cable).
+    if (applyTool(s, target, p, evt.shiftKey) || target.kind === 'pin') return;
 
     if (target.kind === 'empty') {
-      if (!e.evt.shiftKey) s.select(new Set());
-      gesture.current = { type: 'band', origin: p, additive: e.evt.shiftKey };
+      if (!evt.shiftKey) s.select(new Set());
+      gesture.current = touch ? panGesture(stage, s.viewport) : { type: 'band', origin: p, additive: evt.shiftKey };
       return;
     }
+    selectItem(s, target, p, evt.shiftKey);
+  };
+
+  /** Clic sobre un elemento: con Mayús alterna la selección; sin ella, selecciona y empieza a arrastrar. */
+  const selectItem = (s: ReturnType<typeof store.getState>, target: Exclude<Target, { kind: 'pin' | 'empty' }>, p: Point, shift: boolean) => {
     const item = key(target.kind, target.id);
-    if (e.evt.shiftKey) {
+    if (shift) {
       s.select(s.selection.has(item) ? deselectWithGroup(s.history.present, s.selection, item) : toggle(s.selection, item));
       return;
     }
     if (!s.selection.has(item)) s.select(new Set([item]));
     if (target.kind !== 'l') gesture.current = { type: 'drag', origin: p, item };
+  };
+
+  const panGesture = (stage: Konva.Stage, view: Viewport): Gesture => ({
+    type: 'pan',
+    pointer: stage.getPointerPosition() ?? { x: 0, y: 0 },
+    view,
+  });
+
+  /**
+   * La herramienta activa consume el clic: colocar una pieza, seguir o empezar un cable,
+   * poner una etiqueta. Devuelve false si el clic queda para seleccionar o arrastrar.
+   */
+  const applyTool = (s: ReturnType<typeof store.getState>, target: Target, p: Point, shift: boolean): boolean => {
+    const at = snap(p);
+    if (s.tool.kind === 'place') {
+      s.place(s.tool.typeId, at);
+      if (!shift) s.setTool({ kind: 'select' });
+      return true;
+    }
+    const ct = connectTarget(target, p);
+    if (s.draft) {
+      if (ct) s.finishWire(ct);
+      else s.addDraftPoint(at);
+      return true;
+    }
+    if (s.tool.kind === 'label') {
+      if (ct) s.addLabelAt(ct);
+      return true;
+    }
+    if (s.tool.kind === 'wire' || target.kind === 'pin') {
+      if (ct) s.startWire(ct);
+      return true;
+    }
+    return false;
   };
 
   const onMouseMove = () => {
@@ -362,7 +397,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     setCursor(p);
     const g = gesture.current;
     if (!g) return;
-    if (g.type === 'press') return;
+    if (g.type === 'press' || g.type === 'pinch') return;
     if (g.type === 'drag') {
       const d = { x: Math.round(p.x - g.origin.x), y: Math.round(p.y - g.origin.y) };
       setDragDelta(d.x === 0 && d.y === 0 ? null : d);
@@ -382,6 +417,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       onPress?.(g.componentId, false);
       return;
     }
+    if (g.type === 'pinch') return;
     const s = store.getState();
     if (g.type === 'drag' && dragDelta) {
       s.move(dragDelta.x, dragDelta.y);
@@ -422,6 +458,59 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     }
   };
 
+  /** Posición de los dos primeros dedos, relativa al lienzo. */
+  const touchPair = (evt: TouchEvent): TouchPair | null => {
+    const [t1, t2] = [evt.touches[0], evt.touches[1]];
+    const rect = stageRef.current?.container().getBoundingClientRect();
+    if (!t1 || !t2 || !rect) return null;
+    return [
+      { x: t1.clientX - rect.left, y: t1.clientY - rect.top },
+      { x: t2.clientX - rect.left, y: t2.clientY - rect.top },
+    ];
+  };
+
+  /** Deja a medias lo que hacía el primer dedo (sin mover ni seleccionar nada). */
+  const abortGesture = () => {
+    const g = gesture.current;
+    if (g?.type === 'press') onPress?.(g.componentId, false);
+    gesture.current = null;
+    setDragDelta(null);
+    setBand(null);
+  };
+
+  const onTouchStart = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    // Sin esto el navegador repite el toque como clics de ratón y el gesto se haría dos veces.
+    if (e.evt.cancelable) e.evt.preventDefault();
+    const pair = touchPair(e.evt);
+    if (pair) {
+      abortGesture();
+      gesture.current = { type: 'pinch', start: pair, view: store.getState().viewport };
+      return;
+    }
+    if (e.evt.touches.length !== 1) return;
+    setCursor(gridPointer());
+    pointerDown({ button: 0, shiftKey: false, preventDefault: () => undefined }, e.target, true);
+  };
+
+  const onTouchMove = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    if (e.evt.cancelable) e.evt.preventDefault();
+    const g = gesture.current;
+    if (g?.type === 'pinch') {
+      const pair = touchPair(e.evt);
+      if (pair) store.getState().setViewport(pinchViewport(g.view, g.start, pair, clampScale));
+      return;
+    }
+    onMouseMove();
+  };
+
+  const onTouchEnd = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    if (e.evt.cancelable) e.evt.preventDefault();
+    if (e.evt.touches.length > 0) return;
+    setCursor(null);
+    if (gesture.current?.type === 'pinch') gesture.current = null;
+    else onMouseUp();
+  };
+
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     const typeId = e.dataTransfer.getData(LIBRARY_MIME);
     const stage = stageRef.current;
@@ -440,7 +529,8 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full overflow-hidden bg-surface"
+      // touch-none: los dedos mueven el circuito, no la página (ni la amplían).
+      className="relative h-full w-full touch-none overflow-hidden bg-surface"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes(LIBRARY_MIME)) e.preventDefault();
       }}
@@ -464,6 +554,14 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
           if (gesture.current?.type === 'press') onMouseUp();
         }}
         onDblClick={onDblClick}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => {
+          setCursor(null);
+          abortGesture();
+        }}
+        onDblTap={onDblClick}
         onWheel={onWheel}
         onContextMenu={() => store.getState().cancelDraft()}
         style={{ cursor: crosshair ? 'crosshair' : 'default' }}
@@ -779,7 +877,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
     return (
       <Group name={`c:${inst.id}`}>
         <Rect x={b.x * GRID_PX} y={b.y * GRID_PX} width={b.width * GRID_PX} height={b.height * GRID_PX} stroke={COLORS.unknown} dash={[4, 3]} fill="rgba(220,38,38,0.06)" />
-        <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={`${inst.ref}: ${inst.typeId} (no disponible)`} fontSize={10} fill={COLORS.unknown} />
+        <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={t('{0}: {1} (no disponible)', { 0: inst.ref, 1: inst.typeId })} fontSize={10} fill={COLORS.unknown} />
       </Group>
     );
   }
@@ -869,11 +967,14 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
   );
 }
 
+/** Pantalla táctil como puntero principal: el dedo necesita zonas sensibles mayores. */
+const COARSE_POINTER = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 /**
  * Zona sensible del pin: radio fijo de 0,7 celdas, igual con o sin hover. Si creciera con
  * el hover, un clic a una celda del pin (un codo del cable) caería sobre el propio pin.
  */
-const PIN_HIT_RADIUS = 0.7 * GRID_PX;
+const PIN_HIT_RADIUS = (COARSE_POINTER ? 1.1 : 0.7) * GRID_PX;
 function pinHit(ctx: Konva.Context, shape: Konva.Shape) {
   ctx.beginPath();
   ctx.arc(0, 0, PIN_HIT_RADIUS, 0, Math.PI * 2);

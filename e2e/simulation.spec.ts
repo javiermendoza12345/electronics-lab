@@ -103,10 +103,10 @@ test('transitorio y respuesta en frecuencia de un filtro RC con osciloscopio', a
 
   // Osciloscopio virtual: disparado, con la frecuencia de la fuente (1 kHz) medida en CH1.
   await panel(page).getByRole('tab', { name: 'Osciloscopio', exact: true }).click();
-  await expect(panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Pantalla del osciloscopio' })).toBeVisible();
   await expect(panel(page).locator('[data-scope-frequency]').first()).toHaveText(/^(1(\.00?)? kHz|1000 Hz|99\d(\.\d+)? Hz)$/);
-  await panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 60, y: 40 } });
-  await panel(page).getByRole('img', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 160, y: 40 }, modifiers: ['Shift'] });
+  await panel(page).getByRole('button', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 60, y: 40 } });
+  await panel(page).getByRole('button', { name: 'Pantalla del osciloscopio' }).click({ position: { x: 160, y: 40 }, modifiers: ['Shift'] });
   await expect(panel(page).locator('[data-cursor-dt]')).not.toBeEmpty();
   // Espectro: la fundamental es la frecuencia de la fuente.
   await panel(page).getByRole('tab', { name: 'Espectro (FFT)', exact: true }).click();

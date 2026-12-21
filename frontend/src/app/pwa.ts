@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isTauri } from '@tauri-apps/api/core';
 import { registerSW } from 'virtual:pwa-register';
 
 /**
@@ -27,7 +28,8 @@ function set(patch: Partial<PwaState>): void {
 }
 
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // En la versión de escritorio todo está en el disco: no hace falta (ni funciona) el service worker.
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || isTauri()) return;
   applyUpdate = registerSW({
     immediate: true,
     onOfflineReady: () => set({ offlineReady: true }),

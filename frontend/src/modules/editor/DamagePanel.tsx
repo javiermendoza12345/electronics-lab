@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { damageEnabled, setDamageEnabled } from '../../stores/damage';
 import { key } from '../../stores/circuit/selection';
 import { useEditor, useEditorStore } from './editor-context';
+import { t } from '../../app/i18n';
 
 /** Interruptor de las fallas simuladas (se recuerda en este navegador). */
 export function DamageToggle() {
   const [on, setOn] = useState(damageEnabled);
   return (
-    <label className="flex items-center gap-1 self-center text-xs text-slate-600" title="Las piezas que se sobrecargan se queman o se funden, echan humo y dejan de conducir hasta que las cambies">
+    <label className="flex items-center gap-1 self-center text-xs text-slate-600" title={t('Las piezas que se sobrecargan se queman o se funden, echan humo y dejan de conducir hasta que las cambies')}>
       <input
         type="checkbox"
         checked={on}
@@ -17,7 +18,7 @@ export function DamageToggle() {
           setOn(e.target.checked);
         }}
       />
-      <span>Daños reales</span>
+      <span>{t('Daños reales')}</span>
     </label>
   );
 }
@@ -30,14 +31,14 @@ export function DamagePanel() {
   const present = [...damaged.values()].filter((d) => components.some((c) => c.id === d.componentId));
   if (present.length === 0) return null;
   return (
-    <section aria-label="Piezas dañadas" className="mb-3 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
+    <section aria-label={t('Piezas dañadas')} className="mb-3 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs text-red-800">
       <div className="mb-1 flex items-center gap-2">
         <Flame size={16} className="shrink-0" />
         <p className="flex-1 font-semibold">
-          {present.length === 1 ? 'Una pieza se ha dañado' : `${present.length} piezas se han dañado`}: ahora se simulan como un circuito abierto.
+          {present.length === 1 ? t('Una pieza se ha dañado') : t('{0} piezas se han dañado', { 0: present.length })}{t(': ahora se simulan como un circuito abierto.')}
         </p>
         <button type="button" className="btn btn-secondary px-2 py-0.5 text-xs" onClick={() => store.getState().repair()}>
-          <Wrench size={13} /> Cambiar todas
+          <Wrench size={13} /> {t('Cambiar todas')}
         </button>
       </div>
       <ul className="space-y-1">
@@ -49,8 +50,8 @@ export function DamagePanel() {
               </button>{' '}
               {d.detail}
             </div>
-            <button type="button" className="shrink-0 rounded px-1.5 py-0.5 font-medium underline-offset-2 hover:underline" onClick={() => store.getState().repair(d.componentId)} title="Sustituirla por una pieza nueva (vuelve a simular para ver el efecto)">
-              Cambiar pieza
+            <button type="button" className="shrink-0 rounded px-1.5 py-0.5 font-medium underline-offset-2 hover:underline" onClick={() => store.getState().repair(d.componentId)} title={t('Sustituirla por una pieza nueva (vuelve a simular para ver el efecto)')}>
+              {t('Cambiar pieza')}
             </button>
           </li>
         ))}

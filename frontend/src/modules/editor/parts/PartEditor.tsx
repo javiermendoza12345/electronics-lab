@@ -9,6 +9,7 @@ import { myParts } from '../../../storage';
 import { checkPart, type PartCheck } from './check-part';
 import { Modal } from './Modal';
 import { SymbolEditor, symbolSize, type SymbolValue } from './SymbolEditor';
+import { t } from '../../../app/i18n';
 
 const EXAMPLE = `* Ejemplo: filtro RC de paso bajo con la resistencia como parámetro
 .subckt FILTRO_RC entrada salida masa params: R=10k
@@ -22,7 +23,7 @@ export function blankPart(): LibraryPart {
   return {
     typeId: newTypeId('pieza'),
     version: 1,
-    name: 'Mi pieza',
+    name: t('Mi pieza'),
     refPrefix: 'U',
     description: '',
     params: [{ key: 'R', label: 'R', default: 10_000, unit: 'Ω' }],
@@ -75,15 +76,15 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
     if (part.model.kind === 'block') {
       const pinIds = new Set(part.pins.map((p) => p.id));
       const missing = blockPorts(part.model.circuit).map(portPinId).filter((id) => !pinIds.has(id));
-      if (missing.length > 0) out.push(`Faltan los pines de los puertos ${missing.join(', ')}.`);
+      if (missing.length > 0) out.push(t('Faltan los pines de los puertos {0}.', { 0: missing.join(', ') }));
       return out;
     }
     if (!spice) return out;
-    if (!current) out.push('El modelo SPICE no contiene ningún .subckt ni .model utilizable.');
-    if (current && spice.ports.length !== current.ports.length) out.push(`El subcircuito tiene ${current.ports.length} puertos: elige un pin para cada uno.`);
+    if (!current) out.push(t('El modelo SPICE no contiene ningún .subckt ni .model utilizable.'));
+    if (current && spice.ports.length !== current.ports.length) out.push(t('El subcircuito tiene {0} puertos: elige un pin para cada uno.', { 0: current.ports.length }));
     const pinIds = new Set(part.pins.map((p) => p.id));
-    if (spice.ports.some((p) => !pinIds.has(p))) out.push('Hay puertos sin pin del símbolo.');
-    if (new Set(spice.ports).size !== spice.ports.length) out.push('Dos puertos van al mismo pin.');
+    if (spice.ports.some((p) => !pinIds.has(p))) out.push(t('Hay puertos sin pin del símbolo.'));
+    if (new Set(spice.ports).size !== spice.ports.length) out.push(t('Dos puertos van al mismo pin.'));
     const parsed = LibraryPartSchema.safeParse(part);
     if (!parsed.success) out.push(...parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`));
     else {
@@ -109,7 +110,7 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
       onSaved(next);
       onClose();
     } catch (e) {
-      setError(`No se pudo guardar: ${e instanceof Error ? e.message : String(e)}`);
+      setError(t('No se pudo guardar: {0}', { 0: e instanceof Error ? e.message : String(e) }));
     }
   };
   const remove = async () => {
@@ -120,22 +121,22 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
 
   return (
     <Modal
-      title={saved ? `Editar pieza: ${initial.name}` : 'Nueva pieza'}
+      title={saved ? t('Editar pieza: {0}', { 0: initial.name }) : t('Nueva pieza')}
       onClose={onClose}
       wide
       footer={
         <>
           {saved ? (
-            <button type="button" className="btn-ghost mr-auto !text-red-700" onClick={() => void remove()} title="Los proyectos que ya la usan la conservan">
-              Quitar de mi biblioteca
+            <button type="button" className="btn-ghost mr-auto !text-red-700" onClick={() => void remove()} title={t('Los proyectos que ya la usan la conservan')}>
+              {t('Quitar de mi biblioteca')}
             </button>
           ) : null}
           <CheckBadge check={check} />
           <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancelar
+            {t('Cancelar')}
           </button>
           <button type="button" className="btn-primary" disabled={problems.length > 0 || check === 'pending'} onClick={() => void save()}>
-            Probar y guardar
+            {t('Probar y guardar')}
           </button>
         </>
       }
@@ -144,13 +145,13 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
         <section className="space-y-3">
           <div className="grid grid-cols-[1fr_6rem] gap-2">
             <label className="block">
-              <span className="mb-0.5 block text-xs font-medium text-slate-600">Nombre</span>
-              <input aria-label="Nombre de la pieza" className={field} value={part.name} maxLength={64} onChange={(e) => update({ name: e.target.value })} />
+              <span className="mb-0.5 block text-xs font-medium text-slate-600">{t('Nombre')}</span>
+              <input aria-label={t('Nombre de la pieza')} className={field} value={part.name} maxLength={64} onChange={(e) => update({ name: e.target.value })} />
             </label>
             <label className="block">
-              <span className="mb-0.5 block text-xs font-medium text-slate-600">Prefijo</span>
+              <span className="mb-0.5 block text-xs font-medium text-slate-600">{t('Prefijo')}</span>
               <input
-                aria-label="Prefijo de referencia"
+                aria-label={t('Prefijo de referencia')}
                 className={field}
                 value={part.refPrefix}
                 maxLength={4}
@@ -159,15 +160,15 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
             </label>
           </div>
           <label className="block">
-            <span className="mb-0.5 block text-xs font-medium text-slate-600">Descripción</span>
-            <input aria-label="Descripción de la pieza" className={field} value={part.description} maxLength={2000} onChange={(e) => update({ description: e.target.value })} />
+            <span className="mb-0.5 block text-xs font-medium text-slate-600">{t('Descripción')}</span>
+            <input aria-label={t('Descripción de la pieza')} className={field} value={part.description} maxLength={2000} onChange={(e) => update({ description: e.target.value })} />
           </label>
           {spice ? (
             <>
               <label className="block">
-                <span className="mb-0.5 block text-xs font-medium text-slate-600">Modelo SPICE (.subckt o .model)</span>
+                <span className="mb-0.5 block text-xs font-medium text-slate-600">{t('Modelo SPICE (.subckt o .model)')}</span>
                 <textarea
-                  aria-label="Modelo SPICE"
+                  aria-label={t('Modelo SPICE')}
                   className={`${field} font-mono text-xs`}
                   rows={9}
                   spellCheck={false}
@@ -185,8 +186,8 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
               ) : null}
               {choices.length > 1 ? (
                 <label className="block">
-                  <span className="mb-0.5 block text-xs font-medium text-slate-600">Subcircuito que usa la pieza</span>
-                  <select aria-label="Subcircuito" className={field} value={current?.subckt ?? ''} onChange={(e) => setModel(e.target.value)}>
+                  <span className="mb-0.5 block text-xs font-medium text-slate-600">{t('Subcircuito que usa la pieza')}</span>
+                  <select aria-label={t('Subcircuito')} className={field} value={current?.subckt ?? ''} onChange={(e) => setModel(e.target.value)}>
                     {choices.map((c) => (
                       <option key={c.subckt} value={c.subckt}>
                         {c.name}
@@ -197,13 +198,13 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
               ) : null}
               {current ? (
                 <fieldset className="rounded-md border border-slate-200 p-2">
-                  <legend className="px-1 text-xs font-medium text-slate-600">Puertos del subcircuito → pines del símbolo</legend>
+                  <legend className="px-1 text-xs font-medium text-slate-600">{t('Puertos del subcircuito → pines del símbolo')}</legend>
                   <div className="grid grid-cols-2 gap-1.5">
                     {current.ports.map((port, i) => (
                       <label key={`${port}-${i}`} className="flex items-center gap-1.5 text-xs">
                         <span className="w-16 truncate font-mono text-slate-700">{port}</span>
                         <select
-                          aria-label={`Pin para el puerto ${port}`}
+                          aria-label={t('Pin para el puerto {0}', { 0: port })}
                           className="min-w-0 flex-1 rounded border border-slate-300 bg-surface px-1 py-0.5"
                           value={spice.ports[i] ?? ''}
                           onChange={(e) => {
@@ -226,19 +227,19 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
               ) : null}
               {part.params.length > 0 ? (
                 <fieldset className="rounded-md border border-slate-200 p-2">
-                  <legend className="px-1 text-xs font-medium text-slate-600">Parámetros (se cambian en Propiedades)</legend>
+                  <legend className="px-1 text-xs font-medium text-slate-600">{t('Parámetros (se cambian en Propiedades)')}</legend>
                   {part.params.map((p, i) => (
                     <div key={p.key} className="mb-1 grid grid-cols-[4rem_1fr_5rem] items-center gap-1.5 text-xs">
                       <span className="font-mono text-slate-700">{p.key}</span>
                       <input
-                        aria-label={`Nombre visible de ${p.key}`}
+                        aria-label={t('Nombre visible de {0}', { 0: p.key })}
                         className="rounded border border-slate-300 bg-surface px-1.5 py-0.5"
                         value={p.label}
                         maxLength={64}
                         onChange={(e) => update({ params: part.params.map((q, k) => (k === i ? { ...q, label: e.target.value || q.key } : q)) })}
                       />
                       <input
-                        aria-label={`Unidad de ${p.key}`}
+                        aria-label={t('Unidad de {0}', { 0: p.key })}
                         placeholder="unidad"
                         className="rounded border border-slate-300 bg-surface px-1.5 py-0.5"
                         value={p.unit ?? ''}
@@ -254,14 +255,14 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
         </section>
         <section className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-medium text-slate-600">Símbolo</h3>
-            <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={autoBox} disabled={!current} title="Sustituye el dibujo por una caja con un pin por puerto">
-              <LayoutTemplate size={14} /> Caja automática
+            <h3 className="text-xs font-medium text-slate-600">{t('Símbolo')}</h3>
+            <button type="button" className="btn-ghost px-2 py-1 text-xs" onClick={autoBox} disabled={!current} title={t('Sustituye el dibujo por una caja con un pin por puerto')}>
+              <LayoutTemplate size={14} /> {t('Caja automática')}
             </button>
           </div>
           <SymbolEditor value={symbol} onChange={setSymbol} />
           {problems.length > 0 ? (
-            <ul className="space-y-0.5 text-xs text-red-800" aria-label="Falta para guardar">
+            <ul className="space-y-0.5 text-xs text-red-800" aria-label={t('Falta para guardar')}>
               {problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}
@@ -269,7 +270,7 @@ export function PartEditor({ initial, saved, onClose, onSaved }: { readonly init
           ) : null}
           {check && check !== 'pending' && !check.ok ? (
             <div className="rounded-md bg-red-50 p-2 text-xs text-red-800">
-              <p className="font-medium">ngspice no acepta el modelo: {check.message}</p>
+              <p className="font-medium">{t('ngspice no acepta el modelo:')} {check.message}</p>
               {check.detail ? <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[10px]">{check.detail}</pre> : null}
             </div>
           ) : null}
@@ -287,19 +288,19 @@ function CheckBadge({ check }: { readonly check: PartCheck | 'pending' | null })
   if (check === 'pending')
     return (
       <span className="flex items-center gap-1 text-xs text-slate-500">
-        <Loader2 size={13} className="animate-spin" /> Probando en ngspice…
+        <Loader2 size={13} className="animate-spin" /> {t('Probando en ngspice…')}
       </span>
     );
   if (check?.ok)
     return (
       <span className="flex items-center gap-1 text-xs text-emerald-800">
-        <CheckCircle2 size={13} /> Funciona en ngspice
+        <CheckCircle2 size={13} /> {t('Funciona en ngspice')}
       </span>
     );
   if (check)
     return (
       <span className="flex items-center gap-1 text-xs text-red-800">
-        <XCircle size={13} /> No funciona
+        <XCircle size={13} /> {t('No funciona')}
       </span>
     );
   return null;

@@ -1,10 +1,11 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { nextPreference, setThemePreference, useThemePreference, type ThemePreference } from '../app/theme';
+import { t } from '../app/i18n';
 
 const LABELS: Record<ThemePreference, string> = {
-  light: 'Tema claro',
-  dark: 'Tema oscuro',
-  system: 'Tema del sistema',
+  light: t('Tema claro'),
+  dark: t('Tema oscuro'),
+  system: t('Tema del sistema'),
 };
 
 const ICONS = { light: Sun, dark: Moon, system: Monitor } as const;
@@ -14,7 +15,7 @@ export function ThemeToggle() {
   const preference = useThemePreference();
   const next = nextPreference(preference);
   const Icon = ICONS[preference];
-  const label = `${LABELS[preference]} (cambiar a ${LABELS[next].toLowerCase()})`;
+  const label = t('{0} (cambiar a {1})', { 0: LABELS[preference], 1: LABELS[next].toLowerCase() });
   return (
     <button type="button" title={label} aria-label={label} onClick={() => setThemePreference(next)} className="tool-btn">
       <Icon size={18} />

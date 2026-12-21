@@ -2,6 +2,7 @@ import { measure, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import type { Advice } from './advice';
+import { t } from '../app/i18n';
 
 /**
  * Fallas simuladas: lo que en el banco se quemaría, se quema también aquí. Tras una
@@ -31,7 +32,7 @@ const BREAKING: Readonly<Record<string, DamageKind>> = {
   'cap-reverse': 'burst',
 };
 
-const VERB: Readonly<Record<DamageKind, string>> = { burnt: 'se quemó', blown: 'se fundió', burst: 'reventó' };
+const VERB: Readonly<Record<DamageKind, string>> = { burnt: t('se quemó'), blown: t('se fundió'), burst: t('reventó') };
 
 export function detectDamage(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult, advice: readonly Advice[]): Damage[] {
   if (result.analysis === 'ac') return [];
@@ -72,7 +73,7 @@ function fuseDamage(byId: ReadonlyMap<string, ComponentInstance>, circuit: Analo
       componentId: e.componentId,
       kind: 'blown',
       title: `${inst.ref} ${VERB.blown}`,
-      detail: `Le pasaron ${formatEngineering(Math.max(rms, peak > rating * FUSE_INSTANT_FACTOR ? peak : rms), 'A', 3)} y es de ${formatEngineering(rating, 'A', 3)}. Busca el cortocircuito o la carga que consume de más y luego cambia el fusible.`,
+      detail: t('Le pasaron {0} y es de {1}. Busca el cortocircuito o la carga que consume de más y luego cambia el fusible.', { 0: formatEngineering(Math.max(rms, peak > rating * FUSE_INSTANT_FACTOR ? peak : rms), 'A', 3), 1: formatEngineering(rating, 'A', 3) }),
     });
   }
   return out;

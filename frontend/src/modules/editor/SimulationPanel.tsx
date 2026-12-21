@@ -18,15 +18,16 @@ import { ScopeView } from './analysis/ScopeView';
 import { SpectrumView } from './analysis/SpectrumView';
 import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
 import type { RealtimeControls } from './useRealtime';
+import { t } from '../../app/i18n';
 
 type AnalysisChoice = 'op' | 'tran' | 'ac' | 'interactive' | 'digital';
 
 const ANALYSIS_LABELS: Record<AnalysisChoice, string> = {
-  op: 'Punto de operación (DC)',
-  tran: 'Transitorio',
-  ac: 'Respuesta en frecuencia (AC)',
-  interactive: 'Tiempo real (Arduino y mandos)',
-  digital: 'Digital: cronograma y tabla de verdad',
+  op: t('Punto de operación (DC)'),
+  tran: t('Transitorio'),
+  ac: t('Respuesta en frecuencia (AC)'),
+  interactive: t('Tiempo real (Arduino y mandos)'),
+  digital: t('Digital: cronograma y tabla de verdad'),
 };
 
 /** Panel inferior: configuración del análisis, ejecución y resultados. */
@@ -42,12 +43,12 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const height = collapsed ? '' : choice === 'tran' ? 'h-[27rem]' : interactive || choice === 'digital' || choice === 'ac' ? 'h-80' : 'h-72';
 
   return (
-    <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label="Simulación">
+    <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label={t('Simulación')}>
       <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
         <p className="panel-title self-center pr-1">
-          <Activity size={13} /> Simulación
+          <Activity size={13} /> {t('Simulación')}
         </p>
-        <Labeled label="Análisis">
+        <Labeled label={t('Análisis')}>
           {(id) => (
             <select
               id={id}
@@ -70,7 +71,7 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
         <PanelBar choice={choice} realtime={realtime} onRun={onRun} onStop={onStop} />
         <span className="ml-auto self-center">
           <PanelButton
-            label={collapsed ? 'Mostrar resultados (Ctrl+J)' : 'Ocultar resultados (Ctrl+J)'}
+            label={collapsed ? t('Mostrar resultados (Ctrl+J)') : t('Ocultar resultados (Ctrl+J)')}
             expanded={!collapsed}
             controls="simulation-results"
             onClick={() => togglePanelLayout('simulation')}
@@ -118,12 +119,12 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
   const output = useEditor((s) => s.output);
   const running = sim.status === 'running';
   let status: string | null = null;
-  if (running) status = `Simulando con ${engineName(sim.engine)}…`;
-  else if (sim.status === 'error') status = 'La simulación no se completó.';
-  else if (output) status = `${engineName(output.engine)} · ${Math.round(output.elapsedMs)} ms`;
+  if (running) status = t('Simulando con {0}…', { 0: engineName(sim.engine) });
+  else if (sim.status === 'error') status = t('La simulación no se completó.');
+  else if (output) status = t('{0} · {1} ms', { 0: engineName(output.engine), 1: Math.round(output.elapsedMs) });
   return (
     <>
-      <Labeled label="Motor">
+      <Labeled label={t('Motor')}>
         {(id) => (
           <select
             id={id}
@@ -131,20 +132,20 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
             disabled={ac}
             onChange={(e) => setEngine(e.target.value === 'mna' ? 'mna' : 'ngspice')}
             className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm disabled:opacity-60"
-            title={ac ? 'El análisis AC solo está disponible con ngspice.' : undefined}
+            title={ac ? t('El análisis AC solo está disponible con ngspice.') : undefined}
           >
-            <option value="ngspice">ngspice</option>
-            <option value="mna">MNA propio (rápido)</option>
+            <option value="ngspice">{t('ngspice')}</option>
+            <option value="mna">{t('MNA propio (rápido)')}</option>
           </select>
         )}
       </Labeled>
       {running ? (
         <button type="button" onClick={onStop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
-          <Square size={14} /> Detener
+          <Square size={14} /> {t('Detener')}
         </button>
       ) : (
         <button type="button" onClick={onRun} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
-          <Play size={14} /> Simular
+          <Play size={14} /> {t('Simular')}
         </button>
       )}
       {ac ? null : <DamageToggle />}
@@ -166,9 +167,9 @@ function AnalogBody() {
       {sim.status === 'error' ? <SimulationError state={sim} /> : null}
       <DamagePanel />
       <AdvicePanel advice={advice} />
-      {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">El circuito cambió desde la última simulación: los resultados están desactualizados.</p> : null}
+      {stale ? <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{t('El circuito cambió desde la última simulación: los resultados están desactualizados.')}</p> : null}
       {output ? <Results output={output} dimmed={stale} /> : null}
-      {!output && sim.status === 'idle' ? <p className="text-sm text-slate-500">Elige el análisis y pulsa Simular.</p> : null}
+      {!output && sim.status === 'idle' ? <p className="text-sm text-slate-500">{t('Elige el análisis y pulsa Simular.')}</p> : null}
     </>
   );
 }
@@ -184,8 +185,8 @@ function TranParams({ config, onChange }: { readonly config: SimulationConfig; r
   const tran = config.tran ?? DEFAULT_TRAN;
   return (
     <>
-      <NumberField label="Paso" value={tran.step} unit="s" onCommit={(step) => onChange({ ...config, tran: { ...tran, step } })} />
-      <NumberField label="Tiempo final" value={tran.stop} unit="s" onCommit={(stop) => onChange({ ...config, tran: { ...tran, stop } })} />
+      <NumberField label={t('Paso')} value={tran.step} unit="s" onCommit={(step) => onChange({ ...config, tran: { ...tran, step } })} />
+      <NumberField label={t('Tiempo final')} value={tran.stop} unit="s" onCommit={(stop) => onChange({ ...config, tran: { ...tran, stop } })} />
     </>
   );
 }
@@ -194,9 +195,9 @@ function AcParams({ config, onChange }: { readonly config: SimulationConfig; rea
   const ac = config.ac ?? DEFAULT_AC;
   return (
     <>
-      <NumberField label="Frecuencia inicial" value={ac.fStart} unit="Hz" onCommit={(fStart) => onChange({ ...config, ac: { ...ac, fStart } })} />
-      <NumberField label="Frecuencia final" value={ac.fStop} unit="Hz" onCommit={(fStop) => onChange({ ...config, ac: { ...ac, fStop } })} />
-      <NumberField label="Puntos por década" value={ac.points} unit="" onCommit={(points) => onChange({ ...config, ac: { ...ac, sweep: 'dec', points: Math.min(1000, Math.round(points)) } })} />
+      <NumberField label={t('Frecuencia inicial')} value={ac.fStart} unit="Hz" onCommit={(fStart) => onChange({ ...config, ac: { ...ac, fStart } })} />
+      <NumberField label={t('Frecuencia final')} value={ac.fStop} unit="Hz" onCommit={(fStop) => onChange({ ...config, ac: { ...ac, fStop } })} />
+      <NumberField label={t('Puntos por década')} value={ac.points} unit="" onCommit={(points) => onChange({ ...config, ac: { ...ac, sweep: 'dec', points: Math.min(1000, Math.round(points)) } })} />
     </>
   );
 }
@@ -207,7 +208,7 @@ function Results({ output, dimmed }: { readonly output: SimulationOutput; readon
       {output.result.analysis === 'op' ? <OperatingPoint output={output} /> : <Waveforms output={output} />}
       {output.spice ? (
         <details className="mt-2">
-          <summary className="cursor-pointer text-xs text-slate-500">Netlist SPICE enviada a ngspice</summary>
+          <summary className="cursor-pointer text-xs text-slate-500">{t('Netlist SPICE enviada a ngspice')}</summary>
           <pre className="mt-1 max-h-40 overflow-auto rounded bg-slate-100 p-2 text-[11px]">{output.spice}</pre>
         </details>
       ) : null}
@@ -228,9 +229,9 @@ function OperatingPoint({ output }: { readonly output: SimulationOutput }) {
     <div className={`grid grid-cols-1 gap-4 ${columns === 5 ? 'md:grid-cols-5' : columns === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
       {leds.length > 0 ? <LedTable leds={leds} currentOf={(id) => diodes.get(id) ?? 0} /> : null}
       {actuators.length > 0 ? <ActuatorTable actuators={actuators} valueOf={(id) => indicators.get(id) ?? 0} /> : null}
-      <ValueTable title="Instrumentos" rows={signals.filter((s) => s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, s.unit, 5)])} empty="Sin instrumentos: añade un voltímetro o un amperímetro." />
-      <ValueTable title="Tensiones de red" rows={signals.filter((s) => !s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, 'V', 5)])} empty="—" />
-      <ValueTable title="Corrientes de rama" rows={currents.map(([name, v]) => [`I(${name.replace(/^[A-Z]_/, '')})`, formatEngineering(v[0] ?? Number.NaN, 'A', 5)])} empty="—" />
+      <ValueTable title={t('Instrumentos')} rows={signals.filter((s) => s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, s.unit, 5)])} empty={t('Sin instrumentos: añade un voltímetro o un amperímetro.')} />
+      <ValueTable title={t('Tensiones de red')} rows={signals.filter((s) => !s.fromInstrument).map((s) => [s.label, formatEngineering(signalValues(output.circuit, output.result, s.id)?.[0] ?? Number.NaN, 'V', 5)])} empty="—" />
+      <ValueTable title={t('Corrientes de rama')} rows={currents.map(([name, v]) => [`I(${name.replace(/^[A-Z]_/, '')})`, formatEngineering(v[0] ?? Number.NaN, 'A', 5)])} empty="—" />
     </div>
   );
 }
@@ -261,9 +262,9 @@ function ValueTable({ title, rows, empty }: { readonly title: string; readonly r
 
 type WaveView = 'plots' | 'scope' | 'fft';
 const WAVE_VIEWS: readonly (readonly [WaveView, string])[] = [
-  ['plots', 'Gráficas'],
-  ['scope', 'Osciloscopio'],
-  ['fft', 'Espectro (FFT)'],
+  ['plots', t('Gráficas')],
+  ['scope', t('Osciloscopio')],
+  ['fft', t('Espectro (FFT)')],
 ];
 
 function Waveforms({ output }: { readonly output: SimulationOutput }) {
@@ -291,7 +292,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       phases.push({ name: s.label, color: color(s), x: axis, y: b.phase });
       bodes.push({ signal: s, metrics: bodeMetrics(axis, b.db, b.phase) });
     }
-    plots.push({ label: 'Magnitud (dB)', unit: 'dB', series: mags }, { label: 'Fase (°)', unit: '°', series: phases });
+    plots.push({ label: t('Magnitud (dB)'), unit: 'dB', series: mags }, { label: t('Fase (°)'), unit: '°', series: phases });
   } else {
     for (const unit of ['V', 'A'] as const) {
       const series = chosen
@@ -300,7 +301,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
           const y = signalValues(output.circuit, output.result, s.id);
           return y ? [{ name: s.label, color: color(s), x: axis, y }] : [];
         });
-      if (series.length > 0) plots.push({ label: unit === 'V' ? 'Tensión' : 'Corriente', unit, series });
+      if (series.length > 0) plots.push({ label: unit === 'V' ? t('Tensión') : t('Corriente'), unit, series });
     }
   }
 
@@ -313,7 +314,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
     <div className="space-y-2">
       {isAc ? null : (
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Vista de las formas de onda" className="inline-flex rounded-md border border-slate-300 p-0.5 text-xs">
+          <div role="tablist" aria-label={t('Vista de las formas de onda')} className="inline-flex rounded-md border border-slate-300 p-0.5 text-xs">
             {WAVE_VIEWS.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)} className={`rounded px-2 py-0.5 ${view === id ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                 {label}
@@ -328,7 +329,7 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
       {view === 'plots' || isAc ? (
         <div className="flex gap-3">
           <fieldset className="w-44 shrink-0 space-y-0.5 text-xs">
-            <legend className="mb-1 font-semibold uppercase tracking-wide text-slate-500">Señales</legend>
+            <legend className="mb-1 font-semibold uppercase tracking-wide text-slate-500">{t('Señales')}</legend>
             {all.map((s) => (
               <label key={s.id} className="flex items-center gap-1.5">
                 <input
@@ -342,12 +343,12 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
             ))}
           </fieldset>
           <div className="min-w-0 flex-1 space-y-2">
-            {plots.length === 0 ? <p className="text-sm text-slate-500">Marca alguna señal para verla.</p> : null}
+            {plots.length === 0 ? <p className="text-sm text-slate-500">{t('Marca alguna señal para verla.')}</p> : null}
             {isAc && bodes.length > 0 ? <BodeTable rows={bodes} /> : null}
             {plots.map((p) => (
               <div key={p.label}>
                 <h3 className="text-xs font-medium text-slate-600">{p.label}</h3>
-                <Plot series={p.series} xUnit={isAc ? 'Hz' : 's'} yUnit={p.unit} logX={isAc && output.result.analysis === 'ac'} height={plots.length > 1 ? 150 : 190} label={`Gráfica de ${p.label.toLowerCase()}`} />
+                <Plot series={p.series} xUnit={isAc ? 'Hz' : 's'} yUnit={p.unit} logX={isAc && output.result.analysis === 'ac'} height={plots.length > 1 ? 150 : 190} label={t('Gráfica de {0}', { 0: p.label.toLowerCase() })} />
               </div>
             ))}
           </div>
@@ -361,22 +362,22 @@ function Waveforms({ output }: { readonly output: SimulationOutput }) {
 function BodeTable({ rows }: { readonly rows: readonly { signal: Signal; metrics: BodeMetrics }[] }) {
   const hz = (v: number) => (Number.isFinite(v) ? formatEngineering(v, 'Hz', 4) : '—');
   return (
-    <table className="w-full font-mono text-xs" aria-label="Lectura del diagrama de Bode">
+    <table className="w-full font-mono text-xs" aria-label={t('Lectura del diagrama de Bode')}>
       <thead>
         <tr className="text-left text-slate-500">
-          <th className="font-normal">Señal</th>
-          <th className="font-normal">Ganancia máx.</th>
-          <th className="font-normal">en</th>
-          <th className="font-normal">Corte inferior (−3 dB)</th>
-          <th className="font-normal">Corte superior (−3 dB)</th>
-          <th className="font-normal">Fase en el corte</th>
+          <th className="font-normal">{t('Señal')}</th>
+          <th className="font-normal">{t('Ganancia máx.')}</th>
+          <th className="font-normal">{t('en')}</th>
+          <th className="font-normal">{t('Corte inferior (−3 dB)')}</th>
+          <th className="font-normal">{t('Corte superior (−3 dB)')}</th>
+          <th className="font-normal">{t('Fase en el corte')}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map(({ signal, metrics: m }) => (
           <tr key={signal.id} className="border-b border-slate-100" data-bode={signal.label}>
             <td>{signal.label}</td>
-            <td>{m.peakDb.toFixed(2)} dB</td>
+            <td>{m.peakDb.toFixed(2)} {t('dB')}</td>
             <td>{hz(m.peakFrequency)}</td>
             <td>{hz(m.lowCutoff)}</td>
             <td data-bode-high>{hz(m.highCutoff)}</td>

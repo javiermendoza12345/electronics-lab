@@ -1,3 +1,4 @@
+import { t } from '../../app/i18n';
 /**
  * Calculadoras de electrónica: código de colores de resistencias, divisor de tensión,
  * temporizador 555 y filtros RC. Funciones puras, en unidades SI.
@@ -9,19 +10,19 @@ export const BAND_COLORS = ['negro', 'marron', 'rojo', 'naranja', 'amarillo', 'v
 export type BandColor = (typeof BAND_COLORS)[number];
 
 export const COLOR_INFO: Readonly<Record<BandColor, { readonly name: string; readonly hex: string; readonly digit?: number; readonly multiplier?: number; readonly tolerance?: number; readonly tempco?: number }>> = {
-  negro: { name: 'Negro', hex: '#111827', digit: 0, multiplier: 1, tempco: 250 },
-  marron: { name: 'Marrón', hex: '#7c4a1e', digit: 1, multiplier: 10, tolerance: 1, tempco: 100 },
-  rojo: { name: 'Rojo', hex: '#dc2626', digit: 2, multiplier: 100, tolerance: 2, tempco: 50 },
-  naranja: { name: 'Naranja', hex: '#f97316', digit: 3, multiplier: 1e3, tempco: 15 },
-  amarillo: { name: 'Amarillo', hex: '#facc15', digit: 4, multiplier: 1e4, tempco: 25 },
-  verde: { name: 'Verde', hex: '#16a34a', digit: 5, multiplier: 1e5, tolerance: 0.5, tempco: 20 },
-  azul: { name: 'Azul', hex: '#2563eb', digit: 6, multiplier: 1e6, tolerance: 0.25, tempco: 10 },
-  violeta: { name: 'Violeta', hex: '#7c3aed', digit: 7, multiplier: 1e7, tolerance: 0.1, tempco: 5 },
-  gris: { name: 'Gris', hex: '#6b7280', digit: 8, multiplier: 1e8, tolerance: 0.05, tempco: 1 },
-  blanco: { name: 'Blanco', hex: '#f8fafc', digit: 9, multiplier: 1e9 },
-  oro: { name: 'Oro', hex: '#c9a227', multiplier: 0.1, tolerance: 5 },
-  plata: { name: 'Plata', hex: '#c0c4cc', multiplier: 0.01, tolerance: 10 },
-  ninguno: { name: 'Sin banda', hex: 'transparent', tolerance: 20 },
+  negro: { name: t('Negro'), hex: '#111827', digit: 0, multiplier: 1, tempco: 250 },
+  marron: { name: t('Marrón'), hex: '#7c4a1e', digit: 1, multiplier: 10, tolerance: 1, tempco: 100 },
+  rojo: { name: t('Rojo'), hex: '#dc2626', digit: 2, multiplier: 100, tolerance: 2, tempco: 50 },
+  naranja: { name: t('Naranja'), hex: '#f97316', digit: 3, multiplier: 1e3, tempco: 15 },
+  amarillo: { name: t('Amarillo'), hex: '#facc15', digit: 4, multiplier: 1e4, tempco: 25 },
+  verde: { name: t('Verde'), hex: '#16a34a', digit: 5, multiplier: 1e5, tolerance: 0.5, tempco: 20 },
+  azul: { name: t('Azul'), hex: '#2563eb', digit: 6, multiplier: 1e6, tolerance: 0.25, tempco: 10 },
+  violeta: { name: t('Violeta'), hex: '#7c3aed', digit: 7, multiplier: 1e7, tolerance: 0.1, tempco: 5 },
+  gris: { name: t('Gris'), hex: '#6b7280', digit: 8, multiplier: 1e8, tolerance: 0.05, tempco: 1 },
+  blanco: { name: t('Blanco'), hex: '#f8fafc', digit: 9, multiplier: 1e9 },
+  oro: { name: t('Oro'), hex: '#c9a227', multiplier: 0.1, tolerance: 5 },
+  plata: { name: t('Plata'), hex: '#c0c4cc', multiplier: 0.01, tolerance: 10 },
+  ninguno: { name: t('Sin banda'), hex: 'transparent', tolerance: 20 },
 };
 
 export type BandCount = 4 | 5 | 6;

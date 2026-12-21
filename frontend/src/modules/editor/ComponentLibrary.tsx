@@ -20,6 +20,7 @@ import { LIBRARY_MIME } from './CircuitCanvas';
 import { CollapsedRail, PanelButton } from './PanelToggle';
 import { useEditor } from './editor-context';
 import { ICON_PX, useRealisticIcons } from './realistic/palette-icons';
+import { t } from '../../app/i18n';
 
 const CATALOG_DEFS = catalog.list();
 
@@ -30,9 +31,9 @@ export function ComponentLibrary() {
     return (
       <CollapsedRail
         side="left"
-        ariaLabel="Biblioteca de componentes"
-        title="Mostrar componentes (Ctrl+B)"
-        label="Componentes"
+        ariaLabel={t('Biblioteca de componentes')}
+        title={t('Mostrar componentes (Ctrl+B)')}
+        label={t('Componentes')}
         icon={<PanelLeftOpen size={16} />}
         onExpand={() => togglePanelLayout('library')}
       />
@@ -79,15 +80,15 @@ function Library() {
   const found = groups.reduce((n, [, defs]) => n + defs.length, 0);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50" aria-label="Biblioteca de componentes">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50" aria-label={t('Biblioteca de componentes')}>
       <div className="space-y-2 border-b border-slate-200 bg-surface p-2">
         <h2 className="panel-title justify-between px-1">
           <span className="flex items-center gap-1.5">
-            <Layers size={13} /> Componentes
+            <Layers size={13} /> {t('Componentes')}
           </span>
           <span className="flex items-center gap-1 font-normal normal-case tracking-normal">
             {found}
-            <PanelButton label="Ocultar componentes (Ctrl+B)" expanded onClick={() => togglePanelLayout('library')}>
+            <PanelButton label={t('Ocultar componentes (Ctrl+B)')} expanded onClick={() => togglePanelLayout('library')}>
               <PanelLeftClose size={14} />
             </PanelButton>
           </span>
@@ -98,14 +99,14 @@ function Library() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar componente…"
-            aria-label="Buscar componente"
+            placeholder={t('Buscar componente…')}
+            aria-label={t('Buscar componente')}
             className="w-full rounded-md border border-slate-300 py-1.5 pr-2 pl-7 text-sm placeholder:text-slate-400"
           />
         </label>
       </div>
       <div className="flex-1 overflow-y-auto p-2">
-        {groups.length === 0 ? <p className="p-2 text-sm text-slate-500">Sin resultados.</p> : null}
+        {groups.length === 0 ? <p className="p-2 text-sm text-slate-500">{t('Sin resultados.')}</p> : null}
         {groups.map(([category, defs]) => (
           <section key={category} className="mb-2">
             <h3>
@@ -115,7 +116,7 @@ function Library() {
                 aria-expanded={query !== '' || !collapsed.has(category)}
                 className="panel-title mb-1 w-full justify-between rounded px-1 py-1 hover:bg-slate-100 hover:text-slate-700"
               >
-                {CATEGORY_LABELS[category]}
+                {t(CATEGORY_LABELS[category])}
                 <span className="flex items-center gap-1 font-normal tracking-normal normal-case">
                   {defs.length}
                   <ChevronDown size={13} className={`transition-transform ${query === '' && collapsed.has(category) ? '-rotate-90' : ''}`} />
@@ -125,26 +126,26 @@ function Library() {
             {category === 'custom' && !(query === '' && collapsed.has(category)) ? (
               <div className="mb-1 grid grid-cols-1 gap-1">
                 <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'edit', part: blankPart(), saved: false })}>
-                  <Plus size={13} /> Nueva pieza
+                  <Plus size={13} /> {t('Nueva pieza')}
                 </button>
                 <button
                   type="button"
                   className="btn-secondary justify-center px-1 py-1 text-[11px]"
-                  title="Selecciona un circuito con «Puertos de bloque» y guárdalo como una sola pieza"
+                  title={t('Selecciona un circuito con «Puertos de bloque» y guárdalo como una sola pieza')}
                   onClick={() => {
                     const st = store.getState();
                     setDialog({ kind: 'block', fragment: extractFragment(st.history.present, st.selection) });
                   }}
                 >
-                  <Boxes size={13} /> Crear bloque con la selección
+                  <Boxes size={13} /> {t('Crear bloque con la selección')}
                 </button>
-                <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'import' })} title="Importar modelos SPICE de fabricante (.lib, .mod)">
-                  <FileUp size={13} /> Importar modelo SPICE
+                <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'import' })} title={t('Importar modelos SPICE de fabricante (.lib, .mod)')}>
+                  <FileUp size={13} /> {t('Importar modelo SPICE')}
                 </button>
               </div>
             ) : null}
             {category === 'custom' && defs.length === 0 && !(query === '' && collapsed.has(category)) ? (
-              <p className="px-1 text-[11px] text-slate-500">Dibuja tus propias piezas o importa los modelos SPICE de un fabricante.</p>
+              <p className="px-1 text-[11px] text-slate-500">{t('Dibuja tus propias piezas o importa los modelos SPICE de un fabricante.')}</p>
             ) : null}
             {query === '' && collapsed.has(category) ? null : (
             <ul className="grid animate-fade-in grid-cols-2 gap-1">
@@ -155,8 +156,8 @@ function Library() {
                     {isUserType(def.typeId) ? (
                       <button
                         type="button"
-                        aria-label={`Editar pieza ${def.name}`}
-                        title="Editar la pieza"
+                        aria-label={t('Editar pieza {0}', { 0: def.name })}
+                        title={t('Editar la pieza')}
                         onClick={() => void editPart(def.typeId)}
                         className="absolute top-0.5 right-0.5 z-10 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                       >
@@ -206,7 +207,7 @@ function Library() {
       {dialog?.kind === 'block' ? <BlockDialog fragment={dialog.fragment} onClose={() => setDialog(null)} onCreated={(part) => setTool({ kind: 'place', typeId: part.typeId })} /> : null}
       {dialog?.kind === 'edit' ? <PartEditor initial={dialog.part} saved={dialog.saved} onClose={() => setDialog(null)} onSaved={() => undefined} /> : null}
       <p className="border-t border-slate-200 bg-surface p-2 text-[11px] text-slate-500">
-        Clic y clic en el lienzo para colocar (Mayús para varios), o arrastra.
+        {t('Clic y clic en el lienzo para colocar (Mayús para varios), o arrastra.')}
       </p>
     </aside>
   );

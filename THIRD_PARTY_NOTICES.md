@@ -71,3 +71,11 @@ Incluidas en la aplicación publicada (Fase 2):
 
 Solo de desarrollo: Vite, Tailwind CSS, TypeScript, ESLint, Vitest, fake-indexeddb
 (Apache-2.0) y Playwright (Apache-2.0).
+
+## Versión de escritorio (Tauri)
+
+Los instaladores de `desktop/` enlazan Tauri 2 y sus dependencias de Rust, casi todas con
+licencia MIT o Apache-2.0. `serialport` (acceso al puerto USB), `cssparser`, `selectors`,
+`dtoa-short` y `option-ext` usan MPL-2.0: su código fuente está en crates.io y no se ha
+modificado. La vista web es la del sistema (WebView2, WebKit o WebKitGTK) y no se incluye.
+

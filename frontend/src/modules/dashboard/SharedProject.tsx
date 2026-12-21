@@ -3,6 +3,7 @@ import { dashboardHref, editorHref, replaceRoute } from '../../app/router';
 import { decodeShare } from '../../app/share';
 import { AppHeader } from '../../components/AppHeader';
 import { projects, requestPersistentStorage } from '../../storage';
+import { t } from '../../app/i18n';
 
 type Outcome = { readonly ok: true; readonly projectId: string } | { readonly ok: false; readonly lines: readonly string[] };
 
@@ -17,10 +18,10 @@ async function importShared(payload: string): Promise<Outcome> {
   try {
     text = await decodeShare(payload);
   } catch {
-    return { ok: false, lines: ['El enlace está incompleto o dañado. Pide que te lo vuelvan a enviar entero.'] };
+    return { ok: false, lines: [t('El enlace está incompleto o dañado. Pide que te lo vuelvan a enviar entero.')] };
   }
   const outcome = await projects().importText(text);
-  if (!outcome.ok) return { ok: false, lines: ['El enlace no contiene un proyecto válido:', ...outcome.errors.slice(0, 6).map((e) => (e.path ? `${e.message} (${e.path})` : e.message))] };
+  if (!outcome.ok) return { ok: false, lines: [t('El enlace no contiene un proyecto válido:'), ...outcome.errors.slice(0, 6).map((e) => (e.path ? `${e.message} (${e.path})` : e.message))] };
   void requestPersistentStorage();
   return { ok: true, projectId: outcome.project.id };
 }
@@ -55,11 +56,11 @@ export function SharedProject({ payload }: { readonly payload: string }) {
               <p key={l}>{l}</p>
             ))}
             <a href={dashboardHref} className="btn-secondary mt-3 inline-flex px-3 py-1">
-              Ir a mis proyectos
+              {t('Ir a mis proyectos')}
             </a>
           </div>
         ) : (
-          <p className="text-slate-600">Abriendo el circuito compartido…</p>
+          <p className="text-slate-600">{t('Abriendo el circuito compartido…')}</p>
         )}
       </main>
     </div>

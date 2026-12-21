@@ -1,16 +1,17 @@
 import type { Netlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
+import { t } from '../../app/i18n';
 
 /** Colores de cable que se pueden elegir, como los de un juego de cables de protoboard. */
 export const WIRE_COLORS: readonly { readonly name: string; readonly value: string }[] = [
-  { name: 'Rojo', value: '#dc2626' },
-  { name: 'Negro', value: '#1f2937' },
-  { name: 'Azul', value: '#2563eb' },
-  { name: 'Verde', value: '#16a34a' },
-  { name: 'Amarillo', value: '#eab308' },
-  { name: 'Naranja', value: '#f97316' },
-  { name: 'Morado', value: '#9333ea' },
-  { name: 'Blanco', value: '#e5e7eb' },
+  { name: t('Rojo'), value: '#dc2626' },
+  { name: t('Negro'), value: '#1f2937' },
+  { name: t('Azul'), value: '#2563eb' },
+  { name: t('Verde'), value: '#16a34a' },
+  { name: t('Amarillo'), value: '#eab308' },
+  { name: t('Naranja'), value: '#f97316' },
+  { name: t('Morado'), value: '#9333ea' },
+  { name: t('Blanco'), value: '#e5e7eb' },
 ];
 
 const RED = '#dc2626';

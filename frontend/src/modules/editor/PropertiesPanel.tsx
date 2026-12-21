@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
 import { WIRE_COLORS } from '../../stores/circuit/wire-style';
 import { useEditor } from './editor-context';
+import { t } from '../../app/i18n';
 
 export function PropertiesPanel() {
   const circuit = useEditor((s) => s.history.present);
@@ -22,9 +23,9 @@ export function PropertiesPanel() {
     case 'w': {
       const wire = circuit.wires.find((w) => w.id === id);
       return wire ? (
-        <Section title="Cable" actions={<DeleteButton />}>
+        <Section title={t('Cable')} actions={<DeleteButton />}>
           <p className="text-sm text-slate-600">
-            De {describeEnd(circuit, wire.from)} a {describeEnd(circuit, wire.to)}.
+            {t('De')} {describeEnd(circuit, wire.from)} a {describeEnd(circuit, wire.to)}.
           </p>
           <WireColorPicker current={wire.color ?? null} />
         </Section>
@@ -32,8 +33,8 @@ export function PropertiesPanel() {
     }
     default:
       return (
-        <Section title="Unión" actions={<DeleteButton />}>
-          <p className="text-sm text-slate-600">Punto de conexión entre cables. Borrarla elimina sus cables.</p>
+        <Section title={t('Unión')} actions={<DeleteButton />}>
+          <p className="text-sm text-slate-600">{t('Punto de conexión entre cables. Borrarla elimina sus cables.')}</p>
         </Section>
       );
   }
@@ -45,17 +46,17 @@ function WireColorPicker({ current }: { readonly current: string | null | undefi
   const swatch = 'h-6 w-6 rounded-full border-2 transition-transform hover:scale-110';
   return (
     <fieldset>
-      <legend className="mb-1 text-xs font-medium text-slate-600">Color del cable</legend>
+      <legend className="mb-1 text-xs font-medium text-slate-600">{t('Color del cable')}</legend>
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" aria-pressed={current === null} title="Automático (según la red)" onClick={() => setWireColor(null)} className={`btn-ghost h-6 rounded-full px-2 text-xs ${current === null ? 'ring-2 ring-blue-500' : ''}`}>
-          Auto
+        <button type="button" aria-pressed={current === null} title={t('Automático (según la red)')} onClick={() => setWireColor(null)} className={`btn-ghost h-6 rounded-full px-2 text-xs ${current === null ? 'ring-2 ring-blue-500' : ''}`}>
+          {t('Auto')}
         </button>
         {WIRE_COLORS.map((c) => (
           <button
             key={c.value}
             type="button"
             title={c.name}
-            aria-label={`Color ${c.name.toLowerCase()}`}
+            aria-label={t('Color {0}', { 0: c.name.toLowerCase() })}
             aria-pressed={current === c.value}
             onClick={() => setWireColor(c.value)}
             className={`${swatch} ${current === c.value ? 'border-blue-500 ring-2 ring-blue-300' : 'border-slate-300'}`}
@@ -63,16 +64,16 @@ function WireColorPicker({ current }: { readonly current: string | null | undefi
           />
         ))}
       </div>
-      <p className="mt-1 text-xs text-slate-500">En la vista realista, Auto pinta de negro la tierra, de rojo la alimentación y de otro color cada señal.</p>
+      <p className="mt-1 text-xs text-slate-500">{t('En la vista realista, Auto pinta de negro la tierra, de rojo la alimentación y de otro color cada señal.')}</p>
     </fieldset>
   );
 }
 
 function describeEnd(circuit: Circuit, end: WireEnd): string {
-  if ('junctionId' in end) return 'una unión';
+  if ('junctionId' in end) return t('una unión');
   const c = circuit.components.find((x) => x.id === end.componentId);
   const pin = c && resolveType(c.typeId)?.pins.find((p) => p.id === end.pinId);
-  return c ? `${c.ref}.${pin?.label ?? end.pinId}` : 'un terminal';
+  return c ? `${c.ref}.${pin?.label ?? end.pinId}` : t('un terminal');
 }
 
 function Section({ title, subtitle, actions, children }: { readonly title: string; readonly subtitle?: string; readonly actions?: ReactNode; readonly children: ReactNode }) {
@@ -101,7 +102,7 @@ function IconButton({ label, onClick, children }: { readonly label: string; read
 function DeleteButton() {
   const del = useEditor((s) => s.deleteSelection);
   return (
-    <IconButton label="Eliminar (Supr)" onClick={del}>
+    <IconButton label={t('Eliminar (Supr)')} onClick={del}>
       <Trash2 size={16} />
     </IconButton>
   );
@@ -111,10 +112,10 @@ function DeleteButton() {
 function circuitKind(circuit: Circuit): string {
   // La tierra vale en cualquier tipo de circuito (en digital es el 0 lógico).
   const categories = new Set(circuit.components.filter((c) => c.typeId !== 'power.ground').map((c) => resolveType(c.typeId)?.category));
-  if (circuit.components.some((c) => resolveType(c.typeId)?.models.avr !== undefined)) return 'Circuito con Arduino';
+  if (circuit.components.some((c) => resolveType(c.typeId)?.models.avr !== undefined)) return t('Circuito con Arduino');
   const digital = [...categories].filter((c) => c === 'digital' || c === 'display').length;
-  if (digital > 0 && digital === categories.size) return 'Circuito digital';
-  return 'Circuito analógico';
+  if (digital > 0 && digital === categories.size) return t('Circuito digital');
+  return t('Circuito analógico');
 }
 
 function NothingSelected() {
@@ -123,31 +124,31 @@ function NothingSelected() {
   return (
     <Section title={project.name} subtitle={circuitKind(circuit)}>
       <p className="text-sm text-slate-600">
-        {circuit.components.length} componentes · {circuit.wires.length} cables · {circuit.labels.length} etiquetas
+        {circuit.components.length} {t('componentes ·')} {circuit.wires.length} {t('cables ·')} {circuit.labels.length} {t('etiquetas')}
       </p>
       <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 rounded-md border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Clic en un pin</dt>
-        <dd>Empezar un cable</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Clic / doble clic</dt>
-        <dd>Codo / terminar en el vacío</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">W · L · Esc</dt>
-        <dd>Cable · etiqueta · cancelar</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">R · F · Supr</dt>
-        <dd>Girar · reflejar · borrar</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Z · Ctrl+Y</dt>
-        <dd>Deshacer · rehacer</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+C · Ctrl+V</dt>
-        <dd>Copiar · pegar</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Rueda · Ctrl+rueda</dt>
-        <dd>Desplazar · zoom</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Espacio+arrastrar</dt>
-        <dd>Mover la vista</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+B · Ctrl+J</dt>
-        <dd>Ocultar biblioteca o resultados</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Alt+B</dt>
-        <dd>Ocultar barra derecha</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">Ctrl+Mayús+F</dt>
-        <dd>Modo foco (todo el lienzo)</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Clic en un pin')}</dt>
+        <dd>{t('Empezar un cable')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Clic / doble clic')}</dt>
+        <dd>{t('Codo / terminar en el vacío')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('W · L · Esc')}</dt>
+        <dd>{t('Cable · etiqueta · cancelar')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('R · F · Supr')}</dt>
+        <dd>{t('Girar · reflejar · borrar')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+Z · Ctrl+Y')}</dt>
+        <dd>{t('Deshacer · rehacer')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+C · Ctrl+V')}</dt>
+        <dd>{t('Copiar · pegar')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Rueda · Ctrl+rueda')}</dt>
+        <dd>{t('Desplazar · zoom')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Espacio+arrastrar')}</dt>
+        <dd>{t('Mover la vista')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+B · Ctrl+J')}</dt>
+        <dd>{t('Ocultar biblioteca o resultados')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+Alt+B')}</dt>
+        <dd>{t('Ocultar barra derecha')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+Mayús+F')}</dt>
+        <dd>{t('Modo foco (todo el lienzo)')}</dd>
       </dl>
     </Section>
   );
@@ -159,20 +160,20 @@ function MultiSelection({ count }: { readonly count: number }) {
   const flip = useEditor((s) => s.flip);
   return (
     <Section
-      title={`${count} elementos seleccionados`}
+      title={t('{0} elementos seleccionados', { 0: count })}
       actions={
         <>
-          <IconButton label="Girar (R)" onClick={rotate}>
+          <IconButton label={t('Girar (R)')} onClick={rotate}>
             <RotateCw size={16} />
           </IconButton>
-          <IconButton label="Reflejar (F)" onClick={flip}>
+          <IconButton label={t('Reflejar (F)')} onClick={flip}>
             <FlipHorizontal2 size={16} />
           </IconButton>
           <DeleteButton />
         </>
       }
     >
-      <p className="text-sm text-slate-600">Arrastra cualquiera de ellos para mover el grupo. En Organizar (barra superior) puedes alinearlos, repartirlos y agruparlos.</p>
+      <p className="text-sm text-slate-600">{t('Arrastra cualquiera de ellos para mover el grupo. En Organizar (barra superior) puedes alinearlos, repartirlos y agruparlos.')}</p>
       {hasWires ? <WireColorPicker current={undefined} /> : null}
     </Section>
   );
@@ -189,7 +190,7 @@ function ComponentProperties({ id }: { readonly id: string }) {
   if (!def) {
     return (
       <Section title={inst.ref} subtitle={inst.typeId} actions={<DeleteButton />}>
-        <p className="text-sm text-red-800">Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar. Si el proyecto viene de una versión más nueva, actualiza la aplicación.</p>
+        <p className="text-sm text-red-800">{t('Este tipo de componente no existe en esta versión. Se conserva tal cual, pero no se puede editar. Si el proyecto viene de una versión más nueva, actualiza la aplicación.')}</p>
       </Section>
     );
   }
@@ -199,23 +200,23 @@ function ComponentProperties({ id }: { readonly id: string }) {
       subtitle={`${inst.ref} · ${def.typeId}`}
       actions={
         <>
-          <IconButton label="Girar (R)" onClick={rotate}>
+          <IconButton label={t('Girar (R)')} onClick={rotate}>
             <RotateCw size={16} />
           </IconButton>
-          <IconButton label="Reflejar (F)" onClick={flip}>
+          <IconButton label={t('Reflejar (F)')} onClick={flip}>
             <FlipHorizontal2 size={16} />
           </IconButton>
           <DeleteButton />
         </>
       }
     >
-      <TextField label="Referencia" value={inst.ref} onCommit={(v) => setRef(inst.id, v)} />
+      <TextField label={t('Referencia')} value={inst.ref} onCommit={(v) => setRef(inst.id, v)} />
       {def.properties.map((prop) => (
         <PropertyField key={prop.key} prop={prop} value={inst.props[prop.key] ?? prop.default} onCommit={(v) => setProperty(inst.id, prop.key, v)} />
       ))}
       <p className="text-xs text-slate-500">{def.docs.description}</p>
       <p className="text-xs text-slate-400">
-        Giro {inst.rotation}°{inst.flipped ? ' · reflejado' : ''} · posición ({inst.position.x}, {inst.position.y})
+        {t('Giro')} {inst.rotation}°{inst.flipped ? t(' · reflejado') : ''} {t('· posición (')}{inst.position.x}, {inst.position.y})
       </p>
     </Section>
   );
@@ -226,9 +227,9 @@ function LabelProperties({ id }: { readonly id: string }) {
   const rename = useEditor((s) => s.renameLabel);
   if (!label) return null;
   return (
-    <Section title="Etiqueta de red" subtitle="Une todos los puntos con el mismo nombre" actions={<DeleteButton />}>
-      <TextField label="Nombre de red" value={label.name} onCommit={(v) => rename(label.id, v)} />
-      <p className="text-xs text-slate-500">Los nombres GND y 0 equivalen a la tierra del circuito.</p>
+    <Section title={t('Etiqueta de red')} subtitle={t('Une todos los puntos con el mismo nombre')} actions={<DeleteButton />}>
+      <TextField label={t('Nombre de red')} value={label.name} onCommit={(v) => rename(label.id, v)} />
+      <p className="text-xs text-slate-500">{t('Los nombres GND y 0 equivalen a la tierra del circuito.')}</p>
     </Section>
   );
 }
@@ -243,10 +244,10 @@ function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; 
         <TextField
           label={prop.label}
           value={typeof value === 'number' ? formatEngineering(value, prop.unit ?? '') : String(value)}
-          hint={prop.unit ? `En ${prop.unit}; admite prefijos: 4k7, 10u, 1meg` : undefined}
+          hint={prop.unit ? t('En {0}; admite prefijos: 4k7, 10u, 1meg', { 0: prop.unit }) : undefined}
           onCommit={(text) => {
             const n = parseEngineering(text, prop.unit);
-            return n === null ? `${prop.label}: "${text}" no es un número válido.` : onCommit(n);
+            return n === null ? t('{0}: "{1}" no es un número válido.', { 0: prop.label, 1: text }) : onCommit(n);
           }}
         />
       );
@@ -257,7 +258,7 @@ function PropertyField({ prop, value, onCommit }: { readonly prop: PropertyDef; 
             <select id={fieldId} value={String(value)} onChange={(e) => onCommit(e.target.value)} className="w-full rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm">
               {prop.options.map((o) => (
                 <option key={o} value={o}>
-                  {o}
+                  {t(o)}
                 </option>
               ))}
             </select>
@@ -294,7 +295,7 @@ function PercentField({ prop, value, onCommit }: { readonly prop: PropertyDef; r
         value={formatEngineering(value, '%')}
         onCommit={(text) => {
           const n = parseEngineering(text, '%');
-          return n === null || n < 0 || n > 100 ? `${prop.label}: "${text}" debe estar entre 0 y 100 %.` : onCommit(n);
+          return n === null || n < 0 || n > 100 ? t('{0}: "{1}" debe estar entre 0 y 100 %.', { 0: prop.label, 1: text }) : onCommit(n);
         }}
       />
       <input
@@ -303,7 +304,7 @@ function PercentField({ prop, value, onCommit }: { readonly prop: PropertyDef; r
         max={100}
         step={0.5}
         value={shown}
-        aria-label={`${prop.label} (deslizador)`}
+        aria-label={t('{0} (deslizador)', { 0: prop.label })}
         onChange={(e) => setDrag(Number(e.target.value))}
         onPointerUp={commit}
         onKeyUp={commit}

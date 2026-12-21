@@ -1,4 +1,5 @@
 import type { Circuit, ComponentInstance, LibraryPart, NetLabel, Wire, WireEnd } from '@elab/schema';
+import { t } from './i18n';
 
 /**
  * Bloques reutilizables. Un bloque es un circuito con «puertos de bloque» que se coloca
@@ -44,8 +45,8 @@ export function expandBlocks(circuit: Circuit, lookup: (typeId: string) => Libra
       comps.push({ ...inst, id: id(inst.id), ref: `${refPrefix}${inst.ref}` });
       const part = lookup(inst.typeId);
       if (part?.model.kind !== 'block') continue;
-      if (stack.includes(part.typeId)) throw new BlockError(`El bloque ${part.name} se contiene a sí mismo.`);
-      if (stack.length >= MAX_BLOCK_DEPTH) throw new BlockError(`Hay más de ${MAX_BLOCK_DEPTH} bloques uno dentro de otro.`);
+      if (stack.includes(part.typeId)) throw new BlockError(t('El bloque {0} se contiene a sí mismo.', { 0: part.name }));
+      if (stack.length >= MAX_BLOCK_DEPTH) throw new BlockError(t('Hay más de {0} bloques uno dentro de otro.', { 0: MAX_BLOCK_DEPTH }));
       const inner = part.model.circuit;
       const innerPrefix = `${id(inst.id)}~`;
       visit(inner, innerPrefix, `${refPrefix}${inst.ref}.`, `${labelPrefix}${inst.ref}/`, [...stack, part.typeId]);
@@ -78,9 +79,9 @@ export function blockPorts(circuit: Circuit): string[] {
 /** Bloque nuevo a partir de un trozo de circuito con sus puertos. */
 export function blockFromCircuit(fragment: Circuit, info: { readonly typeId: string; readonly name: string; readonly refPrefix: string; readonly description: string }, box: (name: string, labels: readonly string[]) => Pick<LibraryPart, 'pins' | 'symbol'>): LibraryPart {
   const ports = blockPorts(fragment);
-  if (ports.length === 0) throw new BlockError('La selección no tiene ningún «Puerto de bloque»: pon uno en cada entrada y salida.');
+  if (ports.length === 0) throw new BlockError(t('La selección no tiene ningún «Puerto de bloque»: pon uno en cada entrada y salida.'));
   const ids = ports.map(portPinId);
-  if (new Set(ids).size !== ids.length) throw new BlockError('Dos puertos tienen nombres que se confunden; usa nombres distintos (letras, números, _ + -).');
+  if (new Set(ids).size !== ids.length) throw new BlockError(t('Dos puertos tienen nombres que se confunden; usa nombres distintos (letras, números, _ + -).'));
   const symbol = box(info.name, ports);
   // Los pines del bloque se llaman como los puertos.
   const pins = symbol.pins.map((p, i) => ({ ...p, id: ids[i] ?? p.id, label: ports[i] ?? p.label }));

@@ -88,9 +88,14 @@ const pwa = VitePWA({
 const base = process.env['ELAB_BASE'] ?? '/';
 if (!/^\/([\w.-]+\/)*$/.test(base)) throw new Error(`ELAB_BASE debe empezar y terminar en «/»: ${base}`);
 
-export default defineConfig({
-  base,
-  plugins: [react(), tailwindcss(), contentSecurityPolicy(), thirdPartyLicenses(), pwa],
+/**
+ * `vite build --mode desktop`: la build que empaqueta la versión de escritorio (Tauri). La
+ * CSP la pone Tauri (desktop/src-tauri/tauri.conf.json), que además necesita permitir su
+ * canal ipc:, y no hay service worker: los archivos ya están en el disco.
+ */
+export default defineConfig(({ mode }) => ({
+  base: mode === 'desktop' ? '/' : base,
+  plugins: [react(), tailwindcss(), ...(mode === 'desktop' ? [] : [contentSecurityPolicy()]), thirdPartyLicenses(), pwa],
   worker: { format: 'es' },
-  build: { target: 'es2022', sourcemap: true },
-});
+  build: { target: 'es2022', sourcemap: mode !== 'desktop' },
+}));

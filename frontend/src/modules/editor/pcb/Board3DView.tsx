@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildBoard3D, disposeBoard3D } from './board3d';
 import type { PcbLayout } from './layout';
+import { t } from '../../../app/i18n';
 
 type View = 'iso' | 'top' | 'bottom';
 
@@ -22,12 +23,12 @@ export default function Board3DView({ layout, name, onClose }: { readonly layout
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     } catch {
-      el.textContent = 'Este navegador no puede mostrar gráficos 3D (WebGL desactivado).';
+      el.textContent = t('Este navegador no puede mostrar gráficos 3D (WebGL desactivado).');
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.domElement.setAttribute('aria-label', `Placa de ${name} en 3D`);
+    renderer.domElement.setAttribute('aria-label', t('Placa de {0} en 3D', { 0: name }));
     renderer.domElement.setAttribute('role', 'img');
     el.appendChild(renderer.domElement);
 
@@ -110,24 +111,24 @@ export default function Board3DView({ layout, name, onClose }: { readonly layout
   const parts = layout.parts.filter((p) => !p.external).length;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Clic fuera del diálogo: cierra. Es un botón de verdad, fuera del orden de tabulación (Escape también cierra). */}
-      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default bg-slate-950/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label="Placa montada en 3D" className="card relative flex h-[85vh] w-[min(1200px,95vw)] flex-col overflow-hidden shadow-xl">
+      {/* Fondo: un clic fuera de la placa cierra la vista (con el teclado, Esc). */}
+      <button type="button" aria-hidden="true" tabIndex={-1} className="absolute inset-0 cursor-default bg-slate-950/70" onClick={onClose} />
+      <dialog open aria-modal="true" aria-label={t('Placa montada en 3D')} className="card relative flex h-[85vh] w-[min(1200px,95vw)] flex-col overflow-hidden text-inherit shadow-xl">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2 text-sm">
           <h2 className="mr-auto font-semibold text-slate-800">
-            {name}: placa montada en 3D{' '}
+            {name}{t(': placa montada en 3D')}{' '}
             <span className="font-normal text-slate-500">
-              ({parts} piezas, {layout.jumpers.length} puentes)
+              ({parts} {t('piezas,')} {layout.jumpers.length} {t('puentes)')}
             </span>
           </h2>
           <button type="button" className="btn-secondary px-2 py-1" onClick={() => api.current?.view('iso')}>
-            Perspectiva
+            {t('Perspectiva')}
           </button>
           <button type="button" className="btn-secondary px-2 py-1" onClick={() => api.current?.view('top')}>
-            Piezas (arriba)
+            {t('Piezas (arriba)')}
           </button>
           <button type="button" className="btn-secondary px-2 py-1" onClick={() => api.current?.view('bottom')}>
-            Cobre (abajo)
+            {t('Cobre (abajo)')}
           </button>
           <button
             type="button"
@@ -138,15 +139,15 @@ export default function Board3DView({ layout, name, onClose }: { readonly layout
               setSpin(!spin);
             }}
           >
-            Girar
+            {t('Girar')}
           </button>
           <button type="button" className="btn-primary px-3 py-1" onClick={onClose}>
-            Cerrar
+            {t('Cerrar')}
           </button>
         </div>
         <div ref={host} className="min-h-0 flex-1 cursor-grab p-0 text-sm text-red-800 active:cursor-grabbing" />
-        <p className="border-t border-slate-200 px-3 py-1.5 text-xs text-slate-500">Arrastra para girar, rueda para acercar, botón derecho para desplazar. Esc para cerrar.</p>
-      </div>
+        <p className="border-t border-slate-200 px-3 py-1.5 text-xs text-slate-500">{t('Arrastra para girar, rueda para acercar, botón derecho para desplazar. Esc para cerrar.')}</p>
+      </dialog>
     </div>
   );
 }

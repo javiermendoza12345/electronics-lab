@@ -9,6 +9,7 @@ import { key } from '../../stores/circuit/selection';
 import { GRID_PX } from './CircuitCanvas';
 import { useEditorStore } from './editor-context';
 import { GROUP_LABELS, circuitItems, libraryItems, searchPalette, type PaletteItem } from './palette-search';
+import { t } from '../../app/i18n';
 
 const categoryLabel = (def: ComponentDefinition): string => CATEGORY_LABELS[def.category] ?? def.category;
 
@@ -101,11 +102,11 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]">
-      <button type="button" tabIndex={-1} aria-label="Cerrar la paleta" className="absolute inset-0 cursor-default bg-slate-900/30" onClick={onClose} />
-      <dialog open aria-modal="true" aria-label="Paleta de comandos" className="card relative m-0 w-[min(640px,92vw)] animate-pop-in overflow-hidden p-0 text-inherit shadow-pop">
+      <button type="button" tabIndex={-1} aria-label={t('Cerrar la paleta')} className="absolute inset-0 cursor-default bg-slate-900/30" onClick={onClose} />
+      <dialog open aria-modal="true" aria-label={t('Paleta de comandos')} className="card relative m-0 w-[min(640px,92vw)] animate-pop-in overflow-hidden p-0 text-inherit shadow-pop">
         <label className="flex items-center gap-2 border-b border-slate-200 px-3">
           <Search size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
-          <span className="sr-only">Buscar piezas y comandos</span>
+          <span className="sr-only">{t('Buscar piezas y comandos')}</span>
           <input
             autoFocus
             role="combobox"
@@ -118,13 +119,13 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Busca R3, 10k, LED rojo o un comando…"
+            placeholder={t('Busca R3, 10k, LED rojo o un comando…')}
             className="min-w-0 flex-1 bg-transparent py-3 text-sm text-slate-800 outline-none placeholder:text-slate-400"
           />
-          <kbd className="rounded border border-slate-200 px-1.5 text-[10px] text-slate-500">Esc</kbd>
+          <kbd className="rounded border border-slate-200 px-1.5 text-[10px] text-slate-500">{t('Esc')}</kbd>
         </label>
-        <div id="palette-results" ref={list} role="listbox" aria-label="Resultados" className="max-h-[50vh] overflow-y-auto p-1">
-          {results.length === 0 ? <p className="p-3 text-sm text-slate-500">Sin resultados.</p> : null}
+        <div id="palette-results" ref={list} role="listbox" aria-label={t('Resultados')} className="max-h-[50vh] overflow-y-auto p-1">
+          {results.length === 0 ? <p className="p-3 text-sm text-slate-500">{t('Sin resultados.')}</p> : null}
           {groups.map(({ group, items: entries }) => (
             <div key={`${group}-${entries[0]?.index ?? 0}`} role="group" aria-labelledby={`palette-group-${group}-${entries[0]?.index ?? 0}`}>
               <p id={`palette-group-${group}-${entries[0]?.index ?? 0}`} className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -158,7 +159,7 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
           ))}
         </div>
         <p className="flex items-center gap-1 border-t border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500">
-          <Command size={11} aria-hidden="true" /> Ctrl+K abre esta paleta · ↑↓ para moverte · Intro para elegir
+          <Command size={11} aria-hidden="true" /> {t('Ctrl+K abre esta paleta · ↑↓ para moverte · Intro para elegir')}
         </p>
       </dialog>
     </div>

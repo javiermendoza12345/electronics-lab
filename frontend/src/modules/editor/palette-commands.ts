@@ -8,6 +8,7 @@ import { fitViewport, type EditorStore } from '../../stores/editor-store';
 import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
 import type { PaletteItem } from './palette-search';
 import type { PcbExport } from './ToolbarMenus';
+import { t } from '../../app/i18n';
 
 export interface CommandDeps {
   readonly store: EditorStore;
@@ -22,7 +23,7 @@ export interface CommandDeps {
   readonly theme: ThemePreference;
 }
 
-const THEME_NAMES: Readonly<Record<ThemePreference, string>> = { light: 'claro', dark: 'oscuro', system: 'del sistema' };
+const THEME_NAMES: Readonly<Record<ThemePreference, string>> = { light: 'claro', dark: 'oscuro', system: t('del sistema') };
 
 /** Comandos del editor que ofrece la paleta (Ctrl+K), con su atajo cuando lo tienen. */
 export function editorCommands(d: CommandDeps): PaletteItem[] {
@@ -35,42 +36,42 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
   const cmd = (id: string, title: string, run: () => void, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id: `k:${id}`, group: 'command', title, run, ...extra });
   const nextTheme = nextPreference(d.theme);
   return [
-    cmd('run', 'Iniciar simulación', d.simulate, { keywords: 'simular ejecutar play correr analizar' }),
-    cmd('stop', 'Parar simulación', d.stop, { keywords: 'detener stop' }),
-    cmd('wire', 'Herramienta cable', () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: 'conectar unir trazar' }),
-    cmd('label', 'Herramienta etiqueta de red', () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: 'nombre red net' }),
-    cmd('select', 'Herramienta seleccionar', () => s.setTool({ kind: 'select' }), { shortcut: 'V' }),
-    cmd('all', 'Seleccionar todo', s.selectAll, { shortcut: 'Ctrl+A' }),
-    cmd('rotate', 'Girar la selección', s.rotate, { shortcut: 'R', disabled: none, keywords: 'rotar' }),
-    cmd('flip', 'Reflejar la selección', s.flip, { shortcut: 'F', disabled: none, keywords: 'espejo voltear' }),
-    cmd('delete', 'Eliminar la selección', s.deleteSelection, { shortcut: 'Supr', disabled: none, keywords: 'borrar quitar' }),
-    cmd('duplicate', 'Duplicar la selección', s.duplicate, { shortcut: 'Ctrl+D', disabled: none, keywords: 'clonar' }),
-    cmd('copy', 'Copiar', s.copy, { shortcut: 'Ctrl+C', disabled: none }),
-    cmd('paste', 'Pegar', s.paste, { shortcut: 'Ctrl+V', disabled: s.clipboard === null }),
-    cmd('group', 'Agrupar la selección', s.group, { shortcut: 'Ctrl+G', disabled: none }),
-    cmd('ungroup', 'Desagrupar', s.ungroup, { shortcut: 'Ctrl+Mayús+G', disabled: none }),
-    cmd('undo', 'Deshacer', s.undo, { shortcut: 'Ctrl+Z', disabled: !canUndo(s.history) }),
-    cmd('redo', 'Rehacer', s.redo, { shortcut: 'Ctrl+Y', disabled: !canRedo(s.history) }),
-    cmd('fit', 'Encuadrar todo', () => {
+    cmd('run', t('Iniciar simulación'), d.simulate, { keywords: t('simular ejecutar play correr analizar') }),
+    cmd('stop', t('Parar simulación'), d.stop, { keywords: t('detener stop') }),
+    cmd('wire', t('Herramienta cable'), () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: t('conectar unir trazar') }),
+    cmd('label', t('Herramienta etiqueta de red'), () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: t('nombre red net') }),
+    cmd('select', t('Herramienta seleccionar'), () => s.setTool({ kind: 'select' }), { shortcut: 'V' }),
+    cmd('all', t('Seleccionar todo'), s.selectAll, { shortcut: 'Ctrl+A' }),
+    cmd('rotate', t('Girar la selección'), s.rotate, { shortcut: 'R', disabled: none, keywords: 'rotar' }),
+    cmd('flip', t('Reflejar la selección'), s.flip, { shortcut: 'F', disabled: none, keywords: t('espejo voltear') }),
+    cmd('delete', t('Eliminar la selección'), s.deleteSelection, { shortcut: 'Supr', disabled: none, keywords: t('borrar quitar') }),
+    cmd('duplicate', t('Duplicar la selección'), s.duplicate, { shortcut: 'Ctrl+D', disabled: none, keywords: 'clonar' }),
+    cmd('copy', t('Copiar'), s.copy, { shortcut: 'Ctrl+C', disabled: none }),
+    cmd('paste', t('Pegar'), s.paste, { shortcut: 'Ctrl+V', disabled: s.clipboard === null }),
+    cmd('group', t('Agrupar la selección'), s.group, { shortcut: 'Ctrl+G', disabled: none }),
+    cmd('ungroup', 'Desagrupar', s.ungroup, { shortcut: t('Ctrl+Mayús+G'), disabled: none }),
+    cmd('undo', t('Deshacer'), s.undo, { shortcut: 'Ctrl+Z', disabled: !canUndo(s.history) }),
+    cmd('redo', t('Rehacer'), s.redo, { shortcut: 'Ctrl+Y', disabled: !canRedo(s.history) }),
+    cmd('fit', t('Encuadrar todo'), () => {
       const st = d.store.getState();
       st.setViewport(fitViewport(st.history.present, st.viewSize, GRID_PX, (c) => circuitBounds(c, resolveType)));
-    }, { keywords: 'zoom ajustar ver todo' }),
-    cmd('zoom-in', 'Acercar', () => zoom(1.25), { keywords: 'zoom' }),
-    cmd('zoom-out', 'Alejar', () => zoom(1 / 1.25), { keywords: 'zoom' }),
+    }, { keywords: t('zoom ajustar ver todo') }),
+    cmd('zoom-in', t('Acercar'), () => zoom(1.25), { keywords: 'zoom' }),
+    cmd('zoom-out', t('Alejar'), () => zoom(1 / 1.25), { keywords: 'zoom' }),
     d.viewMode === 'realistic'
-      ? cmd('view', 'Cambiar a la vista de esquema', () => setViewMode('schematic'), { keywords: 'simbolos esquematico' })
-      : cmd('view', 'Cambiar a la vista realista', () => setViewMode('realistic'), { keywords: 'piezas reales dibujo' }),
-    cmd('theme', `Cambiar al tema ${THEME_NAMES[nextTheme]}`, () => setThemePreference(nextTheme), { keywords: 'oscuro claro modo noche' }),
-    cmd('library', 'Mostrar u ocultar la biblioteca de piezas', () => togglePanelLayout('library'), { shortcut: 'Ctrl+B', keywords: 'panel izquierdo' }),
-    cmd('results', 'Mostrar u ocultar los resultados', () => togglePanelLayout('simulation'), { shortcut: 'Ctrl+J', keywords: 'panel inferior graficas' }),
-    cmd('sidebar', 'Mostrar u ocultar propiedades y netlist', () => togglePanelLayout('sidebar'), { shortcut: 'Ctrl+Alt+B', keywords: 'panel derecho' }),
-    cmd('focus', 'Modo foco', toggleFocusMode, { shortcut: 'Ctrl+Mayús+F', keywords: 'ocultar paneles pantalla completa' }),
-    cmd('save', 'Guardar ahora', d.save, { shortcut: 'Ctrl+S' }),
-    cmd('export', 'Descargar el proyecto (.elab.json)', d.exportProject, { keywords: 'exportar archivo json' }),
-    cmd('png', 'Guardar imagen PNG', d.png, { keywords: 'exportar captura' }),
-    cmd('svg', 'Guardar imagen SVG', d.svg, { keywords: 'exportar vectorial' }),
-    cmd('pcb', 'Placa para calcar (PDF)', () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
-    cmd('gerber', 'Archivos Gerber para fabricar la placa', () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
-    cmd('3d', 'Vista 3D de la placa', () => d.pcb('3d'), { keywords: 'pcb tres dimensiones montada' }),
+      ? cmd('view', t('Cambiar a la vista de esquema'), () => setViewMode('schematic'), { keywords: t('simbolos esquematico') })
+      : cmd('view', t('Cambiar a la vista realista'), () => setViewMode('realistic'), { keywords: 'piezas reales dibujo' }),
+    cmd('theme', t('Cambiar al tema {0}', { 0: THEME_NAMES[nextTheme] }), () => setThemePreference(nextTheme), { keywords: t('oscuro claro modo noche') }),
+    cmd('library', t('Mostrar u ocultar la biblioteca de piezas'), () => togglePanelLayout('library'), { shortcut: 'Ctrl+B', keywords: 'panel izquierdo' }),
+    cmd('results', t('Mostrar u ocultar los resultados'), () => togglePanelLayout('simulation'), { shortcut: 'Ctrl+J', keywords: 'panel inferior graficas' }),
+    cmd('sidebar', t('Mostrar u ocultar propiedades y netlist'), () => togglePanelLayout('sidebar'), { shortcut: 'Ctrl+Alt+B', keywords: 'panel derecho' }),
+    cmd('focus', t('Modo foco'), toggleFocusMode, { shortcut: t('Ctrl+Mayús+F'), keywords: t('ocultar paneles pantalla completa') }),
+    cmd('save', t('Guardar ahora'), d.save, { shortcut: 'Ctrl+S' }),
+    cmd('export', t('Descargar el proyecto (.elab.json)'), d.exportProject, { keywords: t('exportar archivo json') }),
+    cmd('png', t('Guardar imagen PNG'), d.png, { keywords: t('exportar captura') }),
+    cmd('svg', t('Guardar imagen SVG'), d.svg, { keywords: t('exportar vectorial') }),
+    cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
+    cmd('gerber', t('Archivos Gerber para fabricar la placa'), () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
+    cmd('3d', t('Vista 3D de la placa'), () => d.pcb('3d'), { keywords: 'pcb tres dimensiones montada' }),
   ];
 }

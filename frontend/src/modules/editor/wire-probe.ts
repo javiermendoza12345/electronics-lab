@@ -1,6 +1,7 @@
 import { diodeCurrent, GROUND, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { Circuit, WireEnd } from '@elab/schema';
+import { t } from '../../app/i18n';
 
 /** Valor de una red en el resultado: el punto de operación o el último instante del transitorio. */
 function sample(series: Float64Array | undefined): number {
@@ -42,8 +43,8 @@ export function wireProbe(input: {
   if (!wire || input.net === undefined) return null;
   const { analog, result } = input;
   const name = input.net === GROUND ? 'tierra' : input.net;
-  if (!analog || !result || (result.analysis !== 'op' && result.analysis !== 'tran')) return [`Red ${name}`, 'Simula el punto de operación para medir'];
-  const lines = [`Red ${name}: ${formatEngineering(input.net === GROUND ? 0 : sample(result.voltages[input.net]), 'V', 4)}`];
+  if (!analog || !result || (result.analysis !== 'op' && result.analysis !== 'tran')) return [t('Red {0}', { 0: name }), t('Simula el punto de operación para medir')];
+  const lines = [t('Red {0}: {1}', { 0: name, 1: formatEngineering(input.net === GROUND ? 0 : sample(result.voltages[input.net]), 'V', 4) })];
   const ends: WireEnd[] = [wire.from, wire.to];
   for (const end of ends) {
     if ('junctionId' in end) continue;
@@ -51,6 +52,6 @@ export function wireProbe(input: {
     const i = comp ? componentCurrent(analog, result, comp.id) : undefined;
     if (comp && i !== undefined && Number.isFinite(i)) lines.push(`I(${comp.ref}) = ${formatEngineering(Math.abs(i), 'A', 3)}`);
   }
-  if (result.analysis === 'tran') lines.push('(al final del transitorio)');
+  if (result.analysis === 'tran') lines.push(t('(al final del transitorio)'));
   return lines;
 }

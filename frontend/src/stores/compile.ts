@@ -5,6 +5,7 @@ import { arduinoCompiler } from '../app/engines';
 import type { CompilerStage } from '../simulation';
 import type { EditorStore } from './editor-store';
 import { boardProgram, compiledUnit, textHash } from './programs';
+import { t } from '../app/i18n';
 
 /** Estado de la última compilación de cada placa. */
 export type BoardCompile =
@@ -48,9 +49,9 @@ export async function compileBoard(store: EditorStore, boardId: string): Promise
 }
 
 export const STAGE_LABEL: Readonly<Record<CompilerStage, string>> = {
-  download: 'Preparando el compilador…',
-  compile: 'Compilando…',
-  assemble: 'Ensamblando…',
-  link: 'Enlazando…',
-  hex: 'Generando el .hex…',
+  download: t('Preparando el compilador…'),
+  compile: t('Compilando…'),
+  assemble: t('Ensamblando…'),
+  link: t('Enlazando…'),
+  hex: t('Generando el .hex…'),
 };

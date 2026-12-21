@@ -4,6 +4,7 @@ import { tutorialHref } from '../../app/router';
 import { adviseCircuit, type Advice } from '../../stores/advice';
 import { key } from '../../stores/circuit/selection';
 import { useEditor, useEditorStore } from './editor-context';
+import { t } from '../../app/i18n';
 
 const NONE: readonly Advice[] = [];
 
@@ -26,20 +27,20 @@ export function AdvicePanel({ advice }: { readonly advice: readonly Advice[] }) 
   const store = useEditorStore();
   if (advice.length === 0) return null;
   return (
-    <section aria-label="Avisos del circuito" className="mb-3 space-y-1.5">
+    <section aria-label={t('Avisos del circuito')} className="mb-3 space-y-1.5">
       {advice.map((a) => {
         const danger = a.severity === 'danger';
         return (
           <div key={a.id} data-advice={a.id} className={`flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs ${danger ? 'border-red-200 bg-red-50 text-red-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
             {danger ? <Flame size={16} className="mt-0.5 shrink-0" /> : <AlertTriangle size={16} className="mt-0.5 shrink-0" />}
             <div className="min-w-0 flex-1">
-              <button type="button" className="font-semibold hover:underline" title="Seleccionar la pieza en el esquema" onClick={() => store.getState().select(new Set([key('c', a.componentId)]))}>
+              <button type="button" className="font-semibold hover:underline" title={t('Seleccionar la pieza en el esquema')} onClick={() => store.getState().select(new Set([key('c', a.componentId)]))}>
                 {a.title}
               </button>
               <span className="ml-1">{a.detail}</span>
             </div>
-            <a href={tutorialHref(a.tutorial.id)} target="_blank" rel="noopener" className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium underline-offset-2 hover:underline" title={`Abrir el tutorial «${a.tutorial.title}» en otra pestaña`}>
-              <BookOpen size={13} /> Tutorial: {a.tutorial.title}
+            <a href={tutorialHref(a.tutorial.id)} target="_blank" rel="noopener" className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-medium underline-offset-2 hover:underline" title={t('Abrir el tutorial «{0}» en otra pestaña', { 0: a.tutorial.title })}>
+              <BookOpen size={13} /> {t('Tutorial:')} {a.tutorial.title}
             </a>
           </div>
         );

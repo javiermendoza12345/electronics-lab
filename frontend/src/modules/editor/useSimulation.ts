@@ -11,6 +11,7 @@ import type { EditorStore } from '../../stores/editor-store';
 import { adviseCircuit } from '../../stores/advice';
 import { damageEnabled, detectDamage } from '../../stores/damage';
 import { DEFAULT_DIGITAL, analysisOf, checkAnalysis } from '../../stores/simulation';
+import { t } from '../../app/i18n';
 
 /**
  * Simula el circuito presente: deriva la netlist, la traduce a elementos analógicos y
@@ -54,7 +55,7 @@ async function runAnalog(store: EditorStore): Promise<'damaged' | null> {
   if (!expanded) return null;
   const { circuit, diagnostics } = lowerToAnalog(buildNetlist(expanded, { resolve: resolveType }), resolveType, { damaged });
   if (diagnostics.length > 0) {
-    s.setSimulation({ status: 'error', message: 'Corrige el circuito antes de simular.', diagnostics });
+    s.setSimulation({ status: 'error', message: t('Corrige el circuito antes de simular.'), diagnostics });
     return null;
   }
   // AC y las piezas con modelo SPICE propio solo las resuelve ngspice.
@@ -71,7 +72,7 @@ async function runAnalog(store: EditorStore): Promise<'damaged' | null> {
     now.addDamage(fresh);
     return 'damaged';
   } catch (e) {
-    const f = e instanceof SimulationFailure ? e : new SimulationFailure('Error inesperado del simulador.', String(e));
+    const f = e instanceof SimulationFailure ? e : new SimulationFailure(t('Error inesperado del simulador.'), String(e));
     store.getState().setSimulation({ status: 'error', message: f.message, detail: f.detail, diagnostics: f.diagnostics });
     return null;
   }
@@ -85,7 +86,7 @@ async function runDigital(store: EditorStore): Promise<void> {
   if (!expanded) return;
   const { circuit, diagnostics } = lowerToDigital(buildNetlist(expanded, { resolve: resolveType }), resolveType);
   if (diagnostics.length > 0) {
-    s.setSimulation({ status: 'error', message: 'Corrige el circuito antes de simular.', diagnostics });
+    s.setSimulation({ status: 'error', message: t('Corrige el circuito antes de simular.'), diagnostics });
     return;
   }
   const stop = (s.project.simulation.digital ?? DEFAULT_DIGITAL).stop;
@@ -94,7 +95,7 @@ async function runDigital(store: EditorStore): Promise<void> {
     const out = await digitalRunner().run(circuit, Math.round(stop * 1e9));
     store.getState().setDigitalOutput({ circuit, result: out.result, table: out.table, tableNote: out.tableNote, elapsedMs: out.elapsedMs, circuitRevision });
   } catch (e) {
-    const f = e instanceof SimulationFailure ? e : new SimulationFailure('Error inesperado del simulador.', String(e));
+    const f = e instanceof SimulationFailure ? e : new SimulationFailure(t('Error inesperado del simulador.'), String(e));
     store.getState().setSimulation({ status: 'error', message: f.message, detail: f.detail, diagnostics: f.diagnostics });
   }
 }

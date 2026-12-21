@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Plot } from '../../../components/Plot';
 import type { SimulationOutput } from '../../../stores/editor-store';
 import { signalValues, type Signal } from '../../../stores/simulation';
+import { t } from '../../../app/i18n';
 
 const EMPTY = new Float64Array();
 
@@ -33,8 +34,8 @@ export function SpectrumView({ output, signals, initial }: { readonly output: Si
     <div className="flex flex-col gap-2" data-testid="spectrum">
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <label className="flex items-center gap-1">
-          <span>Señal</span>
-          <select aria-label="Señal del espectro" value={signal ?? ''} onChange={(e) => setSignal(e.target.value || null)} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
+          <span>{t('Señal')}</span>
+          <select aria-label={t('Señal del espectro')} value={signal ?? ''} onChange={(e) => setSignal(e.target.value || null)} className="rounded border border-slate-300 bg-surface px-1 py-0.5">
             <option value="">—</option>
             {signals.map((s) => (
               <option key={s.id} value={s.id}>
@@ -43,26 +44,26 @@ export function SpectrumView({ output, signals, initial }: { readonly output: Si
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-1" title="Por defecto se analiza la segunda mitad, cuando el circuito ya está en régimen permanente">
-          <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} /> Todo el transitorio
+        <label className="flex items-center gap-1" title={t('Por defecto se analiza la segunda mitad, cuando el circuito ya está en régimen permanente')}>
+          <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} /> {t('Todo el transitorio')}
         </label>
         <label className="flex items-center gap-1">
-          <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} /> Frecuencia logarítmica
+          <input type="checkbox" checked={logX} onChange={(e) => setLogX(e.target.checked)} /> {t('Frecuencia logarítmica')}
         </label>
         {spec ? (
           <span className="font-mono" data-fft-summary>
-            Fundamental {formatEngineering(spec.fundamental.frequency, 'Hz', 4)} · {formatEngineering(spec.fundamental.amplitude, unit, 3)} pico · Continua {formatEngineering(spec.dc, unit, 3)} · THD{' '}
-            {Number.isFinite(spec.thd) ? `${(spec.thd * 100).toFixed(spec.thd < 0.01 ? 2 : 1)} %` : '—'} · Resolución {formatEngineering(spec.resolution, 'Hz', 3)}
+            {t('Fundamental')} {formatEngineering(spec.fundamental.frequency, 'Hz', 4)} · {formatEngineering(spec.fundamental.amplitude, unit, 3)} {t('pico · Continua')} {formatEngineering(spec.dc, unit, 3)} {t('· THD')}{' '}
+            {Number.isFinite(spec.thd) ? `${(spec.thd * 100).toFixed(spec.thd < 0.01 ? 2 : 1)} %` : '—'} {t('· Resolución')} {formatEngineering(spec.resolution, 'Hz', 3)}
           </span>
         ) : null}
       </div>
       {plot ? (
-        <Plot series={[{ name: 'Amplitud', color: '#7c3aed', x: plot.x, y: plot.y }]} xUnit="Hz" yUnit={`dB${unit}`} logX={logX} height={200} label="Espectro de amplitud (FFT)" />
+        <Plot series={[{ name: 'Amplitud', color: '#7c3aed', x: plot.x, y: plot.y }]} xUnit="Hz" yUnit={`dB${unit}`} logX={logX} height={200} label={t('Espectro de amplitud (FFT)')} />
       ) : (
-        <p className="text-sm text-slate-500">Elige una señal para ver su espectro.</p>
+        <p className="text-sm text-slate-500">{t('Elige una señal para ver su espectro.')}</p>
       )}
       <p className="text-[11px] text-slate-500">
-        Amplitud de pico de cada frecuencia en dB respecto a 1 {unit} (ventana de Hann). Para ver bien los armónicos, el transitorio debe durar varios periodos y el paso ser al menos 10 veces más corto que el periodo del armónico más alto.
+        {t('Amplitud de pico de cada frecuencia en dB respecto a 1')} {unit} {t('(ventana de Hann). Para ver bien los armónicos, el transitorio debe durar varios periodos y el paso ser al menos 10 veces más corto que el periodo del armónico más alto.')}
       </p>
     </div>
   );

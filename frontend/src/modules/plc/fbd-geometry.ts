@@ -1,5 +1,6 @@
 import { fbdPins } from '@elab/plc';
 import type { FbdBlock, FbdBlockType, FbdWire } from '@elab/schema';
+import { t } from '../../app/i18n';
 
 /** Píxeles por unidad de la rejilla del diagrama FBD. */
 export const UNIT = 16;
@@ -60,8 +61,8 @@ export function freeSpot(blocks: readonly FbdBlock[]): { x: number; y: number } 
 }
 
 export const BLOCK_LABEL: Readonly<Record<FbdBlockType, string>> = {
-  input: 'Entrada',
-  output: 'Salida',
+  input: t('Entrada'),
+  output: t('Salida'),
   AND: 'AND',
   OR: 'OR',
   XOR: 'XOR',
@@ -90,29 +91,29 @@ export const BLOCK_LABEL: Readonly<Record<FbdBlockType, string>> = {
 
 export const BLOCK_HELP: Readonly<Record<FbdBlockType, string>> = {
   input: 'Lee una variable, una dirección (%IX0.0) o una constante (TRUE, 5, T#2s).',
-  output: 'Escribe en una variable o una salida (%QX0.0).',
-  AND: 'Y lógica',
-  OR: 'O lógica',
-  XOR: 'O exclusiva',
-  NOT: 'Negación',
-  TON: 'Temporizador a la conexión',
-  TOF: 'Temporizador a la desconexión',
-  TP: 'Temporizador de impulso',
-  CTU: 'Contador ascendente',
-  CTD: 'Contador descendente',
-  R_TRIG: 'Flanco de subida',
-  F_TRIG: 'Flanco de bajada',
-  SR: 'Biestable SR (prioridad a S)',
-  RS: 'Biestable RS (prioridad a R)',
-  GT: 'Mayor que',
-  GE: 'Mayor o igual',
-  LT: 'Menor que',
-  LE: 'Menor o igual',
-  EQ: 'Igual',
-  NE: 'Distinto',
-  ADD: 'Suma',
-  SUB: 'Resta',
-  MUL: 'Multiplicación',
-  DIV: 'División',
-  SEL: 'Selección: G ? IN1 : IN0',
+  output: t('Escribe en una variable o una salida (%QX0.0).'),
+  AND: t('Y lógica'),
+  OR: t('O lógica'),
+  XOR: t('O exclusiva'),
+  NOT: t('Negación'),
+  TON: t('Temporizador a la conexión'),
+  TOF: t('Temporizador a la desconexión'),
+  TP: t('Temporizador de impulso'),
+  CTU: t('Contador ascendente'),
+  CTD: t('Contador descendente'),
+  R_TRIG: t('Flanco de subida'),
+  F_TRIG: t('Flanco de bajada'),
+  SR: t('Biestable SR (prioridad a S)'),
+  RS: t('Biestable RS (prioridad a R)'),
+  GT: t('Mayor que'),
+  GE: t('Mayor o igual'),
+  LT: t('Menor que'),
+  LE: t('Menor o igual'),
+  EQ: t('Igual'),
+  NE: t('Distinto'),
+  ADD: t('Suma'),
+  SUB: t('Resta'),
+  MUL: t('Multiplicación'),
+  DIV: t('División'),
+  SEL: t('Selección: G ? IN1 : IN0'),
 };

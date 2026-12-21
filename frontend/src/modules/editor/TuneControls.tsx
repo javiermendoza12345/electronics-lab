@@ -4,6 +4,7 @@ import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
 import { componentBounds } from '../../stores/circuit/geometry';
+import { t } from '../../app/i18n';
 
 /**
  * Mandos que se manejan directamente sobre el lienzo: el cursor de un potenciómetro o de
@@ -81,9 +82,10 @@ export function TuneControls({ circuit, resolve, gridPx, colors, overrides, onTu
   );
 }
 
-function stop(e: Konva.KonvaEventObject<MouseEvent | WheelEvent>): void {
+/** Que el lienzo no empiece su propio gesto; con el dedo, evita además el clic repetido. */
+function stop(e: Konva.KonvaEventObject<MouseEvent | WheelEvent | TouchEvent>): void {
   e.cancelBubble = true;
-  e.evt.preventDefault();
+  if (e.evt.cancelable) e.evt.preventDefault();
 }
 
 function setCursor(e: Konva.KonvaEventObject<MouseEvent>, cursor: string): void {
@@ -108,13 +110,12 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
   useEffect(() => () => cleanup.current?.(), []);
   const shown = preview ?? position;
 
-  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
-    if (e.evt.button !== 0) return;
-    stop(e);
-    const startY = e.evt.clientY;
+  /** Arrastre vertical con el ratón o con el dedo (los eventos de puntero cubren los dos). */
+  const beginDrag = (startY: number) => {
+    cleanup.current?.();
     const start = position;
     let last = start;
-    const move = (ev: MouseEvent) => {
+    const move = (ev: PointerEvent) => {
       last = clampPosition(start + ((startY - ev.clientY) / 4) * knobStep(ev.shiftKey));
       setPreview(last);
     };
@@ -123,13 +124,26 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       setPreview(null);
       if (last !== start) onChange(last);
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     cleanup.current = () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       cleanup.current = null;
     };
+  };
+  const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    if (e.evt.button !== 0) return;
+    stop(e);
+    beginDrag(e.evt.clientY);
+  };
+  const onTouchStart = (e: Konva.KonvaEventObject<TouchEvent>) => {
+    const t = e.evt.touches[0];
+    if (!t || e.evt.touches.length > 1) return;
+    stop(e);
+    beginDrag(t.clientY);
   };
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     stop(e);
@@ -145,6 +159,7 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       x={x}
       y={y}
       onMouseDown={onMouseDown}
+      onTouchStart={onTouchStart}
       onWheel={onWheel}
       onMouseEnter={(e) => {
         setHover(true);
@@ -159,7 +174,7 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       <Circle radius={KNOB_R - 2} fill={colors.ink} opacity={0.85} />
       <Line points={[0, 0, Math.sin(rad) * (KNOB_R - 1), -Math.cos(rad) * (KNOB_R - 1)]} stroke={colors.accent} strokeWidth={2.5} lineCap="round" />
       <Text x={-22} y={KNOB_R + 5} width={44} align="center" text={formatPosition(shown)} fontSize={10} fontStyle="bold" fill={colors.text} />
-      {active ? <Text x={-60} y={-KNOB_R - 17} width={120} align="center" text="↕ arrastra o usa la rueda" fontSize={9} fill={colors.text} listening={false} /> : null}
+      {active ? <Text x={-60} y={-KNOB_R - 17} width={120} align="center" text={t('↕ arrastra o usa la rueda')} fontSize={9} fill={colors.text} listening={false} /> : null}
     </Group>
   );
 }
@@ -187,12 +202,16 @@ function SwitchToggle({ inst, x, y, closed, colors, onToggle }: SwitchToggleProp
         stop(e);
         onToggle();
       }}
+      onTouchStart={(e) => {
+        stop(e);
+        onToggle();
+      }}
       onMouseEnter={(e) => setCursor(e, 'pointer')}
       onMouseLeave={(e) => setCursor(e, 'default')}
     >
       <Rect x={-w / 2} y={-h / 2} width={w} height={h} cornerRadius={h / 2} fill={closed ? colors.accent : colors.fill} stroke={colors.ink} strokeWidth={1} />
       <Circle x={closed ? w / 2 - h / 2 : -w / 2 + h / 2} radius={h / 2 - 2.5} fill={closed ? colors.fill : colors.ink} />
-      <Text x={-w} y={h / 2 + 3} width={w * 2} align="center" text={closed ? 'ON' : 'OFF'} fontSize={10} fontStyle="bold" fill={colors.text} />
+      <Text x={-w} y={h / 2 + 3} width={w * 2} align="center" text={closed ? t('ON') : t('OFF')} fontSize={10} fontStyle="bold" fill={colors.text} />
     </Group>
   );
 }

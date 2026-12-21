@@ -3,6 +3,7 @@ import { componentBounds, toWorld, type Point } from '../../../stores/circuit/ge
 import { displayValue } from '../export-image';
 import { DRILL_MM, DRILL_WIRE_MM } from './footprints';
 import { PITCH_MM, pinName, type PcbLayout } from './layout';
+import { t } from '../../../app/i18n';
 import { layoutSilk, type SilkShape } from './silk';
 
 /**
@@ -85,7 +86,7 @@ function scaleBar(f: Frame, layout: PcbLayout): Prim[] {
   const x0 = 15;
   const out: Prim[] = [{ t: 'poly', pts: [{ x: x0, y }, { x: x0 + len, y }], w: 0.4, color: INK }];
   for (let i = 0; i <= 5; i++) out.push({ t: 'poly', pts: [{ x: x0 + i * 10, y: y - (i % 5 === 0 ? 2.5 : 1.5) }, { x: x0 + i * 10, y }], w: 0.3, color: INK });
-  out.push({ t: 'text', x: x0 + len + 4, y: y + 1, text: 'Esta barra debe medir 50 mm. Si no, imprime al 100 % (sin «Ajustar a la página»).', size: 2.8, color: MUTED });
+  out.push({ t: 'text', x: x0 + len + 4, y: y + 1, text: t('Esta barra debe medir 50 mm. Si no, imprime al 100 % (sin «Ajustar a la página»).'), size: 2.8, color: MUTED });
   return out;
 }
 
@@ -300,9 +301,9 @@ export function drillGroups(layout: PcbLayout): { readonly drill: number; readon
 }
 
 function countHoles(layout: PcbLayout): string {
-  const groups = drillGroups(layout).map((g) => `${g.count} de ${dec(g.drill)} mm`);
+  const groups = drillGroups(layout).map((g) => t('{0} de {1} mm', { 0: g.count, 1: dec(g.drill) }));
   const list = groups.length > 1 ? `${groups.slice(0, -1).join(', ')} y ${groups[groups.length - 1] ?? ''}` : (groups[0] ?? '0');
-  return `Agujeros: ${list}.`;
+  return t('Agujeros: {0}.', { 0: list });
 }
 
 /**
@@ -315,19 +316,19 @@ function countHoles(layout: PcbLayout): string {
 export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
   const f = frame(layout);
   const a4 = (f.width === 210 && f.height === 297) || (f.width === 297 && f.height === 210);
-  const size = `Placa de ${dec(layout.board.width * PITCH_MM)} × ${dec(layout.board.height * PITCH_MM)} mm, tamaño real.${a4 ? '' : ' No cabe en A4: imprime en A3 o pide «Póster / varias hojas» sin reducir.'}`;
+  const size = t('Placa de {0} × {1} mm, tamaño real.{2}', { 0: dec(layout.board.width * PITCH_MM), 1: dec(layout.board.height * PITCH_MM), 2: a4 ? '' : t(' No cabe en A4: imprime en A3 o pide «Póster / varias hojas» sin reducir.') });
   const copperSide = mapper(layout, f, true);
   const top = mapper(layout, f, false);
   const sheets: Sheet[] = [
     {
-      title: 'Cobre para calcar (visto desde el lado del cobre)',
+      title: t('Cobre para calcar (visto desde el lado del cobre)'),
       width: f.width,
       height: f.height,
       prims: [
-        ...header(name, 'Cobre para calcar (visto desde el lado del cobre)', [
+        ...header(name, t('Cobre para calcar (visto desde el lado del cobre)'), [
           size,
-          'Pon la hoja sobre la cara de cobre, calca pistas y pads (papel carbón o punzón) y repásalos con rotulador indeleble.',
-          'En azul, la pieza y la patilla que se sueldan en cada pad. La esquina recortada es la misma en todas las hojas.',
+          t('Pon la hoja sobre la cara de cobre, calca pistas y pads (papel carbón o punzón) y repásalos con rotulador indeleble.'),
+          t('En azul, la pieza y la patilla que se sueldan en cada pad. La esquina recortada es la misma en todas las hojas.'),
         ]),
         outline(layout, copperSide),
         ...copperPrims(layout, copperSide),
@@ -336,14 +337,14 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
       ],
     },
     {
-      title: 'Lado de las piezas y perforado (visto desde arriba)',
+      title: t('Lado de las piezas y perforado (visto desde arriba)'),
       width: f.width,
       height: f.height,
       prims: [
-        ...header(name, 'Lado de las piezas y perforado (visto desde arriba)', [
+        ...header(name, t('Lado de las piezas y perforado (visto desde arriba)'), [
           size,
-          `${countHoles(layout)} Perfora en el centro de cada pad.`,
-          layout.jumpers.length > 0 ? `Los ${layout.jumpers.length} puentes (P1, P2…) son trozos de cable por este lado: salvan cruces entre pistas.` : 'Las pistas en gris están debajo, en la cara de cobre.',
+          t('{0} Perfora en el centro de cada pad.', { 0: countHoles(layout) }),
+          layout.jumpers.length > 0 ? t('Los {0} puentes (P1, P2…) son trozos de cable por este lado: salvan cruces entre pistas.', { 0: layout.jumpers.length }) : t('Las pistas en gris están debajo, en la cara de cobre.'),
         ]),
         outline(layout, top),
         ...partsPrims(layout, top),
@@ -351,14 +352,14 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
       ],
     },
     {
-      title: 'Cobre para transferencia de tóner (visto desde arriba)',
+      title: t('Cobre para transferencia de tóner (visto desde arriba)'),
       width: f.width,
       height: f.height,
       prims: [
-        ...header(name, 'Cobre para transferencia de tóner (visto desde arriba)', [
+        ...header(name, t('Cobre para transferencia de tóner (visto desde arriba)'), [
           size,
-          'Imprime con láser en papel satinado, apoya la hoja boca abajo sobre el cobre y plancha: queda en el sentido correcto.',
-          'Para calcar a mano usa la primera hoja, no esta.',
+          t('Imprime con láser en papel satinado, apoya la hoja boca abajo sobre el cobre y plancha: queda en el sentido correcto.'),
+          t('Para calcar a mano usa la primera hoja, no esta.'),
         ]),
         outline(layout, top),
         ...copperPrims(layout, top),
@@ -372,36 +373,36 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
 
 function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
   const lines: { text: string; bold?: boolean; color?: string }[] = [];
-  lines.push({ text: 'Piezas', bold: true });
+  lines.push({ text: t('Piezas'), bold: true });
   for (const { inst, def, external, footprint } of layout.parts) {
     const value = def.valueProperty === undefined ? undefined : displayValue(def, inst);
-    const where = external ? '  (fuera de la placa: suelda sus cables en los pads marcados)' : footprint ? `  [${footprint.name}]` : '';
+    const where = external ? t('  (fuera de la placa: suelda sus cables en los pads marcados)') : footprint ? `  [${footprint.name}]` : '';
     lines.push({ text: `${inst.ref}  ${def.name}${value ? ` · ${value}` : ''}${where}` });
   }
   lines.push({ text: '' });
   if (layout.jumpers.length > 0) {
-    lines.push({ text: 'Puentes', bold: true });
-    layout.jumpers.forEach((j, i) => lines.push({ text: `P${i + 1}  cable de ${mmLen(j)} mm por el lado de las piezas` }));
+    lines.push({ text: t('Puentes'), bold: true });
+    layout.jumpers.forEach((j, i) => lines.push({ text: t('P{0}  cable de {1} mm por el lado de las piezas', { 0: i + 1, 1: mmLen(j) }) }));
     lines.push({ text: '' });
   }
   if (layout.warnings.length > 0) {
-    lines.push({ text: 'Revisa antes de fabricar', bold: true, color: '#b91c1c' });
+    lines.push({ text: t('Revisa antes de fabricar'), bold: true, color: '#b91c1c' });
     for (const w of layout.warnings) lines.push({ text: w, color: '#b91c1c' });
     lines.push({ text: '' });
   }
-  lines.push({ text: 'Pasos', bold: true });
+  lines.push({ text: t('Pasos'), bold: true });
   [
-    '1. Imprime al 100 % y comprueba la barra de 50 mm.',
-    '2. Lija la placa con lana de acero y límpiala con alcohol.',
-    '3. Calca la hoja 1 sobre el cobre (o plancha la hoja 3 si usas tóner) y repasa con rotulador indeleble.',
-    '4. Graba en cloruro férrico (o persulfato), enjuaga y quita la tinta con alcohol o acetona.',
-    `5. Marca el centro de cada pad con un punzón y perfora: ${dec(DRILL_MM)} mm para patillas finas, ${dec(DRILL_WIRE_MM)} mm para patillas gruesas, cables y puentes.`,
-    '6. Coloca las piezas según la hoja 2, suelda los puentes primero y luego las piezas.',
-    'Cada pieza usa su huella real (entre corchetes): la separación entre agujeros es la de la pieza de verdad.',
-    'Respeta las marcas: banda del diodo, cara plana del transistor y del LED, franja «−» del electrolítico y muesca del integrado.',
+    t('1. Imprime al 100 % y comprueba la barra de 50 mm.'),
+    t('2. Lija la placa con lana de acero y límpiala con alcohol.'),
+    t('3. Calca la hoja 1 sobre el cobre (o plancha la hoja 3 si usas tóner) y repasa con rotulador indeleble.'),
+    t('4. Graba en cloruro férrico (o persulfato), enjuaga y quita la tinta con alcohol o acetona.'),
+    t('5. Marca el centro de cada pad con un punzón y perfora: {0} mm para patillas finas, {1} mm para patillas gruesas, cables y puentes.', { 0: dec(DRILL_MM), 1: dec(DRILL_WIRE_MM) }),
+    t('6. Coloca las piezas según la hoja 2, suelda los puentes primero y luego las piezas.'),
+    t('Cada pieza usa su huella real (entre corchetes): la separación entre agujeros es la de la pieza de verdad.'),
+    t('Respeta las marcas: banda del diodo, cara plana del transistor y del LED, franja «−» del electrolítico y muesca del integrado.'),
   ].forEach((text) => lines.push({ text }));
 
-  const prims: Prim[] = header(name, 'Piezas, puentes y pasos', [countHoles(layout)]);
+  const prims: Prim[] = header(name, t('Piezas, puentes y pasos'), [countHoles(layout)]);
   let y = 42;
   for (const l of lines) {
     for (const text of wrap(l.text, 110)) {
@@ -410,7 +411,7 @@ function infoSheet(layout: PcbLayout, name: string, f: Frame): Sheet {
     }
     if (l.text === '') y += 1;
   }
-  return { title: 'Piezas, puentes y pasos', width: f.width, height: Math.max(f.height, y + 15), prims };
+  return { title: t('Piezas, puentes y pasos'), width: f.width, height: Math.max(f.height, y + 15), prims };
 }
 
 const mmLen = (j: { a: Point; b: Point }) => (Math.round(Math.hypot(j.a.x - j.b.x, j.a.y - j.b.y) * PITCH_MM * 10) / 10).toString().replace('.', ',');
