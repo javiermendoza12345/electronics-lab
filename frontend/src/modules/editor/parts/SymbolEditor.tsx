@@ -1,6 +1,7 @@
 import type { LibraryPin, SymbolShapeData } from '@elab/schema';
 import { Circle, MousePointer2, PenLine, Pin, RectangleHorizontal, Trash2, Type } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
+import { t } from '../../../app/i18n';
 
 /**
  * Editor del símbolo de una pieza propia, en unidades de rejilla como los del catálogo:
@@ -178,25 +179,25 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Herramientas del símbolo">
-        {toolButton('select', 'Seleccionar y mover', <MousePointer2 size={16} />)}
-        {toolButton('line', 'Línea (clic en cada punto, doble clic para terminar)', <PenLine size={16} />)}
-        {toolButton('rect', 'Rectángulo (arrastrar)', <RectangleHorizontal size={16} />)}
-        {toolButton('circle', 'Círculo (arrastrar desde el centro)', <Circle size={16} />)}
-        {toolButton('text', 'Texto (clic para colocar)', <Type size={16} />)}
-        {toolButton('pin', 'Pin (clic en un punto de la rejilla)', <Pin size={16} />)}
+      <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label={t('Herramientas del símbolo')}>
+        {toolButton('select', t('Seleccionar y mover'), <MousePointer2 size={16} />)}
+        {toolButton('line', t('Línea (clic en cada punto, doble clic para terminar)'), <PenLine size={16} />)}
+        {toolButton('rect', t('Rectángulo (arrastrar)'), <RectangleHorizontal size={16} />)}
+        {toolButton('circle', t('Círculo (arrastrar desde el centro)'), <Circle size={16} />)}
+        {toolButton('text', t('Texto (clic para colocar)'), <Type size={16} />)}
+        {toolButton('pin', t('Pin (clic en un punto de la rejilla)'), <Pin size={16} />)}
         {tool === 'text' ? (
-          <input aria-label="Texto a colocar" value={textValue} maxLength={40} onChange={(e) => setTextValue(e.target.value)} className="ml-1 w-28 rounded border border-slate-300 bg-surface px-2 py-1 text-xs" />
+          <input aria-label={t('Texto a colocar')} value={textValue} maxLength={40} onChange={(e) => setTextValue(e.target.value)} className="ml-1 w-28 rounded border border-slate-300 bg-surface px-2 py-1 text-xs" />
         ) : null}
-        <button type="button" className="tool-btn ml-auto" aria-label="Borrar lo seleccionado" title="Borrar lo seleccionado" disabled={!selected} onClick={remove}>
+        <button type="button" className="tool-btn ml-auto" aria-label={t('Borrar lo seleccionado')} title={t('Borrar lo seleccionado')} disabled={!selected} onClick={remove}>
           <Trash2 size={16} />
         </button>
       </div>
       <svg
         ref={svg}
         role="application"
-        aria-roledescription="lienzo de dibujo"
-        aria-label="Símbolo de la pieza"
+        aria-roledescription={t('lienzo de dibujo')}
+        aria-label={t('Símbolo de la pieza')}
         viewBox={`${minX} ${minY} ${width} ${height}`}
         width={width * PX}
         height={height * PX}
@@ -221,13 +222,13 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
         <rect x={minX} y={minY} width={width} height={height} fill="url(#sym-grid)" />
         <g fill="none" stroke="currentColor" strokeWidth={0.12} strokeLinecap="round" strokeLinejoin="round">
           {value.shapes.map((s, i) => (
-            <g key={i} role="button" tabIndex={-1} aria-label={`Trazo ${i + 1}`} onKeyDown={(e) => e.key === 'Enter' && setSelected({ kind: 'shape', index: i })} onPointerDown={grab('shape', i)} className={sel('shape', i) ? 'text-blue-600' : ''} style={{ cursor: tool === 'select' ? 'move' : undefined }}>
+            <g key={i} role="button" tabIndex={-1} aria-label={t('Trazo {0}', { 0: i + 1 })} onKeyDown={(e) => e.key === 'Enter' && setSelected({ kind: 'shape', index: i })} onPointerDown={grab('shape', i)} className={sel('shape', i) ? 'text-blue-600' : ''} style={{ cursor: tool === 'select' ? 'move' : undefined }}>
               <ShapeSvg shape={s} />
               {s.type === 'line' || s.type === 'polygon' ? <polyline points={s.points.join(' ')} stroke="transparent" strokeWidth={0.8} /> : null}
             </g>
           ))}
           {value.pins.map((p, i) => (
-            <g key={p.id} role="button" tabIndex={-1} aria-label={`Pin ${p.id}`} onKeyDown={(e) => e.key === 'Enter' && setSelected({ kind: 'pin', index: i })} onPointerDown={grab('pin', i)} style={{ cursor: tool === 'select' ? 'move' : undefined }}>
+            <g key={p.id} role="button" tabIndex={-1} aria-label={t('Pin {0}', { 0: p.id })} onKeyDown={(e) => e.key === 'Enter' && setSelected({ kind: 'pin', index: i })} onPointerDown={grab('pin', i)} style={{ cursor: tool === 'select' ? 'move' : undefined }}>
               <circle cx={p.position.x} cy={p.position.y} r={0.3} className={sel('pin', i) ? 'fill-blue-600 stroke-blue-600' : 'fill-red-500 stroke-red-500'} />
               <text x={p.position.x} y={p.position.y - 0.6} fontSize={0.7} textAnchor="middle" stroke="none" className="fill-red-700">
                 {p.id}
@@ -241,9 +242,9 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
         {selectedPin && selected ? (
           <>
             <label className="flex items-center gap-1">
-              <span>Id del pin</span>
+              <span>{t('Id del pin')}</span>
               <input
-                aria-label="Id del pin"
+                aria-label={t('Id del pin')}
                 value={selectedPin.id}
                 maxLength={16}
                 onChange={(e) => {
@@ -255,9 +256,9 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
               />
             </label>
             <label className="flex items-center gap-1">
-              <span>Nombre</span>
+              <span>{t('Nombre')}</span>
               <input
-                aria-label="Nombre del pin"
+                aria-label={t('Nombre del pin')}
                 value={selectedPin.label}
                 maxLength={32}
                 onChange={(e) => onChange({ ...value, pins: value.pins.map((q, i) => (i === selected.index ? { ...q, label: e.target.value } : q)) })}
@@ -265,15 +266,15 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
               />
             </label>
             <span>
-              en ({selectedPin.position.x}, {selectedPin.position.y})
+              {t('en ({0}, {1})', { 0: selectedPin.position.x, 1: selectedPin.position.y })}
             </span>
           </>
         ) : null}
         {selectedShape?.type === 'text' && selected ? (
           <label className="flex items-center gap-1">
-            <span>Texto</span>
+            <span>{t('Texto')}</span>
             <input
-              aria-label="Texto seleccionado"
+              aria-label={t('Texto seleccionado')}
               value={selectedShape.text}
               maxLength={40}
               onChange={(e) => e.target.value !== '' && setShapes(value.shapes.map((s, i) => (i === selected.index && s.type === 'text' ? { ...s, text: e.target.value } : s)))}
@@ -281,7 +282,7 @@ export function SymbolEditor({ value, onChange }: { readonly value: SymbolValue;
             />
           </label>
         ) : null}
-        {!selected ? <span>Los puntos rojos son los pines: ahí se conectan los cables. Arrastra para mover; Supr borra.</span> : null}
+        {!selected ? <span>{t('Los puntos rojos son los pines: ahí se conectan los cables. Arrastra para mover; Supr borra.')}</span> : null}
       </div>
     </div>
   );

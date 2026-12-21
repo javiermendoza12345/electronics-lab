@@ -126,26 +126,26 @@ function Library() {
             {category === 'custom' && !(query === '' && collapsed.has(category)) ? (
               <div className="mb-1 grid grid-cols-1 gap-1">
                 <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'edit', part: blankPart(), saved: false })}>
-                  <Plus size={13} /> Nueva pieza
+                  <Plus size={13} /> {t('Nueva pieza')}
                 </button>
                 <button
                   type="button"
                   className="btn-secondary justify-center px-1 py-1 text-[11px]"
-                  title="Selecciona un circuito con «Puertos de bloque» y guárdalo como una sola pieza"
+                  title={t('Selecciona un circuito con «Puertos de bloque» y guárdalo como una sola pieza')}
                   onClick={() => {
                     const st = store.getState();
                     setDialog({ kind: 'block', fragment: extractFragment(st.history.present, st.selection) });
                   }}
                 >
-                  <Boxes size={13} /> Crear bloque con la selección
+                  <Boxes size={13} /> {t('Crear bloque con la selección')}
                 </button>
-                <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'import' })} title="Importar modelos SPICE de fabricante (.lib, .mod)">
-                  <FileUp size={13} /> Importar modelo SPICE
+                <button type="button" className="btn-secondary justify-center px-1 py-1 text-[11px]" onClick={() => setDialog({ kind: 'import' })} title={t('Importar modelos SPICE de fabricante (.lib, .mod)')}>
+                  <FileUp size={13} /> {t('Importar modelo SPICE')}
                 </button>
               </div>
             ) : null}
             {category === 'custom' && defs.length === 0 && !(query === '' && collapsed.has(category)) ? (
-              <p className="px-1 text-[11px] text-slate-500">Dibuja tus propias piezas o importa los modelos SPICE de un fabricante.</p>
+              <p className="px-1 text-[11px] text-slate-500">{t('Dibuja tus propias piezas o importa los modelos SPICE de un fabricante.')}</p>
             ) : null}
             {query === '' && collapsed.has(category) ? null : (
             <ul className="grid animate-fade-in grid-cols-2 gap-1">
@@ -156,8 +156,8 @@ function Library() {
                     {isUserType(def.typeId) ? (
                       <button
                         type="button"
-                        aria-label={`Editar pieza ${def.name}`}
-                        title="Editar la pieza"
+                        aria-label={t('Editar pieza {0}', { 0: def.name })}
+                        title={t('Editar la pieza')}
                         onClick={() => void editPart(def.typeId)}
                         className="absolute top-0.5 right-0.5 z-10 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                       >

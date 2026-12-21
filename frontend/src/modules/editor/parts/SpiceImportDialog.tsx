@@ -7,17 +7,18 @@ import { partFromImport, registerParts } from '../../../app/user-parts';
 import { myParts } from '../../../storage';
 import { checkPart, type PartCheck } from './check-part';
 import { Modal } from './Modal';
+import { t } from '../../../app/i18n';
 
 const KIND_LABELS: Readonly<Record<ImportedModel['kind'], string>> = {
-  subckt: 'Subcircuito',
-  D: 'Diodo',
-  NPN: 'Transistor NPN',
-  PNP: 'Transistor PNP',
-  NMOS: 'MOSFET canal N',
-  PMOS: 'MOSFET canal P',
-  VDMOS: 'MOSFET de potencia',
-  NJF: 'JFET canal N',
-  PJF: 'JFET canal P',
+  subckt: t('Subcircuito'),
+  D: t('Diodo'),
+  NPN: t('Transistor NPN'),
+  PNP: t('Transistor PNP'),
+  NMOS: t('MOSFET canal N'),
+  PMOS: t('MOSFET canal P'),
+  VDMOS: t('MOSFET de potencia'),
+  NJF: t('JFET canal N'),
+  PJF: t('JFET canal P'),
 };
 
 /** Límite de texto que se lee de un archivo de modelos. */
@@ -56,7 +57,7 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_BYTES) {
-      setError(`El archivo ocupa ${Math.round(file.size / 1024)} KB; el máximo es ${MAX_BYTES / 1_000_000} MB.`);
+      setError(t('El archivo ocupa {0} KB; el máximo es {1} MB.', { 0: Math.round(file.size / 1024), 1: MAX_BYTES / 1_000_000 }));
       return;
     }
     setError(null);
@@ -73,7 +74,7 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
       onImported(parts);
       onClose();
     } catch (e) {
-      setError(`No se pudieron guardar: ${e instanceof Error ? e.message : String(e)}`);
+      setError(t('No se pudieron guardar: {0}', { 0: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy(false);
     }
@@ -81,32 +82,32 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
 
   return (
     <Modal
-      title="Importar modelos SPICE"
+      title={t('Importar modelos SPICE')}
       onClose={onClose}
       wide
       footer={
         <>
           <button type="button" className="btn-secondary" onClick={onClose}>
-            Cancelar
+            {t('Cancelar')}
           </button>
           <button type="button" className="btn-primary" disabled={chosen.length === 0 || busy || rows.some((r) => r.check === 'pending')} onClick={() => void save()}>
-            Añadir {chosen.length === 1 ? '1 pieza' : `${chosen.length} piezas`} a mi biblioteca
+            {t('Añadir')} {chosen.length === 1 ? t('1 pieza') : t('{0} piezas', { 0: chosen.length })} {t('a mi biblioteca')}
           </button>
         </>
       }
     >
       <p className="mb-3 text-slate-600">
-        Pega el texto de una biblioteca de fabricante o abre el archivo (<code>.lib</code>, <code>.mod</code>, <code>.sub</code>, <code>.cir</code>). Cada <code>.subckt</code> y cada <code>.model</code> de diodo, transistor o JFET se convierte en una pieza. Se adaptan las construcciones de PSpice que ngspice no entiende (fuentes POLY, parámetros informativos) y cada pieza se prueba antes de guardarla. Solo se simulan con ngspice.
+        {t('Pega el texto de una biblioteca de fabricante o abre el archivo (')}<code>.lib</code>, <code>.mod</code>, <code>.sub</code>, <code>.cir</code>{t('). Cada')} <code>.subckt</code> {t('y cada')} <code>.model</code> {t('de diodo, transistor o JFET se convierte en una pieza. Se adaptan las construcciones de PSpice que ngspice no entiende (fuentes POLY, parámetros informativos) y cada pieza se prueba antes de guardarla. Solo se simulan con ngspice.')}
       </p>
       <div className="mb-3 flex items-center gap-2">
         <label className="btn-secondary cursor-pointer">
-          <FileUp size={15} /> <span>Abrir archivo…</span>
+          <FileUp size={15} /> <span>{t('Abrir archivo…')}</span>
           <input type="file" accept=".lib,.mod,.sub,.cir,.txt,.spi,.sp,.model,.inc" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
         </label>
-        <span className="text-xs text-slate-500">o pega el texto aquí debajo</span>
+        <span className="text-xs text-slate-500">{t('o pega el texto aquí debajo')}</span>
       </div>
       <textarea
-        aria-label="Texto de la biblioteca SPICE"
+        aria-label={t('Texto de la biblioteca SPICE')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => {
@@ -119,7 +120,7 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
       />
       <div className="mt-2 flex justify-end">
         <button type="button" className="btn-secondary" disabled={text.trim() === ''} onClick={() => void load(text)}>
-          Leer y probar
+          {t('Leer y probar')}
         </button>
       </div>
       {error ? <p className="mt-2 text-red-800">{error}</p> : null}
@@ -137,10 +138,10 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
           <thead className="text-slate-500">
             <tr>
               <th className="w-8 py-1" />
-              <th className="py-1">Pieza</th>
-              <th className="py-1">Tipo</th>
-              <th className="py-1">Puertos</th>
-              <th className="py-1">Prueba en ngspice</th>
+              <th className="py-1">{t('Pieza')}</th>
+              <th className="py-1">{t('Tipo')}</th>
+              <th className="py-1">{t('Puertos')}</th>
+              <th className="py-1">{t('Prueba en ngspice')}</th>
             </tr>
           </thead>
           <tbody>
@@ -149,7 +150,7 @@ export function SpiceImportDialog({ onClose, onImported }: { readonly onClose: (
                 <td className="py-1.5">
                   <input
                     type="checkbox"
-                    aria-label={`Importar ${r.model.name}`}
+                    aria-label={t('Importar {0}', { 0: r.model.name })}
                     checked={r.selected}
                     onChange={(e) => setRows((current) => current.map((x) => (x === r ? { ...x, selected: e.target.checked } : x)))}
                   />
@@ -182,13 +183,13 @@ function CheckCell({ check }: { readonly check: Row['check'] }) {
   if (check === 'pending')
     return (
       <span className="flex items-center gap-1 text-slate-500">
-        <Loader2 size={13} className="animate-spin" /> Probando…
+        <Loader2 size={13} className="animate-spin" /> {t('Probando…')}
       </span>
     );
   if (check.ok)
     return (
       <span className="flex items-center gap-1 text-emerald-800">
-        <CheckCircle2 size={13} /> Funciona
+        <CheckCircle2 size={13} /> {t('Funciona')}
       </span>
     );
   return (
