@@ -1,4 +1,5 @@
 import { createCatalog } from '@elab/catalog';
+import { buildNetlist, pinKey } from '@elab/netlist';
 import { describe, expect, it } from 'vitest';
 import { PRACTICE_PROJECTS } from '../../../../../content/practice/index';
 import { buildBoard3D, disposeBoard3D } from './board3d';
@@ -84,6 +85,22 @@ describe('placa de dos caras', () => {
     const { group } = buildBoard3D(l);
     expect(group.children.length).toBeGreaterThan(l.pads.length * 3);
     disposeBoard3D(group);
+  });
+});
+
+describe('esquemas de las prácticas', () => {
+  it('ninguna pieza de dos patillas tiene un cable que la deja en corto', () => {
+    const shorted = PRACTICE_PROJECTS.flatMap((p) => {
+      const { netOfPin } = buildNetlist(p.project.circuit, { resolve });
+      return p.project.circuit.components
+        .filter((c) => {
+          const pins = resolve(c.typeId)?.pins ?? [];
+          const [a, b] = pins.map((pin) => netOfPin.get(pinKey(c.id, pin.id)));
+          return pins.length === 2 && a !== undefined && a === b;
+        })
+        .map((c) => `${p.id} ${c.ref}`);
+    });
+    expect(shorted).toEqual([]);
   });
 });
 
