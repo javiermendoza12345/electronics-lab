@@ -18,6 +18,7 @@ import { PROCESSES, PlcCompileError, PlcRuntimeError, PlcRuntime, compilePlc } f
 import type { Project } from '@elab/schema';
 import { resolveType } from './builder.js';
 import type { ArduinoStep, Check, CheckResult, PlcStep, Range } from './model.js';
+import { number, say, useVerifyLanguage, type VerifyLang } from './messages.js';
 
 /** Corriente a partir de la cual un LED se considera encendido. */
 export const LED_ON_AMPS = 1e-3;
@@ -29,7 +30,7 @@ const MAX_PLC_MS = 180_000;
 const inRange = (v: number, r: Range): boolean => v >= r.min && v <= r.max;
 
 function rangeText(r: Range, unit: string): string {
-  return `entre ${formatEngineering(r.min, unit, 3)} y ${formatEngineering(r.max, unit, 3)}`;
+  return say('entre {0} y {1}', formatEngineering(r.min, unit, 3), formatEngineering(r.max, unit, 3));
 }
 
 const failAll = (checks: readonly Check[], detail: string): CheckResult[] => checks.map((c) => ({ label: c.label, ok: false, detail }));
@@ -38,7 +39,7 @@ function diagnosticsText(diagnostics: readonly Diagnostic[]): string {
   const errors = diagnostics.filter((d) => d.severity === 'error');
   const [first] = errors;
   if (!first) return '';
-  return errors.length === 1 ? `El circuito tiene un error: ${first.message}` : `El circuito tiene ${errors.length} errores; el primero: ${first.message}`;
+  return errors.length === 1 ? say('El circuito tiene un error: {0}', first.message) : say('El circuito tiene {0} errores; el primero: {1}', errors.length, first.message);
 }
 
 /**
@@ -65,20 +66,24 @@ function normalize(project: Project, checks: readonly Check[]): Check[] {
   });
 }
 
-/** Comprueba los resultados de un proyecto con los motores de simulación. Nunca lanza. */
-export function verifyProject(project: Project, requested: readonly Check[]): CheckResult[] {
+/**
+ * Comprueba los resultados de un proyecto con los motores de simulación. Nunca lanza. `lang`
+ * es el idioma de los detalles; las etiquetas de las comprobaciones se devuelven tal cual.
+ */
+export function verifyProject(project: Project, requested: readonly Check[], lang: VerifyLang = 'es'): CheckResult[] {
+  useVerifyLanguage(lang);
   const checks = normalize(project, requested);
   const results = new Map<Check, CheckResult>();
   const analog = checks.filter((c) => c.kind === 'reading' || c.kind === 'led' || c.kind === 'actuator');
   const digital = checks.filter((c) => c.kind === 'logic' || c.kind === 'hex' || c.kind === 'truth-table');
-  const add = (list: readonly Check[], out: readonly CheckResult[]): void => list.forEach((c, i) => results.set(c, out[i] ?? { label: c.label, ok: false, detail: 'Sin resultado.' }));
+  const add = (list: readonly Check[], out: readonly CheckResult[]): void => list.forEach((c, i) => results.set(c, out[i] ?? { label: c.label, ok: false, detail: say('Sin resultado.') }));
   if (analog.length > 0) add(analog, verifyAnalog(project, analog));
   if (digital.length > 0) add(digital, verifyDigital(project, digital));
   for (const c of checks) {
     if (c.kind === 'arduino') results.set(c, verifyArduino(project, c.label, c.steps));
     else if (c.kind === 'plc') results.set(c, verifyPlc(project, c.label, c.steps));
   }
-  return checks.map((c) => results.get(c) ?? { label: c.label, ok: false, detail: 'Sin resultado.' });
+  return checks.map((c) => results.get(c) ?? { label: c.label, ok: false, detail: say('Sin resultado.') });
 }
 
 // ---------------------------------------------------------------- analógico
@@ -97,65 +102,64 @@ function verifyAnalog(project: Project, checks: readonly Check[]): CheckResult[]
     if (checks.some((c) => c.kind === 'led' || c.kind === 'actuator' || (c.kind === 'reading' && c.at === undefined))) op = mnaOperatingPoint(circuit);
     if (checks.some((c) => c.kind === 'reading' && c.at !== undefined)) {
       const t = project.simulation.tran;
-      if (!t) return failAll(checks, 'El proyecto no tiene configurado el análisis transitorio.');
+      if (!t) return failAll(checks, say('El proyecto no tiene configurado el análisis transitorio.'));
       tran = mnaTransient(circuit, t.step, t.stop, { maxPoints: 200_000 });
     }
   } catch (e) {
-    if (e instanceof MnaError) return failAll(checks, `El simulador no pudo resolver el circuito: ${e.message}`);
+    if (e instanceof MnaError) return failAll(checks, say('El simulador no pudo resolver el circuito: {0}', e.message));
     throw e;
   }
   return checks.map((c) => {
     if (c.kind === 'led') return ledCheck(circuit, op, c);
     if (c.kind === 'actuator') return actuatorCheck(circuit, op, c);
     if (c.kind === 'reading') return readingCheck(circuit, c.at === undefined ? op : tran, c);
-    return { label: c.label, ok: false, detail: 'Comprobación no analógica.' };
+    return { label: c.label, ok: false, detail: say('Comprobación no analógica.') };
   });
 }
 
 function readingCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'reading' }>): CheckResult {
   const probe = circuit.probes.find((p) => p.componentId === c.component);
-  if (!probe || !result) return { label: c.label, ok: false, detail: `Falta el instrumento ${c.component} o no está conectado.` };
+  if (!probe || !result) return { label: c.label, ok: false, detail: say('Falta el instrumento {0} o no está conectado.', c.component) };
   const values = probeValues(result, probe);
-  if (!values) return { label: c.label, ok: false, detail: `No hay lectura de ${probe.label}.` };
+  if (!values) return { label: c.label, ok: false, detail: say('No hay lectura de {0}.', probe.label) };
   const v = c.at !== undefined && result.axis ? sampleAt(result.axis, values, c.at) : (values[0] ?? Number.NaN);
   const unit = probe.kind === 'current' ? 'A' : 'V';
-  const when = c.at === undefined ? '' : ` a los ${formatEngineering(c.at, 's', 3)}`;
+  const when = c.at === undefined ? '' : say(' a los {0}', formatEngineering(c.at, 's', 3));
   const ok = inRange(v, c.range);
-  return { label: c.label, ok, detail: `${probe.label} marca ${formatEngineering(v, unit, 3)}${when}; se espera ${rangeText(c.range, unit)}.` };
+  return { label: c.label, ok, detail: say('{0} marca {1}{2}; se espera {3}.', probe.label, formatEngineering(v, unit, 3), when, rangeText(c.range, unit)) };
 }
 
 /** Texto de la medida de un actuador: rpm de un motor o voltios de un zumbador. */
 type ActuatorKind = 'motor' | 'buzzer' | 'relay';
 
 function actuatorText(kind: ActuatorKind, v: number): string {
-  if (kind === 'motor') return `${Math.round(v).toLocaleString('es')} rpm`;
+  if (kind === 'motor') return `${number(Math.round(v))} rpm`;
   return formatEngineering(v, kind === 'relay' ? 'A' : 'V', 3);
 }
 
 function actuatorRange(kind: ActuatorKind, r: Range): string {
-  return kind === 'motor' ? `entre ${r.min.toLocaleString('es')} y ${r.max.toLocaleString('es')} rpm` : rangeText(r, kind === 'relay' ? 'A' : 'V');
+  return kind === 'motor' ? say('entre {0} y {1} rpm', number(r.min), number(r.max)) : rangeText(r, kind === 'relay' ? 'A' : 'V');
 }
 
 const ACTUATOR_VERB: Readonly<Record<ActuatorKind, string>> = { motor: 'el motor gira a', buzzer: 'el zumbador recibe', relay: 'la bobina del relé conduce' };
 
 function actuatorCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'actuator' }>): CheckResult {
   const ind = circuit.indicators?.find((i) => i.componentId === c.component);
-  if (!ind || !result) return { label: c.label, ok: false, detail: `No se encuentra el actuador ${c.component}.` };
+  if (!ind || !result) return { label: c.label, ok: false, detail: say('No se encuentra el actuador {0}.', c.component) };
   const v = indicatorValue(ind, (result.voltages[ind.plus]?.[0] ?? 0) - (result.voltages[ind.minus]?.[0] ?? 0));
-  const verb = ACTUATOR_VERB[ind.kind];
+  const verb = say(ACTUATOR_VERB[ind.kind]);
   const what = verb.charAt(0).toUpperCase() + verb.slice(1);
-  return { label: c.label, ok: inRange(v, c.range), detail: `${what} ${actuatorText(ind.kind, v)}; se espera ${actuatorRange(ind.kind, c.range)}.` };
+  return { label: c.label, ok: inRange(v, c.range), detail: say('{0} {1}; se espera {2}.', what, actuatorText(ind.kind, v), actuatorRange(ind.kind, c.range)) };
 }
 
 function ledCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'led' }>): CheckResult {
   const el = circuit.elements.find((e) => e.kind === 'D' && e.componentId === c.component);
-  if (!el || el.kind !== 'D' || !result) return { label: c.label, ok: false, detail: `No se encuentra el LED ${c.component}.` };
+  if (!el || el.kind !== 'D' || !result) return { label: c.label, ok: false, detail: say('No se encuentra el LED {0}.', c.component) };
   const va = result.voltages[el.a]?.[0] ?? 0;
   const vk = result.voltages[el.k]?.[0] ?? 0;
   const i = diodeCurrent(el.model, va - vk);
   const lit = i > LED_ON_AMPS;
-  const state = lit ? 'encendido' : 'apagado';
-  return { label: c.label, ok: lit === c.lit, detail: `El LED conduce ${formatEngineering(i, 'A', 3)}: está ${state}.` };
+  return { label: c.label, ok: lit === c.lit, detail: say(lit ? 'El LED conduce {0}: está encendido.' : 'El LED conduce {0}: está apagado.', formatEngineering(i, 'A', 3)) };
 }
 
 // ---------------------------------------------------------------- digital
@@ -173,31 +177,31 @@ function verifyDigital(project: Project, checks: readonly Check[]): CheckResult[
     }
     return checks.map((c) => digitalCheck(circuit, run, c));
   } catch (e) {
-    if (e instanceof DigitalError) return failAll(checks, `El simulador digital se detuvo: ${e.message}`);
+    if (e instanceof DigitalError) return failAll(checks, say('El simulador digital se detuvo: {0}', e.message));
     throw e;
   }
 }
 
 function digitalCheck(circuit: DigitalCircuit, run: DigitalResult | null, c: Check): CheckResult {
   const device = circuit.devices.find((d) => 'component' in c && d.componentId === c.component);
-  if (!device) return { label: c.label, ok: false, detail: 'Falta el componente que se comprueba.' };
+  if (!device) return { label: c.label, ok: false, detail: say('Falta el componente que se comprueba.') };
   if (c.kind === 'truth-table') {
     const table = truthTable(circuit);
     const col = table.outputs.indexOf(device.ref);
     const got = col < 0 ? '' : table.rows.map((r) => LOGIC_TEXT[r.out[col] ?? LZ]).join('');
-    return { label: c.label, ok: got === c.column, detail: `Columna de ${device.ref} en la tabla de verdad: ${got || '(sin datos)'}; se espera ${c.column}.` };
+    return { label: c.label, ok: got === c.column, detail: say('Columna de {0} en la tabla de verdad: {1}; se espera {2}.', device.ref, got || say('(sin datos)'), c.column) };
   }
-  if (!run || (c.kind !== 'logic' && c.kind !== 'hex')) return { label: c.label, ok: false, detail: 'Sin simulación.' };
+  if (!run || (c.kind !== 'logic' && c.kind !== 'hex')) return { label: c.label, ok: false, detail: say('Sin simulación.') };
   const t = Math.round(c.at * 1e9);
   const when = formatEngineering(c.at, 's', 3);
   const bits: Logic[] = device.inputs.map((net) => (net ? valueAt(run.waves[net], t) : LZ));
   if (c.kind === 'logic') {
     const v = bits[0] ?? LZ;
-    return { label: c.label, ok: v === c.value, detail: `${device.ref} vale ${LOGIC_TEXT[v]} a los ${when}; se espera ${c.value}.` };
+    return { label: c.label, ok: v === c.value, detail: say('{0} vale {1} a los {2}; se espera {3}.', device.ref, LOGIC_TEXT[v], when, c.value) };
   }
   const value = busValue(bits);
-  const shown = value === null ? 'un valor indeterminado' : value.toString(16).toUpperCase();
-  return { label: c.label, ok: value === c.value, detail: `${device.ref} muestra ${shown} a los ${when}; se espera ${c.value.toString(16).toUpperCase()}.` };
+  const shown = value === null ? say('un valor indeterminado') : value.toString(16).toUpperCase();
+  return { label: c.label, ok: value === c.value, detail: say('{0} muestra {1} a los {2}; se espera {3}.', device.ref, shown, when, c.value.toString(16).toUpperCase()) };
 }
 
 // ---------------------------------------------------------------- Arduino
@@ -210,11 +214,11 @@ function startArduino(project: Project): { sim: ArduinoSimulation; circuit: Anal
   for (const mcu of circuit.mcus ?? []) {
     const hex = project.code?.find((u) => u.boardComponentId === mcu.componentId)?.files[HEX_FILE];
     const board = BOARDS[mcu.board];
-    if (!hex || !board) return `La placa ${mcu.ref} no tiene un programa cargado.`;
+    if (!hex || !board) return say('La placa {0} no tiene un programa cargado.', mcu.ref);
     try {
       programs.set(mcu.componentId, parseIntelHex(hex, board.flashBytes));
     } catch (e) {
-      if (e instanceof HexError) return `El programa de ${mcu.ref} no es válido: ${e.message}`;
+      if (e instanceof HexError) return say('El programa de {0} no es válido: {1}', mcu.ref, e.message);
       throw e;
     }
   }
@@ -242,7 +246,7 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
     for (const step of steps) {
       if ('run' in step) {
         elapsed += step.run;
-        if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: say('El guion supera el tiempo máximo de simulación.') };
         // Las lecturas son medias desde la instantánea anterior: cada tramo se mide aparte.
         sim.snapshot();
         sim.run(step.run);
@@ -250,7 +254,7 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
       }
       if ('expectBlink' in step) {
         elapsed += step.window;
-        if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        if (elapsed > MAX_SCRIPT_SECONDS) return { label, ok: false, detail: say('El guion supera el tiempo máximo de simulación.') };
         const failure = blinkStep(sim, step);
         if (failure) return { label, ok: false, detail: failure };
         continue;
@@ -262,7 +266,7 @@ function verifyArduino(project: Project, label: string, steps: readonly ArduinoS
     if (e instanceof CosimError) return { label, ok: false, detail: e.message };
     throw e;
   }
-  return { label, ok: true, detail: 'El programa y el circuito se comportan como se espera.' };
+  return { label, ok: true, detail: say('El programa y el circuito se comportan como se espera.') };
 }
 
 /** Intervalo de muestreo al medir un parpadeo: 1 ms basta hasta unos 100 Hz. */
@@ -280,15 +284,15 @@ function blinkStep(sim: ArduinoSimulation, step: Extract<ArduinoStep, { expectBl
     if (lit === false && now) rises.push(sim.time);
     lit = now;
   }
-  const hz = (v: number): string => `${v.toLocaleString('es', { maximumFractionDigits: 2 })} Hz`;
-  const wanted = `se esperaba entre ${hz(step.range.min)} y ${hz(step.range.max)}`;
+  const hz = (v: number): string => `${number(v, 2)} Hz`;
+  const wanted = say('se esperaba entre {0} y {1}', hz(step.range.min), hz(step.range.max));
   const first = rises[0];
   const last = rises.at(-1);
   if (rises.length < 2 || first === undefined || last === undefined) {
-    return `En ${formatEngineering(step.window, 's', 3)} el LED no llega a parpadear dos veces (${lit ? 'se queda encendido' : 'se queda apagado o casi'}); ${wanted}.`;
+    return say('En {0} el LED no llega a parpadear dos veces ({1}); {2}.', formatEngineering(step.window, 's', 3), say(lit ? 'se queda encendido' : 'se queda apagado o casi'), wanted);
   }
   const f = (rises.length - 1) / (last - first);
-  return inRange(f, step.range) ? null : `El LED parpadea a ${hz(f)}; ${wanted}.`;
+  return inRange(f, step.range) ? null : say('El LED parpadea a {0}; {1}.', hz(f), wanted);
 }
 
 /** Aplica un paso que no es de tiempo; devuelve el motivo del fallo de una expectativa. */
@@ -301,25 +305,25 @@ function arduinoStep(s: ArduinoRun, step: Exclude<ArduinoStep, { run: number } |
     const [board] = Object.keys(s.sim.snapshot().pins).map((k) => k.split(':')[0]);
     const mode = s.sim.snapshot().pins[`${board ?? ''}:${step.expectPin}`];
     const level = mode === 'high' ? 'high' : 'low';
-    if (level !== step.level) return `A los ${formatEngineering(s.sim.time, 's', 3)}, ${step.expectPin} está en ${levelText(level)}; se esperaba ${levelText(step.level)}.`;
+    if (level !== step.level) return say('A los {0}, {1} está en {2}; se esperaba {3}.', formatEngineering(s.sim.time, 's', 3), step.expectPin, levelText(level), levelText(step.level));
   } else if ('expectLed' in step) {
     const i = s.sim.snapshot().diodeCurrents[step.expectLed] ?? 0;
-    if (i > LED_ON_AMPS !== step.lit) return `A los ${formatEngineering(s.sim.time, 's', 3)}, el LED conduce ${formatEngineering(i, 'A', 3)}: se esperaba ${step.lit ? 'encendido' : 'apagado'}.`;
+    if (i > LED_ON_AMPS !== step.lit) return say(step.lit ? 'A los {0}, el LED conduce {1}: se esperaba encendido.' : 'A los {0}, el LED conduce {1}: se esperaba apagado.', formatEngineering(s.sim.time, 's', 3), formatEngineering(i, 'A', 3));
   } else if ('expectActuator' in step) {
     const ind = s.circuit.indicators?.find((i) => i.componentId === step.expectActuator);
-    if (!ind) return `No se encuentra el actuador ${step.expectActuator}.`;
+    if (!ind) return say('No se encuentra el actuador {0}.', step.expectActuator);
     const v = s.sim.snapshot().indicators[step.expectActuator] ?? Number.NaN;
-    if (!inRange(v, step.range)) return `A los ${formatEngineering(s.sim.time, 's', 3)}, ${ACTUATOR_VERB[ind.kind]} ${actuatorText(ind.kind, v)}; se esperaba ${actuatorRange(ind.kind, step.range)}.`;
+    if (!inRange(v, step.range)) return say('A los {0}, {1} {2}; se esperaba {3}.', formatEngineering(s.sim.time, 's', 3), say(ACTUATOR_VERB[ind.kind]), actuatorText(ind.kind, v), actuatorRange(ind.kind, step.range));
   } else if ('expectReading' in step) {
     const index = s.circuit.probes.findIndex((p) => p.componentId === step.expectReading);
-    if (index < 0) return `Falta el instrumento ${step.expectReading} o no está conectado.`;
+    if (index < 0) return say('Falta el instrumento {0} o no está conectado.', step.expectReading);
     const v = s.sim.snapshot().probes[index] ?? Number.NaN;
     const unit = s.circuit.probes[index]?.kind === 'current' ? 'A' : 'V';
-    if (!inRange(v, step.range)) return `El instrumento marca ${formatEngineering(v, unit, 3)}; se esperaba ${rangeText(step.range, unit)}.`;
+    if (!inRange(v, step.range)) return say('El instrumento marca {0}; se esperaba {1}.', formatEngineering(v, unit, 3), rangeText(step.range, unit));
   } else {
     for (const bytes of s.sim.takeSerial().values()) s.serial += new TextDecoder().decode(bytes);
     if ('expectSerialValue' in step) return serialValue(s.serial, step.expectSerialValue);
-    if (!s.serial.includes(step.expectSerial)) return `El monitor serie no muestra «${step.expectSerial.trim()}». Recibido: «${s.serial.trim().slice(-120)}».`;
+    if (!s.serial.includes(step.expectSerial)) return say('El monitor serie no muestra «{0}». Recibido: «{1}».', step.expectSerial.trim(), s.serial.trim().slice(-120));
   }
   return null;
 }
@@ -348,11 +352,11 @@ function serialValue(serial: string, range: Range): string | null {
   const lines = serial.split('\r\n').slice(0, -1);
   const numbers = lines.map(trailingNumber);
   const value = numbers.findLast((n) => n !== null) ?? Number.NaN;
-  if (Number.isNaN(value)) return 'El monitor serie no ha recibido ningún número.';
-  return inRange(value, range) ? null : `El monitor serie muestra ${value}; se esperaba entre ${range.min} y ${range.max}.`;
+  if (Number.isNaN(value)) return say('El monitor serie no ha recibido ningún número.');
+  return inRange(value, range) ? null : say('El monitor serie muestra {0}; se esperaba entre {1} y {2}.', value, range.min, range.max);
 }
 
-const levelText = (l: 'high' | 'low'): string => (l === 'high' ? 'alto (HIGH)' : 'bajo (LOW)');
+const levelText = (l: 'high' | 'low'): string => say(l === 'high' ? 'alto (HIGH)' : 'bajo (LOW)');
 
 function firstBoard(sim: ArduinoSimulation): string {
   const [key] = Object.keys(sim.snapshot().pins);
@@ -363,29 +367,29 @@ function firstBoard(sim: ArduinoSimulation): string {
 
 /** Magnitudes de los procesos con su nombre y su unidad para el alumno. */
 const STATE_TEXT: Readonly<Record<string, { readonly name: string; readonly format: (v: number) => string }>> = {
-  level: { name: 'el nivel', format: (v) => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 1 })} %` },
-  speed: { name: 'la velocidad', format: (v) => `${(v * 100).toLocaleString('es', { maximumFractionDigits: 0 })} % de la nominal` },
-  overflow: { name: 'el agua rebosada', format: (v) => `${v.toLocaleString('es', { maximumFractionDigits: 1 })} l` },
-  conflicts: { name: 'los conflictos de verdes', format: (v) => v.toLocaleString('es') },
-  delivered: { name: 'las cajas recogidas', format: (v) => v.toLocaleString('es') },
-  fallen: { name: 'las cajas caídas', format: (v) => v.toLocaleString('es') },
-  position: { name: 'la posición de la cabina', format: (v) => `piso ${v.toLocaleString('es', { maximumFractionDigits: 2 })}` },
-  faults: { name: 'las maniobras peligrosas', format: (v) => v.toLocaleString('es') },
+  level: { name: 'el nivel', format: (v) => `${number(v * 100, 1)} %` },
+  speed: { name: 'la velocidad', format: (v) => say('{0} % de la nominal', number(v * 100, 0)) },
+  overflow: { name: 'el agua rebosada', format: (v) => `${number(v, 1)} l` },
+  conflicts: { name: 'los conflictos de verdes', format: (v) => number(v) },
+  delivered: { name: 'las cajas recogidas', format: (v) => number(v) },
+  fallen: { name: 'las cajas caídas', format: (v) => number(v) },
+  position: { name: 'la posición de la cabina', format: (v) => say('piso {0}', number(v, 2)) },
+  faults: { name: 'las maniobras peligrosas', format: (v) => number(v) },
 };
 
 function stateText(key: string, v: number, named = true): string {
-  const t = STATE_TEXT[key] ?? { name: key, format: (x: number) => x.toLocaleString('es') };
-  return named ? `${t.name} vale ${t.format(v)}` : t.format(v);
+  const t = STATE_TEXT[key] ?? { name: key, format: (x: number) => number(x) };
+  return named ? say('{0} vale {1}', say(t.name), t.format(v)) : t.format(v);
 }
 
 function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): CheckResult {
   const plc = project.plc;
-  if (!plc) return { label, ok: false, detail: 'El proyecto no tiene programa de PLC.' };
+  if (!plc) return { label, ok: false, detail: say('El proyecto no tiene programa de PLC.') };
   let rt: PlcRuntime;
   try {
     rt = new PlcRuntime(compilePlc(plc).program, { cycleMs: plc.cycleMs });
   } catch (e) {
-    if (e instanceof PlcCompileError) return { label, ok: false, detail: `El programa no compila: ${e.message}` };
+    if (e instanceof PlcCompileError) return { label, ok: false, detail: say('El programa no compila: {0}', e.message) };
     throw e;
   }
   const def = plc.process === 'none' ? undefined : PROCESSES.get(plc.process);
@@ -394,7 +398,7 @@ function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): 
   try {
     for (const step of steps) {
       if ('run' in step) {
-        if (rt.time + step.run > MAX_PLC_MS) return { label, ok: false, detail: 'El guion supera el tiempo máximo de simulación.' };
+        if (rt.time + step.run > MAX_PLC_MS) return { label, ok: false, detail: say('El guion supera el tiempo máximo de simulación.') };
         const end = rt.time + step.run;
         while (rt.time < end) {
           if (proc) {
@@ -408,15 +412,15 @@ function verifyPlc(project: Project, label: string, steps: readonly PlcStep[]): 
       } else if ('operate' in step) operator.set(step.operate, step.on);
       else if ('expectOutput' in step) {
         const on = rt.output(step.expectOutput);
-        if (on !== step.on) return { label, ok: false, detail: `A los ${rt.time} ms, %QX0.${step.expectOutput} está ${on ? 'activada' : 'desactivada'}; se esperaba ${step.on ? 'activada' : 'desactivada'}.` };
+        if (on !== step.on) return { label, ok: false, detail: say(on ? 'A los {0} ms, %QX0.{1} está activada; se esperaba desactivada.' : 'A los {0} ms, %QX0.{1} está desactivada; se esperaba activada.', rt.time, step.expectOutput) };
       } else {
         const v = proc?.state[step.expectState] ?? Number.NaN;
-        if (!inRange(v, step.range)) return { label, ok: false, detail: `A los ${(rt.time / 1000).toLocaleString('es')} s, ${stateText(step.expectState, v)}; se esperaba entre ${stateText(step.expectState, step.range.min, false)} y ${stateText(step.expectState, step.range.max, false)}.` };
+        if (!inRange(v, step.range)) return { label, ok: false, detail: say('A los {0} s, {1}; se esperaba entre {2} y {3}.', number(rt.time / 1000), stateText(step.expectState, v), stateText(step.expectState, step.range.min, false), stateText(step.expectState, step.range.max, false)) };
       }
     }
   } catch (e) {
-    if (e instanceof PlcRuntimeError) return { label, ok: false, detail: `Error de ejecución: ${e.message}` };
+    if (e instanceof PlcRuntimeError) return { label, ok: false, detail: say('Error de ejecución: {0}', e.message) };
     throw e;
   }
-  return { label, ok: true, detail: 'El PLC y el proceso se comportan como se espera.' };
+  return { label, ok: true, detail: say('El PLC y el proceso se comportan como se espera.') };
 }

@@ -20,7 +20,7 @@ export function LinkBox({ url, label }: { readonly url: string; readonly label: 
       <div className="flex gap-2">
         <input readOnly value={url} aria-label={label} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded border border-slate-300 bg-surface px-2 py-1 font-mono text-xs text-slate-800" />
         <button type="button" onClick={() => void copy()} className="btn-secondary shrink-0">
-          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? 'Copiado' : t('Copiar enlace')}
+          {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? t('Copiado') : t('Copiar enlace')}
         </button>
       </div>
       <p className="text-xs text-slate-500">

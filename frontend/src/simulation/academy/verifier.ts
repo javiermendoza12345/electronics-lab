@@ -1,5 +1,6 @@
 import type { Check, CheckResult } from '@elab/academy';
 import type { Project } from '@elab/schema';
+import { lang, t } from '../../app/i18n';
 import type { WorkerLike } from '../core/engine';
 
 /** Tiempo máximo de una corrección: los guiones más largos simulan unos segundos. */
@@ -32,14 +33,14 @@ export class ExerciseVerifier {
     const worker = this.#ensure();
     const id = this.#next++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => this.#fail(new Error('La corrección tardó demasiado y se ha detenido.')), this.#timeoutMs);
+      const timer = setTimeout(() => this.#fail(new Error(t('La corrección tardó demasiado y se ha detenido.'))), this.#timeoutMs);
       this.#pending.set(id, { resolve, reject, timer });
-      worker.postMessage({ id, project, checks });
+      worker.postMessage({ id, project, checks, lang });
     });
   }
 
   dispose(): void {
-    this.#fail(new Error('Corrección cancelada.'));
+    this.#fail(new Error(t('Corrección cancelada.')));
   }
 
   #ensure(): WorkerLike {
@@ -52,9 +53,9 @@ export class ExerciseVerifier {
       clearTimeout(p.timer);
       this.#pending.delete(data.id);
       if (data.results) p.resolve(data.results);
-      else p.reject(new Error(data.error ?? 'Error inesperado al corregir.'));
+      else p.reject(new Error(data.error ?? t('Error inesperado al corregir.')));
     });
-    worker.addEventListener('error', (event: ErrorEvent) => this.#fail(new Error(event.message || 'El corrector se detuvo por un error.')));
+    worker.addEventListener('error', (event: ErrorEvent) => this.#fail(new Error(event.message || t('El corrector se detuvo por un error.'))));
     this.#worker = worker;
     return worker;
   }

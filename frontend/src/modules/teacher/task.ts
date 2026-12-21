@@ -5,9 +5,11 @@
  * con su proyecto; al abrirlo, el profesor vuelve a corregirlo con los mismos motores, así
  * que la nota no depende de lo que diga el enlace.
  */
+import { t } from '../../app/i18n';
 import type { ArduinoStep, Check, PlcStep, Range } from '@elab/academy';
 import { createProjectFile, importProjectFile, type ImportOptions, type Project } from '@elab/schema';
 import { decodeShare, encodeShare } from '../../app/share';
+import { MAX_EXAM_MINUTES, MIN_EXAM_MINUTES, type ExamEnd } from '../../app/exam';
 import { APP_INFO } from '../../storage/projects';
 
 const TASK_FORMAT = 'electronics-lab/tarea';
@@ -24,6 +26,14 @@ export interface Task {
   readonly author: string;
   readonly project: Project;
   readonly checks: readonly Check[];
+  /** Presente si la tarea es un examen con tiempo límite. */
+  readonly exam?: ExamRules;
+}
+
+export interface ExamRules {
+  readonly minutes: number;
+  /** Deja usar el tutor y la comprobación automática durante el examen. */
+  readonly help: boolean;
 }
 
 export interface Submission {
@@ -31,6 +41,31 @@ export interface Submission {
   readonly student: string;
   readonly project: Project;
   readonly submittedAt: string;
+  /** Cuándo empezó el examen y por qué terminó, según el reloj del alumno. */
+  readonly exam?: { readonly startedAt: string; readonly reason: ExamEnd };
+}
+
+/** Margen (ms) antes de dar una entrega por tardía: lo que tarda en cerrarse sola. */
+const EXAM_GRACE_MS = 5000;
+
+export interface ExamTiming {
+  readonly usedMs: number;
+  readonly limitMs: number;
+  /** Entregó o modificó el proyecto después del límite, o las horas no cuadran. */
+  readonly suspicious: boolean;
+}
+
+/** Tiempo empleado en un examen; null si la entrega no es de un examen. */
+export function examTiming(sub: Submission): ExamTiming | null {
+  const rules = sub.task.exam;
+  if (!rules) return null;
+  const limitMs = rules.minutes * 60_000;
+  // Una entrega de examen sin hora de inicio no salió de la página del examen.
+  if (!sub.exam) return { usedMs: 0, limitMs, suspicious: true };
+  const start = Date.parse(sub.exam.startedAt);
+  const usedMs = Date.parse(sub.submittedAt) - start;
+  const lastEditMs = Date.parse(sub.project.updatedAt) - start;
+  return { usedMs, limitMs, suspicious: usedMs < 0 || usedMs > limitMs + EXAM_GRACE_MS || lastEditMs > limitMs + EXAM_GRACE_MS };
 }
 
 export type Decoded<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
@@ -43,6 +78,7 @@ async function taskDoc(task: Task, now: Date): Promise<Record<string, unknown>> 
     instructions: task.instructions.slice(0, MAX_TEXT),
     author: task.author.slice(0, 100),
     checks: task.checks,
+    ...(task.exam ? { exam: { minutes: task.exam.minutes, help: task.exam.help } } : {}),
     project: await createProjectFile(task.project, APP_INFO, now),
   };
 }
@@ -58,6 +94,7 @@ export async function encodeSubmission(sub: Submission, now: Date = new Date()):
       version: 1,
       student: sub.student.slice(0, 100),
       submittedAt: sub.submittedAt,
+      ...(sub.exam ? { exam: sub.exam } : {}),
       task: await taskDoc(sub.task, now),
       project: await createProjectFile(sub.project, APP_INFO, now),
     }),
@@ -176,29 +213,38 @@ export function parseCheck(v: unknown): Check | null {
 }
 
 async function readProject(v: unknown, options: ImportOptions): Promise<Project | string> {
-  if (!isObject(v)) return 'falta el proyecto';
+  if (!isObject(v)) return t('falta el proyecto');
   const result = await importProjectFile(JSON.stringify(v), options);
-  if (!result.ok) return result.errors[0]?.message ?? 'el proyecto no es válido';
+  if (!result.ok) return result.errors[0]?.message ?? t('el proyecto no es válido');
   return result.file.project;
 }
 
+function examRules(v: unknown): ExamRules | null {
+  if (!isObject(v)) return null;
+  const minutes = num(v['minutes']);
+  if (minutes === null || minutes < MIN_EXAM_MINUTES || minutes > MAX_EXAM_MINUTES || typeof v['help'] !== 'boolean') return null;
+  return { minutes, help: v['help'] };
+}
+
 async function readTask(doc: unknown, options: ImportOptions): Promise<Decoded<Task>> {
-  if (!isObject(doc)) return { ok: false, message: 'El enlace no contiene una tarea.' };
+  if (!isObject(doc)) return { ok: false, message: t('El enlace no contiene una tarea.') };
   const title = str(doc['title'], 200);
   const instructions = str(doc['instructions']);
   const author = str(doc['author'], 100) ?? '';
-  if (!title || instructions === null) return { ok: false, message: 'A la tarea le falta el título o el enunciado.' };
+  if (!title || instructions === null) return { ok: false, message: t('A la tarea le falta el título o el enunciado.') };
   const rawChecks = doc['checks'];
-  if (!Array.isArray(rawChecks) || rawChecks.length === 0 || rawChecks.length > MAX_CHECKS) return { ok: false, message: 'La tarea no trae comprobaciones válidas.' };
+  if (!Array.isArray(rawChecks) || rawChecks.length === 0 || rawChecks.length > MAX_CHECKS) return { ok: false, message: t('La tarea no trae comprobaciones válidas.') };
   const checks: Check[] = [];
   for (const c of rawChecks) {
     const parsed = parseCheck(c);
-    if (!parsed) return { ok: false, message: 'Una de las comprobaciones de la tarea no es válida.' };
+    if (!parsed) return { ok: false, message: t('Una de las comprobaciones de la tarea no es válida.') };
     checks.push(parsed);
   }
   const project = await readProject(doc['project'], options);
-  if (typeof project === 'string') return { ok: false, message: `El proyecto de la tarea no es válido: ${project}.` };
-  return { ok: true, value: { title, instructions, author, project, checks } };
+  if (typeof project === 'string') return { ok: false, message: t('El proyecto de la tarea no es válido: {0}.', { 0: project }) };
+  const exam = doc['exam'] === undefined ? undefined : examRules(doc['exam']);
+  if (exam === null) return { ok: false, message: t('Las condiciones del examen no son válidas.') };
+  return { ok: true, value: { title, instructions, author, project, checks, ...(exam ? { exam } : {}) } };
 }
 
 async function readEnvelope(payload: string, format: string): Promise<Decoded<Record<string, unknown>>> {
@@ -206,16 +252,16 @@ async function readEnvelope(payload: string, format: string): Promise<Decoded<Re
   try {
     text = await decodeShare(payload);
   } catch {
-    return { ok: false, message: 'El enlace está incompleto o dañado. Pide que te lo vuelvan a enviar entero.' };
+    return { ok: false, message: t('El enlace está incompleto o dañado. Pide que te lo vuelvan a enviar entero.') };
   }
   let doc: unknown;
   try {
     doc = JSON.parse(text);
   } catch {
-    return { ok: false, message: 'El enlace no contiene datos válidos.' };
+    return { ok: false, message: t('El enlace no contiene datos válidos.') };
   }
-  if (!isObject(doc) || doc['format'] !== format) return { ok: false, message: format === TASK_FORMAT ? 'El enlace no es una tarea de Electronics Lab.' : 'El enlace no es una entrega de Electronics Lab.' };
-  if (doc['version'] !== 1) return { ok: false, message: 'El enlace es de una versión más nueva de la aplicación. Actualízala e inténtalo de nuevo.' };
+  if (!isObject(doc) || doc['format'] !== format) return { ok: false, message: format === TASK_FORMAT ? t('El enlace no es una tarea de Electronics Lab.') : t('El enlace no es una entrega de Electronics Lab.') };
+  if (doc['version'] !== 1) return { ok: false, message: t('El enlace es de una versión más nueva de la aplicación. Actualízala e inténtalo de nuevo.') };
   return { ok: true, value: doc };
 }
 
@@ -231,10 +277,18 @@ export async function decodeSubmission(payload: string, options: ImportOptions =
   if (!task.ok) return task;
   const student = str(doc.value['student'], 100);
   const submittedAt = str(doc.value['submittedAt'], 40);
-  if (!student || !submittedAt || Number.isNaN(Date.parse(submittedAt))) return { ok: false, message: 'A la entrega le falta el nombre del alumno o la fecha.' };
+  if (!student || !submittedAt || Number.isNaN(Date.parse(submittedAt))) return { ok: false, message: t('A la entrega le falta el nombre del alumno o la fecha.') };
   const project = await readProject(doc.value['project'], options);
-  if (typeof project === 'string') return { ok: false, message: `El proyecto entregado no es válido: ${project}.` };
-  return { ok: true, value: { task: task.value, student, submittedAt, project } };
+  if (typeof project === 'string') return { ok: false, message: t('El proyecto entregado no es válido: {0}.', { 0: project }) };
+  const rawExam = doc.value['exam'];
+  let exam: Submission['exam'];
+  if (rawExam !== undefined) {
+    const startedAt = isObject(rawExam) ? str(rawExam['startedAt'], 40) : null;
+    const reason = isObject(rawExam) ? rawExam['reason'] : null;
+    if (!startedAt || Number.isNaN(Date.parse(startedAt)) || (reason !== 'submitted' && reason !== 'timeout')) return { ok: false, message: t('Los tiempos del examen no son válidos.') };
+    exam = { startedAt, reason };
+  }
+  return { ok: true, value: { task: task.value, student, submittedAt, project, ...(exam ? { exam } : {}) } };
 }
 
 /** Identificador corto y estable de una tarea, para guardar la copia de trabajo del alumno. */

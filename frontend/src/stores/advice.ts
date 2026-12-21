@@ -98,7 +98,7 @@ function ledAdvice(ctx: Ctx): Advice[] {
         componentId: d.componentId,
         title: t('{0} se quemaría', { 0: ref }),
         detail: limited
-          ? `Le pasan ${formatEngineering(current, 'A', 3)} y un LED aguanta unos ${formatEngineering(LED_MAX_CURRENT, 'A')}. Aumenta la resistencia en serie: R = (V − Vf) / 0,015 A da unos 15 mA.`
+          ? t('Le pasan {0} y un LED aguanta unos {1}. Aumenta la resistencia en serie: R = (V − Vf) / 0,015 A da unos 15 mA.', { 0: formatEngineering(current, 'A', 3), 1: formatEngineering(LED_MAX_CURRENT, 'A') })
           : t('Falta la resistencia en serie: le pasan {0} y un LED aguanta unos {1}. Con 5 V, una de 220 Ω lo deja en unos 13 mA.', { 0: formatEngineering(current, 'A', 3), 1: formatEngineering(LED_MAX_CURRENT, 'A') }),
         tutorial: TUTORIALS.leds,
       });
@@ -135,7 +135,7 @@ function resistorAdvice(ctx: Ctx): Advice[] {
       severity: 'danger',
       componentId: e.componentId,
       title: t('{0} se calentaría demasiado', { 0: ctx.refOf(e.componentId) }),
-      detail: `Disipa ${formatEngineering(power, 'W', 3)} y una resistencia normal es de 1/4 W. Usa un valor mayor o una de más potencia (P = V² / R).`,
+      detail: t('Disipa {0} y una resistencia normal es de 1/4 W. Usa un valor mayor o una de más potencia (P = V² / R).', { 0: formatEngineering(power, 'W', 3) }),
       tutorial: TUTORIALS.ohm,
     });
   }
