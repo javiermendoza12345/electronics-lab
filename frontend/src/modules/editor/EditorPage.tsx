@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
-import { dashboardHref, navigate } from '../../app/router';
+import { dashboardHref, galleryShareHref, navigate } from '../../app/router';
 import { updateTab } from '../../app/tabs';
 import { expandCircuit, usePartsVersion } from '../../app/user-parts';
 import { useTheme, useThemePreference } from '../../app/theme';
@@ -45,6 +45,9 @@ import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 import { useTune } from './useTune';
 import { t } from '../../app/i18n';
+import { LiveBadge } from '../collab/LiveBadge';
+import { PeerOverlay, useSendPresence } from '../collab/PeerOverlay';
+import { useCollab } from '../collab/useCollab';
 
 type Loaded =
   | { readonly state: 'loading' }
@@ -55,6 +58,9 @@ type Loaded =
 // Los proyectos de PLC tienen su propio editor (Ladder, FBD, ST), que se carga aparte.
 /** Vista 3D de la placa: three.js solo se descarga al abrirla. */
 const Board3DView = lazy(() => import('./pcb/Board3DView'));
+/** Yjs y la conexión entre navegadores solo se descargan al invitar a alguien. */
+const CollabDialog = lazy(() => import('../collab/CollabDialog'));
+const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 /**
@@ -130,6 +136,15 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const projectName = useEditor((s) => s.project.name);
   useEffect(() => updateTab(store.getState().project.id, { name: projectName }), [store, projectName]);
   useShortcuts(store, save);
+  const session = useCollab(store, currentProject);
+  const canvasArea = useRef<HTMLDivElement>(null);
+  useSendPresence(session, canvasArea);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const openVersions = useCallback(() => setDialog('versions'), []);
+  const openCollab = useCallback(() => setDialog('collab'), []);
+  const publish = useCallback(() => navigate(galleryShareHref(store.getState().project.id)), [store]);
+  const getProject = useCallback(() => currentProject(store.getState()), [store]);
   const circuit = useEditor((s) => s.history.present);
   const highlightNet = useEditor((s) => s.highlightNet);
   const output = useEditor((s) => s.output);
@@ -283,6 +298,9 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       png: onPng,
       svg: onSvg,
       pcb: onPcb,
+      versions: openVersions,
+      collaborate: openCollab,
+      publish,
       viewMode,
       theme: themePreference,
     });
@@ -296,11 +314,16 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
           <Board3DView layout={board3d.layout} name={board3d.name} onClose={closeBoard3d} />
         </Suspense>
       ) : null}
-      <Toolbar onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      {dialog ? (
+        <Suspense fallback={null}>
+          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} />}
+        </Suspense>
+      ) : null}
+      <Toolbar onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
+          <div ref={canvasArea} className="relative min-h-0 flex-1">
             <CircuitCanvas
               connectivity={conn}
               highlightPins={highlightPins}
@@ -315,6 +338,8 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               onTune={tune.onTune}
               tuneOverrides={tune.overrides}
             />
+            {session ? <PeerOverlay session={session} /> : null}
+            <LiveBadge session={session} onOpen={openCollab} className="absolute right-3 top-2" />
             <ToolHint />
             <ErrorToast />
           </div>

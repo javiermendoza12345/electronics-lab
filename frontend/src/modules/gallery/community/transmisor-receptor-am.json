@@ -1,0 +1,1009 @@
+{
+ "title": "Transmisor y receptor de AM",
+ "author": "Electronics Lab",
+ "description": "Modula un tono, lo emite por una antena y lo recupera con un detector de diodo.",
+ "tags": [
+  "radio",
+  "analógico"
+ ],
+ "addedAt": "2026-12-21",
+ "project": {
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+   "name": "Electronics Lab",
+   "version": "0.2.0"
+  },
+  "exportedAt": "2026-12-18T18:41:10.624Z",
+  "project": {
+   "id": "transmisor-receptor-am",
+   "name": "Transmisor y receptor de AM",
+   "kind": "analog",
+   "circuit": {
+    "components": [
+     {
+      "id": "vaud",
+      "typeId": "power.ac-voltage",
+      "typeVersion": 1,
+      "ref": "AUDIO",
+      "position": {
+       "x": 0,
+       "y": 0
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "amplitude": 4,
+       "frequency": 2500,
+       "offset": 0,
+       "phase": 0
+      }
+     },
+     {
+      "id": "bt",
+      "typeId": "power.dc-voltage",
+      "typeVersion": 1,
+      "ref": "BT1",
+      "position": {
+       "x": 0,
+       "y": 8
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "voltage": 9
+      }
+     },
+     {
+      "id": "cb",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "CT1",
+      "position": {
+       "x": 6,
+       "y": 2
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-07,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "rt1",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "RT1",
+      "position": {
+       "x": 12,
+       "y": -4
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 47000
+      }
+     },
+     {
+      "id": "rt2",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "RT2",
+      "position": {
+       "x": 12,
+       "y": 6
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 10000
+      }
+     },
+     {
+      "id": "qt",
+      "typeId": "semiconductor.npn",
+      "typeVersion": 1,
+      "ref": "QT1",
+      "position": {
+       "x": 18,
+       "y": 2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "model": "2N3904"
+      }
+     },
+     {
+      "id": "lt",
+      "typeId": "passive.inductor",
+      "typeVersion": 1,
+      "ref": "LT1",
+      "position": {
+       "x": 22,
+       "y": -8
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "inductance": 0.0001,
+       "initialCurrent": 0
+      }
+     },
+     {
+      "id": "rt3",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "RT3",
+      "position": {
+       "x": 22,
+       "y": 7
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 2200
+      }
+     },
+     {
+      "id": "ct2",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "CT2",
+      "position": {
+       "x": 30,
+       "y": -1
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 3.3e-10,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "ct3",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "CT3",
+      "position": {
+       "x": 30,
+       "y": 7
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-09,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "gt1",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND1",
+      "position": {
+       "x": 0,
+       "y": 16
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "gt2",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND2",
+      "position": {
+       "x": 6,
+       "y": 10
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "gt3",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND3",
+      "position": {
+       "x": 12,
+       "y": 14
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "gt4",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND4",
+      "position": {
+       "x": 22,
+       "y": 15
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "cair",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "AIRE",
+      "position": {
+       "x": 34,
+       "y": -1
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-12,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "l1",
+      "typeId": "passive.inductor",
+      "typeVersion": 1,
+      "ref": "L2",
+      "position": {
+       "x": 46,
+       "y": 2
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "inductance": 0.0001,
+       "initialCurrent": 0
+      }
+     },
+     {
+      "id": "cv1",
+      "typeId": "passive.capacitor-variable",
+      "typeVersion": 1,
+      "ref": "CV1",
+      "position": {
+       "x": 60,
+       "y": 2
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "minCapacitance": 1e-11,
+       "maxCapacitance": 3.65e-10,
+       "position": 66
+      }
+     },
+     {
+      "id": "d1",
+      "typeId": "semiconductor.diode",
+      "typeVersion": 1,
+      "ref": "D1",
+      "position": {
+       "x": 66,
+       "y": 2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "model": "1N34A"
+      }
+     },
+     {
+      "id": "c1",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "C5",
+      "position": {
+       "x": 76,
+       "y": 2
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 1.5e-09,
+       "initialVoltage": 0
+      }
+     },
+     {
+      "id": "c2",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "C6",
+      "position": {
+       "x": 92,
+       "y": 2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-07,
+       "initialVoltage": -0.65
+      }
+     },
+     {
+      "id": "q1",
+      "typeId": "semiconductor.npn",
+      "typeVersion": 1,
+      "ref": "Q2",
+      "position": {
+       "x": 104,
+       "y": 2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "model": "2N3904"
+      }
+     },
+     {
+      "id": "r2",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R5",
+      "position": {
+       "x": 101,
+       "y": -10
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 100000
+      }
+     },
+     {
+      "id": "r3",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R6",
+      "position": {
+       "x": 101,
+       "y": 6
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 15000
+      }
+     },
+     {
+      "id": "r4",
+      "typeId": "passive.resistor",
+      "typeVersion": 1,
+      "ref": "R7",
+      "position": {
+       "x": 108,
+       "y": 6
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 220
+      }
+     },
+     {
+      "id": "aur1",
+      "typeId": "actuator.earphone",
+      "typeVersion": 1,
+      "ref": "AUR1",
+      "position": {
+       "x": 108,
+       "y": -10
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "resistance": 2000
+      }
+     },
+     {
+      "id": "c3",
+      "typeId": "passive.capacitor",
+      "typeVersion": 1,
+      "ref": "C7",
+      "position": {
+       "x": 118,
+       "y": -10
+      },
+      "rotation": 90,
+      "flipped": false,
+      "props": {
+       "capacitance": 1e-08,
+       "initialVoltage": 4
+      }
+     },
+     {
+      "id": "b1",
+      "typeId": "power.dc-voltage",
+      "typeVersion": 1,
+      "ref": "V3",
+      "position": {
+       "x": 126,
+       "y": -10
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {
+       "voltage": 9
+      }
+     },
+     {
+      "id": "gnd1",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND5",
+      "position": {
+       "x": 88,
+       "y": 12
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "gnd2",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND6",
+      "position": {
+       "x": 108,
+       "y": 14
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "gnd3",
+      "typeId": "power.ground",
+      "typeVersion": 1,
+      "ref": "GND7",
+      "position": {
+       "x": 126,
+       "y": -2
+      },
+      "rotation": 0,
+      "flipped": false,
+      "props": {}
+     },
+     {
+      "id": "rv1",
+      "typeId": "passive.potentiometer",
+      "typeVersion": 1,
+      "ref": "RV1",
+      "position": {
+       "x": 88,
+       "y": 8
+      },
+      "rotation": 90,
+      "flipped": true,
+      "props": {
+       "resistance": 22000,
+       "position": 80
+      }
+     }
+    ],
+    "wires": [
+     {
+      "id": "w1",
+      "from": {
+       "componentId": "vaud",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "bt",
+       "pinId": "+"
+      },
+      "points": []
+     },
+     {
+      "id": "w2",
+      "from": {
+       "componentId": "bt",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "gt1",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w3",
+      "from": {
+       "componentId": "vaud",
+       "pinId": "+"
+      },
+      "to": {
+       "componentId": "lt",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 0,
+        "y": -8
+       }
+      ]
+     },
+     {
+      "id": "w4",
+      "from": {
+       "componentId": "rt1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "lt",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 12,
+        "y": -8
+       }
+      ]
+     },
+     {
+      "id": "w5",
+      "from": {
+       "componentId": "rt1",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "qt",
+       "pinId": "B"
+      },
+      "points": []
+     },
+     {
+      "id": "w6",
+      "from": {
+       "componentId": "rt2",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "rt1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w7",
+      "from": {
+       "componentId": "rt2",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "gt3",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w8",
+      "from": {
+       "componentId": "cb",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "rt1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w9",
+      "from": {
+       "componentId": "cb",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "gt2",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w10",
+      "from": {
+       "componentId": "lt",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "qt",
+       "pinId": "C"
+      },
+      "points": []
+     },
+     {
+      "id": "w11",
+      "from": {
+       "componentId": "qt",
+       "pinId": "C"
+      },
+      "to": {
+       "componentId": "ct2",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w12",
+      "from": {
+       "componentId": "ct2",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "qt",
+       "pinId": "E"
+      },
+      "points": []
+     },
+     {
+      "id": "w13",
+      "from": {
+       "componentId": "ct2",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "ct3",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w14",
+      "from": {
+       "componentId": "qt",
+       "pinId": "E"
+      },
+      "to": {
+       "componentId": "rt3",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w15",
+      "from": {
+       "componentId": "rt3",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "gt4",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w16",
+      "from": {
+       "componentId": "ct3",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "rt3",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w17",
+      "from": {
+       "componentId": "ct2",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "cair",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w18",
+      "from": {
+       "componentId": "cair",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "l1",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 46,
+        "y": -1
+       }
+      ]
+     },
+     {
+      "id": "w19",
+      "from": {
+       "componentId": "l1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "cv1",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w20",
+      "from": {
+       "componentId": "cv1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "d1",
+       "pinId": "A"
+      },
+      "points": []
+     },
+     {
+      "id": "w21",
+      "from": {
+       "componentId": "d1",
+       "pinId": "K"
+      },
+      "to": {
+       "componentId": "c1",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w24",
+      "from": {
+       "componentId": "l1",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "cv1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w25",
+      "from": {
+       "componentId": "cv1",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "c1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w28",
+      "from": {
+       "componentId": "c2",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "q1",
+       "pinId": "B"
+      },
+      "points": []
+     },
+     {
+      "id": "w29",
+      "from": {
+       "componentId": "r2",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "q1",
+       "pinId": "B"
+      },
+      "points": [
+       {
+        "x": 101,
+        "y": 2
+       }
+      ]
+     },
+     {
+      "id": "w30",
+      "from": {
+       "componentId": "r3",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "q1",
+       "pinId": "B"
+      },
+      "points": [
+       {
+        "x": 101,
+        "y": 2
+       }
+      ]
+     },
+     {
+      "id": "w31",
+      "from": {
+       "componentId": "q1",
+       "pinId": "E"
+      },
+      "to": {
+       "componentId": "r4",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w32",
+      "from": {
+       "componentId": "r3",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "r4",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w33",
+      "from": {
+       "componentId": "r4",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "gnd2",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "w34",
+      "from": {
+       "componentId": "q1",
+       "pinId": "C"
+      },
+      "to": {
+       "componentId": "aur1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w35",
+      "from": {
+       "componentId": "r2",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "aur1",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w36",
+      "from": {
+       "componentId": "aur1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "c3",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "w37",
+      "from": {
+       "componentId": "c3",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "b1",
+       "pinId": "+"
+      },
+      "points": []
+     },
+     {
+      "id": "w38",
+      "from": {
+       "componentId": "c3",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "aur1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "w39",
+      "from": {
+       "componentId": "b1",
+       "pinId": "-"
+      },
+      "to": {
+       "componentId": "gnd3",
+       "pinId": "G"
+      },
+      "points": []
+     },
+     {
+      "id": "wv1",
+      "from": {
+       "componentId": "c1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "rv1",
+       "pinId": "2"
+      },
+      "points": []
+     },
+     {
+      "id": "wv2",
+      "from": {
+       "componentId": "rv1",
+       "pinId": "W"
+      },
+      "to": {
+       "componentId": "c2",
+       "pinId": "1"
+      },
+      "points": [
+       {
+        "x": 92,
+        "y": 5
+       }
+      ]
+     },
+     {
+      "id": "wv3",
+      "from": {
+       "componentId": "c1",
+       "pinId": "2"
+      },
+      "to": {
+       "componentId": "rv1",
+       "pinId": "1"
+      },
+      "points": []
+     },
+     {
+      "id": "wv4",
+      "from": {
+       "componentId": "rv1",
+       "pinId": "1"
+      },
+      "to": {
+       "componentId": "gnd1",
+       "pinId": "G"
+      },
+      "points": []
+     }
+    ],
+    "junctions": [],
+    "labels": []
+   },
+   "simulation": {
+    "analysis": "tran",
+    "tran": {
+     "step": 2.5e-08,
+     "stop": 0.002
+    }
+   },
+   "createdAt": "2026-12-18T17:02:12.649Z",
+   "updatedAt": "2026-12-18T18:41:10.598Z"
+  },
+  "integrity": {
+   "algo": "SHA-256",
+   "digest": "e8c109f2c4eae9198a2521ce48ad9623e0460bca699599816a8cc9512a7e74c1"
+  }
+ }
+}

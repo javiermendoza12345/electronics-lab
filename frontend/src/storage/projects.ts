@@ -10,6 +10,7 @@ import {
 } from '@elab/schema';
 import type { ElabDatabase, StoredProject } from './db';
 import type { ProjectChange } from './events';
+import { keepBeforeOverwrite } from './versions';
 
 export const APP_INFO = { name: 'Electronics Lab', version: '0.2.0' } as const;
 
@@ -114,7 +115,7 @@ export class ProjectRepository {
    * transacción de IndexedDB). Así dos pestañas con el mismo proyecto no se pisan.
    */
   async saveChecked(project: Project, options: SaveOptions): Promise<SaveOutcome> {
-    const outcome = await this.#db.transaction('rw', this.#db.projects, async (): Promise<SaveOutcome> => {
+    const outcome = await this.#db.transaction('rw', this.#db.projects, this.#db.versions, async (): Promise<SaveOutcome> => {
       const row = await this.#db.projects.get(project.id);
       if (!options.force) {
         if (!row) return { ok: false, reason: 'missing' };
@@ -124,7 +125,13 @@ export class ProjectRepository {
       let updatedAt = this.#now().toISOString();
       if (row && updatedAt <= row.updatedAt) updatedAt = new Date(Date.parse(row.updatedAt) + 1).toISOString();
       const saved: Project = { ...project, updatedAt };
-      await this.#db.projects.put(storedRow(ProjectSchema.parse(saved)));
+      const checked = ProjectSchema.parse(saved);
+      if (row) {
+        // Al forzar se pisa la versión de otra pestaña: esa siempre queda en el historial.
+        const always = options.force === true && row.updatedAt !== options.base;
+        await keepBeforeOverwrite(this.#db, row.project, checked, { id: this.#newId(), now: updatedAt, always });
+      }
+      await this.#db.projects.put(storedRow(checked));
       return { ok: true, project: saved };
     });
     if (outcome.ok) this.#notify(outcome.project, options.origin);
@@ -163,13 +170,16 @@ export class ProjectRepository {
   }
 
   async remove(id: string): Promise<void> {
-    await this.#db.projects.delete(id);
+    await this.#db.transaction('rw', this.#db.projects, this.#db.versions, async () => {
+      await this.#db.projects.delete(id);
+      await this.#db.versions.where('projectId').equals(id).delete();
+    });
     this.#onChange?.({ type: 'removed', id });
   }
 
   /** Texto `.elab.json` con huella SHA-256. */
   async exportText(project: Project): Promise<string> {
-    return serializeProjectFile(await createProjectFile(project, APP_INFO, this.#now()));
+    return serializeProjectFile(await createProjectFile(withoutOrphanCode(project), APP_INFO, this.#now()));
   }
 
   /**
@@ -217,6 +227,17 @@ function storedRow(checked: Project): StoredProject {
     componentCount: checked.circuit.components.length,
     project: checked,
   };
+}
+
+/**
+ * El código de una placa borrada se conserva en el editor (para poder deshacer), pero no
+ * viaja en el archivo: quien lo importa lo rechazaría por apuntar a una placa inexistente.
+ */
+export function withoutOrphanCode(project: Project): Project {
+  if (!project.code) return project;
+  const ids = new Set(project.circuit.components.map((c) => c.id));
+  const code = project.code.filter((u) => ids.has(u.boardComponentId));
+  return code.length === project.code.length ? project : { ...project, code };
 }
 
 function cleanName(name: string): string {

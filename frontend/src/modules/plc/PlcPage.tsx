@@ -1,7 +1,7 @@
 import { PLC_EXAMPLES, PROCESSES, type PlcDiagnostic } from '@elab/plc';
 import type { PlcProgram, Project } from '@elab/schema';
-import { ArrowLeft, Cpu, Download, Play, Redo2, Square, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ArrowLeft, Cpu, Download, GitCompare, Play, Redo2, Square, Undo2, Users } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CodeEditor } from '../../components/LazyCodeEditor';
 import { dashboardHref } from '../../app/router';
 import { updateTab } from '../../app/tabs';
@@ -20,6 +20,11 @@ import { ProcessPanel } from './ProcessPanel';
 import { usePlcRun, type PlcRunControls } from './usePlcRun';
 import { VariablesTable, WatchTable } from './VariablesTable';
 import { t } from '../../app/i18n';
+import { LiveBadge } from '../collab/LiveBadge';
+import { useCollab } from '../collab/useCollab';
+
+const CollabDialog = lazy(() => import('../collab/CollabDialog'));
+const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 
 const LANGUAGES: readonly { readonly id: PlcProgram['language']; readonly label: string }[] = [
   { id: 'ld', label: t('Ladder (LD)') },
@@ -43,6 +48,11 @@ function PlcEditor({ store, sync }: { readonly store: PlcStore; readonly sync: S
   const projectName = usePlc((s) => s.project.name);
   useEffect(() => updateTab(store.getState().project.id, { name: projectName }), [store, projectName]);
   const controls = usePlcRun(store);
+  const session = useCollab(store, currentPlcProject);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const openCollab = useCallback(() => setDialog('collab'), []);
+  const getProject = useCallback(() => currentPlcProject(store.getState()), [store]);
   const language = usePlc((s) => s.plc.language);
   const run = usePlc((s) => s.run);
   const diagnostics = usePlc((s) => s.diagnostics);
@@ -64,9 +74,15 @@ function PlcEditor({ store, sync }: { readonly store: PlcStore; readonly sync: S
   }, [flush, store]);
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
+      {dialog ? (
+        <Suspense fallback={null}>
+          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} />}
+        </Suspense>
+      ) : null}
+      <LiveBadge session={session} onOpen={openCollab} className="absolute bottom-3 left-3 z-20" />
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
-      <Header status={status} controls={controls} onExport={() => void onExport()} />
+      <Header status={status} controls={controls} onExport={() => void onExport()} onVersions={() => setDialog('versions')} onCollaborate={openCollab} />
       <div className="flex min-h-0 flex-1">
         <main className="flex min-w-0 flex-1 flex-col" aria-label={t('Programa')}>
           <LanguageTabs />
@@ -209,7 +225,7 @@ const saveText = (s: SaveStatus): string => {
   }
 };
 
-function Header({ status, controls, onExport }: { readonly status: SaveStatus; readonly controls: PlcRunControls; readonly onExport: () => void }) {
+function Header({ status, controls, onExport, onVersions, onCollaborate }: { readonly onVersions: () => void; readonly onCollaborate: () => void; readonly status: SaveStatus; readonly controls: PlcRunControls; readonly onExport: () => void }) {
   const name = usePlc((s) => s.project.name);
   const store = usePlcStore();
   const run = usePlc((s) => s.run);
@@ -240,6 +256,12 @@ function Header({ status, controls, onExport }: { readonly status: SaveStatus; r
         </HeaderButton>
         <HeaderButton label={t('Rehacer')} disabled={!canRedo} onClick={() => store.getState().redo()}>
           <Redo2 size={17} />
+        </HeaderButton>
+        <HeaderButton label={t('Versiones del proyecto')} disabled={false} onClick={onVersions}>
+          <GitCompare size={17} />
+        </HeaderButton>
+        <HeaderButton label={t('Editar con otra persona')} disabled={false} onClick={onCollaborate}>
+          <Users size={17} />
         </HeaderButton>
       </div>
       <div className="flex-1" />

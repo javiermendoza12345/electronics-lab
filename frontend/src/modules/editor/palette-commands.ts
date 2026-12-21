@@ -19,6 +19,9 @@ export interface CommandDeps {
   readonly png: () => void;
   readonly svg: () => void;
   readonly pcb: (kind: PcbExport) => void;
+  readonly versions: () => void;
+  readonly collaborate: () => void;
+  readonly publish: () => void;
   readonly viewMode: ViewMode;
   readonly theme: ThemePreference;
 }
@@ -68,6 +71,9 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('focus', t('Modo foco'), toggleFocusMode, { shortcut: t('Ctrl+Mayús+F'), keywords: t('ocultar paneles pantalla completa') }),
     cmd('save', t('Guardar ahora'), d.save, { shortcut: 'Ctrl+S' }),
     cmd('export', t('Descargar el proyecto (.elab.json)'), d.exportProject, { keywords: t('exportar archivo json') }),
+    cmd('versions', t('Versiones del proyecto'), d.versions, { keywords: t('historial comparar restaurar diferencias') }),
+    cmd('collab', t('Editar con otra persona'), d.collaborate, { keywords: t('colaborar compartir tiempo real invitar') }),
+    cmd('publish', t('Publicar en la galería'), d.publish, { keywords: t('compartir comunidad coleccion') }),
     cmd('png', t('Guardar imagen PNG'), d.png, { keywords: t('exportar captura') }),
     cmd('svg', t('Guardar imagen SVG'), d.svg, { keywords: t('exportar vectorial') }),
     cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),

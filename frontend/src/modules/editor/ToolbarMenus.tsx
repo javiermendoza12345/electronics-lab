@@ -12,6 +12,7 @@ import {
   Clipboard,
   Copy,
   Factory,
+  GitCompare,
   CopyPlus,
   Group as GroupIcon,
   History,
@@ -32,7 +33,7 @@ import { t } from '../../app/i18n';
  * Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc.
  * `align="right"` lo abre hacia la izquierda, para los botones cercanos al borde derecho.
  */
-function Menu({ label, icon, disabled = false, align = 'left', children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly align?: 'left' | 'right'; readonly children: (close: () => void) => ReactNode }) {
+function Menu({ label, icon, disabled = false, align = 'left', footer, children }: { readonly label: string; readonly icon: ReactNode; readonly disabled?: boolean; readonly align?: 'left' | 'right'; readonly footer?: (close: () => void) => ReactNode; readonly children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,8 +57,11 @@ function Menu({ label, icon, disabled = false, align = 'left', children }: { rea
         {icon}
       </button>
       {open ? (
-        <div role="menu" aria-label={label} className={`card animate-pop-in absolute ${align === 'right' ? 'right-0 whitespace-nowrap' : 'left-0'} top-full z-30 mt-1 min-w-56 p-1 text-sm shadow-lg`}>
-          {children(() => setOpen(false))}
+        <div className={`card animate-pop-in absolute ${align === 'right' ? 'right-0 whitespace-nowrap' : 'left-0'} top-full z-30 mt-1 min-w-56 p-1 text-sm shadow-lg`}>
+          <div role="menu" aria-label={label}>
+            {children(() => setOpen(false))}
+          </div>
+          {footer?.(() => setOpen(false))}
         </div>
       ) : null}
     </div>
@@ -161,7 +165,7 @@ export function ArrangeMenu() {
 }
 
 /** Historial de cambios: cada paso se describe y se puede volver a cualquiera de ellos. */
-export function HistoryMenu() {
+export function HistoryMenu({ onVersions }: { readonly onVersions: () => void }) {
   const store = useEditorStore();
   const history = useEditor((s) => s.history);
   const states = [...history.past, history.present, ...history.future];
@@ -169,7 +173,22 @@ export function HistoryMenu() {
   // Del más reciente al más antiguo, como en los editores gráficos (solo con el menú abierto).
   const rows = () => states.map((c, i) => ({ i, label: i === 0 ? t('Estado inicial') : describeChange(states[i - 1] ?? c, c) })).reverse();
   return (
-    <Menu label={t('Historial de cambios')} icon={<History size={18} />} disabled={states.length < 2}>
+    <Menu
+      label={t('Historial de cambios')}
+      icon={<History size={18} />}
+      footer={(close) => (
+        <button
+          type="button"
+          onClick={() => {
+            onVersions();
+            close();
+          }}
+          className="mt-1 flex w-full items-center gap-2 border-t border-slate-200 px-2 py-1.5 text-left text-blue-800 hover:bg-slate-100"
+        >
+          <GitCompare size={15} /> {t('Versiones del proyecto…')}
+        </button>
+      )}
+    >
       {(close) => (
         <div className="max-h-80 overflow-y-auto" data-history>
           {rows().map((r) => (

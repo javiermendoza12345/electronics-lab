@@ -7,7 +7,8 @@ import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { registerParts, withLibrary } from '../app/user-parts';
-import { orthogonalPath } from './circuit/geometry';
+import { endPosition, orthogonalPath } from './circuit/geometry';
+import { rebaseHistory } from './circuit/merge';
 import { alignItems, expandGroups, groupItems, setWireColor, ungroupItems, type AlignMode, type AlignOptions } from './circuit/arrange';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
 import {
@@ -186,6 +187,10 @@ export interface EditorActions {
   clearSerial(componentId: string): void;
   /** Sustituye el código de una placa (programa y fuente). */
   setCode(unit: CodeUnit): void;
+  /** Vuelve al contenido de otra versión del proyecto (el circuito se puede deshacer). */
+  restore(version: Project): void;
+  /** Lleva el proyecto al estado compartido con otra persona, sin tocar lo que se puede deshacer. */
+  applyRemote(target: Project): void;
 }
 
 export type EditorStore = StoreApi<EditorState & EditorActions>;
@@ -464,6 +469,39 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         const p = get().project;
         const others = (p.code ?? []).filter((u) => u.boardComponentId !== unit.boardComponentId);
         set({ project: { ...p, code: [...others, unit] }, revision: get().revision + 1 });
+      },
+      applyRemote: (target) => {
+        const s = get();
+        const rebase = (h: History<Circuit>) => rebaseHistory(h, s.history.present, target.circuit, ctx.resolve);
+        const history = rebase(s.history);
+        const project: Project = { ...s.project, name: target.name, simulation: target.simulation, ...(target.code ? { code: target.code } : {}) };
+        const edited = history !== s.history;
+        const same = project.name === s.project.name && project.simulation === s.project.simulation && project.code === s.project.code;
+        if (!edited && same) return;
+        // Un cable a medio trazar se cancela si la otra persona borró la pieza de la que sale.
+        const draft = s.draft && endPosition(history.present, s.draft.from, ctx.resolve) ? { ...s.draft, restore: s.draft.restore && rebase(s.draft.restore) } : null;
+        set({
+          project: same ? s.project : project,
+          history,
+          draft,
+          selection: pruneSelection(history.present, s.selection),
+          revision: s.revision + 1,
+          circuitRevision: edited ? s.circuitRevision + 1 : s.circuitRevision,
+        });
+      },
+      restore: (version) => {
+        registerParts(version.library ?? []);
+        get().cancelDraft();
+        const s = get();
+        const project: Project = { ...s.project, simulation: version.simulation, code: version.code ?? [] };
+        set({
+          project,
+          history: push(s.history, version.circuit),
+          selection: EMPTY_SELECTION,
+          error: null,
+          revision: s.revision + 1,
+          circuitRevision: s.circuitRevision + 1,
+        });
       },
     };
   });

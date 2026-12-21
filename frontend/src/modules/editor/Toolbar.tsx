@@ -35,7 +35,7 @@ import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu, type PcbExport }
 import type { SaveStatus } from './useAutosave';
 import { t } from '../../app/i18n';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette }: { readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette, onVersions, onCollaborate, onPublish }: { readonly onVersions: () => void; readonly onCollaborate: () => void; readonly onPublish: () => void; readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -101,7 +101,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
       <ToolButton label={t('Rehacer (Ctrl+Y)')} disabled={!redoable} onClick={s.redo}>
         <Redo2 size={18} />
       </ToolButton>
-      <HistoryMenu />
+      <HistoryMenu onVersions={onVersions} />
       </Group>
       <Group>
       <ToolButton label={t('Alejar')} onClick={() => zoom(1 / 1.25)}>
@@ -127,7 +127,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
       <LanguageToggle />
       <ThemeToggle />
       <ImageMenu onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
-      <ShareButton makeLink={onShareLink} />
+      <ShareButton makeLink={onShareLink} onCollaborate={onCollaborate} onPublish={onPublish} />
       <button type="button" onClick={onExport} title={t('Exportar')} className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
         <Download size={16} /> <span className="sr-only xl:not-sr-only">{t('Exportar')}</span>
       </button>
