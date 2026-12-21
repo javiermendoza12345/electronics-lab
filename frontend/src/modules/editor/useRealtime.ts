@@ -2,6 +2,7 @@ import { lowerToAnalog, type AnalogCircuit } from '@elab/analog';
 import { buildNetlist } from '@elab/netlist';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { resolveType } from '../../app/catalog';
+import { expandCircuit } from '../../app/user-parts';
 import { realtimeSession } from '../../app/engines';
 import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '../../simulation';
 import type { EditorStore } from '../../stores/editor-store';
@@ -105,7 +106,14 @@ export function useRealtime(store: EditorStore): RealtimeControls {
   const start = useCallback(async () => {
     const s = store.getState();
     if (s.live.status === 'loading' || s.live.status === 'running') return;
-    const netlist = buildNetlist(s.history.present, { resolve: resolveType });
+    let expanded;
+    try {
+      expanded = expandCircuit(s.history.present);
+    } catch (e) {
+      s.setLive({ status: 'error', message: e instanceof Error ? e.message : String(e), diagnostics: [] });
+      return;
+    }
+    const netlist = buildNetlist(expanded, { resolve: resolveType });
     const { circuit, diagnostics } = lowerToAnalog(netlist, resolveType, {
       realtime: true,
       damaged: new Set(s.damaged.keys()),

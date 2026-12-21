@@ -1,3 +1,4 @@
+import { LibraryPart as LibraryPartSchema, type LibraryPart } from '@elab/schema';
 import { resolvePins } from '../app/catalog';
 import { AcademyRepository } from './academy';
 import { openDatabase, type ElabDatabase } from './db';
@@ -28,6 +29,28 @@ export function projects(): ProjectRepository {
   instance ??= new ProjectRepository(database(), { resolvePins, onChange: (change) => projectEvents().emit(change) });
   return instance;
 }
+
+/** «Mi biblioteca»: piezas propias guardadas en este navegador. */
+export const myParts = {
+  async list(): Promise<LibraryPart[]> {
+    const rows = await database().parts.toArray();
+    const valid: LibraryPart[] = [];
+    for (const row of rows) {
+      const parsed = LibraryPartSchema.safeParse(row.part);
+      if (parsed.success) valid.push(parsed.data);
+    }
+    return valid;
+  },
+  async save(part: LibraryPart): Promise<void> {
+    await database().parts.put({ typeId: part.typeId, updatedAt: new Date().toISOString(), part: LibraryPartSchema.parse(part) });
+  },
+  async remove(typeId: string): Promise<void> {
+    await database().parts.delete(typeId);
+  },
+  async has(typeId: string): Promise<boolean> {
+    return (await database().parts.get(typeId)) !== undefined;
+  },
+};
 
 /** Progreso de la Academia en el mismo almacenamiento local. */
 export function academy(): AcademyRepository {

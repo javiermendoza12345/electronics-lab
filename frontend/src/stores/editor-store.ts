@@ -6,6 +6,7 @@ import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+import { registerParts, withLibrary } from '../app/user-parts';
 import { orthogonalPath } from './circuit/geometry';
 import { alignItems, expandGroups, groupItems, setWireColor, ungroupItems, type AlignMode, type AlignOptions } from './circuit/arrange';
 import { createHistory, push, redo, undo, type History } from './circuit/history';
@@ -190,9 +191,11 @@ export interface EditorActions {
 export type EditorStore = StoreApi<EditorState & EditorActions>;
 
 /** Proyecto actual con el circuito del historial (lo que se guarda y exporta). */
-export const currentProject = (s: EditorState): Project => ({ ...s.project, circuit: s.history.present });
+export const currentProject = (s: EditorState): Project => withLibrary({ ...s.project, circuit: s.history.present });
 
 export function createEditorStore(project: Project, ctx: EditContext): EditorStore {
+  // Las piezas propias que trae el proyecto quedan disponibles en el catálogo.
+  registerParts(project.library ?? []);
   return createStore<EditorState & EditorActions>()((set, get) => {
     /** Aplica una edición al circuito presente; los errores de edición se muestran, no se lanzan. */
     const edit = (fn: (c: Circuit) => { circuit: Circuit; selection?: Selection; tool?: Tool } | Circuit): boolean => {

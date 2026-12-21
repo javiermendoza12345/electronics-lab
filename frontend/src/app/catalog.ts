@@ -2,6 +2,7 @@ import { createCatalog } from '@elab/catalog';
 import { ComponentRegistry, type ComponentDefinition } from '@elab/component-sdk';
 import type { EditContext } from '../stores/circuit/operations';
 import { lang, t } from './i18n';
+import { userDefinition, userParts } from './user-parts';
 
 /**
  * Textos de una pieza en el idioma de la interfaz: nombre, propiedades y descripción. Los
@@ -28,9 +29,13 @@ function localizedCatalog(): ComponentRegistry {
 /** Catálogo de componentes de la aplicación (único). */
 export const catalog = localizedCatalog();
 
-export const resolveType = (typeId: string) => catalog.get(typeId);
+/** Tipo de componente: del catálogo o una pieza propia registrada. */
+export const resolveType = (typeId: string): ComponentDefinition | undefined => catalog.get(typeId) ?? userDefinition(typeId);
 
-export const resolvePins = (typeId: string): readonly string[] | undefined => catalog.get(typeId)?.pins.map((p) => p.id);
+export const resolvePins = (typeId: string): readonly string[] | undefined => resolveType(typeId)?.pins.map((p) => p.id);
+
+/** Catálogo y piezas propias, para buscar y colocar. */
+export const allTypes = (): ComponentDefinition[] => [...catalog.list(), ...userParts().flatMap((p) => userDefinition(p.typeId) ?? [])];
 
 export const editContext: EditContext = {
   resolve: resolveType,

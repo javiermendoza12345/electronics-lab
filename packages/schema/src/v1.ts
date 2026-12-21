@@ -149,6 +149,63 @@ export const PlcProgram = z.strictObject({
   wires: z.array(FbdWire).max(2_000),
 });
 
+/** Trazo del símbolo de una pieza propia, en unidades de rejilla (igual que el SDK). */
+const ShapeCoord = Finite.min(-200).max(200);
+export const SymbolShape = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('line'), points: z.array(ShapeCoord).min(4).max(400) }),
+  z.strictObject({ type: z.literal('rect'), x: ShapeCoord, y: ShapeCoord, width: Finite.positive().max(400), height: Finite.positive().max(400) }),
+  z.strictObject({ type: z.literal('circle'), x: ShapeCoord, y: ShapeCoord, radius: Finite.positive().max(200) }),
+  z.strictObject({ type: z.literal('polygon'), points: z.array(ShapeCoord).min(6).max(400), filled: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('text'), x: ShapeCoord, y: ShapeCoord, text: z.string().min(1).max(40), size: Finite.min(4).max(64).optional() }),
+]);
+
+const GridInt = z.number().int().min(-200).max(200);
+export const LibraryPin = z.strictObject({
+  id: z.string().regex(/^[A-Za-z0-9_+-]{1,16}$/, 'identificador de pin inválido'),
+  label: z.string().max(32),
+  position: z.strictObject({ x: GridInt, y: GridInt }),
+});
+
+/** Parámetro numérico de una pieza propia (los `params:` de un `.subckt`). */
+export const LibraryParam = z.strictObject({
+  key: z.string().regex(/^[A-Za-z_]\w{0,31}$/, 'nombre de parámetro inválido'),
+  label: z.string().min(1).max(64),
+  default: Finite,
+  unit: z.string().max(8).optional(),
+});
+
+/**
+ * Modelo SPICE de una pieza propia: el texto del `.subckt` (con sus `.model` y
+ * subcircuitos auxiliares) y qué pin del símbolo va a cada puerto, en orden. Solo lo
+ * simula ngspice.
+ */
+export const SpicePartModel = z.strictObject({
+  kind: z.literal('spice'),
+  subckt: z.string().regex(/^[^\s]{1,64}$/, 'nombre de subcircuito inválido'),
+  text: z.string().min(1).max(200_000),
+  /** Pin del símbolo conectado a cada puerto del `.subckt`, en el orden de sus puertos. */
+  ports: z.array(z.string().max(16)).min(1).max(64),
+});
+
+/** Bloque reutilizable: un circuito con «puertos» que se coloca como una sola pieza. */
+export const BlockPartModel = z.strictObject({
+  kind: z.literal('block'),
+  circuit: Circuit,
+});
+
+/** Pieza de la biblioteca del usuario (símbolo dibujado por él y su modelo). */
+export const LibraryPart = z.strictObject({
+  typeId: z.string().regex(/^user\.[a-z0-9][a-z0-9-]{0,62}$/, 'typeId de pieza propia inválido'),
+  version: z.number().int().min(1),
+  name: z.string().min(1).max(64),
+  refPrefix: z.string().regex(/^[A-Z]{1,4}$/, 'prefijo de referencia inválido'),
+  description: z.string().max(2_000),
+  pins: z.array(LibraryPin).min(1).max(64),
+  symbol: z.strictObject({ width: Finite.positive().max(400), height: Finite.positive().max(400), shapes: z.array(SymbolShape).max(500) }),
+  params: z.array(LibraryParam).max(16),
+  model: z.discriminatedUnion('kind', [SpicePartModel, BlockPartModel]),
+});
+
 export const ProjectKind = z.enum(['analog', 'digital', 'arduino', 'plc', 'mixed']);
 
 export const Project = z.strictObject({
@@ -158,6 +215,8 @@ export const Project = z.strictObject({
   circuit: Circuit,
   code: z.array(CodeUnit).max(16).optional(),
   plc: PlcProgram.optional(),
+  /** Piezas propias y bloques que usa el circuito: viajan con el proyecto. */
+  library: z.array(LibraryPart).max(200).optional(),
   simulation: SimulationConfig,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -200,4 +259,10 @@ export type FbdPinRef = z.infer<typeof FbdPinRef>;
 export type FbdWire = z.infer<typeof FbdWire>;
 export type PlcProgram = z.infer<typeof PlcProgram>;
 export type Project = z.infer<typeof Project>;
+export type SymbolShapeData = z.infer<typeof SymbolShape>;
+export type LibraryPin = z.infer<typeof LibraryPin>;
+export type LibraryParam = z.infer<typeof LibraryParam>;
+export type SpicePartModel = z.infer<typeof SpicePartModel>;
+export type BlockPartModel = z.infer<typeof BlockPartModel>;
+export type LibraryPart = z.infer<typeof LibraryPart>;
 export type ProjectFileV1 = z.infer<typeof ProjectFileV1>;

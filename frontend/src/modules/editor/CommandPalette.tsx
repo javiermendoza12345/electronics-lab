@@ -2,7 +2,7 @@ import { CATEGORY_LABELS } from '@elab/catalog';
 import type { ComponentDefinition } from '@elab/component-sdk';
 import { Command, CornerDownLeft, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { catalog, resolveType } from '../../app/catalog';
+import { allTypes, resolveType } from '../../app/catalog';
 import { useIsActiveTab } from '../../app/active-tab';
 import { componentBounds } from '../../stores/circuit/geometry';
 import { key } from '../../stores/circuit/selection';
@@ -65,7 +65,7 @@ export function CommandPalette({ getCommands, onClose }: { readonly getCommands:
     return [
       ...getCommands(),
       ...circuitItems(s.history.present, resolveType, reveal),
-      ...libraryItems(catalog.list(), categoryLabel, (typeId) => store.getState().setTool({ kind: 'place', typeId })),
+      ...libraryItems(allTypes(), categoryLabel, (typeId) => store.getState().setTool({ kind: 'place', typeId })),
     ];
     // Se calcula al abrir: la paleta es modal y el circuito no cambia mientras está abierta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
