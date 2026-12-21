@@ -125,3 +125,9 @@ export function useRunningExam(): ExamRecord | undefined {
   const now = useNow(all.some((e) => !e.finished));
   return all.find((e) => isRunning(e, now));
 }
+
+/** Examen en marcha sin ayudas: ni el tutor ni otra persona pueden echar una mano, en ningún proyecto. */
+export function useHelpLocked(): boolean {
+  const exam = useRunningExam();
+  return exam !== undefined && !exam.help;
+}

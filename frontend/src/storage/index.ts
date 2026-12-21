@@ -4,15 +4,18 @@ import { AcademyRepository } from './academy';
 import { openDatabase, type ElabDatabase } from './db';
 import { ProjectEvents } from './events';
 import { ProjectRepository } from './projects';
+import { VersionRepository } from './versions';
 
 export type { TutorialProgress } from './academy';
 
 export { exportFileName, type ProjectSummary, type SaveOutcome } from './projects';
 export type { ProjectChange } from './events';
 export type { ProjectRepository } from './projects';
+export type { ProjectVersion } from './versions';
 
 let db: ElabDatabase | null = null;
 let instance: ProjectRepository | null = null;
+let versionsInstance: VersionRepository | null = null;
 let academyInstance: AcademyRepository | null = null;
 let events: ProjectEvents | null = null;
 
@@ -28,6 +31,12 @@ export function projectEvents(): ProjectEvents {
 export function projects(): ProjectRepository {
   instance ??= new ProjectRepository(database(), { resolvePins, onChange: (change) => projectEvents().emit(change) });
   return instance;
+}
+
+/** Historial de versiones de los proyectos de este navegador. */
+export function versions(): VersionRepository {
+  versionsInstance ??= new VersionRepository(database());
+  return versionsInstance;
 }
 
 /** «Mi biblioteca»: piezas propias guardadas en este navegador. */

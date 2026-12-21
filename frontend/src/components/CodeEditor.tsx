@@ -7,6 +7,7 @@ import { EditorView } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { debugGutter, showBreakpoints, showCurrentLine } from './debug-gutter';
+import { textDelta } from '../stores/diff/text-delta';
 
 export interface CodeEditorProps {
   readonly value: string;
@@ -161,11 +162,9 @@ export function CodeEditor({ value, onChange, label, language = 'cpp', diagnosti
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const current = view.state.doc.toString();
-    if (current !== value)
-      view.dispatch({
-        changes: { from: 0, to: current.length, insert: value },
-      });
+    // Solo el tramo distinto: así el cursor no salta cuando el cambio lo hace otra persona.
+    const delta = textDelta(view.state.doc.toString(), value);
+    if (delta) view.dispatch({ changes: delta });
   }, [value]);
 
   useEffect(() => {
