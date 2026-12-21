@@ -129,7 +129,7 @@ function lowerFunctionGenerator(c: LowerContext): void {
   if (!shape) return c.bad('forma de onda');
   if (!(frequency > 0)) return c.bad('frecuencia');
   if (!Number.isFinite(amplitude) || !Number.isFinite(offset)) return c.bad('amplitud');
-  const base = { ...c.base, kind: 'V' as const, name: c.name('V', c.inst.ref), p: c.net('+'), n: c.net('-'), ac: { magnitude: amplitude, phaseDeg: 0 } };
+  const base = { ...c.base, kind: 'V' as const, name: c.name('V', c.inst.ref), p: c.net('+'), n: c.net('-'), ac: { magnitude: 1, phaseDeg: 0 } };
   if (shape === 'sine') {
     c.out.elements.push({ ...base, dc: offset, sine: { offset, amplitude, frequency, phaseDeg: 0 } });
     return;

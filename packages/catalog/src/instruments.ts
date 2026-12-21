@@ -112,7 +112,7 @@ export const functionGenerator = defineComponent({
   models: analog('FGEN'),
   docs: {
     description:
-      'Fuente de señal de laboratorio: senoidal, cuadrada (con ciclo de trabajo), triangular, diente de sierra o barrido de frecuencia. La amplitud es de pico, alrededor del desplazamiento. En el análisis AC aporta su amplitud como señal de prueba, para el diagrama de Bode.',
+      'Fuente de señal de laboratorio: senoidal, cuadrada (con ciclo de trabajo), triangular, diente de sierra o barrido de frecuencia. La amplitud es de pico, alrededor del desplazamiento. En el análisis AC es una señal de prueba de 1 V: el diagrama de Bode muestra directamente la ganancia de cada punto.',
   },
 });
 

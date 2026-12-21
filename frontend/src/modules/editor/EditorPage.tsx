@@ -180,6 +180,15 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       devices: liveFrame?.devices,
     });
   }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
+  // Un fusible fundido se dibuja con el hilo roto.
+  const damaged = useEditor((s) => s.damaged);
+  const artLiveShown = useMemo(() => {
+    const blown = [...damaged.values()].filter((d) => d.kind === 'blown');
+    if (blown.length === 0) return artLive;
+    const next = new Map(artLive);
+    for (const d of blown) next.set(d.componentId, { ...next.get(d.componentId), active: true });
+    return next;
+  }, [artLive, damaged]);
   const advice = useAdvice();
   const warnings = useMemo(() => adviceMarks(advice), [advice]);
   const liveRunning = live.status === 'running';
@@ -245,7 +254,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               {...(readings ? { readings } : {})}
               warnings={warnings}
               {...(overlay ? { live: overlay } : {})}
-              artLive={artLive}
+              artLive={artLiveShown}
               onStage={onStage}
               probe={probe}
               {...(liveRunning ? { onPress: realtime.press } : {})}
