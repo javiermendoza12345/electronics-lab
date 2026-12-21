@@ -9,6 +9,7 @@ import {
   MousePointer2,
   Redo2,
   RotateCw,
+  Search,
   Spline,
   Tag,
   Trash2,
@@ -32,7 +33,7 @@ import { ShareButton } from './ShareButton';
 import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette }: { readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -114,6 +115,9 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: 
         <Focus size={18} />
       </ToolButton>
       </Group>
+      <ToolButton label="Buscar en el circuito y comandos (Ctrl+K)" onClick={onPalette}>
+        <Search size={18} />
+      </ToolButton>
       <ViewToggle />
       {/* Un solo bloque a la derecha: si no cabe en la fila, baja entero y sigue alineado a la derecha. */}
       <div className="ml-auto flex shrink-0 items-center gap-1">

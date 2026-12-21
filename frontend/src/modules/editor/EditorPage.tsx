@@ -9,7 +9,8 @@ import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
 import { dashboardHref, navigate } from '../../app/router';
 import { updateTab } from '../../app/tabs';
-import { useTheme } from '../../app/theme';
+import { useTheme, useThemePreference } from '../../app/theme';
+import { useViewMode } from '../../app/view-mode';
 import { downloadText, exportFileName, projects } from '../../storage';
 import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
@@ -25,6 +26,8 @@ import { sheetsPdf } from './pcb/pdf';
 import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
+import { CommandPalette, usePaletteShortcut } from './CommandPalette';
+import { editorCommands } from './palette-commands';
 import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel, SectionToggle } from './NetlistPanel';
 import { CollapsedRail, PanelButton } from './PanelToggle';
@@ -231,10 +234,31 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const togglePalette = useCallback(() => setPaletteOpen((open) => !open), []);
+  usePaletteShortcut(togglePalette);
+  const viewMode = useViewMode();
+  const themePreference = useThemePreference();
+  const interactive = useEditor((s) => s.project.simulation.analysis === 'interactive');
+  const getCommands = () =>
+    editorCommands({
+      store,
+      simulate: () => (interactive ? void realtime.start() : void run()),
+      stop: () => (interactive ? realtime.stop() : stop()),
+      save,
+      exportProject: () => void onExport(),
+      png: onPng,
+      svg: onSvg,
+      pcb: onPcb,
+      viewMode,
+      theme: themePreference,
+    });
+
   return (
     <div className="flex h-full flex-col bg-slate-50">
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
-      <Toolbar status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      {paletteOpen ? <CommandPalette getCommands={getCommands} onClose={() => setPaletteOpen(false)} /> : null}
+      <Toolbar onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
