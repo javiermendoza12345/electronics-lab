@@ -20,8 +20,7 @@ async def contar():
 
 
 async def principal():
-    asyncio.create_task(parpadear(150))
-    await contar()
+    await asyncio.gather(parpadear(150), contar())
 
 
 asyncio.run(principal())
