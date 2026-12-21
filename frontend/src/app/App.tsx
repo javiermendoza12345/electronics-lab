@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Dashboard } from '../modules/dashboard/Dashboard';
 import { useRoute } from './router';
 import { openTab, restoreTabs, useTabs } from './tabs';
+import { ExamWatcher } from '../modules/teacher/ExamClock';
 import { UpdateBanner } from './UpdateBanner';
 import { Workspace } from './Workspace';
 import { t } from './i18n';
@@ -40,6 +41,7 @@ export function App() {
     <>
       {workspace ? <Workspace activeId={activeId} /> : null}
       {activeId === null ? <Page /> : null}
+      <ExamWatcher />
       <UpdateBanner />
     </>
   );

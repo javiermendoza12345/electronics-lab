@@ -25,6 +25,8 @@ export interface TutorialProgress {
   readonly quiz?: { readonly correct: number; readonly total: number; readonly passed: boolean };
   /** Cuándo se completó (prácticas y retos: comprobación superada o marcada a mano). */
   readonly completedAt?: string;
+  /** Examen: el proyecto tal como quedó al entregar o al acabarse el tiempo. */
+  readonly frozen?: Project;
   readonly updatedAt: string;
 }
 

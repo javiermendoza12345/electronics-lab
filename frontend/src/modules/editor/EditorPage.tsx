@@ -37,6 +37,8 @@ import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
 import { Toolbar } from './Toolbar';
+import { TutorPanel } from './TutorPanel';
+import { useRunningExam } from '../../app/exam';
 import type { PcbExport } from './ToolbarMenus';
 import { useAutosave } from './useAutosave';
 import { SyncBanner, type SyncActions } from './SyncBanner';
@@ -293,6 +295,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const [paletteOpen, setPaletteOpen] = useState(false);
   const togglePalette = useCallback(() => setPaletteOpen((open) => !open), []);
   usePaletteShortcut(togglePalette);
+  const [tutorOpen, setTutorOpen] = useState(false);
+  const closeTutor = useCallback(() => setTutorOpen(false), []);
+  // En un examen sin ayudas el tutor no está disponible, ni siquiera en otro proyecto.
+  const exam = useRunningExam();
+  const tutorLocked = exam !== undefined && !exam.help;
   const viewMode = useViewMode();
   const themePreference = useThemePreference();
   const interactive = useEditor((s) => s.project.simulation.analysis === 'interactive');
@@ -309,6 +316,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       versions: openVersions,
       collaborate: openCollab,
       publish,
+      tutor: tutorLocked ? null : () => setTutorOpen(true),
       viewMode,
       theme: themePreference,
     });
@@ -354,6 +362,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
             />
             {session ? <PeerOverlay session={session} /> : null}
             <LiveBadge session={session} onOpen={openCollab} className="absolute right-3 top-2" />
+            {tutorOpen && !tutorLocked ? <TutorPanel onClose={closeTutor} /> : null}
             <ToolHint />
             <ErrorToast />
           </div>
@@ -361,7 +370,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
         </main>
         <RightSidebar netlist={netlist} voltages={voltages} />
       </div>
-      <StatusBar onRun={() => void run()} onStop={stop} realtime={realtime} />
+      <StatusBar tutor={{ open: tutorOpen, locked: tutorLocked, toggle: () => setTutorOpen((o) => !o) }} onRun={() => void run()} onStop={stop} realtime={realtime} />
     </div>
   );
 }

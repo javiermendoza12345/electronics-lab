@@ -282,7 +282,7 @@ function Header({ status, controls, onExport, onVersions, onCollaborate }: { rea
         <select value={example} onChange={(e) => setExample(e.target.value)} className="rounded-md border border-slate-300 bg-surface px-1 py-0.5 text-xs">
           {PLC_EXAMPLES.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.name}
+              {t(x.name)}
             </option>
           ))}
         </select>
@@ -311,7 +311,7 @@ function Header({ status, controls, onExport, onVersions, onCollaborate }: { rea
           <option value="none">{t('Ninguno (entradas manuales)')}</option>
           {[...PROCESSES.values()].map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {t(p.name)}
             </option>
           ))}
         </select>

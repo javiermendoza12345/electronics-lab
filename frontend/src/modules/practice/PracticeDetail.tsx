@@ -1,5 +1,5 @@
 import type { CheckResult } from '@elab/academy';
-import { PRACTICE_LEVEL_LABELS, practiceById, practiceNumber, PRACTICE_PROJECTS, type PracticeProject } from '@elab/content/practice';
+import type { PracticeProject } from '@elab/content/practice';
 import { ArrowLeft, ArrowRight, CheckCircle2, ExternalLink, RotateCcw, XCircle } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { editorHref, navigate, practiceHref, practicesHref } from '../../app/router';
@@ -10,6 +10,7 @@ import { CircuitDiagram } from '../academy/CircuitDiagram';
 import { Rich } from '../academy/Rich';
 import { practiceKey } from './achievements';
 import { DomainBadge } from './PracticePage';
+import { PRACTICE_LEVEL_LABELS, PRACTICE_PROJECTS, practiceById, practiceNumber } from '../../app/content';
 import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
@@ -254,7 +255,7 @@ function CheckCopy({ practice, onPassed }: { readonly practice: PracticeProject;
     <div className="mt-3 rounded border border-slate-200 bg-surface p-3">
       <p className="text-sm text-slate-600">{t('¿Has cambiado tu copia o la has montado tú? Compruébala con los mismos criterios.')}</p>
       <button type="button" onClick={() => void check()} disabled={correction.state === 'running'} className="btn-secondary mt-2">
-        {correction.state === 'running' ? 'Comprobando…' : t('Comprobar mi copia')}
+        {correction.state === 'running' ? t('Comprobando…') : t('Comprobar mi copia')}
       </button>
       {correction.state === 'error' ? <p className="mt-2 text-sm text-red-800">{correction.message}</p> : null}
       {correction.state === 'done' ? (

@@ -1,14 +1,8 @@
 import {
-  CHALLENGES,
-  PRACTICE_DOMAIN_LABELS,
   PRACTICE_LEVELS,
-  PRACTICE_LEVEL_LABELS,
-  PRACTICE_LEVEL_TEXT,
-  PRACTICE_PROJECTS,
   badges,
   levelProgress,
   practiceDomain,
-  practiceNumber,
   projectDomain,
   type Achievements,
   type Badge,
@@ -22,6 +16,7 @@ import { Award, CheckCircle2, Crown, Flame, GraduationCap, Layers, Sparkles, Tar
 import { useState } from 'react';
 import { challengeHref, practiceHref, teacherHref } from '../../app/router';
 import { AppHeader } from '../../components/AppHeader';
+import { CHALLENGES, PRACTICE_DOMAIN_LABELS, PRACTICE_LEVEL_LABELS, PRACTICE_LEVEL_TEXT, PRACTICE_PROJECTS, practiceNumber } from '../../app/content';
 import { t } from '../../app/i18n';
 import { useAchievements } from './achievements';
 
@@ -206,7 +201,7 @@ const LEVEL_BAR: Readonly<Record<string, string>> = { novato: 'bg-emerald-500', 
 /** Progreso por nivel e insignias. Todo se guarda en este navegador, sin cuenta. */
 function ProgressPanel({ achievements }: { readonly achievements: Achievements }) {
   const levels = levelProgress(achievements);
-  const all = badges(achievements);
+  const all = badges(achievements, t);
   const earned = all.filter((b) => b.earned).length;
   return (
     <section aria-labelledby="progreso" className="card grid gap-6 p-5 lg:grid-cols-[2fr_3fr]">

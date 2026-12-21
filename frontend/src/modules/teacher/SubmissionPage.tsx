@@ -1,5 +1,5 @@
 import type { CheckResult } from '@elab/academy';
-import { ExternalLink, Inbox } from 'lucide-react';
+import { AlertTriangle, ExternalLink, Inbox, Timer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { resolvePins } from '../../app/catalog';
 import { dashboardHref, editorHref, navigate } from '../../app/router';
@@ -7,7 +7,8 @@ import { AppHeader } from '../../components/AppHeader';
 import { ExerciseVerifier } from '../../simulation/academy/verifier';
 import { projects } from '../../storage';
 import { ResultList } from '../practice/ResultList';
-import { decodeSubmission, type Submission } from './task';
+import { decodeSubmission, examTiming, type Submission } from './task';
+import { formatCountdown } from '../../app/exam';
 import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
@@ -87,6 +88,8 @@ export function SubmissionPage({ payload }: { readonly payload: string }) {
           <p className="text-sm text-slate-600">{t('Entregada el')} {new Date(sub.submittedAt).toLocaleString('es')}.</p>
         </header>
 
+        <ExamSummary sub={sub} />
+
         <section className="card space-y-3 p-5" aria-label={t('Nota')}>
           {results ? (
             <>
@@ -112,5 +115,26 @@ export function SubmissionPage({ payload }: { readonly payload: string }) {
         </div>
       </article>
     </div>
+  );
+}
+
+/** Tiempo empleado en un examen y aviso si las horas no cuadran con el límite. */
+function ExamSummary({ sub }: { readonly sub: Submission }) {
+  const timing = examTiming(sub);
+  if (!timing) return null;
+  return (
+    <section className="card space-y-2 p-5 text-sm text-slate-700" aria-label={t('Tiempo del examen')}>
+      <p className="flex items-center gap-2 font-medium text-slate-900" data-testid="exam-time">
+        <Timer size={16} />
+        {sub.exam ? t('Empleó {0} de {1} minutos.', { 0: formatCountdown(timing.usedMs), 1: formatCountdown(timing.limitMs) }) : t('La entrega no dice cuándo empezó el examen.')}{' '}
+        {sub.exam?.reason === 'timeout' ? t('Se cerró al acabarse el tiempo.') : ''}
+      </p>
+      {timing.suspicious ? (
+        <p role="alert" className="flex items-start gap-2 text-red-800">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" /> {t('Las horas no encajan con el límite: el proyecto se entregó o se modificó fuera de tiempo.')}
+        </p>
+      ) : null}
+      <p className="text-xs text-slate-500">{t('Los tiempos salen del reloj del equipo del alumno. Sin servidor no se pueden garantizar: para un examen importante, vigila el aula.')}</p>
+    </section>
   );
 }

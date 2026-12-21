@@ -22,6 +22,8 @@ export interface CommandDeps {
   readonly versions: () => void;
   readonly collaborate: () => void;
   readonly publish: () => void;
+  /** Abre el tutor; null si no está disponible (examen). */
+  readonly tutor: (() => void) | null;
   readonly viewMode: ViewMode;
   readonly theme: ThemePreference;
 }
@@ -41,6 +43,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
   return [
     cmd('run', t('Iniciar simulación'), d.simulate, { keywords: t('simular ejecutar play correr analizar') }),
     cmd('stop', t('Parar simulación'), d.stop, { keywords: t('detener stop') }),
+    ...(d.tutor ? [cmd('tutor', t('Tutor: ¿por qué no funciona?'), d.tutor, { keywords: t('ayuda error fallo explicar diagnostico') })] : []),
     cmd('wire', t('Herramienta cable'), () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: t('conectar unir trazar') }),
     cmd('label', t('Herramienta etiqueta de red'), () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: t('nombre red net') }),
     cmd('select', t('Herramienta seleccionar'), () => s.setTool({ kind: 'select' }), { shortcut: 'V' }),

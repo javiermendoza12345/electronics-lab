@@ -4,6 +4,7 @@ import { projectEvents, projects, type ProjectSummary } from '../storage';
 import { ActiveTabContext } from './active-tab';
 import { dashboardHref, editorHref, navigate, replaceRoute } from './router';
 import { closeTab, moveTab, retainTabs, updateTab, useTabs, type OpenTab } from './tabs';
+import { ExamClock } from '../modules/teacher/ExamClock';
 import { t } from './i18n';
 
 const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
@@ -160,6 +161,7 @@ function TabBar({ tabs, activeId, onClose }: { readonly tabs: readonly OpenTab[]
           );
         })}
       </div>
+      <ExamClock />
       <OpenMenu tabs={tabs} />
     </nav>
   );

@@ -43,6 +43,13 @@ function badge(id: string, title: string, description: string, icon: BadgeIcon, 
   return { id, title, description, icon, tone, done: capped, total, earned: capped >= total };
 }
 
+/** Traduce un texto y sustituye sus marcadores `{0}`; por defecto lo deja en español. */
+export type Say = (es: string, vars?: Readonly<Record<number, string | number>>) => string;
+const spanish: Say = (es, vars) => es.replace(/\{(\d+)\}/g, (_, i: string) => String(vars?.[Number(i)] ?? ''));
+
+/** Un rótulo dentro de una frase: en minúscula, salvo los nombres propios y las siglas. */
+const inSentence = (label: string): string => (/^(Arduino|[A-Z]{2,})\b/.test(label) ? label : label.toLowerCase());
+
 /** Progreso de cada nivel: prácticas y retos completados. */
 export function levelProgress(a: Achievements): LevelProgress[] {
   return PRACTICE_LEVELS.map((level) => {
@@ -57,7 +64,7 @@ export function levelProgress(a: Achievements): LevelProgress[] {
  * Solo cuentan los identificadores que existen: si un proyecto desaparece del catálogo, su
  * progreso guardado no infla los contadores.
  */
-export function badges(a: Achievements): Badge[] {
+export function badges(a: Achievements, say: Say = spanish): Badge[] {
   const practiceIds = ALL.map((p) => p.id);
   const challengeIds = CHALLENGES.map((c) => c.id);
   const practices = count(practiceIds, a.practices);
@@ -65,18 +72,20 @@ export function badges(a: Achievements): Badge[] {
   const domains = Object.keys(PRACTICE_DOMAIN_LABELS) as PracticeDomain[];
 
   return [
-    badge('primer-circuito', 'Primer circuito', 'Completa tu primera práctica.', 'spark', 'general', practices, 1),
-    badge('primer-reto', 'Primer reto', 'Supera tu primer reto.', 'target', 'general', challenges, 1),
+    badge('primer-circuito', say('Primer circuito'), say('Completa tu primera práctica.'), 'spark', 'general', practices, 1),
+    badge('primer-reto', say('Primer reto'), say('Supera tu primer reto.'), 'target', 'general', challenges, 1),
     ...PRACTICE_LEVELS.map((level) => {
       const ids = ALL.filter((p) => p.level === level).map((p) => p.id);
-      return badge(`nivel-${level}`, `Nivel ${PRACTICE_LEVEL_LABELS[level].toLowerCase()}`, `Completa las ${ids.length} prácticas del nivel ${PRACTICE_LEVEL_LABELS[level].toLowerCase()}.`, 'level', level, count(ids, a.practices), ids.length);
+      const label = say(PRACTICE_LEVEL_LABELS[level]).toLowerCase();
+      return badge(`nivel-${level}`, say('Nivel {0}', { 0: label }), say('Completa las {0} prácticas del nivel {1}.', { 0: ids.length, 1: label }), 'level', level, count(ids, a.practices), ids.length);
     }),
     ...domains.map((d) => {
       const ids = ALL.filter((p) => practiceDomain(p) === d).map((p) => p.id);
-      return badge(`tipo-${d}`, `Especialista ${PRACTICE_DOMAIN_LABELS[d].toLowerCase()}`, `Completa todas las prácticas de tipo ${PRACTICE_DOMAIN_LABELS[d].toLowerCase()} (${ids.length}).`, 'domain', d, count(ids, a.practices), ids.length);
+      const label = inSentence(say(PRACTICE_DOMAIN_LABELS[d]));
+      return badge(`tipo-${d}`, say('Especialista {0}', { 0: label }), say('Completa todas las prácticas de tipo {0} ({1}).', { 0: label, 1: ids.length }), 'domain', d, count(ids, a.practices), ids.length);
     }),
-    badge('diez-practicas', 'Constancia', 'Completa 10 prácticas.', 'streak', 'general', practices, 10),
-    badge('todos-los-retos', 'Retador', `Supera los ${challengeIds.length} retos.`, 'trophy', 'general', challenges, challengeIds.length),
-    badge('laboratorio-completo', 'Laboratorio completo', `Completa las ${practiceIds.length} prácticas y todos los retos.`, 'crown', 'general', practices + challenges, practiceIds.length + challengeIds.length),
+    badge('diez-practicas', say('Constancia'), say('Completa 10 prácticas.'), 'streak', 'general', practices, 10),
+    badge('todos-los-retos', say('Retador'), say('Supera los {0} retos.', { 0: challengeIds.length }), 'trophy', 'general', challenges, challengeIds.length),
+    badge('laboratorio-completo', say('Laboratorio completo'), say('Completa las {0} prácticas y todos los retos.', { 0: practiceIds.length }), 'crown', 'general', practices + challenges, practiceIds.length + challengeIds.length),
   ];
 }
