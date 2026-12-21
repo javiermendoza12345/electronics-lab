@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { verifyProject, type Check } from '@elab/academy';
+import { verifyProject, type Check, type VerifyLang } from '@elab/academy';
 import { Project } from '@elab/schema';
 
 /**
@@ -8,15 +8,15 @@ import { Project } from '@elab/schema';
  */
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
-scope.onmessage = (event: MessageEvent<{ readonly id: number; readonly project: unknown; readonly checks: readonly Check[] }>) => {
-  const { id, project, checks } = event.data;
+scope.onmessage = (event: MessageEvent<{ readonly id: number; readonly project: unknown; readonly checks: readonly Check[]; readonly lang?: VerifyLang }>) => {
+  const { id, project, checks, lang = 'es' } = event.data;
   const parsed = Project.safeParse(project);
   if (!parsed.success) {
-    scope.postMessage({ id, error: 'El proyecto no es válido.' });
+    scope.postMessage({ id, error: lang === 'en' ? 'The project is not valid.' : 'El proyecto no es válido.' });
     return;
   }
   try {
-    scope.postMessage({ id, results: verifyProject(parsed.data, checks) });
+    scope.postMessage({ id, results: verifyProject(parsed.data, checks, lang) });
   } catch (e) {
     scope.postMessage({ id, error: e instanceof Error ? e.message : String(e) });
   }

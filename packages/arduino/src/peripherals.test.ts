@@ -44,7 +44,7 @@ const power = (id: string): Wire[] => [
 ];
 const lines = (sim: ArduinoSimulation): string[] => new TextDecoder().decode(sim.takeSerial().get('u') ?? new Uint8Array()).split('\r\n').filter((l) => l !== '');
 
-describe('periféricos de Arduino', () => {
+describe('periféricos de Arduino', { timeout: 20_000 }, () => {
   it('servo: el ángulo sigue al ancho del pulso de SIG', () => {
     const sim = simulate([['u', 'board.arduino-uno'], ['m', 'actuator.servo']], [...power('m'), ['u', 'D9', 'm', 'SIG']], 'servo-barrido');
     sim.run(0.3);

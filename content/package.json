@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./tutorials/index.ts",
-    "./practice": "./practice/index.ts"
+    "./practice": "./practice/index.ts",
+    "./translate": "./translate.ts",
+    "./locales/en.json": "./locales/en.json"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
