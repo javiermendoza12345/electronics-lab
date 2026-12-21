@@ -24,6 +24,9 @@ export interface RefPrice {
 const tayda = (usd: number, sku: string): RefPrice => ({ usd, sku, supplier: 'tayda' });
 const lcsc = (usd: number, sku: string): RefPrice => ({ usd, sku, supplier: 'lcsc' });
 
+/** Mismo valor nominal, sin depender del redondeo de los decimales. */
+const isValue = (value: number, nominal: number): boolean => Math.abs(value - nominal) < nominal * 1e-6;
+
 /** Precio de una pieza según su tipo, su modelo o color y su valor. */
 export function refPrice(typeId: string, variant: string, value: number): RefPrice | undefined {
   switch (typeId) {
@@ -31,12 +34,12 @@ export function refPrice(typeId: string, variant: string, value: number): RefPri
       return tayda(0.015, '');
     case 'passive.capacitor':
       // Discos cerámicos de 50 V: 100 pF a 100 nF al mismo precio; 150 y 220 nF, al doble.
-      if (value >= 47e-12 && value <= 100e-9) return tayda(0.01, value === 100e-9 ? 'A-553' : '');
-      return value > 100e-9 && value <= 220e-9 ? tayda(0.02, '') : undefined;
+      if (value > 46e-12 && value < 101e-9) return tayda(0.01, isValue(value, 100e-9) ? 'A-553' : '');
+      return value > 149e-9 && value < 221e-9 ? tayda(0.02, '') : undefined;
     case 'passive.capacitor-electrolytic':
       return ({ '10': tayda(0.02, 'A-4534'), '100': tayda(0.3, 'A-8966'), '220': tayda(0.25, 'A-8403'), '1000': tayda(0.08, 'A-7857') } as Record<string, RefPrice>)[String(Math.round(value * 1e6))];
     case 'passive.potentiometer':
-      return value === 10_000 ? lcsc(0.2412, 'C48997944') : undefined;
+      return isValue(value, 10_000) ? lcsc(0.2412, 'C48997944') : undefined;
     case 'semiconductor.diode':
       return ({ '1N4148': tayda(0.01, 'A-157'), '1N4007': lcsc(0.0264, 'C2985028') } as Record<string, RefPrice>)[variant];
     case 'semiconductor.led':

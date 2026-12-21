@@ -150,13 +150,13 @@ export function runDrc(layout: PcbLayout, rules: PcbRules): DrcReport {
 
 /** Punto representativo entre dos formas: el extremo más cercano a la otra. */
 function closest(s: Shape, q: Shape): Point {
-  const options: [Point, number][] = [
-    [s.a, pointSegment(s.a, q.a, q.b)],
+  const first: [Point, number] = [s.a, pointSegment(s.a, q.a, q.b)];
+  const others: [Point, number][] = [
     [s.b, pointSegment(s.b, q.a, q.b)],
     [q.a, pointSegment(q.a, s.a, s.b)],
     [q.b, pointSegment(q.b, s.a, s.b)],
   ];
-  return options.reduce((best, o) => (o[1] < best[1] ? o : best))[0];
+  return others.reduce((best, o) => (o[1] < best[1] ? o : best), first)[0];
 }
 
 /** Redes cuyo cobre (con puentes y plano de tierra) no queda de una pieza. */

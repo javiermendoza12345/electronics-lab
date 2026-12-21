@@ -153,15 +153,15 @@ export function groundPlane({ pads, traces, vias, board, net, gap, edge }: Plane
   }
 
   const runs: { a: Point; b: Point }[] = [];
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const island = label[y * w + x] as number;
-      if (!touching.has(island)) continue;
-      let end = x;
-      while (end + 1 < w && label[y * w + end + 1] === island) end++;
-      runs.push({ a: units(x * CELL, y * CELL), b: units(end * CELL, y * CELL) });
-      x = end;
+  for (let y = 0; y < h; y++) {
+    let start = 0;
+    for (let x = 1; x <= w; x++) {
+      const island = label[y * w + start] as number;
+      if (x < w && label[y * w + x] === island) continue;
+      if (touching.has(island)) runs.push({ a: units(start * CELL, y * CELL), b: units((x - 1) * CELL, y * CELL) });
+      start = x;
     }
+  }
   return {
     runs,
     spokes,
