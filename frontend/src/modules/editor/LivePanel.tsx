@@ -16,6 +16,7 @@ import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
 import { useEditor, useEditorStore } from './editor-context';
 import type { RealtimeControls } from './useRealtime';
 import { formatRate, formatSimTime } from './sim-time';
+import { t } from '../../app/i18n';
 
 const LED_TYPE = 'semiconductor.led';
 const MOTOR_TYPE = 'actuator.dc-motor';
@@ -65,11 +66,11 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
     <>
       {busy ? (
         <button type="button" onClick={controls.stop} className="btn bg-red-600 text-white shadow-sm hover:bg-red-700">
-          <Square size={14} /> Detener
+          <Square size={14} /> {t('Detener')}
         </button>
       ) : (
         <button type="button" onClick={() => void controls.start()} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
-          <Play size={14} /> Ejecutar
+          <Play size={14} /> {t('Ejecutar')}
         </button>
       )}
       <output className="pb-1.5 font-mono text-xs text-slate-500">{liveStatus(live)}</output>
@@ -79,12 +80,12 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
 
 function liveStatus(live: LiveState): string | null {
   if (live.status === 'loading') return 'Preparando…';
-  if (live.status === 'error') return 'La ejecución se detuvo.';
+  if (live.status === 'error') return t('La ejecución se detuvo.');
   if (live.status !== 'running') return null;
-  if (!live.frame) return 'En marcha…';
+  if (!live.frame) return t('En marcha…');
   const { speed, rate, paused, time } = live.frame;
   if (paused) return `En pausa · t = ${formatSimTime(time)}`;
-  const slow = speed > 0 && speed < rate * 0.95 ? ' (el equipo no llega a la velocidad pedida)' : '';
+  const slow = speed > 0 && speed < rate * 0.95 ? t(' (el equipo no llega a la velocidad pedida)') : '';
   return `En marcha · t = ${formatSimTime(time)} · ${formatRate(speed)}${slow}`;
 }
 
@@ -115,23 +116,23 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
   const [selected, setSelected] = useState<string | null>(null);
   const tab = tabs.find((t) => tabKey(t) === selected) ?? tabs[0] ?? { kind: 'controls' };
   const refOf = (id: string): string => components.find((c) => c.id === id)?.ref ?? id;
-  const label = (t: Tab): string => {
-    switch (t.kind) {
+  const label = (tb: Tab): string => {
+    switch (tb.kind) {
       case 'program':
-        return `Programa ${refOf(t.boardId)}`;
+        return t('Programa {0}', { 0: refOf(tb.boardId) });
       case 'serial':
-        return `Monitor serie ${refOf(t.boardId)}`;
+        return t('Monitor serie {0}', { 0: refOf(tb.boardId) });
       case 'controls':
-        return 'Mandos';
+        return t('Mandos');
       default:
-        return 'Lecturas';
+        return t('Lecturas');
     }
   };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       {live.status === 'error' ? <LiveError state={live} /> : null}
-      <div role="tablist" aria-label="Tiempo real" className="mb-2 flex flex-wrap gap-1 border-b border-slate-200">
+      <div role="tablist" aria-label={t('Tiempo real')} className="mb-2 flex flex-wrap gap-1 border-b border-slate-200">
         {tabs.map((t) => {
           const k = tabKey(t);
           const active = tabKey(tab) === k;
@@ -216,9 +217,9 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
             disabled={compiling}
             onClick={() => void compileBoard(store, boardId)}
             className="btn btn-primary flex items-center gap-1 px-2 py-1 text-sm"
-            title="Compila el código con avr-gcc dentro del navegador y lo carga en la placa"
+            title={t('Compila el código con avr-gcc dentro del navegador y lo carga en la placa')}
           >
-            <Hammer size={12} /> {compiling ? 'Compilando…' : 'Compilar'}
+            <Hammer size={12} /> {compiling ? t('Compilando…') : t('Compilar')}
           </button>
           {compiling ? <span className="text-slate-500">{STAGE_LABEL[compile.stage]}</span> : null}
         </div>
@@ -228,7 +229,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
         <CompileReport compile={compile} current={current} flashBytes={flashBytes} />
         {stale && !compiling ? (
           <p role="note" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
-            Has cambiado el código: la placa sigue ejecutando el programa anterior. Pulsa «Compilar» o inicia la simulación, que compila antes de arrancar.
+            {t('Has cambiado el código: la placa sigue ejecutando el programa anterior. Pulsa «Compilar» o inicia la simulación, que compila antes de arrancar.')}
           </p>
         ) : null}
         {fileError ? (
@@ -238,7 +239,7 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
         ) : null}
         <div className="flex items-end gap-1">
           <label className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-medium text-slate-500">Ejemplo</span>
+            <span className="font-medium text-slate-500">{t('Ejemplo')}</span>
             <select value={example} onChange={(e) => setExample(e.target.value)} className="w-full min-w-0 rounded-md border border-slate-300 bg-surface px-1 py-1 text-sm">
               {ARDUINO_EXAMPLES.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -257,35 +258,34 @@ function ProgramTab({ boardId, boardRef, flashBytes }: { readonly boardId: strin
             }}
             className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm hover:bg-slate-50"
           >
-            Cargar
+            {t('Cargar')}
           </button>
         </div>
         {chosen ? (
           <p className="text-slate-500">
-            {chosen.summary} Reemplaza el código de {boardRef}.
+            {chosen.summary} {t('Reemplaza el código de')} {boardRef}.
           </p>
         ) : null}
         <div className="flex gap-1">
           <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50">
-            <Upload size={12} /> Cargar .hex
+            <Upload size={12} /> {t('Cargar .hex')}
           </button>
-          <input ref={fileRef} type="file" accept=".hex,.ihex,text/plain" className="hidden" aria-label={`Archivo .hex para ${boardRef}`} onChange={(e) => void onFile(e)} />
+          <input ref={fileRef} type="file" accept=".hex,.ihex,text/plain" className="hidden" aria-label={t('Archivo .hex para {0}', { 0: boardRef })} onChange={(e) => void onFile(e)} />
           <button
             type="button"
             onClick={() => downloadText(`${boardRef}.ino`, program.sketch, 'text/plain')}
             className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50"
           >
-            <Download size={12} /> Descargar .ino
+            <Download size={12} /> {t('Descargar .ino')}
           </button>
         </div>
         <p className="text-slate-500">
-          El código se compila en tu navegador (avr-gcc 7.3.0, núcleo Arduino 1.8.6), sin servidor; la primera vez se descarga el compilador (unos {COMPILER_DOWNLOAD_MB} MB) y luego funciona sin conexión.
-          Bibliotecas: {AVAILABLE_LIBRARIES}.
+          {t('El código se compila en tu navegador (avr-gcc 7.3.0, núcleo Arduino 1.8.6), sin servidor; la primera vez se descarga el compilador (unos')} {COMPILER_DOWNLOAD_MB} {t('MB) y luego funciona sin conexión. Bibliotecas:')} {AVAILABLE_LIBRARIES}.
         </p>
       </div>
       <div className="min-w-0 flex-1">
         <CodeEditor
-          label={`Código de ${boardRef} (${SKETCH_FILE})`}
+          label={t('Código de {0} ({1})', { 0: boardRef, 1: SKETCH_FILE })}
           value={program.sketch}
           diagnostics={current ? editorDiagnostics(compile) : NO_DIAGNOSTICS}
           onChange={(sketch) => setCode(sketchUnit(boardId, boardProgram(store.getState().project, boardId), sketch))}
@@ -317,7 +317,7 @@ function SerialTab({ boardId, controls }: { readonly boardId: string; readonly c
           outRef.current = el;
           if (el) el.scrollTop = el.scrollHeight;
         }}
-        aria-label="Salida del puerto serie"
+        aria-label={t('Salida del puerto serie')}
         aria-live="polite"
         data-testid="serial-output"
         className="min-h-0 flex-1 overflow-auto rounded bg-console p-2 font-mono text-xs text-emerald-400"
@@ -328,20 +328,20 @@ function SerialTab({ boardId, controls }: { readonly boardId: string; readonly c
         <input
           value={line}
           onChange={(e) => setLine(e.target.value)}
-          aria-label="Texto para enviar por el puerto serie"
-          placeholder={running ? 'Escribe y pulsa Intro (9600 baudios en los ejemplos)' : 'Pulsa Ejecutar para enviar datos'}
+          aria-label={t('Texto para enviar por el puerto serie')}
+          placeholder={running ? t('Escribe y pulsa Intro (9600 baudios en los ejemplos)') : t('Pulsa Ejecutar para enviar datos')}
           className="flex-1 rounded-md border border-slate-300 px-2 py-1 font-mono"
         />
-        <select value={ending} onChange={(e) => setEnding(e.target.value as '' | '\n' | '\r\n')} aria-label="Fin de línea" className="rounded-md border border-slate-300 bg-surface px-1">
-          <option value="">Sin fin de línea</option>
-          <option value={'\n'}>Nueva línea</option>
-          <option value={'\r\n'}>NL y CR</option>
+        <select value={ending} onChange={(e) => setEnding(e.target.value as '' | '\n' | '\r\n')} aria-label={t('Fin de línea')} className="rounded-md border border-slate-300 bg-surface px-1">
+          <option value="">{t('Sin fin de línea')}</option>
+          <option value={'\n'}>{t('Nueva línea')}</option>
+          <option value={'\r\n'}>{t('NL y CR')}</option>
         </select>
         <button type="submit" disabled={!running} className="rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50 disabled:opacity-50">
-          Enviar
+          {t('Enviar')}
         </button>
         <button type="button" onClick={() => clear(boardId)} className="rounded-md border border-slate-300 bg-surface px-2 py-1 hover:bg-slate-50">
-          Limpiar
+          {t('Limpiar')}
         </button>
       </form>
     </div>
@@ -357,10 +357,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
   const [pots, setPots] = useState<Readonly<Record<string, number>>>({});
   const [sensors, setSensors] = useState<Readonly<Record<string, number>>>({});
 
-  if (items.length === 0) return <p className="text-sm text-slate-500">El circuito no tiene pulsadores, interruptores, potenciómetros ni sensores.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{t('El circuito no tiene pulsadores, interruptores, potenciómetros ni sensores.')}</p>;
   return (
     <div className="space-y-2 text-sm">
-      {!running ? <p className="text-xs text-slate-500">Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.</p> : null}
+      {!running ? <p className="text-xs text-slate-500">{t('Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.')}</p> : null}
       <ul className="flex flex-wrap gap-3">
         {items.map((c) => {
           const channels = SENSORS[c.typeId];
@@ -420,7 +420,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   }}
                   className={`rounded border px-3 py-1.5 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}
                 >
-                  {c.ref} (mantener pulsado)
+                  {c.ref} {t('(mantener pulsado)')}
                 </button>
               </li>
             );
@@ -465,7 +465,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   onPointerLeave={() => down && controls.press(swKey, false)}
                   className={`rounded border px-2 py-1 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}
                 >
-                  SW
+                  {t('SW')}
                 </button>
               </li>
             );
@@ -484,7 +484,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                       controls.press(c.id, e.target.checked);
                     }}
                   />
-                  {c.ref} movimiento
+                  {c.ref} {t('movimiento')}
                 </label>
               </li>
             );
@@ -503,7 +503,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                       controls.press(c.id, e.target.checked);
                     }}
                   />
-                  {c.ref} cerrado
+                  {c.ref} {t('cerrado')}
                 </label>
               </li>
             );
@@ -541,7 +541,7 @@ function ReadingsTab() {
   const live = useEditor((s) => s.live);
   const components = useEditor((s) => s.history.present.components);
   const frame: LiveFrame | null = live.status === 'running' ? live.frame : null;
-  if (!frame) return <p className="text-sm text-slate-500">Pulsa Ejecutar para ver los LED y los pines de las placas.</p>;
+  if (!frame) return <p className="text-sm text-slate-500">{t('Pulsa Ejecutar para ver los LED y los pines de las placas.')}</p>;
   const leds = components.filter((c) => c.typeId === LED_TYPE);
   const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE || RELAY_TYPES.has(c.typeId));
   const boards = (frame.circuit.mcus ?? []).map((m) => m.componentId);
@@ -551,8 +551,8 @@ function ReadingsTab() {
       {actuators.length > 0 ? <ActuatorTable actuators={actuators} valueOf={(id) => frame.indicators[id] ?? 0} /> : null}
       <DeviceTable components={components} devices={frame.devices} />
       <div>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Pines de las placas</h3>
-        {boards.length === 0 ? <p className="text-xs text-slate-500">Sin placas.</p> : null}
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Pines de las placas')}</h3>
+        {boards.length === 0 ? <p className="text-xs text-slate-500">{t('Sin placas.')}</p> : null}
         {boards.map((id) => {
           const ref = components.find((c) => c.id === id)?.ref ?? id;
           const pins = Object.entries(frame.pins).filter(([k]) => k.startsWith(`${id}:`));
@@ -579,7 +579,7 @@ function ReadingsTab() {
 const PIN_STYLE: Readonly<Record<string, string>> = { high: 'bg-red-100 text-red-800', low: 'bg-slate-200 text-slate-700' };
 
 const COMPILER_DOWNLOAD_MB = 6;
-const AVAILABLE_LIBRARIES = 'Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT y Adafruit_NeoPixel';
+const AVAILABLE_LIBRARIES = t('Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT y Adafruit_NeoPixel');
 const NO_DIAGNOSTICS: readonly CodeDiagnostic[] = [];
 
 function editorDiagnostics(compile: BoardCompile | undefined): readonly CodeDiagnostic[] {
@@ -599,7 +599,7 @@ function CompileReport({ compile, current, flashBytes }: { readonly compile: Boa
   if (compile.status === 'failed') {
     return (
       <p role="alert" className="rounded bg-red-50 px-2 py-1 text-red-800">
-        No se pudo usar el compilador: {compile.message}. Hace falta conexión a internet la primera vez.
+        {t('No se pudo usar el compilador:')} {compile.message}{t('. Hace falta conexión a internet la primera vez.')}
       </p>
     );
   }
@@ -609,8 +609,8 @@ function CompileReport({ compile, current, flashBytes }: { readonly compile: Boa
     const flash = flashBytes - 512;
     return (
       <p data-testid="compile-result" className="rounded bg-emerald-50 px-2 py-1 text-emerald-800">
-        Compilado en {(compile.ms / 1000).toFixed(1)} s. Usa {r.size.flash.toLocaleString('es')} bytes ({percent(r.size.flash, flash)}) de la flash y {r.size.ram.toLocaleString('es')} bytes ({percent(r.size.ram, 2048)}) de RAM
-        {r.libraries.length > 0 ? `; bibliotecas: ${r.libraries.join(', ')}` : ''}.
+        {t('Compilado en')} {(compile.ms / 1000).toFixed(1)} {t('s. Usa')} {r.size.flash.toLocaleString('es')} {t('bytes (')}{percent(r.size.flash, flash)}{t(') de la flash y')} {r.size.ram.toLocaleString('es')} {t('bytes (')}{percent(r.size.ram, 2048)}{t(') de RAM')}
+        {r.libraries.length > 0 ? t('; bibliotecas: {0}', { 0: r.libraries.join(', ') }) : ''}.
       </p>
     );
   }
@@ -618,13 +618,13 @@ function CompileReport({ compile, current, flashBytes }: { readonly compile: Boa
   return (
     <div role="alert" data-testid="compile-errors" className="max-h-48 overflow-auto rounded border border-red-300 bg-red-50 px-2 py-1 text-red-900">
       <p className="font-medium">
-        {errors.length === 1 ? 'Hay 1 error' : `Hay ${errors.length} errores`}
-        {current ? '' : ' (en una versión anterior del código)'}:
+        {errors.length === 1 ? t('Hay 1 error') : t('Hay {0} errores', { 0: errors.length })}
+        {current ? '' : t(' (en una versión anterior del código)')}:
       </p>
       <ul className="mt-1 space-y-1">
         {errors.slice(0, 8).map((d, i) => (
           <li key={`${i}:${d.line}:${d.message}`}>
-            {d.line > 0 ? <span className="font-mono font-semibold">Línea {d.line}: </span> : null}
+            {d.line > 0 ? <span className="font-mono font-semibold">{t('Línea')} {d.line}: </span> : null}
             {d.hint ?? d.message}
             {d.hint ? <span className="block font-mono text-[11px] text-red-700">{d.message}</span> : null}
           </li>
@@ -635,16 +635,16 @@ function CompileReport({ compile, current, flashBytes }: { readonly compile: Boa
 }
 
 function programStatus(program: ReturnType<typeof boardProgram>): string {
-  if (program.hex === null) return 'Sin programa: escribe el código y pulsa «Compilar», elige un ejemplo o carga un .hex.';
-  if (program.origin?.kind === 'example') return `Programa cargado: ejemplo «${program.origin.name}».`;
-  if (program.origin?.kind === 'compiled') return 'Programa cargado: compilado del código.';
-  return `Programa cargado: ${program.origin?.name ?? 'archivo .hex'}.`;
+  if (program.hex === null) return t('Sin programa: escribe el código y pulsa «Compilar», elige un ejemplo o carga un .hex.');
+  if (program.origin?.kind === 'example') return t('Programa cargado: ejemplo «{0}».', { 0: program.origin.name });
+  if (program.origin?.kind === 'compiled') return t('Programa cargado: compilado del código.');
+  return t('Programa cargado: {0}.', { 0: program.origin?.name ?? 'archivo .hex' });
 }
 
 function ledState(current: number): string {
-  if (current > LED_MAX_CURRENT) return `¡sobrecorriente! (máx. ${formatEngineering(LED_MAX_CURRENT, 'A')})`;
+  if (current > LED_MAX_CURRENT) return t('¡sobrecorriente! (máx. {0})', { 0: formatEngineering(LED_MAX_CURRENT, 'A') });
   const b = ledBrightness(current);
-  return b > 0 ? `encendido ${Math.round(b * 100)} %` : 'apagado';
+  return b > 0 ? t('encendido {0} %', { 0: Math.round(b * 100) }) : 'apagado';
 }
 
 const PIN_LABEL: Readonly<Record<string, string>> = {
@@ -656,7 +656,7 @@ const PIN_LABEL: Readonly<Record<string, string>> = {
 
 /** Estado de un motor (rpm) o un zumbador (suena si recibe su tensión mínima). */
 export function actuatorState(inst: ComponentInstance, value: number): string {
-  if (inst.typeId === MOTOR_TYPE) return `${Math.round(value)} rpm`;
+  if (inst.typeId === MOTOR_TYPE) return t('{0} rpm', { 0: Math.round(value) });
   if (RELAY_TYPES.has(inst.typeId)) {
     const props = resolveType(inst.typeId)?.properties ?? [];
     const num = (key: string): number => {
@@ -665,18 +665,18 @@ export function actuatorState(inst: ComponentInstance, value: number): string {
     };
     // Mismo umbral que el modelo: el 75 % de la corriente nominal de la bobina.
     const on = value >= (0.75 * num('coilVoltage')) / num('coilResistance');
-    return `${on ? 'activado' : 'en reposo'} (${formatEngineering(value, 'A', 3)})`;
+    return `${on ? 'activado' : t('en reposo')} (${formatEngineering(value, 'A', 3)})`;
   }
   const def = resolveType(inst.typeId)?.properties.find((p) => p.key === 'minVoltage')?.default;
   const min = typeof inst.props['minVoltage'] === 'number' ? inst.props['minVoltage'] : typeof def === 'number' ? def : 0;
-  return value >= min ? `suena (${value.toFixed(2)} V)` : `en silencio (${value.toFixed(2)} V)`;
+  return value >= min ? t('suena ({0} V)', { 0: value.toFixed(2) }) : t('en silencio ({0} V)', { 0: value.toFixed(2) });
 }
 
 /** Resumen del estado de un periférico de Arduino. */
 export function deviceSummary(d: DeviceState): string {
-  if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : ' (sin luz)');
+  if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : t(' (sin luz)'));
   if (d.pixels) return d.pixels.slice(0, 8).join(' ') + (d.pixels.length > 8 ? ' …' : '');
-  if (d.coils) return `${Math.round(d.angle ?? 0)}° · bobinas ${d.coils.map((on) => (on ? '1' : '0')).join('')}`;
+  if (d.coils) return t('{0}° · bobinas {1}', { 0: Math.round(d.angle ?? 0), 1: d.coils.map((on) => (on ? '1' : '0')).join('') });
   if (d.angle !== undefined) return `${Math.round(d.angle)}°`;
   return d.value === undefined ? '' : String(d.value);
 }
@@ -691,7 +691,7 @@ function DeviceTable({ components, devices }: { readonly components: readonly Co
   if (rows.length === 0) return null;
   return (
     <div>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Periféricos</h3>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Periféricos')}</h3>
       <table className="w-full font-mono text-xs">
         <tbody>
           {rows.map(({ c, text }) => (
@@ -712,7 +712,7 @@ function DeviceTable({ components, devices }: { readonly components: readonly Co
 export function ActuatorTable({ actuators, valueOf }: { readonly actuators: readonly ComponentInstance[]; readonly valueOf: (componentId: string) => number }) {
   return (
     <div>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Actuadores</h3>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Actuadores')}</h3>
       <table className="w-full font-mono text-xs">
         <tbody>
           {actuators.map((c) => (
@@ -734,9 +734,9 @@ export function LedTable({ leds, currentOf }: { readonly leds: readonly Componen
   const get = currentOf;
   return (
     <div>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">LED</h3>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('LED')}</h3>
       {leds.length === 0 ? (
-        <p className="text-xs text-slate-500">Sin LED.</p>
+        <p className="text-xs text-slate-500">{t('Sin LED.')}</p>
       ) : (
         <table className="w-full font-mono text-xs">
           <tbody>

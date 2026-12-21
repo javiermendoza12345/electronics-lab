@@ -2,6 +2,7 @@ import { GROUND, diodeCurrent, type AnalogCircuit, type AnalogResult, type Eleme
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import { LED_MAX_CURRENT } from './simulation';
+import { t } from '../app/i18n';
 
 /**
  * Avisos didácticos tras una simulación: lo que en un montaje real se rompería o
@@ -32,8 +33,8 @@ const REVERSE_VOLTS = 0.5;
 
 const TUTORIALS = {
   leds: { id: 'leds', title: 'LEDs' },
-  ohm: { id: 'ley-de-ohm', title: 'Ley de Ohm' },
-  basics: { id: 'voltaje-corriente-resistencia', title: 'Voltaje, corriente y resistencia' },
+  ohm: { id: 'ley-de-ohm', title: t('Ley de Ohm') },
+  basics: { id: 'voltaje-corriente-resistencia', title: t('Voltaje, corriente y resistencia') },
   capacitors: { id: 'capacitores', title: 'Capacitores' },
 } as const;
 
@@ -95,10 +96,10 @@ function ledAdvice(ctx: Ctx): Advice[] {
         id: `led-burn:${d.componentId}`,
         severity: 'danger',
         componentId: d.componentId,
-        title: `${ref} se quemaría`,
+        title: t('{0} se quemaría', { 0: ref }),
         detail: limited
           ? `Le pasan ${formatEngineering(current, 'A', 3)} y un LED aguanta unos ${formatEngineering(LED_MAX_CURRENT, 'A')}. Aumenta la resistencia en serie: R = (V − Vf) / 0,015 A da unos 15 mA.`
-          : `Falta la resistencia en serie: le pasan ${formatEngineering(current, 'A', 3)} y un LED aguanta unos ${formatEngineering(LED_MAX_CURRENT, 'A')}. Con 5 V, una de 220 Ω lo deja en unos 13 mA.`,
+          : t('Falta la resistencia en serie: le pasan {0} y un LED aguanta unos {1}. Con 5 V, una de 220 Ω lo deja en unos 13 mA.', { 0: formatEngineering(current, 'A', 3), 1: formatEngineering(LED_MAX_CURRENT, 'A') }),
         tutorial: TUTORIALS.leds,
       });
     } else if (reverse > REVERSE_VOLTS && current < 1e-4) {
@@ -106,8 +107,8 @@ function ledAdvice(ctx: Ctx): Advice[] {
         id: `led-reverse:${d.componentId}`,
         severity: 'warning',
         componentId: d.componentId,
-        title: `${ref} está al revés`,
-        detail: `Tiene ${formatEngineering(reverse, 'V', 3)} en inversa y no se enciende. Gíralo: la patilla larga (ánodo, +) va hacia el positivo.`,
+        title: t('{0} está al revés', { 0: ref }),
+        detail: t('Tiene {0} en inversa y no se enciende. Gíralo: la patilla larga (ánodo, +) va hacia el positivo.', { 0: formatEngineering(reverse, 'V', 3) }),
         tutorial: TUTORIALS.leds,
       });
     }
@@ -133,7 +134,7 @@ function resistorAdvice(ctx: Ctx): Advice[] {
       id: `resistor-power:${e.componentId}`,
       severity: 'danger',
       componentId: e.componentId,
-      title: `${ctx.refOf(e.componentId)} se calentaría demasiado`,
+      title: t('{0} se calentaría demasiado', { 0: ctx.refOf(e.componentId) }),
       detail: `Disipa ${formatEngineering(power, 'W', 3)} y una resistencia normal es de 1/4 W. Usa un valor mayor o una de más potencia (P = V² / R).`,
       tutorial: TUTORIALS.ohm,
     });
@@ -160,10 +161,10 @@ function sourceAdvice(ctx: Ctx): Advice[] {
       id: `source-current:${e.componentId}`,
       severity: 'danger',
       componentId: e.componentId,
-      title: `Corriente excesiva en ${ref}`,
+      title: t('Corriente excesiva en {0}', { 0: ref }),
       detail: board
-        ? `La placa entrega ${formatEngineering(current, 'A', 3)} y por USB no da más de ${formatEngineering(BOARD_MAX_CURRENT, 'A')}. ¿Hay un cortocircuito entre 5 V y GND, o una carga sin resistencia?`
-        : `${ref} entrega ${formatEngineering(current, 'A', 3)}. Una corriente así suele ser un cortocircuito: revisa que ningún cable una + con − sin pasar por una carga.`,
+        ? t('La placa entrega {0} y por USB no da más de {1}. ¿Hay un cortocircuito entre 5 V y GND, o una carga sin resistencia?', { 0: formatEngineering(current, 'A', 3), 1: formatEngineering(BOARD_MAX_CURRENT, 'A') })
+        : t('{0} entrega {1}. Una corriente así suele ser un cortocircuito: revisa que ningún cable una + con − sin pasar por una carga.', { 0: ref, 1: formatEngineering(current, 'A', 3) }),
       tutorial: TUTORIALS.basics,
     });
   }
@@ -183,8 +184,8 @@ function electrolyticAdvice(ctx: Ctx): Advice[] {
       id: `cap-reverse:${e.componentId}`,
       severity: 'danger',
       componentId: e.componentId,
-      title: `${ctx.refOf(e.componentId)} está al revés`,
-      detail: `Un condensador electrolítico con ${formatEngineering(reverse, 'V', 3)} en inversa se hincha y puede reventar. La franja (−) va hacia el negativo.`,
+      title: t('{0} está al revés', { 0: ctx.refOf(e.componentId) }),
+      detail: t('Un condensador electrolítico con {0} en inversa se hincha y puede reventar. La franja (−) va hacia el negativo.', { 0: formatEngineering(reverse, 'V', 3) }),
       tutorial: TUTORIALS.capacitors,
     });
   }

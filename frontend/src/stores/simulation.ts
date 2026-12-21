@@ -1,6 +1,7 @@
 import { GROUND, diodeCurrent, indicatorValue, probeValues, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
+import { t } from '../app/i18n';
 
 /** Valores por defecto de cada análisis cuando el proyecto aún no los define. */
 export const DEFAULT_TRAN = { step: 1e-5, stop: 1e-2 } as const;
@@ -24,13 +25,13 @@ export function analysisOf(config: SimulationConfig): Analysis {
 /** Problema de configuración legible, o null si el análisis es válido. */
 export function checkAnalysis(a: Analysis): string | null {
   if (a.kind === 'tran') {
-    if (!(a.step > 0 && a.stop > 0)) return 'El paso y el tiempo final deben ser mayores que cero.';
-    if (a.step >= a.stop) return 'El paso debe ser menor que el tiempo final.';
-    if (a.stop / a.step > MAX_TRAN_POINTS) return `Demasiados puntos (${Math.round(a.stop / a.step)}); el máximo es ${MAX_TRAN_POINTS}. Aumenta el paso.`;
+    if (!(a.step > 0 && a.stop > 0)) return t('El paso y el tiempo final deben ser mayores que cero.');
+    if (a.step >= a.stop) return t('El paso debe ser menor que el tiempo final.');
+    if (a.stop / a.step > MAX_TRAN_POINTS) return t('Demasiados puntos ({0}); el máximo es {1}. Aumenta el paso.', { 0: Math.round(a.stop / a.step), 1: MAX_TRAN_POINTS });
   }
   if (a.kind === 'ac') {
-    if (!(a.fStart > 0 && a.fStop > a.fStart)) return 'La frecuencia inicial debe ser positiva y menor que la final.';
-    if (!(a.points >= 1 && a.points <= 1000)) return 'Los puntos deben estar entre 1 y 1000.';
+    if (!(a.fStart > 0 && a.fStop > a.fStart)) return t('La frecuencia inicial debe ser positiva y menor que la final.');
+    if (!(a.points >= 1 && a.points <= 1000)) return t('Los puntos deben estar entre 1 y 1000.');
   }
   return null;
 }

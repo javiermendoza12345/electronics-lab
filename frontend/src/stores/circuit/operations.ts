@@ -2,6 +2,7 @@ import { checkPropertyValue, defaultProps, type PropertyValue } from '@elab/comp
 import type { Circuit, ComponentInstance, GridPoint, Junction, NetLabel, Wire, WireEnd } from '@elab/schema';
 import { componentBounds, endPosition, nearestOnPath, orthogonalPath, wirePath, type Resolver } from './geometry';
 import { idsOf, key, type ItemKey, type Selection } from './selection';
+import { t } from '../../app/i18n';
 
 /**
  * Operaciones puras sobre el circuito. Cada una devuelve un circuito nuevo (o el mismo
@@ -46,7 +47,7 @@ export function addComponent(
   position: GridPoint,
 ): { circuit: Circuit; id: string } {
   const def = ctx.resolve(typeId);
-  if (!def) throw new EditError(`Tipo de componente desconocido: ${typeId}`);
+  if (!def) throw new EditError(t('Tipo de componente desconocido: {0}', { 0: typeId }));
   const inst: ComponentInstance = {
     id: ctx.newId(),
     typeId,
@@ -73,7 +74,7 @@ export function addWire(
 ): { circuit: Circuit; id: string | null } {
   const a = endPosition(circuit, from, ctx.resolve);
   const b = endPosition(circuit, to, ctx.resolve);
-  if (!a || !b) throw new EditError('El cable debe unir dos terminales o uniones existentes.');
+  if (!a || !b) throw new EditError(t('El cable debe unir dos terminales o uniones existentes.'));
   if (sameEnd(from, to)) return { circuit, id: null };
   const duplicate = circuit.wires.some(
     (w) => (sameEnd(w.from, from) && sameEnd(w.to, to)) || (sameEnd(w.from, to) && sameEnd(w.to, from)),
@@ -97,9 +98,9 @@ export function splitWire(
 ): { circuit: Circuit; end: WireEnd } {
   const wire = circuit.wires.find((w) => w.id === wireId);
   const path = wire && wirePath(circuit, wire, ctx.resolve);
-  if (!wire || !path) throw new EditError('El cable no existe.');
+  if (!wire || !path) throw new EditError(t('El cable no existe.'));
   const hit = nearestOnPath(path, at);
-  if (!hit) throw new EditError('El cable no tiene recorrido.');
+  if (!hit) throw new EditError(t('El cable no tiene recorrido.'));
   const isHit = (p: GridPoint | undefined): boolean => p !== undefined && p.x === hit.point.x && p.y === hit.point.y;
   if (isHit(path[0])) return { circuit, end: wire.from };
   if (isHit(path[path.length - 1])) return { circuit, end: wire.to };
@@ -141,14 +142,14 @@ export function addLabel(
   name?: string,
 ): { circuit: Circuit; id: string } {
   const position = endPosition(circuit, attachedTo, ctx.resolve);
-  if (!position) throw new EditError('La etiqueta debe colocarse sobre un terminal o una unión.');
+  if (!position) throw new EditError(t('La etiqueta debe colocarse sobre un terminal o una unión.'));
   const labelName = name ?? nextLabelName(circuit);
   if (!LABEL_NAME.test(labelName)) throw new EditError(invalidLabelMessage);
   const label: NetLabel = { id: ctx.newId(), name: labelName, attachedTo, position: { x: position.x, y: position.y } };
   return { circuit: { ...circuit, labels: [...circuit.labels, label] }, id: label.id };
 }
 
-const invalidLabelMessage = 'El nombre de red solo admite letras, números y guion bajo (máximo 64).';
+const invalidLabelMessage = t('El nombre de red solo admite letras, números y guion bajo (máximo 64).');
 
 export function renameLabel(circuit: Circuit, labelId: string, name: string): Circuit {
   const trimmed = name.trim();
@@ -158,9 +159,9 @@ export function renameLabel(circuit: Circuit, labelId: string, name: string): Ci
 
 export function setRef(circuit: Circuit, componentId: string, ref: string): Circuit {
   const trimmed = ref.trim();
-  if (!REF.test(trimmed)) throw new EditError('La referencia debe empezar por una letra y usar solo letras, números y guion bajo.');
+  if (!REF.test(trimmed)) throw new EditError(t('La referencia debe empezar por una letra y usar solo letras, números y guion bajo.'));
   if (circuit.components.some((c) => c.id !== componentId && c.ref.toUpperCase() === trimmed.toUpperCase())) {
-    throw new EditError(`La referencia ${trimmed} ya está en uso.`);
+    throw new EditError(t('La referencia {0} ya está en uso.', { 0: trimmed }));
   }
   return { ...circuit, components: circuit.components.map((c) => (c.id === componentId ? { ...c, ref: trimmed } : c)) };
 }
@@ -169,7 +170,7 @@ export function setProperty(circuit: Circuit, ctx: EditContext, componentId: str
   const inst = circuit.components.find((c) => c.id === componentId);
   const def = inst && ctx.resolve(inst.typeId);
   const propDef = def?.properties.find((p) => p.key === prop);
-  if (!inst || !propDef) throw new EditError('Propiedad desconocida.');
+  if (!inst || !propDef) throw new EditError(t('Propiedad desconocida.'));
   const error = checkPropertyValue(propDef, value);
   if (error) throw new EditError(`${propDef.label}: ${error}.`);
   return {

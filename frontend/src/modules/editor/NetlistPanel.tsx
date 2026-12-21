@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
 import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
+import { t } from '../../app/i18n';
 
 /** Redes eléctricas derivadas del esquema y diagnósticos del circuito. */
 export function NetlistPanel({
@@ -43,15 +44,15 @@ export function NetlistPanel({
   });
 
   return (
-    <section className={`flex min-h-0 flex-col border-t border-slate-200 ${collapsed ? 'shrink-0' : 'flex-1'}`} aria-label="Netlist">
+    <section className={`flex min-h-0 flex-col border-t border-slate-200 ${collapsed ? 'shrink-0' : 'flex-1'}`} aria-label={t('Netlist')}>
       <h2 className="border-b border-slate-200 bg-slate-50">
-        <SectionToggle label="Netlist" icon={<Network size={13} />} collapsed={collapsed} controls="netlist-body" {...(onToggle ? { onToggle } : {})}>
-          {nets.length} redes
+        <SectionToggle label={t('Netlist')} icon={<Network size={13} />} collapsed={collapsed} controls="netlist-body" {...(onToggle ? { onToggle } : {})}>
+          {nets.length} {t('redes')}
         </SectionToggle>
       </h2>
       <div id="netlist-body" hidden={collapsed} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {netlist.diagnostics.length > 0 ? (
-          <ul className="space-y-1" aria-label="Diagnósticos del circuito">
+          <ul className="space-y-1" aria-label={t('Diagnósticos del circuito')}>
             {netlist.diagnostics.map((d, i) => (
               <li key={i}>
                 <button
@@ -69,9 +70,9 @@ export function NetlistPanel({
             ))}
           </ul>
         ) : circuit.components.length > 0 ? (
-          <p className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Sin problemas de conexión.</p>
+          <p className="rounded bg-emerald-50 px-2 py-1 text-xs text-emerald-800">{t('Sin problemas de conexión.')}</p>
         ) : (
-          <p className="text-xs text-slate-500">Coloca componentes y únelos con cables para ver sus redes.</p>
+          <p className="text-xs text-slate-500">{t('Coloca componentes y únelos con cables para ver sus redes.')}</p>
         )}
         <ul className="space-y-1 font-mono text-xs">
           {nets.map(({ net, labels }) => (
@@ -98,9 +99,9 @@ export function NetlistPanel({
 }
 
 function SeverityIcon({ severity }: { readonly severity: Diagnostic['severity'] }) {
-  if (severity === 'error') return <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-800" aria-label="Error" />;
-  if (severity === 'warning') return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-800" aria-label="Aviso" />;
-  return <Info size={14} className="mt-0.5 shrink-0 text-sky-600" aria-label="Información" />;
+  if (severity === 'error') return <CircleAlert size={14} className="mt-0.5 shrink-0 text-red-800" aria-label={t('Error')} />;
+  if (severity === 'warning') return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-800" aria-label={t('Aviso')} />;
+  return <Info size={14} className="mt-0.5 shrink-0 text-sky-600" aria-label={t('Información')} />;
 }
 
 function diagnosticSelection(circuit: Circuit, d: Diagnostic): Set<ItemKey> {
@@ -149,7 +150,7 @@ export function SectionToggle({
       onClick={onToggle}
       aria-expanded={!collapsed}
       aria-controls={controls}
-      title={collapsed ? `Desplegar ${label.toLowerCase()}` : `Contraer ${label.toLowerCase()}`}
+      title={collapsed ? t('Desplegar {0}', { 0: label.toLowerCase() }) : t('Contraer {0}', { 0: label.toLowerCase() })}
       className="panel-title w-full justify-between px-3 py-2 hover:bg-slate-100 hover:text-slate-700"
     >
       {content}

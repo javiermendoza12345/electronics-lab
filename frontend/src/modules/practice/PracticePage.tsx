@@ -13,6 +13,7 @@ import { Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { practiceHref } from '../../app/router';
 import { AppHeader } from '../../components/AppHeader';
+import { t } from '../../app/i18n';
 
 const DOMAINS = Object.keys(PRACTICE_DOMAIN_LABELS) as PracticeDomain[];
 
@@ -37,17 +38,16 @@ export function PracticePage() {
             <Wrench size={26} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Proyectos de práctica</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Proyectos de práctica')}</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
-              {PRACTICE_PROJECTS.length} proyectos de novato a experto, cada uno con su circuito o programa listo para abrir en el simulador y la explicación de cómo funciona. El resultado de todos se comprueba con los
-              motores de simulación.
+              {PRACTICE_PROJECTS.length} {t('proyectos de novato a experto, cada uno con su circuito o programa listo para abrir en el simulador y la explicación de cómo funciona. El resultado de todos se comprueba con los motores de simulación.')}
             </p>
           </div>
         </header>
 
-        <div role="group" aria-label="Filtrar por tipo" className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label={t('Filtrar por tipo')} className="flex flex-wrap items-center gap-2">
           <FilterChip active={domain === null} onClick={() => setDomain(null)}>
-            Todos
+            {t('Todos')}
           </FilterChip>
           {DOMAINS.map((d) => (
             <FilterChip key={d} active={domain === d} onClick={() => setDomain(d)}>

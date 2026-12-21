@@ -37,6 +37,7 @@ import { ledBrightness } from '../../stores/simulation';
 import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
 import { pinchViewport, type TouchPair } from './touch-gestures';
+import { t } from '../../app/i18n';
 
 /** Píxeles por unidad de rejilla con zoom 1. */
 export const GRID_PX = 10;
@@ -858,7 +859,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
     return (
       <Group name={`c:${inst.id}`}>
         <Rect x={b.x * GRID_PX} y={b.y * GRID_PX} width={b.width * GRID_PX} height={b.height * GRID_PX} stroke={COLORS.unknown} dash={[4, 3]} fill="rgba(220,38,38,0.06)" />
-        <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={`${inst.ref}: ${inst.typeId} (no disponible)`} fontSize={10} fill={COLORS.unknown} />
+        <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={t('{0}: {1} (no disponible)', { 0: inst.ref, 1: inst.typeId })} fontSize={10} fill={COLORS.unknown} />
       </Group>
     );
   }

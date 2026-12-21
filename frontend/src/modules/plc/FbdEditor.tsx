@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { BLOCK_HELP, BLOCK_LABEL, UNIT, blockBox, freeSpot, wirePath } from './fbd-geometry';
 import { usePlc, usePlcStore } from './plc-context';
 import { useIsActiveTab } from '../../app/active-tab';
+import { t } from '../../app/i18n';
 
 /** Valor de una señal durante el RUN, por nombre de variable, dirección o «instancia.salida». */
 export type SignalValue = (name: string) => number | undefined;
@@ -79,20 +80,20 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="toolbar" aria-label="Bloques de FBD" className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
-        {FBD_BLOCK_TYPES.map((t) => (
-          <button key={t} type="button" title={BLOCK_HELP[t]} aria-label={`Añadir bloque ${BLOCK_HELP[t]}`} onClick={() => add(t)} className="rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50">
-            {BLOCK_LABEL[t]}
+      <div role="toolbar" aria-label={t('Bloques de FBD')} className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 px-2 py-1.5">
+        {FBD_BLOCK_TYPES.map((ty) => (
+          <button key={ty} type="button" title={BLOCK_HELP[ty]} aria-label={t('Añadir bloque {0}', { 0: BLOCK_HELP[ty] })} onClick={() => add(ty)} className="rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 font-mono text-[11px] hover:bg-blue-50">
+            {BLOCK_LABEL[ty]}
           </button>
         ))}
         <span className="mx-1 h-5 w-px bg-slate-300" />
-        <button type="button" disabled={!selection} onClick={removeSelection} aria-label="Borrar la selección" className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-[11px] hover:bg-red-50 disabled:opacity-40">
-          <Trash2 size={12} /> Borrar
+        <button type="button" disabled={!selection} onClick={removeSelection} aria-label={t('Borrar la selección')} className="flex items-center gap-1 rounded-md border border-slate-300 bg-surface px-1.5 py-0.5 text-[11px] hover:bg-red-50 disabled:opacity-40">
+          <Trash2 size={12} /> {t('Borrar')}
         </button>
       </div>
       {selectedBlock ? <BlockProperties block={selectedBlock} onChange={(nb) => update((b, w) => ({ blocks: b.map((x) => (x.id === nb.id ? nb : x)), wires: [...w] }))} /> : null}
       <p className="border-b border-slate-100 px-2 py-1 text-[11px] text-slate-500">
-        {pending ? 'Ahora haz clic en el pin que quieres unir (Esc: cancelar).' : 'Arrastra los bloques para moverlos. Para cablear, haz clic en un pin de salida (derecha) y luego en uno de entrada (izquierda).'}
+        {pending ? t('Ahora haz clic en el pin que quieres unir (Esc: cancelar).') : t('Arrastra los bloques para moverlos. Para cablear, haz clic en un pin de salida (derecha) y luego en uno de entrada (izquierda).')}
       </p>
       <div className="min-h-0 flex-1 overflow-auto bg-surface">
         <svg
@@ -100,7 +101,7 @@ export function FbdEditor({ valueOf, highlight }: { readonly valueOf: SignalValu
           width={Math.min(GRID, extent.x) * UNIT}
           height={Math.min(GRID, extent.y) * UNIT}
           role="img"
-          aria-label="Diagrama de bloques de función"
+          aria-label={t('Diagrama de bloques de función')}
           data-testid={activeTab ? 'fbd-canvas' : undefined}
           onPointerMove={(e) => {
             if (!drag) return;
@@ -199,7 +200,7 @@ function BlockView({ block, selected, error, pending, valueOf, onPin, onGrab }: 
   const value = valueOf && terminal && block.operand ? valueOf(block.operand.trim()) : undefined;
   const title = terminal ? block.operand || '?' : BLOCK_LABEL[block.type];
   return (
-    <g data-block={block.id} aria-label={`Bloque ${BLOCK_HELP[block.type]}${block.instance ? ` ${block.instance}` : ''}${terminal ? ` ${block.operand ?? ''}` : ''}`}>
+    <g data-block={block.id} aria-label={t('Bloque {0}{1}{2}', { 0: BLOCK_HELP[block.type], 1: block.instance ? ` ${block.instance}` : '', 2: terminal ? ` ${block.operand ?? ''}` : '' })}>
       <g onPointerDown={onGrab} style={{ cursor: 'move' }}>
         <rect x={x} y={y} width={box.width * UNIT} height={box.height * UNIT} rx={terminal ? 8 : 2} fill={value ? '#dcfce7' : '#ffffff'} stroke={stroke} strokeWidth={selected || error ? 2 : 1.3} />
         <text x={x + (box.width * UNIT) / 2} y={terminal ? y + UNIT + 4 : y + 12} textAnchor="middle" fontSize="11" fontFamily="ui-monospace, monospace" fill={terminal && !block.operand ? '#dc2626' : '#0f172a'} fontWeight="600">
@@ -228,10 +229,10 @@ function BlockView({ block, selected, error, pending, valueOf, onPin, onGrab }: 
           : null}
       </g>
       {box.inputs.map((p) => (
-        <Pin key={`i-${p.pin}`} cx={x + p.x * UNIT} cy={y + p.y * UNIT} active={pending?.ref.block === block.id && pending.ref.pin === p.pin} label={`Entrada ${p.pin} de ${block.instance ?? block.id}`} onClick={() => onPin('in', { block: block.id, pin: p.pin })} />
+        <Pin key={`i-${p.pin}`} cx={x + p.x * UNIT} cy={y + p.y * UNIT} active={pending?.ref.block === block.id && pending.ref.pin === p.pin} label={t('Entrada {0} de {1}', { 0: p.pin, 1: block.instance ?? block.id })} onClick={() => onPin('in', { block: block.id, pin: p.pin })} />
       ))}
       {box.outputs.map((p) => (
-        <Pin key={`o-${p.pin}`} cx={x + p.x * UNIT} cy={y + p.y * UNIT} active={pending?.ref.block === block.id && pending.ref.pin === p.pin} label={`Salida ${p.pin} de ${block.instance ?? block.id}`} onClick={() => onPin('out', { block: block.id, pin: p.pin })} />
+        <Pin key={`o-${p.pin}`} cx={x + p.x * UNIT} cy={y + p.y * UNIT} active={pending?.ref.block === block.id && pending.ref.pin === p.pin} label={t('Salida {0} de {1}', { 0: p.pin, 1: block.instance ?? block.id })} onClick={() => onPin('out', { block: block.id, pin: p.pin })} />
       ))}
     </g>
   );
@@ -261,19 +262,19 @@ function Pin({ cx, cy, active, label, onClick }: { readonly cx: number; readonly
 function BlockProperties({ block, onChange }: { readonly block: FbdBlock; readonly onChange: (b: FbdBlock) => void }) {
   const field = 'rounded-md border border-slate-300 px-1.5 py-0.5 font-mono text-xs';
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-surface px-2 py-1.5 text-xs" aria-label="Propiedades del bloque">
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-surface px-2 py-1.5 text-xs" aria-label={t('Propiedades del bloque')}>
       <span className="text-slate-500">
         {BLOCK_HELP[block.type]} ({block.id})
       </span>
       {block.type === 'input' || block.type === 'output' ? (
         <label className="flex items-center gap-1">
-          {block.type === 'input' ? 'Variable, dirección o constante' : 'Variable o dirección'}
-          <input value={block.operand ?? ''} onChange={(e) => onChange({ ...block, operand: e.target.value })} placeholder={block.type === 'input' ? 'marcha, %IX0.0, T#2s' : 'motor, %QX0.0'} maxLength={64} className={`${field} w-36`} />
+          {block.type === 'input' ? t('Variable, dirección o constante') : t('Variable o dirección')}
+          <input value={block.operand ?? ''} onChange={(e) => onChange({ ...block, operand: e.target.value })} placeholder={block.type === 'input' ? t('marcha, %IX0.0, T#2s') : t('motor, %QX0.0')} maxLength={64} className={`${field} w-36`} />
         </label>
       ) : null}
       {isFbdFunctionBlock(block.type) ? (
         <label className="flex items-center gap-1">
-          <span>Instancia</span>
+          <span>{t('Instancia')}</span>
           <input value={block.instance ?? ''} onChange={(e) => onChange({ ...block, instance: e.target.value })} maxLength={32} className={`${field} w-20`} />
         </label>
       ) : null}

@@ -8,6 +8,7 @@ import type { EditorStore } from '../../stores/editor-store';
 import type { Project } from '@elab/schema';
 import { compileBoard } from '../../stores/compile';
 import { HEX_FILE, boardProgram, needsCompile } from '../../stores/programs';
+import { t } from '../../app/i18n';
 
 /** Programas cargados en las placas: editar el sketch no cambia lo que se ejecuta. */
 function hexSignature(project: Project): string {
@@ -111,7 +112,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     if (diagnostics.length > 0) {
       s.setLive({
         status: 'error',
-        message: 'Corrige el circuito antes de ejecutarlo.',
+        message: t('Corrige el circuito antes de ejecutarlo.'),
         diagnostics,
       });
       return;
@@ -127,13 +128,13 @@ export function useRealtime(store: EditorStore): RealtimeControls {
         const errors = result ? result.diagnostics.filter((d) => d.severity === 'error') : [];
         store.getState().setLive({
           status: 'error',
-          message: result ? `El programa de ${ref} no compila: revisa la pestaña de su código.` : `No se pudo compilar el programa de ${ref}.`,
+          message: result ? t('El programa de {0} no compila: revisa la pestaña de su código.', { 0: ref }) : t('No se pudo compilar el programa de {0}.', { 0: ref }),
           detail: result
             ? errors
                 .slice(0, 5)
-                .map((d) => `${d.line > 0 ? `Línea ${d.line}: ` : ''}${d.hint ?? d.message}`)
+                .map((d) => `${d.line > 0 ? t('Línea {0}: ', { 0: d.line }) : ''}${d.hint ?? d.message}`)
                 .join('\n')
-            : 'El compilador no está disponible: hace falta conexión la primera vez que se usa.',
+            : t('El compilador no está disponible: hace falta conexión la primera vez que se usa.'),
           diagnostics: [],
         });
         return;
@@ -153,7 +154,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       const diagnostics = e instanceof RealtimeLoadError ? e.diagnostics : [];
       store.getState().setLive({
         status: 'error',
-        message: 'No se pudo iniciar la ejecución.',
+        message: t('No se pudo iniciar la ejecución.'),
         detail: e instanceof RealtimeLoadError ? undefined : String(e),
         diagnostics,
       });

@@ -1,6 +1,7 @@
 import { Check, Copy, Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LONG_LINK } from '../../app/share';
+import { t } from '../../app/i18n';
 
 type State = { readonly kind: 'closed' } | { readonly kind: 'busy' } | { readonly kind: 'ready'; readonly url: string; readonly copied: boolean } | { readonly kind: 'error'; readonly message: string };
 
@@ -48,39 +49,39 @@ export function ShareButton({ makeLink }: { readonly makeLink: () => Promise<str
       const url = await makeLink();
       setState({ kind: 'ready', url, copied: await copy(url) });
     } catch (e) {
-      setState({ kind: 'error', message: `No se pudo crear el enlace: ${e instanceof Error ? e.message : String(e)}` });
+      setState({ kind: 'error', message: t('No se pudo crear el enlace: {0}', { 0: e instanceof Error ? e.message : String(e) }) });
     }
   };
 
   return (
     <div ref={box} className="relative">
-      <button type="button" onClick={() => void start()} aria-expanded={open} aria-label="Compartir enlace" className="tool-btn" title="Compartir enlace: crea una URL que abre una copia de este circuito">
+      <button type="button" onClick={() => void start()} aria-expanded={open} aria-label={t('Compartir enlace')} className="tool-btn" title={t('Compartir enlace: crea una URL que abre una copia de este circuito')}>
         <Link2 size={18} />
       </button>
       {open ? (
-        <div role="dialog" aria-label="Enlace para compartir" className="card animate-pop-in absolute right-0 top-full z-30 mt-1 w-96 p-3 text-sm shadow-lg">
-          {state.kind === 'busy' ? <p className="text-slate-600">Preparando el enlace…</p> : null}
+        <div role="dialog" aria-label={t('Enlace para compartir')} className="card animate-pop-in absolute right-0 top-full z-30 mt-1 w-96 p-3 text-sm shadow-lg">
+          {state.kind === 'busy' ? <p className="text-slate-600">{t('Preparando el enlace…')}</p> : null}
           {state.kind === 'error' ? <p className="text-red-800">{state.message}</p> : null}
           {state.kind === 'ready' ? (
             <>
               <p className="mb-2 text-slate-700">
-                {state.copied ? 'Enlace copiado al portapapeles.' : 'Copia este enlace.'} Quien lo abra tendrá su propia copia del circuito; no se sube a ningún servidor.
+                {state.copied ? t('Enlace copiado al portapapeles.') : t('Copia este enlace.')} {t('Quien lo abra tendrá su propia copia del circuito; no se sube a ningún servidor.')}
               </p>
               <div className="flex gap-1">
-                <input readOnly value={state.url} aria-label="Enlace del circuito" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded border border-slate-300 bg-surface px-2 py-1 font-mono text-xs text-slate-800" />
+                <input readOnly value={state.url} aria-label={t('Enlace del circuito')} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded border border-slate-300 bg-surface px-2 py-1 font-mono text-xs text-slate-800" />
                 <button
                   type="button"
                   className="btn-secondary px-2 py-1"
-                  title="Copiar"
-                  aria-label="Copiar enlace"
+                  title={t('Copiar')}
+                  aria-label={t('Copiar enlace')}
                   onClick={() => void copy(state.url).then((copied) => setState({ ...state, copied }))}
                 >
                   {state.copied ? <Check size={14} /> : <Copy size={14} />}
                 </button>
               </div>
               <p className="mt-2 text-xs text-slate-500">
-                {state.url.length.toLocaleString('es')} caracteres.
-                {state.url.length > LONG_LINK ? ' Es un enlace largo: algunos programas de mensajería lo cortan; si falla, usa Exportar y envía el archivo.' : null}
+                {state.url.length.toLocaleString('es')} {t('caracteres.')}
+                {state.url.length > LONG_LINK ? t(' Es un enlace largo: algunos programas de mensajería lo cortan; si falla, usa Exportar y envía el archivo.') : null}
               </p>
             </>
           ) : null}

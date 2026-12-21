@@ -6,6 +6,7 @@ import { useOfflineReady } from '../../app/pwa';
 import { academyHref, editorHref, navigate, practicesHref } from '../../app/router';
 import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
+import { t } from '../../app/i18n';
 
 type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[] } | null;
 
@@ -20,7 +21,7 @@ export function Dashboard() {
       setList(await projects().list());
     } catch (e) {
       setList([]);
-      setNotice({ kind: 'error', lines: [`No se puede leer el almacenamiento local: ${e instanceof Error ? e.message : String(e)}`] });
+      setNotice({ kind: 'error', lines: [t('No se puede leer el almacenamiento local: {0}', { 0: e instanceof Error ? e.message : String(e) })] });
     }
   }, []);
 
@@ -66,7 +67,7 @@ export function Dashboard() {
       <AppHeader section="projects">
         {offlineReady ? (
           <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
-            <WifiOff size={12} /> Disponible sin conexión
+            <WifiOff size={12} /> {t('Disponible sin conexión')}
           </span>
         ) : null}
       </AppHeader>
@@ -74,20 +75,20 @@ export function Dashboard() {
         <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="card animate-slide-up overflow-hidden">
             <div className="border-b border-slate-200 bg-gradient-to-br from-blue-50 to-transparent p-6">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">Electronics Lab</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Electronics Lab')}</h1>
               <p className="mt-1 max-w-2xl text-sm text-slate-600">
-                Diseña esquemas, simula circuitos analógicos y digitales, programa Arduino y PLC. Tus proyectos se guardan solo en este navegador; exporta un archivo para llevarlos a otro equipo.
+                {t('Diseña esquemas, simula circuitos analógicos y digitales, programa Arduino y PLC. Tus proyectos se guardan solo en este navegador; exporta un archivo para llevarlos a otro equipo.')}
               </p>
               <ul className="mt-4 flex flex-wrap gap-2 text-xs text-slate-600">
-                <Feature icon={<Activity size={13} />}>ngspice y MNA</Feature>
-                <Feature icon={<Cpu size={13} />}>Arduino Uno y Nano</Feature>
-                <Feature icon={<CircuitBoard size={13} />}>Lógica digital</Feature>
-                <Feature icon={<FolderOpen size={13} />}>PLC: Ladder, FBD y ST</Feature>
+                <Feature icon={<Activity size={13} />}>{t('ngspice y MNA')}</Feature>
+                <Feature icon={<Cpu size={13} />}>{t('Arduino Uno y Nano')}</Feature>
+                <Feature icon={<CircuitBoard size={13} />}>{t('Lógica digital')}</Feature>
+                <Feature icon={<FolderOpen size={13} />}>{t('PLC: Ladder, FBD y ST')}</Feature>
               </ul>
             </div>
             <div className="space-y-3 p-6">
               <h2 className="panel-title">
-                <FilePlus2 size={13} /> Nuevo proyecto
+                <FilePlus2 size={13} /> {t('Nuevo proyecto')}
               </h2>
               <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
               <ImportButton
@@ -103,31 +104,31 @@ export function Dashboard() {
               <span className="flex size-11 items-center justify-center rounded-lg bg-blue-50 text-blue-800 transition-transform group-hover:scale-105">
                 <GraduationCap size={24} />
               </span>
-              <span className="block text-lg font-semibold text-slate-900">Academia</span>
-              <span className="block text-sm text-slate-600">Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.</span>
-              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Empezar a aprender →</span>
+              <span className="block text-lg font-semibold text-slate-900">{t('Academia')}</span>
+              <span className="block text-sm text-slate-600">{t('Tutoriales de principiante a avanzado con el circuito listo para abrir, ejercicios corregidos por el simulador y evaluación.')}</span>
+              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">{t('Empezar a aprender →')}</span>
             </a>
             <a href={practicesHref} className="card group flex flex-1 animate-slide-up flex-col gap-3 p-6 hover:border-blue-400">
               <span className="flex size-11 items-center justify-center rounded-lg bg-amber-50 text-amber-800 transition-transform group-hover:scale-105">
                 <Wrench size={24} />
               </span>
-              <span className="block text-lg font-semibold text-slate-900">Prácticas</span>
-              <span className="block text-sm text-slate-600">Proyectos completos de novato a experto, listos para abrir y verificados en el simulador.</span>
-              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">Ver proyectos →</span>
+              <span className="block text-lg font-semibold text-slate-900">{t('Prácticas')}</span>
+              <span className="block text-sm text-slate-600">{t('Proyectos completos de novato a experto, listos para abrir y verificados en el simulador.')}</span>
+              <span className="mt-auto text-sm font-medium text-blue-800 group-hover:underline">{t('Ver proyectos →')}</span>
             </a>
           </div>
         </section>
 
         {notice ? <NoticeBox notice={notice} onClose={() => setNotice(null)} /> : null}
 
-        <section aria-label="Mis proyectos" className="space-y-3">
+        <section aria-label={t('Mis proyectos')} className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold text-slate-800">Mis proyectos</h2>
-            {list && list.length > 0 ? <span className="text-xs text-slate-500">{list.length} en este navegador</span> : null}
+            <h2 className="text-lg font-semibold text-slate-800">{t('Mis proyectos')}</h2>
+            {list && list.length > 0 ? <span className="text-xs text-slate-500">{list.length} {t('en este navegador')}</span> : null}
           </div>
-          {list === null ? <p className="text-sm text-slate-500">Cargando…</p> : null}
+          {list === null ? <p className="text-sm text-slate-500">{t('Cargando…')}</p> : null}
           {list?.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Todavía no hay proyectos. Crea uno o importa un archivo .elab.json.</p>
+            <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t('Todavía no hay proyectos. Crea uno o importa un archivo .elab.json.')}</p>
           ) : null}
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {list?.map((p) => (
@@ -138,7 +139,7 @@ export function Dashboard() {
 
         <details className="card p-4">
           <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-            <Stethoscope size={16} className="text-slate-500" /> Diagnóstico del motor de simulación
+            <Stethoscope size={16} className="text-slate-500" /> {t('Diagnóstico del motor de simulación')}
           </summary>
           <div className="mt-3">
             <EngineSelfTest />
@@ -146,10 +147,10 @@ export function Dashboard() {
         </details>
 
         <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500">
-          Software libre con licencia MIT.{' '}
+          {t('Software libre con licencia MIT.')}{' '}
           {import.meta.env.PROD ? (
             <a href={`${import.meta.env.BASE_URL}third-party-licenses.txt`} className="underline hover:text-slate-800">
-              Licencias de terceros
+              {t('Licencias de terceros')}
             </a>
           ) : null}
         </footer>
@@ -176,7 +177,7 @@ function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => voi
     setBusy(true);
     try {
       void requestPersistentStorage();
-      const p = await projects().create(name || (kind === 'plc' ? 'Nuevo programa PLC' : 'Nuevo circuito'), kind);
+      const p = await projects().create(name || (kind === 'plc' ? t('Nuevo programa PLC') : t('Nuevo circuito')), kind);
       onCreated(p.id);
     } finally {
       setBusy(false);
@@ -187,17 +188,17 @@ function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => voi
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Nombre del nuevo circuito"
-        aria-label="Nombre del nuevo circuito"
+        placeholder={t('Nombre del nuevo circuito')}
+        aria-label={t('Nombre del nuevo circuito')}
         maxLength={200}
         className="min-w-56 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400"
       />
-      <select value={kind} onChange={(e) => setKind(e.target.value === 'plc' ? 'plc' : 'analog')} aria-label="Tipo de proyecto" className="rounded-md border border-slate-300 bg-surface px-2 py-2 text-sm">
-        <option value="analog">Circuito (analógico, Arduino, digital)</option>
-        <option value="plc">Programa de PLC (Ladder, FBD, ST)</option>
+      <select value={kind} onChange={(e) => setKind(e.target.value === 'plc' ? 'plc' : 'analog')} aria-label={t('Tipo de proyecto')} className="rounded-md border border-slate-300 bg-surface px-2 py-2 text-sm">
+        <option value="analog">{t('Circuito (analógico, Arduino, digital)')}</option>
+        <option value="plc">{t('Programa de PLC (Ladder, FBD, ST)')}</option>
       </select>
       <button type="submit" disabled={busy} className="btn-primary py-2">
-        <FilePlus2 size={16} /> Nuevo proyecto
+        <FilePlus2 size={16} /> {t('Nuevo proyecto')}
       </button>
     </form>
   );
@@ -208,11 +209,11 @@ function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<
   const onFile = async (file: File) => {
     const outcome = await projects().importText(await file.text());
     if (!outcome.ok) {
-      await onResult({ kind: 'error', lines: [`No se pudo importar "${file.name}":`, ...outcome.errors.slice(0, 8).map((e) => (e.path ? `${e.message} (${e.path})` : e.message))] });
+      await onResult({ kind: 'error', lines: [t('No se pudo importar "{0}":', { 0: file.name }), ...outcome.errors.slice(0, 8).map((e) => (e.path ? `${e.message} (${e.path})` : e.message))] });
       return;
     }
-    const lines = [`Importado "${outcome.project.name}".`];
-    if (outcome.renamed) lines.push('Ya tenías un proyecto con el mismo identificador: se importó como copia.');
+    const lines = [t('Importado "{0}".', { 0: outcome.project.name })];
+    if (outcome.renamed) lines.push(t('Ya tenías un proyecto con el mismo identificador: se importó como copia.'));
     lines.push(...outcome.warnings.map((w) => w.message));
     await onResult({ kind: 'ok', lines });
   };
@@ -233,7 +234,7 @@ function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<
         data-testid="import-input"
       />
       <button type="button" onClick={() => input.current?.click()} className="btn-ghost px-2">
-        <Upload size={16} /> Importar archivo .elab.json
+        <Upload size={16} /> {t('Importar archivo .elab.json')}
       </button>
     </div>
   );
@@ -250,7 +251,7 @@ function NoticeBox({ notice, onClose }: { readonly notice: NonNullable<Notice>; 
         ))}
       </ul>
       <button type="button" onClick={onClose} className="text-xs underline">
-        Cerrar
+        {t('Cerrar')}
       </button>
     </Box>
   );
@@ -271,12 +272,12 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
             void run(() => projects().rename(project.id, name)).then(() => setMode('view'));
           }}
         >
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Nuevo nombre" maxLength={200} autoFocus className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Nuevo nombre')} maxLength={200} autoFocus className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" />
           <button type="submit" className="btn-primary py-1">
-            Guardar
+            {t('Guardar')}
           </button>
           <button type="button" onClick={() => setMode('view')} className="rounded px-3 py-1 text-sm text-slate-600">
-            Cancelar
+            {t('Cancelar')}
           </button>
         </form>
       </li>
@@ -292,13 +293,13 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
         <span className="min-w-0">
           <span className="block truncate font-medium text-slate-900 group-hover:text-blue-800">{project.name}</span>
           <span className="block text-xs text-slate-500">
-            {project.kind === 'plc' ? 'Programa de PLC' : `${project.componentCount} componentes`} · modificado {updated}
+            {project.kind === 'plc' ? t('Programa de PLC') : t('{0} componentes', { 0: project.componentCount })} {t('· modificado')} {updated}
           </span>
         </span>
       </a>
       {mode === 'confirm-delete' ? (
         <span className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2 text-sm">
-          <span>¿Eliminar definitivamente?</span>
+          <span>{t('¿Eliminar definitivamente?')}</span>
           <button type="button" onClick={() =>
               void run(async () => {
                 // Primero se cierra su pestaña, si estaba abierta, para no volver a guardarlo.
@@ -306,25 +307,25 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
                 await projects().remove(project.id);
               })
             } className="btn bg-red-600 px-2 py-1 text-white hover:bg-red-700">
-            Eliminar
+            {t('Eliminar')}
           </button>
           <button type="button" onClick={() => setMode('view')} className="rounded px-2 py-1 text-slate-600">
-            Cancelar
+            {t('Cancelar')}
           </button>
         </span>
       ) : (
         <span className="flex gap-1 border-t border-slate-100 pt-2">
-          <RowButton label="Abrir" onClick={() => navigate(editorHref(project.id))}>
+          <RowButton label={t('Abrir')} onClick={() => navigate(editorHref(project.id))}>
             <FolderOpen size={16} />
           </RowButton>
-          <RowButton label="Renombrar" onClick={() => setMode('rename')}>
+          <RowButton label={t('Renombrar')} onClick={() => setMode('rename')}>
             <Pencil size={16} />
           </RowButton>
-          <RowButton label="Duplicar" onClick={() => void run(async () => void (await projects().duplicate(project.id)))}>
+          <RowButton label={t('Duplicar')} onClick={() => void run(async () => void (await projects().duplicate(project.id)))}>
             <Copy size={16} />
           </RowButton>
           <RowButton
-            label="Exportar"
+            label={t('Exportar')}
             onClick={() =>
               void run(async () => {
                 const loaded = await projects().load(project.id);
@@ -335,7 +336,7 @@ function ProjectRow({ project, run }: { readonly project: ProjectSummary; readon
           >
             <Download size={16} />
           </RowButton>
-          <RowButton label="Eliminar" onClick={() => setMode('confirm-delete')}>
+          <RowButton label={t('Eliminar')} onClick={() => setMode('confirm-delete')}>
             <Trash2 size={16} />
           </RowButton>
         </span>

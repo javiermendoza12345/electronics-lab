@@ -22,6 +22,7 @@ import { toggleFocusMode, usePanelLayout } from '../../app/panel-layout';
 import { dashboardHref } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { LanguageToggle } from '../../components/LanguageToggle';
 import { setViewMode, useViewMode, type ViewMode } from '../../app/view-mode';
 import { circuitBounds } from '../../stores/circuit/geometry';
 import { canRedo, canUndo } from '../../stores/circuit/history';
@@ -31,6 +32,7 @@ import { useEditor, useEditorStore } from './editor-context';
 import { ShareButton } from './ShareButton';
 import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu } from './ToolbarMenus';
 import type { SaveStatus } from './useAutosave';
+import { t } from '../../app/i18n';
 
 export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: { readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
   const store = useEditorStore();
@@ -58,26 +60,26 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: 
 
   return (
     <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 bg-surface px-2 py-1.5 shadow-panel">
-      <a href={dashboardHref} className="group flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title="Volver a mis proyectos">
+      <a href={dashboardHref} className="group flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title={t('Volver a mis proyectos')}>
         <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
         <BrandMark size={22} />
-        <span className="sr-only 2xl:not-sr-only">Proyectos</span>
+        <span className="sr-only 2xl:not-sr-only">{t('Proyectos')}</span>
       </a>
       <ProjectName />
       <Divider />
       <Group>
-      {toolButton({ kind: 'select' }, 'Seleccionar (V)', <MousePointer2 size={18} />)}
-      {toolButton({ kind: 'wire' }, 'Cable (W)', <Spline size={18} />)}
-      {toolButton({ kind: 'label' }, 'Etiqueta de red (L)', <Tag size={18} />)}
+      {toolButton({ kind: 'select' }, t('Seleccionar (V)'), <MousePointer2 size={18} />)}
+      {toolButton({ kind: 'wire' }, t('Cable (W)'), <Spline size={18} />)}
+      {toolButton({ kind: 'label' }, t('Etiqueta de red (L)'), <Tag size={18} />)}
       </Group>
       <Group>
-      <ToolButton label="Girar (R)" disabled={!hasSelection} onClick={s.rotate}>
+      <ToolButton label={t('Girar (R)')} disabled={!hasSelection} onClick={s.rotate}>
         <RotateCw size={18} />
       </ToolButton>
-      <ToolButton label="Reflejar (F)" disabled={!hasSelection} onClick={s.flip}>
+      <ToolButton label={t('Reflejar (F)')} disabled={!hasSelection} onClick={s.flip}>
         <FlipHorizontal2 size={18} />
       </ToolButton>
-      <ToolButton label="Eliminar (Supr)" disabled={!hasSelection} onClick={s.deleteSelection}>
+      <ToolButton label={t('Eliminar (Supr)')} disabled={!hasSelection} onClick={s.deleteSelection}>
         <Trash2 size={18} />
       </ToolButton>
       </Group>
@@ -92,25 +94,25 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: 
       <ArrangeMenu />
       </Group>
       <Group>
-      <ToolButton label="Deshacer (Ctrl+Z)" disabled={!undoable} onClick={s.undo}>
+      <ToolButton label={t('Deshacer (Ctrl+Z)')} disabled={!undoable} onClick={s.undo}>
         <Undo2 size={18} />
       </ToolButton>
-      <ToolButton label="Rehacer (Ctrl+Y)" disabled={!redoable} onClick={s.redo}>
+      <ToolButton label={t('Rehacer (Ctrl+Y)')} disabled={!redoable} onClick={s.redo}>
         <Redo2 size={18} />
       </ToolButton>
       <HistoryMenu />
       </Group>
       <Group>
-      <ToolButton label="Alejar" onClick={() => zoom(1 / 1.25)}>
+      <ToolButton label={t('Alejar')} onClick={() => zoom(1 / 1.25)}>
         <ZoomOut size={18} />
       </ToolButton>
-      <ToolButton label="Acercar" onClick={() => zoom(1.25)}>
+      <ToolButton label={t('Acercar')} onClick={() => zoom(1.25)}>
         <ZoomIn size={18} />
       </ToolButton>
-      <ToolButton label="Encuadrar todo" onClick={fit}>
+      <ToolButton label={t('Encuadrar todo')} onClick={fit}>
         <Maximize size={18} />
       </ToolButton>
-      <ToolButton label="Modo foco: ocultar paneles (Ctrl+Mayús+F)" active={focused} onClick={toggleFocusMode}>
+      <ToolButton label={t('Modo foco: ocultar paneles (Ctrl+Mayús+F)')} active={focused} onClick={toggleFocusMode}>
         <Focus size={18} />
       </ToolButton>
       </Group>
@@ -118,11 +120,12 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb }: 
       {/* Un solo bloque a la derecha: si no cabe en la fila, baja entero y sigue alineado a la derecha. */}
       <div className="ml-auto flex shrink-0 items-center gap-1">
       <SaveIndicator status={status} />
+      <LanguageToggle />
       <ThemeToggle />
       <ImageMenu onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <ShareButton makeLink={onShareLink} />
-      <button type="button" onClick={onExport} title="Exportar" className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
-        <Download size={16} /> <span className="sr-only xl:not-sr-only">Exportar</span>
+      <button type="button" onClick={onExport} title={t('Exportar')} className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
+        <Download size={16} /> <span className="sr-only xl:not-sr-only">{t('Exportar')}</span>
       </button>
       </div>
     </header>
@@ -139,7 +142,7 @@ function ProjectName() {
   };
   return (
     <input
-      aria-label="Nombre del proyecto"
+      aria-label={t('Nombre del proyecto')}
       value={draft ?? name}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -169,15 +172,15 @@ function SaveIndicator({ status }: { readonly status: SaveStatus }) {
 export function saveText(status: SaveStatus): string {
   switch (status.state) {
     case 'saved':
-      return 'Guardado en este navegador';
+      return t('Guardado en este navegador');
     case 'pending':
-      return 'Cambios sin guardar…';
+      return t('Cambios sin guardar…');
     case 'saving':
       return 'Guardando…';
     case 'error':
-      return 'Error al guardar';
+      return t('Error al guardar');
     case 'conflict':
-      return 'Guardado en pausa';
+      return t('Guardado en pausa');
   }
 }
 
@@ -219,13 +222,13 @@ function ViewToggle() {
       className="tool-btn gap-1 px-2 text-xs font-medium"
     >
       {icon}
-      <span className="hidden lg:inline">{value === 'realistic' ? 'Realista' : 'Esquema'}</span>
+      <span className="hidden lg:inline">{value === 'realistic' ? t('Realista') : t('Esquema')}</span>
     </button>
   );
   return (
     <Group>
-      {option('schematic', 'Vista de esquema', <CircuitBoard size={16} />)}
-      {option('realistic', 'Vista realista', <Box size={16} />)}
+      {option('schematic', t('Vista de esquema'), <CircuitBoard size={16} />)}
+      {option('realistic', t('Vista realista'), <Box size={16} />)}
     </Group>
   );
 }

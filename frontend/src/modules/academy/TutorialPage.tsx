@@ -8,11 +8,12 @@ import { academy, type TutorialProgress } from '../../storage';
 import { AppHeader } from '../../components/AppHeader';
 import { CircuitDiagram } from './CircuitDiagram';
 import { Rich } from './Rich';
+import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
 const exerciseVerifier = (): ExerciseVerifier => (verifier ??= new ExerciseVerifier());
 
-const LANGUAGE_NAMES = { st: 'Texto Estructurado', ld: 'Ladder', fbd: 'FBD' } as const;
+const LANGUAGE_NAMES = { st: t('Texto Estructurado'), ld: 'Ladder', fbd: 'FBD' } as const;
 
 /** Lección completa de un tutorial: teoría, circuito, ejercicios corregidos y evaluación. */
 export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
@@ -36,9 +37,9 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
   if (!tutorial) {
     return (
       <div className="mx-auto max-w-3xl space-y-3 p-6">
-        <p className="text-slate-700">No existe ese tutorial.</p>
+        <p className="text-slate-700">{t('No existe ese tutorial.')}</p>
         <a href={academyHref} className="text-sm text-blue-800 underline">
-          Volver a la Academia
+          {t('Volver a la Academia')}
         </a>
       </div>
     );
@@ -58,11 +59,11 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
     <AppHeader section="academy" />
     <article className="mx-auto max-w-3xl animate-fade-in space-y-6 px-4 py-8" aria-labelledby="tutorial-title">
       <a href={academyHref} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
-        <ArrowLeft size={14} /> Academia
+        <ArrowLeft size={14} /> {t('Academia')}
       </a>
       <header className="space-y-1">
         <p className="text-xs font-medium tracking-wide text-blue-800 uppercase">
-          Nivel {LEVEL_LABELS[tutorial.level].toLowerCase()} · tutorial {tutorial.order}
+          {t('Nivel')} {LEVEL_LABELS[tutorial.level].toLowerCase()} {t('· tutorial')} {tutorial.order}
         </p>
         <h1 id="tutorial-title" className="text-2xl font-bold text-slate-900">
           {tutorial.title}
@@ -72,27 +73,27 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
 
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => void open(false)} className="btn-primary">
-          <ExternalLink size={15} /> Abrir en el simulador
+          <ExternalLink size={15} /> {t('Abrir en el simulador')}
         </button>
         {progress?.projectId ? (
           <button
             type="button"
             onClick={() => void open(true)}
-            title="Crea otra copia del proyecto del tutorial; la anterior sigue en Mis proyectos"
+            title={t('Crea otra copia del proyecto del tutorial; la anterior sigue en Mis proyectos')}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
           >
-            <RotateCcw size={15} /> Empezar de nuevo
+            <RotateCcw size={15} /> {t('Empezar de nuevo')}
           </button>
         ) : null}
         {error ? <span className="text-sm text-red-800">{error}</span> : null}
       </div>
 
-      <Section title="Objetivo">
+      <Section title={t('Objetivo')}>
         <p>
           <Rich text={tutorial.objective} />
         </p>
       </Section>
-      <Section title="Materiales">
+      <Section title={t('Materiales')}>
         <ul className="list-disc space-y-0.5 pl-5">
           {tutorial.materials.map((m) => (
             <li key={m}>{m}</li>
@@ -100,7 +101,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
         </ul>
       </Section>
       <Diagram tutorial={tutorial} />
-      <Section title="Componentes">
+      <Section title={t('Componentes')}>
         <dl className="space-y-2">
           {tutorial.components.map((c) => (
             <div key={c.name}>
@@ -112,7 +113,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
           ))}
         </dl>
       </Section>
-      <Section title="Paso a paso">
+      <Section title={t('Paso a paso')}>
         <ol className="list-decimal space-y-1 pl-5">
           {tutorial.steps.map((s) => (
             <li key={s}>
@@ -122,17 +123,17 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
         </ol>
       </Section>
       {tutorial.code ? (
-        <Section title="Código fuente">
-          <pre className="overflow-x-auto rounded bg-console p-3 text-xs leading-relaxed text-console-fg" aria-label="Código fuente del tutorial">
+        <Section title={t('Código fuente')}>
+          <pre className="overflow-x-auto rounded bg-console p-3 text-xs leading-relaxed text-console-fg" aria-label={t('Código fuente del tutorial')}>
             <code>{tutorial.code.text}</code>
           </pre>
         </Section>
       ) : null}
-      <Section title="Resultado esperado">
+      <Section title={t('Resultado esperado')}>
         <p>
           <Rich text={tutorial.expected} />
         </p>
-        <p className="mt-2 text-sm text-slate-500">Se comprueba automáticamente con los motores de simulación:</p>
+        <p className="mt-2 text-sm text-slate-500">{t('Se comprueba automáticamente con los motores de simulación:')}</p>
         <ul className="mt-1 space-y-0.5 text-sm text-slate-600">
           {tutorial.checks.map((c) => (
             <li key={c.label} className="flex items-center gap-1">
@@ -141,7 +142,7 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
           ))}
         </ul>
       </Section>
-      <Section title="Errores frecuentes">
+      <Section title={t('Errores frecuentes')}>
         <ul className="space-y-2">
           {tutorial.commonErrors.map((e) => (
             <li key={e.error}>
@@ -153,8 +154,8 @@ export function TutorialPage({ tutorialId }: { readonly tutorialId: string }) {
           ))}
         </ul>
       </Section>
-      <Section title="Ejercicios">
-        <p className="mb-3 text-sm text-slate-500">Haz los cambios en tu copia del proyecto (botón «Abrir en el simulador») y vuelve aquí para corregirlos.</p>
+      <Section title={t('Ejercicios')}>
+        <p className="mb-3 text-sm text-slate-500">{t('Haz los cambios en tu copia del proyecto (botón «Abrir en el simulador») y vuelve aquí para corregirlos.')}</p>
         <ol className="space-y-3">
           {tutorial.exercises.map((e, i) => (
             <ExerciseCard key={e.id} tutorial={tutorial} exercise={e} index={i + 1} done={progress?.exercises.includes(e.id) ?? false} onProgress={setProgress} />
@@ -180,16 +181,16 @@ function Diagram({ tutorial }: { readonly tutorial: Tutorial }) {
   const { project } = tutorial;
   if (project.circuit.components.length > 0) {
     return (
-      <Section title="Diagrama">
-        <CircuitDiagram circuit={project.circuit} title={`Esquema del tutorial ${tutorial.title}`} />
+      <Section title={t('Diagrama')}>
+        <CircuitDiagram circuit={project.circuit} title={t('Esquema del tutorial {0}', { 0: tutorial.title })} />
       </Section>
     );
   }
   if (!project.plc) return null;
   return (
-    <Section title="Diagrama">
+    <Section title={t('Diagrama')}>
       <p className="text-sm text-slate-600">
-        Programa de PLC en <strong>{LANGUAGE_NAMES[project.plc.language]}</strong> con el proceso visual conectado a sus entradas y salidas. Ábrelo en el simulador para verlo y ejecutarlo.
+        {t('Programa de PLC en')} <strong>{LANGUAGE_NAMES[project.plc.language]}</strong> {t('con el proceso visual conectado a sus entradas y salidas. Ábrelo en el simulador para verlo y ejecutarlo.')}
       </p>
     </Section>
   );
@@ -217,7 +218,7 @@ function ExerciseCard({
     try {
       const project = await academy().savedProject(tutorial.id);
       if (!project) {
-        setCorrection({ state: 'error', message: 'Todavía no tienes una copia de este tutorial: pulsa «Abrir en el simulador», haz el cambio y vuelve.' });
+        setCorrection({ state: 'error', message: t('Todavía no tienes una copia de este tutorial: pulsa «Abrir en el simulador», haz el cambio y vuelve.') });
         return;
       }
       const results = await exerciseVerifier().verify(project, exercise.checks);
@@ -231,10 +232,10 @@ function ExerciseCard({
   return (
     <li className="rounded border border-slate-200 bg-surface p-3" data-exercise={exercise.id}>
       <p className="font-medium text-slate-800">
-        Ejercicio {index}. <Rich text={exercise.prompt} />
+        {t('Ejercicio')} {index}. <Rich text={exercise.prompt} />
       </p>
       <details className="mt-1 text-sm text-slate-600">
-        <summary className="cursor-pointer">Pista</summary>
+        <summary className="cursor-pointer">{t('Pista')}</summary>
         <p className="mt-1">
           <Rich text={exercise.hint} />
         </p>
@@ -246,17 +247,17 @@ function ExerciseCard({
           disabled={correction.state === 'running'}
           className="rounded border border-blue-600 px-2.5 py-1 text-sm text-blue-800 hover:bg-blue-50 disabled:opacity-50"
         >
-          {correction.state === 'running' ? 'Corrigiendo…' : 'Comprobar mi proyecto'}
+          {correction.state === 'running' ? 'Corrigiendo…' : t('Comprobar mi proyecto')}
         </button>
         {done ? (
           <span className="inline-flex items-center gap-1 text-sm text-emerald-800" data-testid="exercise-done">
-            <CheckCircle2 size={14} /> Superado
+            <CheckCircle2 size={14} /> {t('Superado')}
           </span>
         ) : null}
       </div>
       {correction.state === 'error' ? <p className="mt-2 text-sm text-red-800">{correction.message}</p> : null}
       {correction.state === 'done' ? (
-        <ul className="mt-2 space-y-1 text-sm" aria-label="Resultado de la corrección">
+        <ul className="mt-2 space-y-1 text-sm" aria-label={t('Resultado de la corrección')}>
           {correction.results.map((r) => (
             <li key={r.label} className={r.ok ? 'text-emerald-800' : 'text-red-800'} data-ok={String(r.ok)}>
               <span className="inline-flex items-center gap-1 font-medium">
@@ -284,11 +285,11 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
   return (
     <section className="space-y-3 text-slate-700" aria-labelledby="evaluacion">
       <h2 id="evaluacion" className="text-lg font-semibold text-slate-900">
-        Evaluación
+        {t('Evaluación')}
       </h2>
       <p className="text-sm text-slate-500">
-        Se aprueba con un {Math.round(PASS_SCORE * 100)} % de aciertos.
-        {best ? ` Tu mejor resultado: ${best.correct} de ${best.total}.` : ''}
+        {t('Se aprueba con un')} {Math.round(PASS_SCORE * 100)} {t('% de aciertos.')}
+        {best ? t(' Tu mejor resultado: {0} de {1}.', { 0: best.correct, 1: best.total }) : ''}
       </p>
       {tutorial.quiz.map((q, i) => (
         <fieldset key={q.question} className="rounded border border-slate-200 bg-surface p-3">
@@ -313,7 +314,7 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
           </div>
           {grade ? (
             <p className={`mt-2 text-sm ${answers[i] === q.answer ? 'text-emerald-800' : 'text-red-800'}`}>
-              {answers[i] === q.answer ? 'Correcto. ' : `Incorrecto: la respuesta es «${q.options[q.answer] ?? ''}». `}
+              {answers[i] === q.answer ? t('Correcto. ') : t('Incorrecto: la respuesta es «{0}». ', { 0: q.options[q.answer] ?? '' })}
               {q.explanation}
             </p>
           ) : null}
@@ -321,11 +322,11 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
       ))}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={() => void submit()} className="btn-primary">
-          Corregir evaluación
+          {t('Corregir evaluación')}
         </button>
         {grade ? (
           <output className={`text-sm font-medium ${grade.passed ? 'text-emerald-800' : 'text-red-800'}`} data-testid="quiz-grade">
-            {grade.correct} de {grade.total} correctas: {grade.passed ? 'aprobada' : 'no aprobada'}
+            {grade.correct} {t('de')} {grade.total} {t('correctas:')} {grade.passed ? 'aprobada' : t('no aprobada')}
           </output>
         ) : null}
       </div>

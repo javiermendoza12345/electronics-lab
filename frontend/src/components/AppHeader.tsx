@@ -4,6 +4,8 @@ import { academyHref, dashboardHref, editorHref, practicesHref } from '../app/ro
 import { lastUsedTab, useTabs } from '../app/tabs';
 import { BrandMark } from './BrandMark';
 import { ThemeToggle } from './ThemeToggle';
+import { LanguageToggle } from './LanguageToggle';
+import { t } from '../app/i18n';
 
 type Section = 'projects' | 'academy' | 'practice';
 
@@ -26,24 +28,25 @@ export function AppHeader({ section, children }: { readonly section: Section; re
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-        <a href={dashboardHref} className="flex items-center gap-2 font-semibold text-slate-900" aria-label="Electronics Lab: inicio">
+        <a href={dashboardHref} className="flex items-center gap-2 font-semibold text-slate-900" aria-label={t('Electronics Lab: inicio')}>
           <BrandMark />
-          <span className="hidden sm:inline">Electronics Lab</span>
+          <span className="hidden sm:inline">{t('Electronics Lab')}</span>
         </a>
-        <nav aria-label="Secciones" className="flex items-center gap-1">
-          {link('projects', dashboardHref, 'Proyectos', <FolderOpen size={16} />)}
-          {link('academy', academyHref, 'Academia', <BookOpen size={16} />)}
-          {link('practice', practicesHref, 'Prácticas', <Wrench size={16} />)}
+        <nav aria-label={t('Secciones')} className="flex items-center gap-1">
+          {link('projects', dashboardHref, t('Proyectos'), <FolderOpen size={16} />)}
+          {link('academy', academyHref, t('Academia'), <BookOpen size={16} />)}
+          {link('practice', practicesHref, t('Prácticas'), <Wrench size={16} />)}
           {last ? (
-            <a href={editorHref(last)} title="Volver a los proyectos abiertos en pestañas" className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+            <a href={editorHref(last)} title={t('Volver a los proyectos abiertos en pestañas')} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900">
               <PanelsTopLeft size={16} />
-              Pestañas
+              {t('Pestañas')}
               <span className="rounded-full bg-blue-100 px-1.5 text-[11px] font-semibold text-blue-800">{tabs.length}</span>
             </a>
           ) : null}
         </nav>
         <div className="flex-1" />
         {children}
+        <LanguageToggle />
         <ThemeToggle />
       </div>
     </header>

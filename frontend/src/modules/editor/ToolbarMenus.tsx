@@ -24,6 +24,7 @@ import { idsOf } from '../../stores/circuit/selection';
 import { useEditor, useEditorStore } from './editor-context';
 import { useViewMode } from '../../app/view-mode';
 import { withArtBounds } from './realistic/RealisticArt';
+import { t } from '../../app/i18n';
 
 /**
  * Botón que abre un panel flotante; se cierra al hacer clic fuera o pulsar Esc.
@@ -78,14 +79,14 @@ function MenuItem({ label, hint, icon, disabled = false, active = false, onClick
 }
 
 const ALIGN: readonly { readonly mode: AlignMode; readonly label: string; readonly icon: ReactNode }[] = [
-  { mode: 'left', label: 'Alinear a la izquierda', icon: <AlignStartVertical size={16} /> },
-  { mode: 'hcenter', label: 'Centrar en horizontal', icon: <AlignCenterVertical size={16} /> },
-  { mode: 'right', label: 'Alinear a la derecha', icon: <AlignEndVertical size={16} /> },
-  { mode: 'top', label: 'Alinear arriba', icon: <AlignStartHorizontal size={16} /> },
-  { mode: 'vcenter', label: 'Centrar en vertical', icon: <AlignCenterHorizontal size={16} /> },
-  { mode: 'bottom', label: 'Alinear abajo', icon: <AlignEndHorizontal size={16} /> },
-  { mode: 'hspread', label: 'Repartir en horizontal', icon: <AlignHorizontalSpaceAround size={16} /> },
-  { mode: 'vspread', label: 'Repartir en vertical', icon: <AlignVerticalSpaceAround size={16} /> },
+  { mode: 'left', label: t('Alinear a la izquierda'), icon: <AlignStartVertical size={16} /> },
+  { mode: 'hcenter', label: t('Centrar en horizontal'), icon: <AlignCenterVertical size={16} /> },
+  { mode: 'right', label: t('Alinear a la derecha'), icon: <AlignEndVertical size={16} /> },
+  { mode: 'top', label: t('Alinear arriba'), icon: <AlignStartHorizontal size={16} /> },
+  { mode: 'vcenter', label: t('Centrar en vertical'), icon: <AlignCenterHorizontal size={16} /> },
+  { mode: 'bottom', label: t('Alinear abajo'), icon: <AlignEndHorizontal size={16} /> },
+  { mode: 'hspread', label: t('Repartir en horizontal'), icon: <AlignHorizontalSpaceAround size={16} /> },
+  { mode: 'vspread', label: t('Repartir en vertical'), icon: <AlignVerticalSpaceAround size={16} /> },
 ];
 
 /** Copiar, pegar y duplicar. */
@@ -96,9 +97,9 @@ export function ClipboardButtons({ button }: { readonly button: (label: string, 
   const s = store.getState();
   return (
     <>
-      {button('Copiar (Ctrl+C)', !hasSelection, s.copy, <Copy size={18} />)}
-      {button('Pegar (Ctrl+V)', !canPaste, s.paste, <Clipboard size={18} />)}
-      {button('Duplicar (Ctrl+D)', !hasSelection, s.duplicate, <CopyPlus size={18} />)}
+      {button(t('Copiar (Ctrl+C)'), !hasSelection, s.copy, <Copy size={18} />)}
+      {button(t('Pegar (Ctrl+V)'), !canPaste, s.paste, <Clipboard size={18} />)}
+      {button(t('Duplicar (Ctrl+D)'), !hasSelection, s.duplicate, <CopyPlus size={18} />)}
     </>
   );
 }
@@ -114,7 +115,7 @@ export function ArrangeMenu() {
   const view = useViewMode();
   const s = store.getState();
   return (
-    <Menu label="Organizar" icon={<LayoutGrid size={18} />} disabled={count === 0}>
+    <Menu label={t('Organizar')} icon={<LayoutGrid size={18} />} disabled={count === 0}>
       {(close) => (
         <>
           {ALIGN.map((a) => (
@@ -132,8 +133,8 @@ export function ArrangeMenu() {
           ))}
           <hr className="my-1 border-slate-200" />
           <MenuItem
-            label="Agrupar"
-            hint="Ctrl+G"
+            label={t('Agrupar')}
+            hint={t('Ctrl+G')}
             icon={<GroupIcon size={16} />}
             disabled={count < 2}
             onClick={() => {
@@ -142,8 +143,8 @@ export function ArrangeMenu() {
             }}
           />
           <MenuItem
-            label="Desagrupar"
-            hint="Ctrl+Mayús+G"
+            label={t('Desagrupar')}
+            hint={t('Ctrl+Mayús+G')}
             icon={<Ungroup size={16} />}
             disabled={!grouped}
             onClick={() => {
@@ -164,9 +165,9 @@ export function HistoryMenu() {
   const states = [...history.past, history.present, ...history.future];
   const current = history.past.length;
   // Del más reciente al más antiguo, como en los editores gráficos (solo con el menú abierto).
-  const rows = () => states.map((c, i) => ({ i, label: i === 0 ? 'Estado inicial' : describeChange(states[i - 1] ?? c, c) })).reverse();
+  const rows = () => states.map((c, i) => ({ i, label: i === 0 ? t('Estado inicial') : describeChange(states[i - 1] ?? c, c) })).reverse();
   return (
-    <Menu label="Historial de cambios" icon={<History size={18} />} disabled={states.length < 2}>
+    <Menu label={t('Historial de cambios')} icon={<History size={18} />} disabled={states.length < 2}>
       {(close) => (
         <div className="max-h-80 overflow-y-auto" data-history>
           {rows().map((r) => (
@@ -174,7 +175,7 @@ export function HistoryMenu() {
               key={r.i}
               label={r.label}
               active={r.i === current}
-              {...(r.i > current ? { hint: 'deshecho' } : {})}
+              {...(r.i > current ? { hint: t('deshecho') } : {})}
               onClick={() => {
                 store.getState().jumpHistory(r.i - current);
                 close();
@@ -193,25 +194,25 @@ export function HistoryMenu() {
  */
 export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: () => void }) {
   return (
-    <Menu label="Guardar imagen" icon={<Image size={18} />} align="right">
+    <Menu label={t('Guardar imagen')} icon={<Image size={18} />} align="right">
       {(close) => (
         <>
           <MenuItem
-            label="Imagen PNG (vista actual)"
+            label={t('Imagen PNG (vista actual)')}
             onClick={() => {
               onPng();
               close();
             }}
           />
           <MenuItem
-            label="Dibujo SVG (esquema)"
+            label={t('Dibujo SVG (esquema)')}
             onClick={() => {
               onSvg();
               close();
             }}
           />
           <MenuItem
-            label="Placa para calcar (PDF a tamaño real)"
+            label={t('Placa para calcar (PDF a tamaño real)')}
             icon={<CircuitBoard size={16} />}
             onClick={() => {
               onPcb();

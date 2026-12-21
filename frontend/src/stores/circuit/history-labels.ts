@@ -1,4 +1,5 @@
 import type { Circuit, ComponentInstance } from '@elab/schema';
+import { t } from '../../app/i18n';
 
 const many = (n: number, one: string, other: string): string => (n === 1 ? one : `${n} ${other}`);
 
@@ -18,10 +19,10 @@ function describeAddRemove(prev: Circuit, next: Circuit): string | null {
   const nextWires = new Set(next.wires.map((w) => w.id));
   const wiresAdded = next.wires.filter((w) => !prevWires.has(w.id)).length;
   const wiresRemoved = prev.wires.filter((w) => !nextWires.has(w.id)).length;
-  if (added.length > 0 && removed.length === 0) return added.length === 1 ? `Añadir ${refs(added)}` : `Pegar ${refs(added)}`;
-  if (removed.length > 0) return `Borrar ${refs(removed)}${wiresRemoved > 0 ? ` y ${many(wiresRemoved, 'un cable', 'cables')}` : ''}`;
-  if (wiresAdded > 0 && wiresRemoved === 0) return wiresAdded === 1 ? 'Cable nuevo' : `${wiresAdded} cables nuevos`;
-  if (wiresRemoved > 0 && wiresAdded === 0) return `Borrar ${many(wiresRemoved, 'cable', 'cables')}`;
+  if (added.length > 0 && removed.length === 0) return added.length === 1 ? t('Añadir {0}', { 0: refs(added) }) : t('Pegar {0}', { 0: refs(added) });
+  if (removed.length > 0) return t('Borrar {0}{1}', { 0: refs(removed), 1: wiresRemoved > 0 ? ` y ${many(wiresRemoved, 'un cable', 'cables')}` : '' });
+  if (wiresAdded > 0 && wiresRemoved === 0) return wiresAdded === 1 ? t('Cable nuevo') : t('{0} cables nuevos', { 0: wiresAdded });
+  if (wiresRemoved > 0 && wiresAdded === 0) return t('Borrar {0}', { 0: many(wiresRemoved, 'cable', 'cables') });
   return null;
 }
 
@@ -32,13 +33,13 @@ function describeEdits(prev: Circuit, next: Circuit): string | null {
   const changed = next.components.filter((c) => before.get(c.id) !== c);
   if (changed.length === 0) return null;
   const regrouped = changed.filter((c) => c.group !== was(c).group);
-  if (regrouped.length > 0) return regrouped.some((c) => c.group) ? `Agrupar ${refs(regrouped)}` : `Desagrupar ${refs(regrouped)}`;
+  if (regrouped.length > 0) return regrouped.some((c) => c.group) ? t('Agrupar {0}', { 0: refs(regrouped) }) : t('Desagrupar {0}', { 0: refs(regrouped) });
   const renamed = changed.filter((c) => c.ref !== was(c).ref);
-  if (renamed.length === 1 && renamed[0]) return `Renombrar ${was(renamed[0]).ref} a ${renamed[0].ref}`;
+  if (renamed.length === 1 && renamed[0]) return t('Renombrar {0} a {1}', { 0: was(renamed[0]).ref, 1: renamed[0].ref });
   const checks: [string, (c: ComponentInstance) => boolean][] = [
-    ['Girar', (c) => c.rotation !== was(c).rotation],
-    ['Reflejar', (c) => c.flipped !== was(c).flipped],
-    ['Mover', (c) => c.position.x !== was(c).position.x || c.position.y !== was(c).position.y],
+    [t('Girar'), (c) => c.rotation !== was(c).rotation],
+    [t('Reflejar'), (c) => c.flipped !== was(c).flipped],
+    [t('Mover'), (c) => c.position.x !== was(c).position.x || c.position.y !== was(c).position.y],
   ];
   for (const [verb, test] of checks) {
     const hit = changed.filter(test);
@@ -47,18 +48,18 @@ function describeEdits(prev: Circuit, next: Circuit): string | null {
   const p = changed.find((c) => c.props !== was(c).props);
   if (!p) return null;
   const keys = Object.keys({ ...p.props, ...was(p).props }).filter((k) => p.props[k] !== was(p).props[k]);
-  return `Cambiar ${p.ref}${keys.length > 0 ? ` (${keys.join(', ')})` : ''}`;
+  return t('Cambiar {0}{1}', { 0: p.ref, 1: keys.length > 0 ? ` (${keys.join(', ')})` : '' });
 }
 
 /** Cambios en cables existentes, etiquetas y uniones. */
 function describeOther(prev: Circuit, next: Circuit): string {
   const prevW = new Map(prev.wires.map((w) => [w.id, w]));
   const colored = next.wires.filter((w) => prevW.get(w.id) && prevW.get(w.id)?.color !== w.color);
-  if (colored.length > 0) return `Color de ${many(colored.length, 'cable', 'cables')}`;
-  if (next.wires.some((w) => prevW.get(w.id) !== w)) return 'Mover cable';
-  if (next.labels !== prev.labels) return next.labels.length > prev.labels.length ? 'Etiqueta nueva' : 'Editar etiquetas';
-  if (next.junctions !== prev.junctions) return 'Editar uniones';
-  return 'Editar';
+  if (colored.length > 0) return t('Color de {0}', { 0: many(colored.length, 'cable', 'cables') });
+  if (next.wires.some((w) => prevW.get(w.id) !== w)) return t('Mover cable');
+  if (next.labels !== prev.labels) return next.labels.length > prev.labels.length ? t('Etiqueta nueva') : t('Editar etiquetas');
+  if (next.junctions !== prev.junctions) return t('Editar uniones');
+  return t('Editar');
 }
 
 /**

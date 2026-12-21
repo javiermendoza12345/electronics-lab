@@ -38,6 +38,7 @@ import { useShortcuts } from './useShortcuts';
 import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 import { useTune } from './useTune';
+import { t } from '../../app/i18n';
 
 type Loaded =
   | { readonly state: 'loading' }
@@ -80,7 +81,7 @@ export function EditorPage({ projectId, onClose }: { readonly projectId: string;
   }, [projectId, generation]);
   const sync: SyncActions = { reload, close: onClose ?? (() => navigate(dashboardHref)) };
 
-  if (loaded.state === 'loading') return <p className="p-8 text-slate-600">Abriendo proyecto…</p>;
+  if (loaded.state === 'loading') return <p className="p-8 text-slate-600">{t('Abriendo proyecto…')}</p>;
   if (loaded.state === 'error') {
     return (
       <div className="mx-auto max-w-lg space-y-4 p-8">
@@ -89,11 +90,11 @@ export function EditorPage({ projectId, onClose }: { readonly projectId: string;
         </p>
         <div className="flex gap-3">
           <a href={dashboardHref} className="text-blue-800 underline">
-            Volver a mis proyectos
+            {t('Volver a mis proyectos')}
           </a>
           {onClose ? (
             <button type="button" onClick={onClose} className="text-blue-800 underline">
-              Cerrar pestaña
+              {t('Cerrar pestaña')}
             </button>
           ) : null}
         </div>
@@ -102,7 +103,7 @@ export function EditorPage({ projectId, onClose }: { readonly projectId: string;
   }
   if (loaded.state === 'plc') {
     return (
-      <Suspense fallback={<p className="p-8 text-slate-600">Cargando editor de PLC…</p>}>
+      <Suspense fallback={<p className="p-8 text-slate-600">{t('Cargando editor de PLC…')}</p>}>
         <PlcPage key={generation} project={loaded.project} sync={sync} />
       </Suspense>
     );
@@ -272,9 +273,9 @@ function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readon
     return (
       <CollapsedRail
         side="right"
-        ariaLabel="Propiedades y netlist"
-        title="Mostrar propiedades y netlist (Ctrl+Alt+B)"
-        label="Propiedades · Netlist"
+        ariaLabel={t('Propiedades y netlist')}
+        title={t('Mostrar propiedades y netlist (Ctrl+Alt+B)')}
+        label={t('Propiedades · Netlist')}
         icon={<PanelRightOpen size={16} />}
         onExpand={() => togglePanelLayout('sidebar')}
       />
@@ -284,13 +285,13 @@ function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readon
   let propsSize = 'shrink-0';
   if (propsOpen) propsSize = layout.netlist ? 'min-h-0 flex-1' : 'max-h-[55%] shrink-0';
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label="Propiedades y netlist">
+    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label={t('Propiedades y netlist')}>
       <div className={`flex min-h-0 flex-col ${propsSize}`}>
         <div className="flex items-center border-b border-slate-200 bg-slate-50 pr-1">
           <p className="min-w-0 flex-1">
-            <SectionToggle label="Propiedades" icon={<SlidersHorizontal size={13} />} collapsed={!propsOpen} controls="properties-body" onToggle={() => togglePanelLayout('properties')} />
+            <SectionToggle label={t('Propiedades')} icon={<SlidersHorizontal size={13} />} collapsed={!propsOpen} controls="properties-body" onToggle={() => togglePanelLayout('properties')} />
           </p>
-          <PanelButton label="Ocultar barra lateral (Ctrl+Alt+B)" expanded onClick={() => togglePanelLayout('sidebar')}>
+          <PanelButton label={t('Ocultar barra lateral (Ctrl+Alt+B)')} expanded onClick={() => togglePanelLayout('sidebar')}>
             <PanelRightClose size={14} />
           </PanelButton>
         </div>
@@ -307,10 +308,10 @@ function ToolHint() {
   const tool = useEditor((s) => s.tool);
   const drafting = useEditor((s) => s.draft !== null);
   let text: string | null = null;
-  if (drafting) text = 'Clic: codo · clic en pin, unión o cable: conectar · doble clic: terminar aquí · Esc: cancelar';
-  else if (tool.kind === 'wire') text = 'Haz clic en un pin, una unión o un cable para empezar';
-  else if (tool.kind === 'label') text = 'Haz clic en un pin, una unión o un cable para poner una etiqueta de red';
-  else if (tool.kind === 'place') text = `Clic para colocar ${resolveType(tool.typeId)?.name ?? ''} · Mayús: colocar varios · Esc: terminar`;
+  if (drafting) text = t('Clic: codo · clic en pin, unión o cable: conectar · doble clic: terminar aquí · Esc: cancelar');
+  else if (tool.kind === 'wire') text = t('Haz clic en un pin, una unión o un cable para empezar');
+  else if (tool.kind === 'label') text = t('Haz clic en un pin, una unión o un cable para poner una etiqueta de red');
+  else if (tool.kind === 'place') text = t('Clic para colocar {0} · Mayús: colocar varios · Esc: terminar', { 0: resolveType(tool.typeId)?.name ?? '' });
   if (!text) return null;
   return (
     <output className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 animate-fade-in rounded-full bg-console/90 px-3 py-1 text-xs text-console-fg shadow-pop">
@@ -331,7 +332,7 @@ function ErrorToast() {
   return (
     <div role="alert" className="absolute bottom-10 left-1/2 flex -translate-x-1/2 animate-pop-in items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow-pop">
       {error}
-      <button type="button" aria-label="Cerrar" onClick={clear} className="rounded p-0.5 hover:bg-red-100">
+      <button type="button" aria-label={t('Cerrar')} onClick={clear} className="rounded p-0.5 hover:bg-red-100">
         <X size={14} />
       </button>
     </div>

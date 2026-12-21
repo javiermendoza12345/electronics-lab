@@ -4,6 +4,7 @@ import { projectEvents, projects, type ProjectSummary } from '../storage';
 import { ActiveTabContext } from './active-tab';
 import { dashboardHref, editorHref, navigate, replaceRoute } from './router';
 import { closeTab, moveTab, retainTabs, updateTab, useTabs, type OpenTab } from './tabs';
+import { t } from './i18n';
 
 const EditorPage = lazy(() => import('../modules/editor/EditorPage').then((m) => ({ default: m.EditorPage })));
 
@@ -55,7 +56,7 @@ export function Workspace({ activeId }: { readonly activeId: string | null }) {
         {[...mounted].map((id) => (
           <div key={id} className="absolute inset-0" hidden={id !== activeId}>
             <ActiveTabContext.Provider value={id === activeId}>
-              <Suspense fallback={<p className="p-8 text-slate-600">Cargando editor…</p>}>
+              <Suspense fallback={<p className="p-8 text-slate-600">{t('Cargando editor…')}</p>}>
                 <EditorPage projectId={id} onClose={() => close(id)} />
               </Suspense>
             </ActiveTabContext.Provider>
@@ -100,14 +101,14 @@ function TabBar({ tabs, activeId, onClose }: { readonly tabs: readonly OpenTab[]
   };
 
   return (
-    <nav aria-label="Proyectos abiertos" className="flex h-9 shrink-0 items-stretch gap-1 border-b border-slate-200 bg-slate-100 px-1 pt-1">
-      <a href={dashboardHref} title="Mis proyectos" aria-label="Mis proyectos" className="flex items-center rounded-md px-2 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
+    <nav aria-label={t('Proyectos abiertos')} className="flex h-9 shrink-0 items-stretch gap-1 border-b border-slate-200 bg-slate-100 px-1 pt-1">
+      <a href={dashboardHref} title={t('Mis proyectos')} aria-label={t('Mis proyectos')} className="flex items-center rounded-md px-2 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
         <LayoutGrid size={15} />
       </a>
-      <div ref={list} role="tablist" aria-label="Pestañas de proyectos" className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto [scrollbar-width:thin]">
+      <div ref={list} role="tablist" aria-label={t('Pestañas de proyectos')} className="flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto [scrollbar-width:thin]">
         {tabs.map((tab, index) => {
           const active = tab.id === activeId;
-          const label = tab.name || 'Proyecto';
+          const label = tab.name || t('Proyecto');
           return (
             <div
               key={tab.id}
@@ -147,8 +148,8 @@ function TabBar({ tabs, activeId, onClose }: { readonly tabs: readonly OpenTab[]
               </a>
               <button
                 type="button"
-                aria-label="Cerrar pestaña"
-                title={`Cerrar ${label}`}
+                aria-label={t('Cerrar pestaña')}
+                title={t('Cerrar {0}', { 0: label })}
                 tabIndex={-1}
                 onClick={() => onClose(tab.id)}
                 className={`mr-1 rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900 ${active ? '' : 'opacity-0 group-hover:opacity-100 focus:opacity-100'}`}
@@ -201,7 +202,7 @@ function OpenMenu({ tabs }: { readonly tabs: readonly OpenTab[] }) {
     navigate(editorHref(id));
   };
   const create = async (plc: boolean) => {
-    const p = await projects().create(plc ? 'Nuevo programa PLC' : 'Nuevo circuito', plc ? 'plc' : 'analog');
+    const p = await projects().create(plc ? t('Nuevo programa PLC') : t('Nuevo circuito'), plc ? 'plc' : 'analog');
     openProject(p.id);
   };
 
@@ -209,20 +210,20 @@ function OpenMenu({ tabs }: { readonly tabs: readonly OpenTab[] }) {
   const others = (list ?? []).filter((p) => !opened.has(p.id)).slice(0, 12);
   return (
     <div ref={root} className="relative flex items-center">
-      <button type="button" title="Abrir otro proyecto en una pestaña" aria-label="Abrir otro proyecto" aria-haspopup="menu" aria-expanded={open} onClick={toggle} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
+      <button type="button" title={t('Abrir otro proyecto en una pestaña')} aria-label={t('Abrir otro proyecto')} aria-haspopup="menu" aria-expanded={open} onClick={toggle} className="rounded-md p-1.5 text-slate-600 hover:bg-slate-200 hover:text-slate-900">
         <Plus size={15} />
       </button>
       {open ? (
-        <div role="menu" aria-label="Abrir otro proyecto" className="card animate-pop-in absolute right-0 top-full z-40 mt-1 w-72 p-1 text-sm shadow-lg">
-          <MenuItem icon={<FilePlus2 size={15} />} label="Circuito nuevo" onClick={() => void create(false)} />
-          <MenuItem icon={<Cpu size={15} />} label="Programa de PLC nuevo" onClick={() => void create(true)} />
-          <p className="mt-1 border-t border-slate-100 px-2 pb-0.5 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">Guardados en este navegador</p>
-          {others.length === 0 ? <p className="px-2 py-1 text-xs text-slate-500">Todos tus proyectos ya están abiertos.</p> : null}
+        <div role="menu" aria-label={t('Abrir otro proyecto')} className="card animate-pop-in absolute right-0 top-full z-40 mt-1 w-72 p-1 text-sm shadow-lg">
+          <MenuItem icon={<FilePlus2 size={15} />} label={t('Circuito nuevo')} onClick={() => void create(false)} />
+          <MenuItem icon={<Cpu size={15} />} label={t('Programa de PLC nuevo')} onClick={() => void create(true)} />
+          <p className="mt-1 border-t border-slate-100 px-2 pb-0.5 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-500">{t('Guardados en este navegador')}</p>
+          {others.length === 0 ? <p className="px-2 py-1 text-xs text-slate-500">{t('Todos tus proyectos ya están abiertos.')}</p> : null}
           {others.map((p) => (
             <MenuItem key={p.id} icon={p.kind === 'plc' ? <Cpu size={15} /> : <CircuitBoard size={15} />} label={p.name} onClick={() => openProject(p.id)} />
           ))}
           <a href={dashboardHref} role="menuitem" onClick={() => setList(null)} className="mt-1 flex items-center gap-2 border-t border-slate-100 px-2 pb-1 pt-1.5 text-slate-700 hover:bg-slate-100">
-            <FolderOpen size={15} className="text-slate-500" /> Ver todos mis proyectos
+            <FolderOpen size={15} className="text-slate-500" /> {t('Ver todos mis proyectos')}
           </a>
         </div>
       ) : null}

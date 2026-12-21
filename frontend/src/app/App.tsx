@@ -4,6 +4,7 @@ import { useRoute } from './router';
 import { openTab, restoreTabs, useTabs } from './tabs';
 import { UpdateBanner } from './UpdateBanner';
 import { Workspace } from './Workspace';
+import { t } from './i18n';
 
 // La Academia y los enlaces compartidos se cargan aparte para que el panel principal abra rápido.
 // El editor (Konva) también: el área de pestañas lo importa solo al abrir un proyecto.
@@ -13,7 +14,7 @@ const PracticePage = lazy(() => import('../modules/practice/PracticePage').then(
 const PracticeDetail = lazy(() => import('../modules/practice/PracticeDetail').then((m) => ({ default: m.PracticeDetail })));
 const TutorialPage = lazy(() => import('../modules/academy/TutorialPage').then((m) => ({ default: m.TutorialPage })));
 
-const loading = (what: string) => <p className="p-8 text-slate-600">Cargando {what}…</p>;
+const loading = (what: string) => <p className="p-8 text-slate-600">{t('Cargando')} {what}…</p>;
 
 restoreTabs();
 
@@ -39,35 +40,35 @@ function Page() {
   const route = useRoute();
   if (route.page === 'academy') {
     return (
-      <Suspense fallback={loading('la Academia')}>
+      <Suspense fallback={loading(t('la Academia'))}>
         <AcademyPage />
       </Suspense>
     );
   }
   if (route.page === 'tutorial') {
     return (
-      <Suspense fallback={loading('el tutorial')}>
+      <Suspense fallback={loading(t('el tutorial'))}>
         <TutorialPage key={route.tutorialId} tutorialId={route.tutorialId} />
       </Suspense>
     );
   }
   if (route.page === 'practice') {
     return (
-      <Suspense fallback={loading('las prácticas')}>
+      <Suspense fallback={loading(t('las prácticas'))}>
         <PracticePage />
       </Suspense>
     );
   }
   if (route.page === 'practice-detail') {
     return (
-      <Suspense fallback={loading('el proyecto de práctica')}>
+      <Suspense fallback={loading(t('el proyecto de práctica'))}>
         <PracticeDetail key={route.practiceId} practiceId={route.practiceId} />
       </Suspense>
     );
   }
   if (route.page === 'shared') {
     return (
-      <Suspense fallback={loading('el circuito compartido')}>
+      <Suspense fallback={loading(t('el circuito compartido'))}>
         <SharedProject payload={route.payload} />
       </Suspense>
     );

@@ -4,6 +4,7 @@ import type Konva from 'konva';
 import { useEffect, useRef, useState } from 'react';
 import { Circle, Group, Line, Rect, Text } from 'react-konva';
 import { componentBounds } from '../../stores/circuit/geometry';
+import { t } from '../../app/i18n';
 
 /**
  * Mandos que se manejan directamente sobre el lienzo: el cursor de un potenciómetro o de
@@ -173,7 +174,7 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
       <Circle radius={KNOB_R - 2} fill={colors.ink} opacity={0.85} />
       <Line points={[0, 0, Math.sin(rad) * (KNOB_R - 1), -Math.cos(rad) * (KNOB_R - 1)]} stroke={colors.accent} strokeWidth={2.5} lineCap="round" />
       <Text x={-22} y={KNOB_R + 5} width={44} align="center" text={formatPosition(shown)} fontSize={10} fontStyle="bold" fill={colors.text} />
-      {active ? <Text x={-60} y={-KNOB_R - 17} width={120} align="center" text="↕ arrastra o usa la rueda" fontSize={9} fill={colors.text} listening={false} /> : null}
+      {active ? <Text x={-60} y={-KNOB_R - 17} width={120} align="center" text={t('↕ arrastra o usa la rueda')} fontSize={9} fill={colors.text} listening={false} /> : null}
     </Group>
   );
 }
@@ -210,7 +211,7 @@ function SwitchToggle({ inst, x, y, closed, colors, onToggle }: SwitchToggleProp
     >
       <Rect x={-w / 2} y={-h / 2} width={w} height={h} cornerRadius={h / 2} fill={closed ? colors.accent : colors.fill} stroke={colors.ink} strokeWidth={1} />
       <Circle x={closed ? w / 2 - h / 2 : -w / 2 + h / 2} radius={h / 2 - 2.5} fill={closed ? colors.fill : colors.ink} />
-      <Text x={-w} y={h / 2 + 3} width={w * 2} align="center" text={closed ? 'ON' : 'OFF'} fontSize={10} fontStyle="bold" fill={colors.text} />
+      <Text x={-w} y={h / 2 + 3} width={w * 2} align="center" text={closed ? t('ON') : t('OFF')} fontSize={10} fontStyle="bold" fill={colors.text} />
     </Group>
   );
 }

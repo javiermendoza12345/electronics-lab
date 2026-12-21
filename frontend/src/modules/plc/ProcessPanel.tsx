@@ -1,6 +1,7 @@
 import { PROCESSES, bitAddress, type ProcessDefinition, type ProcessInput } from '@elab/plc';
 import type { PlcFrame } from '../../simulation';
 import { usePlc } from './plc-context';
+import { t } from '../../app/i18n';
 
 const bitOn = (mask: number | undefined, i: number): boolean => mask !== undefined && ((mask >> i) & 1) === 1;
 
@@ -28,7 +29,7 @@ export function ProcessPanel({ frame, operate }: { readonly frame: PlcFrame | nu
 function Controls({ def, operator, operate }: { readonly def: ProcessDefinition; readonly operator: ReadonlySet<number>; readonly operate: (bit: number, on: boolean) => void }) {
   const manual = def.inputs.filter((i) => i.kind !== 'sensor' && i.kind !== 'analog');
   return (
-    <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Mandos del operador">
+    <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label={t('Mandos del operador')}>
       {manual.map((i) => (
         <OperatorControl key={i.address} input={i} on={operator.has(i.index)} operate={operate} />
       ))}
@@ -74,9 +75,9 @@ function OperatorControl({ input, on, operate }: { readonly input: ProcessInput;
 /** Sin proceso: un interruptor por entrada %IX0.0 … %IX0.7. */
 function FreeInputs({ operator, operate }: { readonly operator: ReadonlySet<number>; readonly operate: (bit: number, on: boolean) => void }) {
   return (
-    <fieldset className="flex min-w-0 flex-wrap gap-1.5" aria-label="Entradas manuales">
+    <fieldset className="flex min-w-0 flex-wrap gap-1.5" aria-label={t('Entradas manuales')}>
       {Array.from({ length: 8 }, (_, i) => (
-        <button key={i} type="button" role="switch" aria-checked={operator.has(i)} aria-label={`Entrada ${bitAddress('I', i)}`} onClick={() => operate(i, !operator.has(i))} className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${operator.has(i) ? 'border-emerald-600 bg-emerald-100' : 'border-slate-300 bg-surface'}`}>
+        <button key={i} type="button" role="switch" aria-checked={operator.has(i)} aria-label={t('Entrada {0}', { 0: bitAddress('I', i) })} onClick={() => operate(i, !operator.has(i))} className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${operator.has(i) ? 'border-emerald-600 bg-emerald-100' : 'border-slate-300 bg-surface'}`}>
           {bitAddress('I', i)}
         </button>
       ))}
@@ -89,8 +90,8 @@ function IoTable({ def, frame }: { readonly def: ProcessDefinition | undefined; 
   const outputs = def ? def.outputs : Array.from({ length: 8 }, (_, i) => ({ address: bitAddress('Q', i), index: i, label: '' }));
   return (
     <div className="grid grid-cols-2 gap-3 text-xs">
-      <IoList title="Entradas" rows={inputs.map((i) => ({ address: i.address, label: i.label, on: bitOn(frame?.inputs, i.index) }))} running={frame !== null} />
-      <IoList title="Salidas" rows={outputs.map((o) => ({ address: o.address, label: o.label, on: bitOn(frame?.outputs, o.index) }))} running={frame !== null} />
+      <IoList title={t('Entradas')} rows={inputs.map((i) => ({ address: i.address, label: i.label, on: bitOn(frame?.inputs, i.index) }))} running={frame !== null} />
+      <IoList title={t('Salidas')} rows={outputs.map((o) => ({ address: o.address, label: o.label, on: bitOn(frame?.outputs, o.index) }))} running={frame !== null} />
     </div>
   );
 }
@@ -136,9 +137,9 @@ function Lamp({ cx, cy, r, on, color, label }: { readonly cx: number; readonly c
 
 function MotorView({ running, green, red, speed, angle }: { readonly running: boolean; readonly green: boolean; readonly red: boolean; readonly speed: number; readonly angle: number }) {
   return (
-    <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Motor ${speed > 0.01 ? `girando al ${Math.round(speed * 100)} %` : 'parado'}; contactor KM1 ${running ? 'cerrado' : 'abierto'}`}>
+    <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={t('Motor {0}; contactor KM1 {1}', { 0: speed > 0.01 ? `girando al ${Math.round(speed * 100)} %` : 'parado', 1: running ? 'cerrado' : 'abierto' })}>
       <text x="10" y="18" fontSize="11" fill="#334155">
-        KM1
+        {t('KM1')}
       </text>
       <rect x="10" y="24" width="40" height="30" rx="3" fill={running ? '#bbf7d0' : '#e2e8f0'} stroke="#334155" />
       <text x="30" y="44" textAnchor="middle" fontSize="10" fill="#0f172a">
@@ -153,10 +154,10 @@ function MotorView({ running, green, red, speed, angle }: { readonly running: bo
       </g>
       <circle cx="140" cy="65" r="5" fill="#0f172a" />
       <text x="140" y="124" textAnchor="middle" fontSize="11" fill="#334155">
-        M1 · {Math.round(speed * 1500)} rpm
+        M1 · {Math.round(speed * 1500)} {t('rpm')}
       </text>
-      <Lamp cx={220} cy={40} r={11} on={green} color="#22c55e" label="marcha" />
-      <Lamp cx={220} cy={90} r={11} on={red} color="#ef4444" label="avería" />
+      <Lamp cx={220} cy={40} r={11} on={green} color="#22c55e" label={t('marcha')} />
+      <Lamp cx={220} cy={90} r={11} on={red} color="#ef4444" label={t('avería')} />
       <text x="238" y="44" fontSize="9" fill="#334155">
         H1
       </text>
@@ -179,24 +180,24 @@ interface TrafficProps {
 function TrafficView({ red, amber, green, walkRed, walkGreen, conflicts }: TrafficProps) {
   return (
     <div>
-      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label="Semáforo de vehículos y de peatones">
+      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={t('Semáforo de vehículos y de peatones')}>
         <rect x="50" y="10" width="50" height="130" rx="8" fill="#0f172a" />
-        <Lamp cx={75} cy={35} r={15} on={red} color="#ef4444" label="rojo" />
-        <Lamp cx={75} cy={75} r={15} on={amber} color="#f59e0b" label="ámbar" />
-        <Lamp cx={75} cy={115} r={15} on={green} color="#22c55e" label="verde" />
+        <Lamp cx={75} cy={35} r={15} on={red} color="#ef4444" label={t('rojo')} />
+        <Lamp cx={75} cy={75} r={15} on={amber} color="#f59e0b" label={t('ámbar')} />
+        <Lamp cx={75} cy={115} r={15} on={green} color="#22c55e" label={t('verde')} />
         <text x="75" y="148" textAnchor="middle" fontSize="9" fill="#334155">
-          Vehículos
+          {t('Vehículos')}
         </text>
         <rect x="160" y="30" width="44" height="90" rx="8" fill="#0f172a" />
-        <Lamp cx={182} cy={55} r={14} on={walkRed} color="#ef4444" label="peatones rojo" />
-        <Lamp cx={182} cy={95} r={14} on={walkGreen} color="#22c55e" label="peatones verde" />
+        <Lamp cx={182} cy={55} r={14} on={walkRed} color="#ef4444" label={t('peatones rojo')} />
+        <Lamp cx={182} cy={95} r={14} on={walkGreen} color="#22c55e" label={t('peatones verde')} />
         <text x="182" y="135" textAnchor="middle" fontSize="9" fill="#334155">
-          Peatones
+          {t('Peatones')}
         </text>
       </svg>
       {conflicts > 0 ? (
         <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
-          ¡Peligro! Verde para vehículos y peatones a la vez durante {conflicts} ciclos.
+          {t('¡Peligro! Verde para vehículos y peatones a la vez durante')} {conflicts} {t('ciclos.')}
         </p>
       ) : null}
     </div>
@@ -218,12 +219,12 @@ function TankView({ level, pump, valve, alarm, overflow, consumer }: TankProps) 
   const fill = height * level;
   return (
     <div>
-      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Depósito al ${Math.round(level * 100)} %`}>
+      <svg viewBox="0 0 260 150" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={t('Depósito al {0} %', { 0: Math.round(level * 100) })}>
         <rect x="90" y={top} width="80" height={height} fill="#fff" stroke="#334155" strokeWidth={2} />
         <rect x="91" y={top + height - fill} width="78" height={fill} fill="#60a5fa" />
         {[
-          { l: 0.8, label: 'Nivel alto' },
-          { l: 0.2, label: 'Nivel bajo' },
+          { l: 0.8, label: t('Nivel alto') },
+          { l: 0.2, label: t('Nivel bajo') },
         ].map(({ l, label }) => (
           <g key={label}>
             <path d={`M170 ${top + height * (1 - l)}H184`} stroke="#334155" />
@@ -241,18 +242,18 @@ function TankView({ level, pump, valve, alarm, overflow, consumer }: TankProps) 
           M
         </text>
         <text x="40" y="55" textAnchor="middle" fontSize="9" fill="#334155">
-          Bomba
+          {t('Bomba')}
         </text>
         <path d={`M130 ${top + height}V138H230`} stroke={valve || consumer ? '#2563eb' : '#94a3b8'} strokeWidth={4} fill="none" />
         <path d="M160 131L172 145V131L160 145Z" fill={valve ? '#2563eb' : '#e2e8f0'} stroke="#334155" />
         <text x="190" y="128" fontSize="9" fill="#334155">
-          Vaciado
+          {t('Vaciado')}
         </text>
-        <Lamp cx={235} cy={25} r={9} on={alarm} color="#ef4444" label="alarma" />
+        <Lamp cx={235} cy={25} r={9} on={alarm} color="#ef4444" label={t('alarma')} />
       </svg>
       {overflow > 0 ? (
         <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
-          El depósito se ha desbordado ({Math.round(overflow)} l derramados).
+          {t('El depósito se ha desbordado (')}{Math.round(overflow)} {t('l derramados).')}
         </p>
       ) : null}
     </div>
@@ -277,7 +278,7 @@ function ConveyorView({ state, motor, arm, batch }: ConveyorProps) {
   const progress = state['arm'] ?? 0;
   return (
     <div>
-      <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Banda ${motor ? 'en marcha' : 'parada'}; ${delivered} cajas recogidas`}>
+      <svg viewBox="0 0 260 130" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={t('Banda {0}; {1} cajas recogidas', { 0: motor ? 'en marcha' : 'parada', 1: delivered })}>
         <rect x={x0 - 8} y="78" width={length + 16} height="14" rx="7" fill="#334155" />
         {Array.from({ length: 12 }, (_, i) => {
           const x = x0 + ((i / 12 + offset) % 1) * length;
@@ -292,26 +293,26 @@ function ConveyorView({ state, motor, arm, batch }: ConveyorProps) {
         ))}
         <path d={`M${x0 + length * 0.95} 98V104`} stroke="#2563eb" strokeWidth={2} />
         <text x={x0 + length * 0.95} y="114" textAnchor="middle" fontSize="8" fill="#334155">
-          Sensor
+          {t('Sensor')}
         </text>
         <g transform={`translate(${x0 + length} 20)`}>
           <path d="M0 0H20V8" stroke="#475569" strokeWidth={4} fill="none" />
           <path d={`M20 8V${16 + (arm ? 18 : 0) * (0.5 + progress / 2)}`} stroke={arm ? '#2563eb' : '#94a3b8'} strokeWidth={3} />
           <text x="10" y="-6" textAnchor="middle" fontSize="8" fill="#334155">
-            Brazo
+            {t('Brazo')}
           </text>
         </g>
         <text x="10" y="18" fontSize="10" fill="#0f172a">
-          Recogidas: {delivered}
+          {t('Recogidas:')} {delivered}
         </text>
-        <Lamp cx={120} cy={22} r={8} on={batch} color="#f59e0b" label="lote completo" />
+        <Lamp cx={120} cy={22} r={8} on={batch} color="#f59e0b" label={t('lote completo')} />
         <text x="132" y="26" fontSize="9" fill="#334155">
-          Lote
+          {t('Lote')}
         </text>
       </svg>
       {fallen > 0 ? (
         <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
-          Se han caído {fallen} cajas por el final de la banda.
+          {t('Se han caído')} {fallen} {t('cajas por el final de la banda.')}
         </p>
       ) : null}
     </div>
@@ -332,13 +333,13 @@ function ElevatorView({ position, door, up, down, faults }: ElevatorProps) {
   const cabin = floorY(position);
   return (
     <div>
-      <svg viewBox="0 0 260 140" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={`Cabina en el piso ${position.toLocaleString('es', { maximumFractionDigits: 1 })}`}>
+      <svg viewBox="0 0 260 140" className="paper w-full rounded-md border border-slate-200 bg-slate-50" role="img" aria-label={t('Cabina en el piso {0}', { 0: position.toLocaleString('es', { maximumFractionDigits: 1 }) })}>
         <rect x="100" y="8" width="60" height="124" fill="#e2e8f0" stroke="#334155" />
         {[0, 1, 2].map((f) => (
           <g key={f}>
             <path d={`M60 ${floorY(f) + 10}H100`} stroke="#334155" strokeWidth={2} />
             <text x="62" y={floorY(f) + 4} fontSize="10" fill="#334155">
-              Piso {f}
+              {t('Piso')} {f}
             </text>
           </g>
         ))}
@@ -348,15 +349,15 @@ function ElevatorView({ position, door, up, down, faults }: ElevatorProps) {
           <rect x="130" y={cabin - 22} width={22 * (1 - door)} height="30" fill="#64748b" />
         </g>
         <text x="200" y="40" fontSize="11" fill={up ? '#15803d' : '#94a3b8'}>
-          ▲ Subir
+          {t('▲ Subir')}
         </text>
         <text x="200" y="100" fontSize="11" fill={down ? '#15803d' : '#94a3b8'}>
-          ▼ Bajar
+          {t('▼ Bajar')}
         </text>
       </svg>
       {faults > 0 ? (
         <p role="alert" className="mt-1 rounded bg-red-50 px-2 py-1 text-xs text-red-800">
-          ¡Peligro! {faults} ciclos con maniobras prohibidas (subir y bajar a la vez, moverse con la puerta abierta o salirse del hueco).
+          {t('¡Peligro!')} {faults} {t('ciclos con maniobras prohibidas (subir y bajar a la vez, moverse con la puerta abierta o salirse del hueco).')}
         </p>
       ) : null}
     </div>
