@@ -1,4 +1,4 @@
-import { CircleDot, Gauge, Pause, Play, Square, StepForward } from 'lucide-react';
+import { CircleDot, Gauge, GraduationCap, Pause, Play, Square, StepForward } from 'lucide-react';
 import { RATES, STEP_SIZES, formatRate, formatSimTime, formatStep } from './sim-time';
 import type { RealtimeControls } from './useRealtime';
 import { useEditor } from './editor-context';
@@ -17,13 +17,20 @@ type Phase = 'idle' | 'running' | 'paused' | 'error';
 const BUTTON = 'rounded p-1 disabled:cursor-not-allowed disabled:text-slate-400 disabled:opacity-60 disabled:hover:bg-transparent';
 const SELECT = 'rounded border border-slate-200 bg-surface px-1 py-0.5 font-mono text-xs text-slate-700';
 
+export interface TutorToggle {
+  readonly open: boolean;
+  /** Desactivado mientras dura un examen sin ayudas. */
+  readonly locked: boolean;
+  readonly toggle: () => void;
+}
+
 /**
  * Barra de estado inferior con los mandos de la simulación, como en los simuladores de
  * escritorio: siempre a mano, sea cual sea el análisis elegido. Delega en los mismos
  * comandos que el panel de simulación. En tiempo real añade, como Proteus, pausa, avance
  * paso a paso y velocidad (cámara lenta).
  */
-export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => void; readonly onStop: () => void; readonly realtime: RealtimeControls }) {
+export function StatusBar({ onRun, onStop, realtime, tutor }: { readonly tutor: TutorToggle; readonly onRun: () => void; readonly onStop: () => void; readonly realtime: RealtimeControls }) {
   const analysis = useEditor((s) => s.project.simulation.analysis);
   const simulation = useEditor((s) => s.simulation.status);
   const live = useEditor((s) => s.live);
@@ -133,6 +140,16 @@ export function StatusBar({ onRun, onStop, realtime }: { readonly onRun: () => v
         <span className="font-mono">{detail}</span>
       </span>
       <span className="flex-1" />
+      <button
+        type="button"
+        onClick={tutor.toggle}
+        disabled={tutor.locked}
+        aria-expanded={tutor.open && !tutor.locked}
+        title={tutor.locked ? t('El tutor está desactivado durante el examen') : t('Explica qué le pasa al circuito y cómo arreglarlo')}
+        className="inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-medium text-blue-800 hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <GraduationCap size={14} /> {t('¿Por qué no funciona?')}
+      </button>
       <span className="font-mono text-slate-500">{counts}</span>
     </footer>
   );

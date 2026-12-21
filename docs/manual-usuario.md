@@ -200,6 +200,29 @@ resistencia en serie), un **LED al revés**, una **resistencia de 1/4 W sobrecar
 la Academia que lo enseña, que se abre en otra pestaña. Pulsa el nombre de la pieza para
 seleccionarla.
 
+### Tutor: ¿por qué no funciona?
+
+![El tutor explica por qué el relé no se activa](img/tutor.png)
+
+Si el circuito no hace lo que esperas, pulsa **¿Por qué no funciona?** en la barra de estado
+(también está en la paleta de órdenes, Ctrl+K). El tutor revisa el montaje sin que tengas que
+simular y, para cada problema, dice **qué pasa**, **por qué** y **cómo se arregla**, empezando
+por el que conviene resolver primero.
+
+- Detecta, entre otros: falta de tierra o de fuente, terminales sueltos, cortocircuitos, LED al
+  revés o sin resistencia, resistencias demasiado grandes, tensión insuficiente, interruptores
+  abiertos, voltímetros en serie y amperímetros en paralelo, transistores en corte o sin
+  saturar, relés que no se activan y piezas dañadas.
+- Con un Arduino lee también el programa: falta de `pinMode`, pin equivocado, `analogWrite` en un
+  pin sin PWM, entradas al aire o `Serial.begin` olvidado.
+- En **Preguntar por** eliges una pieza concreta, por ejemplo «D1 · LED».
+- **Señalar en el lienzo** selecciona las piezas implicadas y **Repasar el tema** abre el
+  tutorial que lo explica.
+
+El análisis se hace en tu navegador con reglas fijas, sin enviar nada ni usar servicios externos,
+y se actualiza al cambiar el circuito. No revisa los programas de PLC, y en los osciladores y
+circuitos de alterna solo comprueba las conexiones.
+
 ### Transitorio
 
 ![Carga de un condensador en un análisis transitorio](img/analogico-transitorio.png)
@@ -333,7 +356,7 @@ La tabla **Variables** asigna a cada nombre su tipo y su dirección (`%IX0.0` en
 
 ![Lista de tutoriales de la Academia](img/academia-lista.png)
 
-27 tutoriales en tres niveles:
+29 tutoriales en tres niveles:
 
 - **Principiante:** introducción, tensión, corriente y resistencia, ley de Ohm, serie,
   paralelo, multímetro, protoboard y LED.
@@ -368,6 +391,32 @@ simulador** crea tu copia en Mis proyectos (**Empezar de nuevo** crea otra limpi
 **Comprobar mi copia** la verifica con los mismos criterios que el original, por ejemplo después
 de montarla tú mismo. Todos los resultados esperados se comprueban en CI con los motores de
 simulación; los osciladores y la fuente conmutada, con ngspice.
+
+### Tareas y exámenes para el profesor
+
+En **Prácticas → Modo profesor** creas una tarea a partir de una práctica, un reto o un proyecto
+tuyo y obtienes un enlace para tus alumnos. Cada alumno la resuelve en su navegador y te devuelve
+otro enlace con su entrega, que se corrige de nuevo cuando la abres.
+
+![Un examen en marcha, con la cuenta atrás](img/examen.png)
+
+Marca **Es un examen con tiempo límite** para ponerle una duración de 1 a 300 minutos:
+
+- El enunciado no se ve hasta que el alumno escribe su nombre y pulsa **Empezar el examen**. La
+  cuenta atrás aparece en la página del examen y en el editor, y no se para al recargar ni al
+  cerrar la pestaña.
+- El tutor y la comprobación automática se desactivan, salvo que los permitas al crear el examen.
+- Hay una sola entrega. Al acabarse el tiempo se cierra con lo que haya guardado.
+- En la entrega ves la nota, el tiempo empleado y si se cerró por tiempo.
+
+Como la aplicación no tiene servidor, las horas las pone el equipo del alumno: sirven para
+organizar un examen en clase, pero no impiden que alguien cambie el reloj o use otro navegador.
+
+### En inglés
+
+Con el botón **EN** de la cabecera, los tutoriales, las prácticas, los retos y los mensajes de la
+corrección también aparecen en inglés. El código de los ejemplos y lo que escriben en el monitor
+serie o en el LCD siguen en español.
 
 ## 10. Paneles, modo foco y tema
 

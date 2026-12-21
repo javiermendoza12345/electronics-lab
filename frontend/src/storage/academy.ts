@@ -50,6 +50,14 @@ export class AcademyRepository {
     return loaded.ok ? loaded.project : null;
   }
 
+  /** Congela la copia de trabajo de un examen: lo que se edite después ya no cuenta. */
+  async freeze(key: string): Promise<void> {
+    const progress = await this.get(key);
+    if (progress.frozen) return;
+    const project = await this.savedProject(key);
+    if (project) await this.#put({ ...progress, frozen: project });
+  }
+
   async markExercise(tutorialId: string, exerciseId: string): Promise<TutorialProgress> {
     const progress = await this.get(tutorialId);
     const next = progress.exercises.includes(exerciseId) ? progress : { ...progress, exercises: [...progress.exercises, exerciseId] };

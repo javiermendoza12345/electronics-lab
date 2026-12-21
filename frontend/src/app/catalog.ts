@@ -4,6 +4,9 @@ import type { EditContext } from '../stores/circuit/operations';
 import { lang, t } from './i18n';
 import { userDefinition, userParts } from './user-parts';
 
+// En inglés la pieza («resistor») y la magnitud («resistance») son palabras distintas.
+const propertyLabel = (label: string): string => t(label === 'Resistencia' ? 'Resistencia (magnitud)' : label);
+
 /**
  * Textos de una pieza en el idioma de la interfaz: nombre, propiedades y descripción. Los
  * identificadores y los valores (las opciones de una lista, por ejemplo) no cambian, así un
@@ -13,7 +16,7 @@ export function translateDefinition(def: ComponentDefinition): ComponentDefiniti
   return {
     ...def,
     name: t(def.name),
-    properties: def.properties.map((p) => ({ ...p, label: t(p.label), ...(p.description === undefined ? {} : { description: t(p.description) }) })),
+    properties: def.properties.map((p) => ({ ...p, label: propertyLabel(p.label), ...(p.description === undefined ? {} : { description: t(p.description) }) })),
     docs: { ...def.docs, description: t(def.docs.description) },
   };
 }

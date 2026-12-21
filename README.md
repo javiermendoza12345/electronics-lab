@@ -69,6 +69,9 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - 29 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
 - Ejercicios corregidos por los mismos motores de simulación y evaluación final. El progreso se guarda en el navegador.
 
+- **Tutor:** «¿Por qué no funciona?» revisa el circuito y el programa de Arduino en el navegador y explica cada fallo, su causa y cómo arreglarlo.
+- **Modo profesor con examen:** tareas por enlace, con tiempo límite, una sola entrega y corrección automática.
+
 ![Lista de tutoriales de la Academia](docs/img/academia-lista.png)
 
 ### Prácticas
@@ -82,7 +85,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - Paneles plegables y **modo foco** con atajos: Ctrl+B (componentes), Ctrl+J (resultados), Ctrl+Alt+B (barra derecha) y Ctrl+Mayús+F (todo el lienzo). La disposición se recuerda.
 - Tema claro, oscuro o el del sistema.
-- **Español e inglés:** botón ES/EN en la cabecera; se recuerda en el navegador. Tutoriales y prácticas siguen en español.
+- **Español e inglés:** botón ES/EN en la cabecera; se recuerda en el navegador. Incluye tutoriales, prácticas, retos y corrección; el código de los ejemplos sigue en español.
 - **Tableta y pantalla táctil:** tocar coloca piezas y tiende cables, un dedo desplaza el lienzo, dos dedos lo amplían y el doble toque cierra un cable. En pantallas estrechas el editor empieza sin paneles laterales.
 - **Subir a un Arduino real por USB:** en la pestaña del programa, «Subir a la placa por USB» graba y verifica el programa en un Uno o Nano (Chrome, Edge o la versión de escritorio). En otros navegadores se puede descargar el .hex.
 - **Versión de escritorio** (Tauri) para Windows, macOS y Linux: ver [desktop/README.md](desktop/README.md).
@@ -132,6 +135,7 @@ packages/
   plc/               PLC: compilador de ST, Ladder y FBD, intérprete con ciclo determinista y procesos
   academy/           Formato de los tutoriales y corrección de resultados con los motores
 content/tutorials/   Tutoriales de la Academia como datos, verificados en CI
+content/locales/     Traducción al inglés de tutoriales, prácticas y retos (clave = texto en español)
 content/practice/    Proyectos de práctica (novato a experto), verificados en CI
 engines-build/       Builds reproducibles de motores WASM y de los ejemplos de Arduino
 e2e/                 Pruebas de extremo a extremo (Playwright) sobre la build de producción

@@ -1,5 +1,4 @@
-import { LEVEL_LABELS, PASS_SCORE, gradeQuiz, type CheckResult, type Exercise, type QuizGrade, type Tutorial } from '@elab/academy';
-import { tutorialById } from '@elab/content';
+import { PASS_SCORE, gradeQuiz, type CheckResult, type Exercise, type QuizGrade, type Tutorial } from '@elab/academy';
 import { ArrowLeft, CheckCircle2, ExternalLink, RotateCcw, XCircle } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { academyHref, editorHref, navigate } from '../../app/router';
@@ -8,6 +7,7 @@ import { academy, type TutorialProgress } from '../../storage';
 import { AppHeader } from '../../components/AppHeader';
 import { CircuitDiagram } from './CircuitDiagram';
 import { Rich } from './Rich';
+import { LEVEL_LABELS, tutorialById } from '../../app/content';
 import { t } from '../../app/i18n';
 
 let verifier: ExerciseVerifier | null = null;
@@ -247,7 +247,7 @@ function ExerciseCard({
           disabled={correction.state === 'running'}
           className="rounded border border-blue-600 px-2.5 py-1 text-sm text-blue-800 hover:bg-blue-50 disabled:opacity-50"
         >
-          {correction.state === 'running' ? 'Corrigiendo…' : t('Comprobar mi proyecto')}
+          {correction.state === 'running' ? t('Corrigiendo…') : t('Comprobar mi proyecto')}
         </button>
         {done ? (
           <span className="inline-flex items-center gap-1 text-sm text-emerald-800" data-testid="exercise-done">
@@ -326,7 +326,7 @@ function Quiz({ tutorial, best, onProgress }: { readonly tutorial: Tutorial; rea
         </button>
         {grade ? (
           <output className={`text-sm font-medium ${grade.passed ? 'text-emerald-800' : 'text-red-800'}`} data-testid="quiz-grade">
-            {grade.correct} {t('de')} {grade.total} {t('correctas:')} {grade.passed ? 'aprobada' : t('no aprobada')}
+            {grade.correct} {t('de')} {grade.total} {t('correctas:')} {grade.passed ? t('aprobada') : t('no aprobada')}
           </output>
         ) : null}
       </div>
