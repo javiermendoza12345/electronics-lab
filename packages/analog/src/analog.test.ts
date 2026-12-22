@@ -271,6 +271,28 @@ describe('netlist SPICE', () => {
     expect(deck.nodeOf.get('n_vout_2')).toBe('vout');
     expect(deck.branchOf.get('v_v1#branch')).toBe('V_V1');
   });
+
+  it('solo los diodos conectados a un transformador llevan capacidad de unión', () => {
+    const model = DIODE_MODELS['1N4007']!;
+    const text = toSpice(
+      circuit(['in', 'sec', 'amp', 'out', 'far'], [
+        el({ kind: 'V', name: 'V_V1', p: 'in', n: GROUND, dc: 0 }),
+        el({ kind: 'XF', name: 'X_T1', p1: 'in', n1: GROUND, p2: 'sec', n2: GROUND, ratio: 10 }),
+        // Un amperímetro entre el devanado y el diodo no lo aísla.
+        el({ kind: 'V', name: 'V_AM1', p: 'sec', n: 'amp', dc: 0 }),
+        el({ kind: 'D', name: 'D_D1', a: 'amp', k: 'out', model }),
+        el({ kind: 'C', name: 'C_C1', a: 'out', b: GROUND, value: 1e-6, ic: 0 }),
+        // Detrás del rectificador y del condensador: un circuito cualquiera alimentado por él.
+        el({ kind: 'R', name: 'R_R1', a: 'out', b: 'far', value: 1000 }),
+        el({ kind: 'D', name: 'D_D2', a: 'far', k: GROUND, model }),
+      ]),
+      { kind: 'op' },
+    ).text;
+    expect(text).toContain('D_D1 n_amp n_out D1N4007_CJ');
+    expect(text).toContain('.model D1N4007_CJ D(IS=7.03e-9 N=1.81 RS=0.034 CJO=1.5e-11 M=0)');
+    expect(text).toContain('D_D2 n_far 0 D1N4007\n');
+    expect(text).toContain('.model D1N4007 D(IS=7.03e-9 N=1.81 RS=0.034)');
+  });
 });
 
 describe('transistores, operacional, sensores y actuadores del catálogo', () => {
