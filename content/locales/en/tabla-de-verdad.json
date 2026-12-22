@@ -22,7 +22,7 @@
   "Un grupo tiene siempre 1, 2, 4, 8 o 16 celdas. Las celdas se pueden repetir en varios grupos.": "A group always has 1, 2, 4, 8 or 16 cells. Cells can belong to several groups.",
   "Olvidar que el mapa se une por los bordes.": "Forgetting that the map wraps around its edges.",
   "La primera y la última columna son vecinas, y también la primera y la última fila.": "The first and last columns are neighbours, and so are the first and last rows.",
-  "Tutorial: de la tabla de verdad al circuito": "Tutorial: from truth table to circuit",
+  "de la tabla de verdad al circuito": "from truth table to circuit",
   "Tabla de verdad de la mayoría: 00010111": "Majority truth table: 00010111",
   "ABC es un número del 0 al 7 (A es el bit que más pesa). Haz que `Y` valga 1 si el número es **primo**: 2, 3, 5 o 7.": "ABC is a number from 0 to 7 (A is the most significant bit). Make `Y` 1 if the number is **prime**: 2, 3, 5 or 7.",
   "Borra el circuito y créalo desde su tabla. En el mapa bastan dos grupos.": "Delete the circuit and create it from its table. Two groups are enough on the map.",

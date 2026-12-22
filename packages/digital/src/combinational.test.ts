@@ -46,7 +46,7 @@ describe('decodificadores', () => {
   });
 
   it('sin habilitar no elige ninguna', () => {
-    for (const off of [{ E1: L1 }, { E2: L1 }, { E3: L0 }]) expect(Object.values(run('DECODER8', { ...bits('A', 5, 3), ...off }, true))).toEqual(Array(8).fill(L1));
+    for (const [pin, off] of [['E1', L1], ['E2', L1], ['E3', L0]] as const) expect(Object.values(run('DECODER8', { ...bits('A', 5, 3), [pin]: off }, true))).toEqual(Array(8).fill(L1));
     expect(Object.values(run('DECODER4', { ...bits('A', 2, 2), E: L1 }))).toEqual(Array(4).fill(L0));
   });
 

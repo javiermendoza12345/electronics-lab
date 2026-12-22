@@ -250,7 +250,8 @@ Pulsa el botón de la **cuadrícula con una marca** de la barra superior (o bús
    El número entre paréntesis es cuántas hacen falta. Las salidas comparten las que coinciden.
 
 **Añadir al circuito** lo dibuja con entradas lógicas y sondas que llevan los nombres de la tabla. Pulsa
-**Simular** para comprobar que su tabla de verdad es la que has escrito. Durante un examen sin ayudas está
+**Simular** para comprobar que su tabla de verdad es la que has escrito; ahí las entradas salen por orden
+alfabético. Durante un examen sin ayudas está
 desactivado.
 
 ### Tutor: ¿por qué no funciona?

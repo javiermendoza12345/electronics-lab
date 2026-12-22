@@ -7,8 +7,8 @@ import { line, text } from './shapes.js';
 const TITLE = 11;
 const PIN = 9;
 
-/** Caja con los rótulos de sus terminales por dentro: izquierda, derecha y abajo. */
-function block(title: string, width: number, height: number, pins: readonly PinDef[]): { width: number; height: number; shapes: SymbolShape[] } {
+/** Caja con los rótulos de sus terminales por dentro: izquierda, derecha y abajo. En las estrechas, el título va entre dos filas. */
+function block(title: string, width: number, height: number, pins: readonly PinDef[], titleY = height / 2 - 1.5): { width: number; height: number; shapes: SymbolShape[] } {
   const right = width - 1;
   const bottom = height - 1;
   const lead = ({ position: { x, y }, label }: PinDef): SymbolShape[] => {
@@ -17,7 +17,7 @@ function block(title: string, width: number, height: number, pins: readonly PinD
     if (x === width) return [line(right, y, width, y), text(right - 1, y, name, PIN)];
     return [line(x, bottom, x, bottom + 1), text(x, bottom - 0.8, name, PIN)];
   };
-  return { width, height: height + 1, shapes: [{ type: 'rect', x: 1, y: -1, width: width - 2, height }, text(width / 2, height / 2 - 1.5, title, TITLE), ...pins.flatMap(lead)] };
+  return { width, height: height + 1, shapes: [{ type: 'rect', x: 1, y: -1, width: width - 2, height }, text(width / 2, titleY, title, TITLE), ...pins.flatMap(lead)] };
 }
 
 const column = (make: typeof input, prefix: string, count: number, x: number, y0: number): PinDef[] => Array.from({ length: count }, (_, i) => make(`${prefix}${i}`, x, y0 + 2 * i));
@@ -36,7 +36,7 @@ export const mux4 = defineComponent({
   refPrefix: 'U',
   pins: mux4Pins,
   properties: [],
-  symbol: block('MUX', 8, 9, mux4Pins),
+  symbol: block('MUX', 8, 9, mux4Pins, 1),
   connectionRules: rules(ids(mux4Data), ['E'], ['Y']),
   models: digital('MUX4'),
   docs: { description: 'Lleva a Y la entrada D que eligen S1 y S0 (en binario, S0 es el bit menos significativo). Como medio 74HC153: con E̅ a 1, Y vale 0; sin conectar, E̅ queda habilitada.' },
@@ -73,7 +73,7 @@ export const decoder4 = defineComponent({
   refPrefix: 'U',
   pins: decoder4Pins,
   properties: [activeProperty],
-  symbol: block('DEC', 8, 8, decoder4Pins),
+  symbol: block('DEC', 8, 8, decoder4Pins, 4),
   connectionRules: rules(ids(decoder4Address), ['E'], ids(decoder4Outputs)),
   models: digital('DECODER4'),
   docs: { description: 'Activa solo la salida cuyo número está en A1 y A0 (A0 es el bit menos significativo). La elegida vale 0 y las demás 1, como en medio 74HC139; con la propiedad en 1 es al revés (74HC239). Con E̅ a 1 no elige ninguna; sin conectar queda habilitado.' },
