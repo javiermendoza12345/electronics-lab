@@ -61,9 +61,9 @@ export interface PracticeProject {
   /** Resultado esperado, verificado con los motores de simulación en CI. */
   readonly checks: readonly Check[];
   /**
-   * Motor con el que se verifican las lecturas del transitorio. Los osciladores que conmutan
-   * de golpe (multivibrador, 555…) se comprueban con ngspice, el motor por defecto del editor;
-   * el MNA integrado no siempre converge en esos flancos.
+   * Todas las prácticas analógicas se verifican con ngspice, el motor por defecto del editor, y
+   * también con el MNA integrado. Con `engine: 'ngspice'` se omite el MNA, que no siempre
+   * converge en los flancos de los osciladores que conmutan de golpe (multivibrador, 555…).
    */
   readonly engine?: 'ngspice';
 }
