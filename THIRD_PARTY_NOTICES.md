@@ -46,6 +46,10 @@ port propio (`engines-build/micropython/port/`), y `packages/arduino/src/micropy
 su biblioteca asyncio. Fuente: https://github.com/micropython/micropython. Licencia: MIT,
 Copyright (c) 2013-2025 Damien P. George; texto en `frontend/public/engines/micropython/LICENSE.txt`.
 
+`requests.py` y `umqtt/` de `packages/arduino/src/micropython/lib/` son de micropython-lib v1.26.0,
+sin cambios. Fuente: https://github.com/micropython/micropython-lib. Licencia: MIT, Copyright (c)
+2013, 2014 micropython-lib contributors; el texto es el mismo.
+
 ## ArduinoCore-avr (ejemplos de Arduino)
 
 Los `.hex` de `packages/arduino/examples/` enlazan estáticamente el núcleo de Arduino

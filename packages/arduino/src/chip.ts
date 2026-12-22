@@ -1,4 +1,6 @@
 import type { BoardSpec } from './boards.js';
+import type { Timeline } from './network/tcp.js';
+import type { WifiPort } from './network/wifi-port.js';
 
 /** Estado de un pin: salida a 0 o a 1, entrada al aire, con pull-up o con pull-down. */
 export type PinMode = 'low' | 'high' | 'input' | 'pullup' | 'pulldown';
@@ -84,4 +86,6 @@ export interface ChipHost {
   uart(txPin: string, byte: number): void;
   /** ¿Están esos dos pines de la placa en la misma red del circuito? */
   connected(a: string, b: string): boolean;
+  /** Conecta la radio de la placa a la red simulada, si la tiene. */
+  wifi?(timeline: Timeline): WifiPort;
 }

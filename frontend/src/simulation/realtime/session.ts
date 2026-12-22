@@ -1,9 +1,9 @@
 import type { AnalogCircuit } from '@elab/analog';
-import type { DebugCommand } from '@elab/arduino';
+import type { DebugCommand, WebRequest } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import { DEFAULT_LIMITS, type SimulationEvent, type WorkerLike } from '../core/engine';
 import { EngineClient, EngineClientError } from '../core/engine-client';
-import type { RealtimeFrame, RealtimeInput } from '../engines/avr/avr-engine';
+import type { PublishRequest, RealtimeFrame, RealtimeInput } from '../engines/avr/avr-engine';
 
 export interface RealtimeHandlers {
   readonly onFrame: (frame: RealtimeFrame) => void;
@@ -113,6 +113,20 @@ export class RealtimeSession {
   /** Registra los flancos de los pines de una placa (llegan en cada fotograma), o deja de hacerlo. */
   captureLogic(componentId: string, on: boolean): void {
     this.#client.setInput(`logic:${componentId}`, on);
+  }
+
+  /** Enciende o apaga el router de la red WiFi simulada. */
+  setRouter(on: boolean): void {
+    this.#client.setInput('wifi:router', on);
+  }
+
+  /** Pide una página de la red simulada; la respuesta llega en un fotograma. */
+  browse(request: WebRequest): void {
+    this.#client.setInput('wifi:browse', JSON.stringify(request));
+  }
+
+  publishMqtt(message: PublishRequest): void {
+    this.#client.setInput('wifi:publish', JSON.stringify(message));
   }
 
   /** Congela el tiempo simulado; las entradas se aplican al reanudar o al dar un paso. */

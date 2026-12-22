@@ -8,6 +8,7 @@ import { RealtimeLoadError, type RealtimeHandlers, type RealtimeSession } from '
 import type { DebugCommand, DebugInfo } from '@elab/arduino';
 import { boardOf } from '../../stores/boards';
 import { appendLogic, resetLogic } from '../../stores/logic';
+import { attachNetwork, receiveNetwork } from '../../stores/network';
 import type { EditorState, EditorStore } from '../../stores/editor-store';
 import type { Project } from '@elab/schema';
 import { compileBoard, compileForDebug } from '../../stores/compile';
@@ -79,9 +80,10 @@ async function prepare(store: EditorStore, boards: readonly string[], debugBoard
 function runHandlers(store: EditorStore, circuit: AnalogCircuit, run: { readonly current: () => boolean; readonly release: () => void }): RealtimeHandlers {
   const decoders = new Map<string, TextDecoder>();
   return {
-    onFrame: ({ logic, ...frame }) => {
+    onFrame: ({ logic, network, ...frame }) => {
       if (!run.current()) return;
       if (logic) appendLogic(logic, frame.time);
+      if (network) receiveNetwork(network);
       store.getState().setLive({ status: 'running', frame: { ...frame, circuit } });
     },
     onSerial: (componentId, bytes) => {
@@ -217,6 +219,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
     }
     for (const m of circuit.mcus ?? []) st.clearSerial(m.componentId);
     st.setLive({ status: 'running', frame: null });
+    attachNetwork(run);
     if (debugBoard !== undefined) {
       st.setDebugging(debugBoard);
       run.setBreakpoints(debugBoard, st.breakpoints[debugBoard] ?? []);
@@ -231,6 +234,7 @@ export function useRealtime(store: EditorStore): RealtimeControls {
         current: () => session.current === run,
         release: () => {
           if (session.current === run) session.current = null;
+          attachNetwork(null);
         },
       }),
     );

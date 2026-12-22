@@ -43,6 +43,8 @@ export interface BoardSpec {
   /** Chip suelto: pin por el que se alimenta (sin tensión, no funciona) y pin de reinicio. */
   readonly supply?: { readonly pin: string; readonly minVolts: number };
   readonly resetPin?: string;
+  /** Tiene WiFi (simulado). */
+  readonly wifi?: boolean;
 }
 
 /**
@@ -137,5 +139,6 @@ export const BOARDS: Readonly<Record<string, BoardSpec>> = {
     i2c: { sda: 'IO21', scl: 'IO22' },
     spi: { sck: 'IO18', mosi: 'IO23', miso: 'IO19' },
     uart: { tx: 'IO17', rx: 'IO16' },
+    wifi: true,
   },
 };

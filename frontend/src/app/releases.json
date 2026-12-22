@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "WiFi simulado en el ESP32: se conecta a una red, sirve páginas web y pide datos con requests.", "en": "Simulated WiFi on the ESP32: it joins a network, serves web pages and requests data with requests." },
+      { "es": "Pestaña WiFi con un navegador para abrir la página de tu placa y un panel MQTT para ver y publicar mensajes.", "en": "WiFi tab with a browser to open your board's page and an MQTT panel to see and publish messages." },
+      { "es": "Tres ejemplos nuevos para el ESP32: página web, MQTT y pedir datos.", "en": "Three new ESP32 examples: web page, MQTT and requesting data." }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-22",
     "changes": [

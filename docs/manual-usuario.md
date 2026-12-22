@@ -313,8 +313,36 @@ Están también en la categoría Placas y se usan igual, con estas diferencias:
   pines trabajan a 3,3 V.
 
 En la Pico y el ESP32 el intérprete de MicroPython es el real, pero el procesador no se emula: el
-tiempo que tarda cada instrucción es aproximado. No hay WiFi ni Bluetooth, y no se pueden cargar
-programas `.uf2` ni sketches de Arduino en ellas.
+tiempo que tarda cada instrucción es aproximado. No hay Bluetooth, y no se pueden cargar programas
+`.uf2` ni sketches de Arduino en ellas.
+
+### WiFi en el ESP32
+
+El ESP32 se conecta a una red **simulada**, que vive dentro de la aplicación y no tiene salida a
+Internet. Para probarla, carga uno de los ejemplos **WiFi** y pulsa **Ejecutar**. Todo se ve en la
+pestaña **WiFi** del panel:
+
+- **Red WiFi:** el nombre es `Laboratorio` y la clave, `electronica`. Es inventada: no pongas la de tu
+  casa. Aquí ves la dirección de cada placa y lo que le va pasando. Desmarca **Router encendido** para
+  comprobar si tu programa sabe reconectarse.
+- **Navegador:** escribe la dirección de tu placa (por ejemplo, `192.168.1.50`) y pulsa **Abrir**. Los
+  enlaces, los formularios y la recarga automática funcionan; el JavaScript de la página no se ejecuta.
+- **MQTT:** muestra todos los mensajes que pasan por el broker y permite publicar otros. El filtro
+  admite `+` (un nivel) y `#` (todos los siguientes).
+
+En la red también hay dos servicios para tus programas:
+
+- `http://api.lab`: datos de prueba en JSON (`/hora`, `/clima?ciudad=Lima` y `/eco`, que devuelve la
+  petición que recibe). El tiempo es inventado.
+- `broker.lab`, puerto 1883: broker MQTT sin usuario ni clave. Las direcciones `test.mosquitto.org`,
+  `broker.hivemq.com` y `broker.emqx.io`, habituales en los tutoriales, llevan a este mismo broker.
+
+Módulos: `network` (conectarse a una red o crear la propia), `socket` (TCP), `requests`,
+`umqtt.simple`, `umqtt.robust` y los servidores de `asyncio`. Varias placas del mismo circuito
+pueden hablar entre sí. No hay `https`, UDP ni `ntptime`.
+
+Para pasar el programa a un ESP32 real, cambia el nombre y la clave por los de tu red y las
+direcciones `.lab` por servidores que existan.
 
 ### Depurar paso a paso
 
