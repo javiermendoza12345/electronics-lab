@@ -143,7 +143,7 @@ packages/
   schema/            Formato de proyecto (Zod), importación/exportación, migraciones
   netlist/           Netlist eléctrica derivada y diagnósticos de conexión
   component-sdk/     defineComponent(), registro de componentes, unidades SI
-  catalog/           Catálogo de componentes (76 piezas, incluidas 5 placas con microcontrolador)
+  catalog/           Catálogo de componentes, incluidas las placas con microcontrolador
   analog/            Circuito analógico intermedio, netlist SPICE y solver MNA propio
   arduino/           ATmega328P y ATtiny85 (avr8js), MicroPython, depurador, analizador lógico, co-simulación con el solver MNA, periféricos y ejemplos compilados
   digital/           Motor digital por eventos (0/1/X/Z), tablas de verdad y cronogramas
