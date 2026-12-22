@@ -11,7 +11,7 @@ import {
   Box,
   Clipboard,
   Copy,
-  Factory,
+  Factory, FileOutput,
   GitCompare,
   Layers,
   CopyPlus,
@@ -210,8 +210,8 @@ export function HistoryMenu({ onVersions }: { readonly onVersions: () => void })
   );
 }
 
-/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar, vista 3D o la ventana de diseño. */
-export type PcbExport = 'pdf' | 'gerber' | '3d' | 'studio';
+/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar, vista 3D, proyecto de KiCad o la ventana de diseño. */
+export type PcbExport = 'pdf' | 'gerber' | '3d' | 'kicad' | 'studio';
 
 /**
  * Guardar el esquema como imagen o como diseño de placa para fabricarla.
@@ -265,6 +265,14 @@ export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void;
             icon={<Box size={16} />}
             onClick={() => {
               onPcb('3d');
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Proyecto de KiCad (esquema y placa en ZIP)')}
+            icon={<FileOutput size={16} />}
+            onClick={() => {
+              onPcb('kicad');
               close();
             }}
           />

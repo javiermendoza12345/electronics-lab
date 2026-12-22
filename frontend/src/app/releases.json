@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Exporta tu circuito a KiCad: esquema, placa con sus pistas, símbolos y huellas, en un ZIP que se abre con KiCad 7 o posterior.", "en": "Export your circuit to KiCad: schematic, board with its tracks, symbols and footprints, in a ZIP that opens with KiCad 7 or later." },
+      { "es": "Importa esquemas de KiCad con todas sus hojas. Las piezas que el simulador no conoce conservan su dibujo y sus conexiones.", "en": "Import KiCad schematics with all their sheets. Parts the simulator doesn't know keep their drawing and connections." }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-22",
     "changes": [

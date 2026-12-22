@@ -8,6 +8,7 @@ import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 import { t } from '../../app/i18n';
 import { BackupButton, BackupPaused } from './BackupButton';
+import { KicadImportButton } from './KicadImportButton';
 import { VersionButton } from './VersionButton';
 
 const BackupDialog = lazy(() => import('./BackupDialog').then((m) => ({ default: m.BackupDialog })));
@@ -67,6 +68,11 @@ export function Dashboard() {
     await refresh();
   };
 
+  const onImported = async (n: NonNullable<Notice>) => {
+    setNotice(n);
+    await refresh();
+  };
+
   return (
     <div className="min-h-screen">
       <AppHeader section="projects">
@@ -99,12 +105,10 @@ export function Dashboard() {
                 <FilePlus2 size={13} /> {t('Nuevo proyecto')}
               </h2>
               <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
-              <ImportButton
-                onResult={async (n) => {
-                  setNotice(n);
-                  await refresh();
-                }}
-              />
+              <div className="flex flex-wrap gap-x-2">
+                <ImportButton onResult={onImported} />
+                <KicadImportButton onResult={onImported} />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-4">
@@ -219,7 +223,7 @@ function NewProjectForm({ onCreated }: { readonly onCreated: (id: string) => voi
   );
 }
 
-function ImportButton({ onResult }: { readonly onResult: (n: Notice) => Promise<void> }) {
+function ImportButton({ onResult }: { readonly onResult: (n: NonNullable<Notice>) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const onFile = async (file: File) => {
     const outcome = await projects().importText(await file.text());

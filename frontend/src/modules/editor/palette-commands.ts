@@ -82,6 +82,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('studio', t('Diseñar la placa: dos caras, reglas y materiales'), () => d.pcb('studio'), { keywords: 'pcb drc bom vias plano tierra precios lista doble cara' }),
     cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
     cmd('gerber', t('Archivos Gerber para fabricar la placa'), () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
+    cmd('kicad', t('Exportar a KiCad (esquema y placa)'), () => d.pcb('kicad'), { keywords: 'kicad pcb esquema exportar zip' }),
     cmd('3d', t('Vista 3D de la placa'), () => d.pcb('3d'), { keywords: 'pcb tres dimensiones montada' }),
   ];
 }

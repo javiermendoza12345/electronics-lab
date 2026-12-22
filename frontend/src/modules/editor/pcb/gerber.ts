@@ -86,7 +86,8 @@ class Layer {
   }
 }
 
-function outlinePts(layout: PcbLayout, at: (p: Point) => [number, number]): [number, number][] {
+/** Contorno de la placa: un rectángulo con la esquina superior izquierda en chaflán. */
+export function outlinePts(layout: PcbLayout, at: (p: Point) => [number, number]): [number, number][] {
   const { x, y, width, height } = layout.board;
   const c = CHAMFER_MM / PITCH_MM;
   const pts = [

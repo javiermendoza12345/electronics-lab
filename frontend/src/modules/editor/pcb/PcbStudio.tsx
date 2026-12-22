@@ -10,10 +10,10 @@ import { fmtMm, runDrc, type DrcIssue, type DrcReport } from './drc';
 import { safeName } from './gerber';
 import { pcbLayout, type PcbLayout } from './layout';
 import { SUPPLIERS, type SupplierId } from './prices';
-import { PCB_RULES, processLabel, type PcbProcess } from './rules';
+import { PCB_RULES, processLabel, type PcbProcess, type PcbRules } from './rules';
 import { PcbPreview, type PreviewLayers } from './PcbPreview';
 
-export type PcbOutput = 'pdf' | 'gerber' | '3d';
+export type PcbOutput = 'pdf' | 'gerber' | '3d' | 'kicad';
 
 const PROCESSES: readonly PcbProcess[] = ['fab', 'toner', 'marker'];
 const STORES = Object.keys(SUPPLIERS) as SupplierId[];
@@ -154,7 +154,7 @@ function BomTable({ lines, name }: { readonly lines: readonly BomLine[]; readonl
 }
 
 /** Ventana de diseño de placa: una o dos caras, revisión de reglas y lista de materiales. */
-export default function PcbStudio({ circuit, name, onClose, onOutput }: { readonly circuit: Circuit; readonly name: string; readonly onClose: () => void; readonly onOutput: (kind: PcbOutput, layout: PcbLayout) => void }) {
+export default function PcbStudio({ circuit, name, onClose, onOutput }: { readonly circuit: Circuit; readonly name: string; readonly onClose: () => void; readonly onOutput: (kind: PcbOutput, layout: PcbLayout, rules: PcbRules) => void }) {
   const [sides, setSides] = useState<1 | 2>(2);
   const [plane, setPlane] = useState(true);
   const [process, setProcess] = useState<PcbProcess>('fab');
@@ -190,13 +190,16 @@ export default function PcbStudio({ circuit, name, onClose, onOutput }: { readon
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('3d', layout)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('3d', layout, rules)}>
             {t('Ver en 3D')}
           </button>
-          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('pdf', layout)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('pdf', layout, rules)}>
             {t('PDF para calcar')}
           </button>
-          <button type="button" className="btn-primary px-3 py-1" onClick={() => onOutput('gerber', layout)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('kicad', layout, rules)}>
+            {t('Proyecto de KiCad')}
+          </button>
+          <button type="button" className="btn-primary px-3 py-1" onClick={() => onOutput('gerber', layout, rules)}>
             {t('Gerber para fabricar')}
           </button>
         </>
