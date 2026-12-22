@@ -36,7 +36,9 @@ hay que instalar la 0.2.0 a mano. Las compiladas en local tampoco.
    GitHub no tiene un macOS libre, ese trabajo falla sin afectar a los demás: en el run, **Re-run
    failed jobs**. Hasta entonces, en macOS la aplicación no ofrece la versión nueva.
 
-En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar.
+En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar. macOS solo se
+construye si el PR cambia la parte nativa (`desktop/src-tauri`, `engines-build/ngspice`,
+`scripts/desktop-*` o el propio flujo); al publicar desde `main` se construye siempre.
 
 ### Clave de firma (una sola vez)
 
