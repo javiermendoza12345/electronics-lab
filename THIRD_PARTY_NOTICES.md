@@ -31,6 +31,9 @@ aplicación, la primera vez que se compila.
 | Servo 1.3.0, LiquidCrystal 1.0.7, Stepper 1.1.3 (arduino-libraries) | LGPL-2.1-or-later |
 | Adafruit_NeoPixel 1.15.6 | LGPL-3.0-or-later |
 | DHT sensor library 1.4.7 (Adafruit) | MIT, Copyright (c) 2020 Adafruit Industries |
+| Adafruit_BusIO 1.17.4 | MIT, Copyright (c) 2017 Adafruit Industries |
+| Adafruit_GFX 2.0.1 | BSD-2-Clause, Copyright (c) 2012 Adafruit Industries |
+| Adafruit_SSD1306 2.5.18 | BSD-3-Clause, Copyright (c) 2012 Adafruit Industries |
 | LiquidCrystal_I2C (propia, `engines-build/avr-gcc/libraries/`) | MIT |
 
 Los textos de las licencias están en `frontend/public/engines/avr-gcc/licenses/` y el aviso de
@@ -45,6 +48,10 @@ siendo MIT. Detalles en `docs/simulation/avr-gcc-wasm.md`.
 port propio (`engines-build/micropython/port/`), y `packages/arduino/src/micropython/lib/asyncio/`
 su biblioteca asyncio. Fuente: https://github.com/micropython/micropython. Licencia: MIT,
 Copyright (c) 2013-2025 Damien P. George; texto en `frontend/public/engines/micropython/LICENSE.txt`.
+
+`requests.py` y `umqtt/` de `packages/arduino/src/micropython/lib/` son de micropython-lib v1.26.0,
+sin cambios. Fuente: https://github.com/micropython/micropython-lib. Licencia: MIT, Copyright (c)
+2013, 2014 micropython-lib contributors; el texto es el mismo.
 
 ## ArduinoCore-avr (ejemplos de Arduino)
 

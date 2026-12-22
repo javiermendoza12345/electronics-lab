@@ -9,6 +9,7 @@ import { downloadText, exportFileName, projectEvents, projects, requestPersisten
 import { t } from '../../app/i18n';
 import { BackupButton, BackupPaused } from './BackupButton';
 import { KicadImportButton } from './KicadImportButton';
+import { TourButton, TourCard } from './TourCard';
 import { VersionButton } from './VersionButton';
 
 const BackupDialog = lazy(() => import('./BackupDialog').then((m) => ({ default: m.BackupDialog })));
@@ -83,6 +84,7 @@ export function Dashboard() {
         ) : null}
       </AppHeader>
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+        {list ? <TourCard projects={list} /> : null}
         <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="card animate-slide-up overflow-hidden">
             <div className="border-b border-slate-200 bg-gradient-to-br from-blue-50 to-transparent p-6">
@@ -105,9 +107,10 @@ export function Dashboard() {
                 <FilePlus2 size={13} /> {t('Nuevo proyecto')}
               </h2>
               <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
-              <div className="flex flex-wrap gap-x-2">
+              <div className="flex flex-wrap items-center gap-x-2">
                 <ImportButton onResult={onImported} />
                 <KicadImportButton onResult={onImported} />
+                <TourButton />
               </div>
             </div>
           </div>

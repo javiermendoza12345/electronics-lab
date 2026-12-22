@@ -16,6 +16,7 @@ SPI = {0: (18, 19, 16), 1: (10, 11, 8)}
 UART = {0: (0, 1), 1: (4, 5)}
 FREQ = 125000000
 I2C_ERR = 5
+WIFI = False
 
 
 def check_i2c(id, sda, scl):

@@ -1,6 +1,7 @@
 import type { BoardSpec } from '../boards.js';
 import { I2cWave, spiWave, uartWave } from '../bus-waves.js';
 import type { Chip, ChipDebugger, ChipHost, DebugCommand, DebugPause, EdgeListener, PinMode } from '../chip.js';
+import { FIRST_WIFI_OP, type WifiPort } from '../network/wifi-port.js';
 import type { MicroPythonVm } from './vm.js';
 
 /** Operaciones de lib/machine.py. */
@@ -33,7 +34,7 @@ const WAKE_EVENT = 99;
 const PWM_AVERAGE_US = 200;
 /** Periodo mínimo (µs) de una PWM promediada que aún se dibuja en el analizador lógico. */
 const PWM_TRACE_US = 20;
-/** Un bit a 1 del DHT11 dura 70 µs a nivel alto; uno a 0, 26 µs. */
+/** Un bit a 1 del DHT11 o del DHT22 dura 70 µs a nivel alto; uno a 0, 26 µs. */
 const DHT_ONE_US = 48;
 /** Fondo de escala del conversor del ESP32 según su atenuación, en voltios. */
 const ESP32_RANGES = [1.1, 1.5, 2.2, 3.3];
@@ -59,7 +60,7 @@ interface Pin {
   analog: number | undefined;
   watchers: ((mode: PinMode, cycles: number) => void)[];
   pulse: { readonly level: boolean; start: number; width: number } | null;
-  /** Anchos (µs) de los pulsos altos recibidos, mientras se lee un DHT11. */
+  /** Anchos (µs) de los pulsos altos recibidos, mientras se lee un DHT11 o un DHT22. */
   highs: number[] | null;
   lastRise: number;
 }
@@ -95,6 +96,7 @@ export class MicroPythonChip implements Chip {
   readonly #uarts = new Map<number, Uart>();
   /** Pendientes, ordenados por hora. */
   readonly #events: Event[] = [];
+  readonly #wifi: WifiPort | null;
   #onEdge: EdgeListener | null = null;
   #now = 0;
 
@@ -109,6 +111,7 @@ export class MicroPythonChip implements Chip {
       this.#pins.set(p.gpio, pin);
       this.#byName.set(name, pin);
     }
+    this.#wifi = host.wifi?.({ now: () => this.#time, after: (us, run) => this.#at(this.#time + us, run), wake: () => vm.event(WAKE_EVENT) }) ?? null;
     vm.host = {
       call: (op, a, b, c, d, w, r) => this.#call(op, a, b, c, d, w, r),
       stdout: (bytes) => {
@@ -258,6 +261,7 @@ export class MicroPythonChip implements Chip {
   // ───────────────────────── Operaciones de `machine` ─────────────────────────
 
   #call(op: number, a: number, b: number, c: number, d: number, w: Uint8Array, r: Uint8Array): number {
+    if (op >= FIRST_WIFI_OP) return this.#wifi?.call(op, a, b, w, r) ?? -1;
     switch (op) {
       case OP.reset:
         return this.#reset();
@@ -328,6 +332,7 @@ export class MicroPythonChip implements Chip {
   }
 
   #reset(): number {
+    this.#wifi?.reset();
     this.#timers.clear();
     this.#uarts.clear();
     for (const pin of this.#pins.values()) {

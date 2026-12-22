@@ -7,8 +7,7 @@ import { diodeCurrent } from './models.js';
  * tensiones ya resueltas (con las mismas ecuaciones que usó el simulador) y la temperatura
  * de la unión, del circuito térmico equivalente: Tj = Ta + P·Rth. Sin disipador, Rth es la
  * de la unión al aire (RθJA); con él, RθJC + pasta térmica + disipador.
- *
- * No hay realimentación: los modelos eléctricos siguen a 27 °C aunque la pieza se caliente.
+ * De cómo cambia la pieza al calentarse se ocupa heat.ts.
  */
 
 export interface PackageThermal {

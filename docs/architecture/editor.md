@@ -30,3 +30,9 @@
 - Netlist correcta en circuitos de prueba trazados con las operaciones del editor (`frontend/src/stores/circuit/operations.test.ts`) y con el ratón en el navegador (`e2e/editor.spec.ts`).
 - Exportar e importar sin pérdida: proyecto idéntico, misma netlist y mismo archivo (`frontend/src/storage/projects.test.ts` y E2E entre dos contextos de navegador).
 - Uso sin conexión tras la primera carga, incluido el motor ngspice (E2E).
+
+## Circuitos grandes (lienzo)
+
+- **Zona dibujada** (`visible-region.ts`): las piezas y cables lejos de lo visible siguen en el árbol de Konva con `visible={false}`. Exportar a PNG los muestra un instante.
+- **Repintado:** `ComponentNode`, `WireNode`, `TerminalLabel` y `GridDots` van con `memo`. react-konva repinta la capa entera si un atributo cambia de identidad (una lista nueva basta), así que todo lo que se añada a esa capa debe ir también con `memo`.
+- **Gestos:** al desplazar o ampliar con 100 piezas o más se mueve una foto del dibujo (`Snapshot`), y al parar se vuelve a dibujar nítido.

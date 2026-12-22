@@ -41,7 +41,23 @@ La vista **Emisoras** (`tuning.ts`) reconoce cada emisora por su tono de audio e
 
 ## Análisis térmico
 
-`thermal.ts` calcula la potencia que disipa cada diodo, transistor y regulador con las tensiones ya resueltas, y la temperatura de su unión: `Tj = Ta + P · RθJA`, o `Ta + P · (RθJC + 0,5 + Rθ del disipador)` si lleva uno. En un transitorio se usa la media de la segunda mitad. Las resistencias térmicas son valores típicos de las hojas de datos (`PACKAGE_THERMAL`). No hay realimentación: los modelos eléctricos siguen a 27 °C.
+`thermal.ts` calcula la potencia que disipa cada diodo, transistor y regulador con las tensiones ya resueltas, y la temperatura de su unión: `Tj = Ta + P · RθJA`, o `Ta + P · (RθJC + 0,5 + Rθ del disipador)` si lleva uno. En un transitorio se usa la media de la segunda mitad. Las resistencias térmicas son valores típicos de las hojas de datos (`PACKAGE_THERMAL`).
+
+### Efecto del calor
+
+`heat.ts` repite la simulación con cada pieza a la temperatura que dio la anterior, hasta que coinciden (0,5 °C). Está activado por defecto; la casilla «Efecto del calor» lo quita y entonces todo se simula a 27 °C. Si ninguna pieza se aparta 5 °C de esos 27, se simula una sola vez.
+
+- **Diodos, LED y bipolares:** IS y la tensión térmica con las ecuaciones de SPICE (unos −2 mV/°C); la ganancia sube con `T^1,5`.
+- **MOSFET:** la transconductancia baja con `T^−1,5` y el umbral 3 mV/°C.
+- **Zener:** deriva de la serie BZX79, negativa por debajo de 5 V y positiva por encima.
+- **7805 y LM317:** al llegar a 150 °C bajan su salida hasta quedarse ahí. Es la media de lo que hace el chip real, que se apaga y se enciende. Si la corriente la impone la carga (fuente de corriente), protegerse no lo enfría y se deja su salida normal.
+- **Embalamiento térmico:** si cada grado trae más de un grado, la temperatura sube hasta el tope del modelo (250 °C).
+- Las piezas sin datos térmicos (LED, puente, 555, relés) están a la temperatura del aire.
+- En AC las temperaturas salen del punto de operación.
+
+Los modelos calientes se escriben con los parámetros de siempre (IS, N, NF, BF, KP…), no con la opción `TEMP` de ngspice, para que los dos motores resuelvan lo mismo.
+
+No se simula cómo se va calentando: el transitorio muestra el circuito ya caliente. El tiempo real (Arduino) sigue a 27 °C, y las resistencias y las piezas con modelo SPICE propio no cambian.
 
 ## ngspice nativo (escritorio)
 
@@ -58,6 +74,11 @@ La versión de escritorio lleva la misma versión de ngspice como ejecutable apa
 - `packages/analog/src/analog.test.ts`: solver MNA frente a soluciones analíticas, traducción del esquema y netlist SPICE exacta.
 - `frontend/src/simulation/analog/practice-ngspice.test.ts`: todas las prácticas, retos y tutoriales analógicos, con sus variaciones y ejercicios, en ngspice WASM.
 - `frontend/src/simulation/analog/cross-engine.test.ts`: ngspice WASM real frente a MNA y frente a la solución analítica (RC, RLC, diodos, rectificador, filtro AC).
+- `packages/analog/src/heat.test.ts` y `frontend/src/stores/thermal.test.ts`: derivas con la temperatura, equilibrio térmico, embalamiento y protección de los reguladores.
 - `frontend/src/simulation/analog/radio.test.ts`: radios de AM y FM, cuatro emisoras con ruido y, si está compilado el ngspice nativo, FM a 92, 98 y 104 MHz.
 - `e2e/advanced-simulation.spec.ts`: Monte Carlo, barrido, temperatura y emisoras en el navegador.
 - `e2e/simulation.spec.ts`: el circuito dibujado con el ratón se simula en el navegador con los dos motores.
+
+## Circuitos grandes (motor MNA)
+
+A partir de 30 incógnitas el solver usa una matriz dispersa (`packages/analog/src/mna/sparse.ts`); por debajo, la densa. El orden de eliminación (Markowitz con umbral) se elige una vez y se reutiliza mientras los pivotes sigan siendo estables. Si la matriz parece singular, decide la densa, así que los avisos son los mismos en los dos casos.

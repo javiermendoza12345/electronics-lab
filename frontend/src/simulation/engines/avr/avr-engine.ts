@@ -1,5 +1,5 @@
 import { MnaError, type AnalogCircuit, type McuBinding } from '@elab/analog';
-import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot, type DebugCommand, type DebugInfo, type DebugPause, type LogicEdges, type MicroPythonVm } from '@elab/arduino';
+import { ArduinoSimulation, BOARDS, CosimError, HexError, parseIntelHex, type CosimSnapshot, type DebugCommand, type DebugInfo, type DebugPause, type LogicEdges, type MicroPythonVm, type NetworkReport, type WebRequest } from '@elab/arduino';
 import type { Diagnostic } from '@elab/netlist';
 import type { InitOptions, InputValue, RunRequest, SimulationEngine, SimulationEvent } from '../../core/engine';
 import type { MicroPythonLoader } from '../micropython/loader';
@@ -25,6 +25,15 @@ export interface RealtimeFrame extends CosimSnapshot {
   readonly halt: (DebugPause & { readonly componentId: string }) | null;
   /** Flancos de los pines de la placa que mira el analizador lógico. */
   readonly logic: (LogicEdges & { readonly componentId: string }) | null;
+  /** Red WiFi simulada, si alguna placa tiene WiFi, y lo ocurrido desde el fotograma anterior. */
+  readonly network: NetworkReport | null;
+}
+
+/** Mensaje que se publica desde el panel MQTT. */
+export interface PublishRequest {
+  readonly topic: string;
+  readonly payload: string;
+  readonly retain: boolean;
 }
 
 const DEBUG_COMMANDS: ReadonlySet<string> = new Set<DebugCommand>(['continue', 'into', 'over', 'out', 'pause']);
@@ -210,7 +219,7 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
 
   *#emit(sim: ArduinoSimulation, speed: number, final = false): Generator<SimulationEvent<RealtimeFrame>> {
     for (const [id, bytes] of sim.takeSerial()) yield { type: 'serial', port: this.#mcuOrder.indexOf(id), bytes };
-    const frame: RealtimeFrame = { ...sim.snapshot(), speed, rate: this.#rate, paused: this.#paused, halt: sim.paused, logic: sim.takeLogic() };
+    const frame: RealtimeFrame = { ...sim.snapshot(), speed, rate: this.#rate, paused: this.#paused, halt: sim.paused, logic: sim.takeLogic(), network: sim.network?.report() ?? null };
     yield final ? { type: 'done', result: frame } : { type: 'partial', data: frame };
   }
 
@@ -221,6 +230,8 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
    * `control:rate` (velocidad, 1 = tiempo real) y `control:step` (segundos que avanzar; si
    * corría, se pausa antes). Depurador: `breakpoints:<id>` (líneas separadas por comas) y
    * `debug:<id>` (una orden). Analizador lógico: `logic:<id>` (mirar esa placa o dejar de hacerlo).
+   * Red WiFi: `wifi:router` (encendido o apagado), `wifi:browse` y `wifi:publish` (petición web y
+   * mensaje MQTT, en JSON).
    */
   setInput(signal: string, value: InputValue): void {
     const sep = signal.indexOf(':');
@@ -236,8 +247,18 @@ export class AvrEngine implements SimulationEngine<RealtimeInput, RealtimeFrame>
     else if (kind === 'pot' && typeof value === 'number') sim.setPosition(id, value);
     else if (kind === 'sensor' && typeof value === 'number') sim.setSensor(id, value);
     else if (kind === 'serial' && typeof value === 'string') sim.serialWrite(id, new TextEncoder().encode(value));
+    else if (kind === 'wifi') this.#wifi(sim, id, value);
     else if (kind === 'logic') sim.captureLogic(value === true ? id : null);
     else if (typeof value === 'string') this.#debug(sim, kind, id, value);
+  }
+
+  #wifi(sim: ArduinoSimulation, command: string, value: InputValue): void {
+    if (command === 'router') sim.network?.setRouter(value === true);
+    else if (command === 'browse' && typeof value === 'string') sim.network?.browse(JSON.parse(value) as WebRequest);
+    else if (command === 'publish' && typeof value === 'string') {
+      const { topic, payload, retain } = JSON.parse(value) as PublishRequest;
+      sim.network?.publish(topic, payload, retain);
+    }
   }
 
   #debug(sim: ArduinoSimulation, kind: string, id: string, value: string): void {

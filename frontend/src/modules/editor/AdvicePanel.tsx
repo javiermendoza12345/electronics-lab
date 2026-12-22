@@ -13,7 +13,7 @@ export function useAdvice(): readonly Advice[] {
   const output = useEditor((s) => (s.output !== null && s.output.circuitRevision === s.circuitRevision ? s.output : null));
   const components = useEditor((s) => s.history.present.components);
   const ambient = useEditor((s) => s.project.simulation.ambient);
-  return useMemo(() => (output ? adviseCircuit(components, output.circuit, output.result, ambient) : NONE), [output, components, ambient]);
+  return useMemo(() => (output ? adviseCircuit(components, output.circuit, output.result, ambient, output.heat) : NONE), [output, components, ambient]);
 }
 
 /** Gravedad del peor aviso de cada componente, para marcarlo en el lienzo. */

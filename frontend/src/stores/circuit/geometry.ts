@@ -72,9 +72,16 @@ export function boundsOf(points: readonly Point[]): Rect {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+const localBoundsCache = new WeakMap<ComponentDefinition, Rect>();
+
 /** Caja local (sin orientar) del símbolo, pines incluidos. */
 export function localBounds(def: ComponentDefinition): Rect {
-  return boundsOf([...def.symbol.shapes.flatMap(shapePoints), ...def.pins.map((p) => p.position)]);
+  let b = localBoundsCache.get(def);
+  if (!b) {
+    b = boundsOf([...def.symbol.shapes.flatMap(shapePoints), ...def.pins.map((p) => p.position)]);
+    localBoundsCache.set(def, b);
+  }
+  return b;
 }
 
 /** Caja absoluta de un componente, con un margen mínimo para que sea clicable. */
@@ -95,6 +102,8 @@ export function componentBounds(inst: ComponentInstance, def: ComponentDefinitio
 export const rectContains = (outer: Rect, inner: Rect): boolean =>
   inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
+export const rectsOverlap = (a: Rect, b: Rect): boolean => a.x <= b.x + b.width && b.x <= a.x + a.width && a.y <= b.y + b.height && b.y <= a.y + a.height;
+
 export const rectContainsPoint = (r: Rect, p: Point): boolean => p.x >= r.x && p.y >= r.y && p.x <= r.x + r.width && p.y <= r.y + r.height;
 
 /** Rectángulo normalizado entre dos esquinas cualesquiera. */
@@ -107,10 +116,25 @@ export const rectFromCorners = (a: Point, b: Point): Rect => ({
 
 export const snap = (p: Point): GridPoint => ({ x: Math.round(p.x) + 0, y: Math.round(p.y) + 0 });
 
+/**
+ * Elementos de una lista por su identificador. Las listas de un circuito nunca se modifican
+ * (cada edición crea otras), así que el índice se hace una vez por lista: sin él, recorrer
+ * todos los cables de un circuito buscando sus extremos crece con el cuadrado del tamaño.
+ */
+const indexes = new WeakMap<readonly { readonly id: string }[], ReadonlyMap<string, { readonly id: string }>>();
+export function byId<T extends { readonly id: string }>(list: readonly T[], id: string): T | undefined {
+  let index = indexes.get(list);
+  if (!index) {
+    index = new Map(list.map((x) => [x.id, x]));
+    indexes.set(list, index);
+  }
+  return index.get(id) as T | undefined;
+}
+
 /** Posición actual del extremo de un cable (pin o unión), o undefined si no existe. */
 export function endPosition(circuit: Circuit, end: WireEnd, resolve: Resolver): Point | undefined {
-  if ('junctionId' in end) return circuit.junctions.find((j) => j.id === end.junctionId)?.position;
-  const inst = circuit.components.find((c) => c.id === end.componentId);
+  if ('junctionId' in end) return byId(circuit.junctions, end.junctionId)?.position;
+  const inst = byId(circuit.components, end.componentId);
   const def = inst && resolve(inst.typeId);
   return inst && def ? pinPosition(inst, def, end.pinId) : undefined;
 }

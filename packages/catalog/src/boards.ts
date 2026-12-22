@@ -231,7 +231,7 @@ export const esp32DevKit = defineComponent({
   models: { mna: { kind: 'analog', element: 'MCU' }, avr: mcu('esp32', 'esp32') },
   docs: {
     description:
-      'Placa de 30 pines con ESP32 que se programa en MicroPython. Sus pines trabajan a 3,3 V y no aguantan 5 V. IO34, IO35, IO36 e IO39 solo son entradas; IO25 e IO26 tienen salida analógica (DAC). VIN da los 5 V del USB. El LED de la placa está en IO2. El simulador no tiene WiFi ni Bluetooth.',
+      'Placa de 30 pines con ESP32 que se programa en MicroPython. Sus pines trabajan a 3,3 V y no aguantan 5 V. IO34, IO35, IO36 e IO39 solo son entradas; IO25 e IO26 tienen salida analógica (DAC). VIN da los 5 V del USB. El LED de la placa está en IO2. El WiFi es simulado, sin salida a Internet; no hay Bluetooth.',
   },
 });
 

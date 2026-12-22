@@ -174,6 +174,7 @@ function Library() {
                       onClick={() => setTool(active ? { kind: 'select' } : { kind: 'place', typeId: def.typeId })}
                       title={`${def.name}: ${def.docs.description}`}
                       aria-pressed={active}
+                      data-tour={def.typeId}
                       className={`flex w-full cursor-grab flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center text-[11px] leading-tight transition-[color,border-color,box-shadow,transform] active:cursor-grabbing ${
                         active ? 'border-blue-500 bg-blue-50 text-blue-800 shadow-panel' : 'border-slate-200 bg-surface text-slate-700 hover:-translate-y-px hover:border-slate-400 hover:shadow-panel'
                       }`}

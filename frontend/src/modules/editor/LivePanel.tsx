@@ -3,7 +3,7 @@ import type { ComponentInstance } from '@elab/schema';
 import { Play, Square } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { resolveType } from '../../app/catalog';
-import type { DeviceState } from '@elab/arduino';
+import type { DeviceState, PixelScreen } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { boardSpec } from '../../stores/boards';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
@@ -12,6 +12,7 @@ import type { RealtimeControls } from './useRealtime';
 import { formatRate, formatSimTime } from './sim-time';
 import { t } from '../../app/i18n';
 import { LogicTab } from './LogicTab';
+import { NetworkTab } from './NetworkTab';
 import { ProgramTab } from './ProgramTab';
 
 const LED_TYPE = 'semiconductor.led';
@@ -39,6 +40,10 @@ const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
   'sensor.dht11': [
     { prop: 'temperature', unit: '°C', min: 0, max: 50, log: false, part: 't', step: 1 },
     { prop: 'humidity', unit: '%', min: 20, max: 90, log: false, part: 'h', step: 1 },
+  ],
+  'sensor.dht22': [
+    { prop: 'temperature', unit: '°C', min: -40, max: 80, log: false, part: 't', step: 0.1 },
+    { prop: 'humidity', unit: '%', min: 0, max: 100, log: false, part: 'h', step: 0.1 },
   ],
 };
 
@@ -78,7 +83,7 @@ function liveStatus(live: LiveState): string | null {
   return `En marcha · t = ${formatSimTime(time)} · ${formatRate(speed)}${slow}`;
 }
 
-type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
+type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'network' } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
 
 const tabKey = (tab: Tab): string => ('boardId' in tab ? `${tab.kind}:${tab.boardId}` : tab.kind);
 
@@ -101,6 +106,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
       ...(b.board.mcu === 'attiny85' ? [] : [{ kind: 'serial', boardId: b.inst.id } as const]),
       { kind: 'logic', boardId: b.inst.id },
     ]),
+    ...(boards.some((b) => b.board.wifi) ? [{ kind: 'network' } as const] : []),
     { kind: 'controls' },
     { kind: 'readings' },
   ];
@@ -116,6 +122,8 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         return t('Monitor serie {0}', { 0: refOf(tb.boardId) });
       case 'logic':
         return t('Analizador lógico {0}', { 0: refOf(tb.boardId) });
+      case 'network':
+        return t('WiFi');
       case 'controls':
         return t('Mandos');
       default:
@@ -148,6 +156,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         {tab.kind === 'program' && boardOfTab ? <ProgramTab key={tab.boardId} boardId={tab.boardId} boardRef={refOf(tab.boardId)} board={boardOfTab} controls={controls} /> : null}
         {tab.kind === 'logic' && boardOfTab ? <LogicTab key={tab.boardId} boardId={tab.boardId} boardRef={refOf(tab.boardId)} board={boardOfTab} controls={controls} /> : null}
         {tab.kind === 'serial' ? <SerialTab boardId={tab.boardId} controls={controls} /> : null}
+        {tab.kind === 'network' ? <NetworkTab /> : null}
         {tab.kind === 'controls' ? <ControlsTab controls={controls} /> : null}
         {tab.kind === 'readings' ? <ReadingsTab /> : null}
       </div>
@@ -486,9 +495,27 @@ export function actuatorState(inst: ComponentInstance, value: number): string {
   return value >= min ? t('suena ({0} V)', { 0: value.toFixed(2) }) : t('en silencio ({0} V)', { 0: value.toFixed(2) });
 }
 
+const IDLE_TEXT: Readonly<Record<NonNullable<DeviceState['idle']>, string>> = {
+  vmot: t('sin fuerza: VMOT necesita de 8 a 35 V'),
+  vdd: t('sin alimentación en VDD'),
+  disabled: t('suelto: EN está en alto'),
+};
+
+function screenSummary({ bits, width, height }: PixelScreen): string {
+  return bits.some((b) => b !== 0) ? t('imagen de {0}×{1} puntos', { 0: width, 1: height }) : t('en negro');
+}
+
+/** Por qué no se mueve un motor con A4988 o, si puede moverse, su micropaso. */
+function driverSummary(microsteps: number, idle: DeviceState['idle']): string {
+  if (idle) return IDLE_TEXT[idle];
+  return microsteps === 1 ? t('paso completo') : t('1/{0} de paso', { 0: microsteps });
+}
+
 /** Resumen del estado de un periférico de Arduino. */
 export function deviceSummary(d: DeviceState): string {
   if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : t(' (sin luz)'));
+  if (d.screen) return screenSummary(d.screen);
+  if (d.microsteps !== undefined) return `${Math.round(d.angle ?? 0)}° · ${driverSummary(d.microsteps, d.idle)}`;
   if (d.pixels) return d.pixels.slice(0, 8).join(' ') + (d.pixels.length > 8 ? ' …' : '');
   if (d.coils) return t('{0}° · bobinas {1}', { 0: Math.round(d.angle ?? 0), 1: d.coils.map((on) => (on ? '1' : '0')).join('') });
   if (d.angle !== undefined) return `${Math.round(d.angle)}°`;

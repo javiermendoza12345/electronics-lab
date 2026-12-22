@@ -18,7 +18,8 @@ instrucciones del RP2040 ni del ESP32.
 - `neopixel`, `dht`, `lcd_i2c` y `asyncio`.
 - Un PWM de periodo mayor que 200 µs mueve el circuito flanco a flanco; uno más rápido entra como su
   valor medio, y el analizador lógico recibe igualmente sus flancos si el periodo es de 20 µs o más.
-- Sin WiFi, Bluetooth, PIO, segundo núcleo ni programas compilados (`.uf2`, `.bin`).
+- WiFi simulado en el ESP32: ver [red-wifi.md](red-wifi.md).
+- Sin Bluetooth, PIO, segundo núcleo ni programas compilados (`.uf2`, `.bin`).
 
 ## Construcción
 

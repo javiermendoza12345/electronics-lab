@@ -4,6 +4,7 @@ import type { Circuit } from '@elab/schema';
 import { AlertTriangle, ChevronDown, CircleAlert, Info, Network } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
+import { byId } from '../../stores/circuit/geometry';
 import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
 import { t } from '../../app/i18n';
@@ -27,7 +28,7 @@ export function NetlistPanel({
 
   const refOf = new Map(circuit.components.map((c) => [c.id, c.ref]));
   const pinLabel = (componentId: string, pinId: string): string => {
-    const c = circuit.components.find((x) => x.id === componentId);
+    const c = byId(circuit.components, componentId);
     const label = c && resolveType(c.typeId)?.pins.find((p) => p.id === pinId)?.label;
     return `${refOf.get(componentId) ?? '?'}.${label ?? pinId}`;
   };

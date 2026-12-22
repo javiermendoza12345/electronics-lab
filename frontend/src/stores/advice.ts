@@ -1,8 +1,8 @@
-import { GROUND, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element } from '@elab/analog';
+import { GROUND, SHUTDOWN_TEMPERATURE, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element, type HeatOutcome } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import { LED_MAX_CURRENT } from './simulation';
-import { DEFAULT_AMBIENT, thermalReport, type ThermalRow } from './thermal';
+import { DEFAULT_AMBIENT, formatJunction, thermalReport, type ThermalRow } from './thermal';
 import { t } from '../app/i18n';
 
 /**
@@ -42,11 +42,11 @@ const TUTORIALS = {
 
 const SEVERITY_ORDER = { danger: 0, warning: 1 } as const;
 
-export function adviseCircuit(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult, ambient: number = DEFAULT_AMBIENT): Advice[] {
+export function adviseCircuit(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult, ambient: number = DEFAULT_AMBIENT, heat: HeatOutcome | null = null): Advice[] {
   if (result.analysis === 'ac') return [];
   const byId = new Map(components.map((c) => [c.id, c]));
   const ctx: Ctx = { circuit, result, byId, typeOf: (id) => byId.get(id)?.typeId ?? '', refOf: (id) => byId.get(id)?.ref ?? id };
-  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...thermalAdvice(components, circuit, result, ambient)];
+  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...thermalAdvice(thermalReport(components, circuit, result, ambient, heat))];
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
@@ -195,24 +195,38 @@ function electrolyticAdvice(ctx: Ctx): Advice[] {
 }
 
 /** Transistores, diodos y reguladores cuya unión superaría su temperatura máxima. */
-function thermalAdvice(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult, ambient: number): Advice[] {
-  return thermalReport(components, circuit, result, ambient)
+function thermalAdvice(rows: readonly ThermalRow[]): Advice[] {
+  return rows
     .filter((r) => r.state === 'over')
     .map((r) => {
-      const heat = t('Disipa {0} y su unión llegaría a {1} °C; el máximo es {2} °C.', { 0: formatEngineering(r.watts, 'W', 3), 1: Math.round(r.junction), 2: r.package.maxJunction });
+      const tutorial = TUTORIALS.transistors;
+      if (r.level !== null) {
+        return {
+          id: `thermal-shutdown:${r.componentId}`,
+          severity: 'danger',
+          componentId: r.componentId,
+          title: t('{0} se protege del calor', { 0: r.ref }),
+          detail: `${t('Al llegar a {0} °C se apaga y se enciende sin parar: de media da el {1} % de su tensión.', { 0: SHUTDOWN_TEMPERATURE, 1: Math.round(r.level * 100) })} ${coolingHint(r)}`,
+          tutorial,
+        };
+      }
+      const heat = r.runaway
+        ? t('En frío se quedaría en {0} °C, pero al calentarse conduce más y eso la calienta todavía más, sin parar (embalamiento térmico).', { 0: Math.round(r.cold ?? 0) })
+        : t('Disipa {0} y su unión llegaría a {1}; el máximo es {2} °C.', { 0: formatEngineering(r.watts, 'W', 3), 1: formatJunction(r.junction), 2: r.package.maxJunction });
       return {
         id: `${r.package.selfProtected ? 'thermal-shutdown' : 'overheat'}:${r.componentId}`,
         severity: 'danger',
         componentId: r.componentId,
         title: r.package.selfProtected ? t('{0} se apagaría por exceso de calor', { 0: r.ref }) : t('{0} se sobrecalentaría', { 0: r.ref }),
         detail: `${heat} ${coolingHint(r)}`,
-        tutorial: TUTORIALS.transistors,
+        tutorial,
       };
     });
 }
 
 /** Qué hacer para que la pieza trabaje con margen. */
-export function coolingHint(r: Pick<ThermalRow, 'heatsinkNeeded'>): string {
+export function coolingHint(r: Pick<ThermalRow, 'heatsinkNeeded' | 'runaway'>): string {
+  if (r.runaway) return t('Limita su corriente; en un transistor bipolar, con una resistencia en el emisor.');
   if (r.heatsinkNeeded === null) return t('No necesita disipador.');
   if (r.heatsinkNeeded < MIN_HEATSINK) return t('Ningún disipador basta: reduce la corriente o la caída de tensión, o usa una pieza de más potencia.');
   return t('Necesita un disipador de {0} °C/W o menos.', { 0: Number(r.heatsinkNeeded.toPrecision(2)) });

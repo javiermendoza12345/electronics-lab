@@ -4,9 +4,12 @@ import { BOARDS, type BoardSpec } from './boards.js';
 import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
 import type { DebugInfo } from './debug-info.js';
 import { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { Ssd1306 } from './ssd1306.js';
 import { LogicCapture, type LogicEdges } from './logic/capture.js';
 import { MicroPythonChip } from './micropython/chip.js';
 import type { MicroPythonVm } from './micropython/vm.js';
+import { WifiNetwork } from './network/wifi.js';
+import { WifiPort } from './network/wifi-port.js';
 import { createPeripheral, type DeviceState, type Peripheral, type PeripheralHost } from './peripherals.js';
 
 /** Estado eléctrico de un pin según su modo y la alimentación de su placa. */
@@ -100,6 +103,8 @@ export class ArduinoSimulation {
   #accIndicator: number[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
+  /** Red WiFi simulada, si alguna placa tiene WiFi. */
+  readonly network: WifiNetwork | null;
   #capture: { readonly componentId: string; readonly logic: LogicCapture } | null = null;
 
   constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
@@ -111,6 +116,7 @@ export class ArduinoSimulation {
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
     for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev));
+    this.network = (circuit.mcus ?? []).some((m) => BOARDS[m.board]?.wifi) ? new WifiNetwork() : null;
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
       const board = BOARDS[binding.board];
       if (!board) throw new CosimError(`${binding.ref}: la placa «${binding.board}» no está soportada.`);
@@ -125,6 +131,7 @@ export class ArduinoSimulation {
 
   #createChip(board: BoardSpec, binding: McuBinding, program: Uint8Array, options: CosimOptions): Chip {
     const net = (pin: string): string | undefined => binding.nets[pin];
+    const { network } = this;
     const host: ChipHost = {
       pinsChanged: () => (this.#portsDirty = true),
       serial: (byte) => this.#serial(binding.componentId).push(byte),
@@ -142,6 +149,7 @@ export class ArduinoSimulation {
         }
       },
       connected: (a, b) => net(a) !== undefined && net(a) === net(b),
+      ...(network && board.wifi ? { wifi: (timeline) => new WifiPort(network, network.addRadio(binding.componentId, timeline)) } : {}),
     };
     const debug = options.debug?.get(binding.componentId);
     if (board.language === 'arduino') return new AvrChip(board, program, host, debug === true ? undefined : debug);
@@ -312,7 +320,7 @@ export class ArduinoSimulation {
     this.#accIndicator = this.#accIndicator.map(() => 0);
     const devices: Record<string, DeviceState> = {};
     for (const p of this.#peripherals) devices[p.componentId] = p.state();
-    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602) devices[id] = dev.view();
+    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602 || dev instanceof Ssd1306) devices[id] = dev.view();
     return { time: this.#time, pins, diodeCurrents, probes, indicators, devices };
   }
 
@@ -389,7 +397,14 @@ export class ArduinoSimulation {
 
   #i2cDevice(dev: I2cBinding): I2cDevice {
     const powered = () => this.#solver.voltage(dev.nets.VCC) - this.#solver.voltage(dev.nets.GND) >= LM75_MIN_SUPPLY;
-    return dev.device === 'lcd1602' ? new Lcd1602(dev.address, powered) : new Lm75(dev.address, dev.temperature, powered);
+    switch (dev.device) {
+      case 'lcd1602':
+        return new Lcd1602(dev.address, powered);
+      case 'ssd1306':
+        return new Ssd1306(dev.address, powered);
+      default:
+        return new Lm75(dev.address, dev.temperature, powered);
+    }
   }
 
   #refreshReadings(): void {
