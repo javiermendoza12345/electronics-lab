@@ -4,7 +4,7 @@
  * coincidir entre sí y con lo que dice la hoja de datos.
  */
 import { CircuitBuilder, resolveType } from '@elab/academy';
-import { lowerToAnalog, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { lowerToAnalog, sampleAt, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import { ArduinoSimulation } from '@elab/arduino';
 import { buildNetlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
@@ -124,6 +124,44 @@ describe('componentes compuestos (ngspice y MNA)', () => {
       expect(v).toBeLessThan(11.2);
     }
     expect(Math.abs(last(n, netOf('br.+')) - last(m, netOf('br.+')))).toBeLessThan(0.1);
+  });
+
+  // Al cortarse los diodos, la dispersión del transformador se queda sin camino: sin capacidad
+  // de unión ngspice no terminaba nunca (1000 µF) o abortaba (100 µF y otros valores).
+  it.each([
+    { ratio: 10, capacitance: 1000e-6, resistance: 1000, frequency: 60 },
+    { ratio: 10, capacitance: 100e-6, resistance: 1000, frequency: 60 },
+    { ratio: 5, capacitance: 1e-6, resistance: 100_000, frequency: 50 },
+    { ratio: 5, capacitance: 100e-6, resistance: 100_000, frequency: 60 },
+    { ratio: 24, capacitance: 100e-6, resistance: 1000, frequency: 1000 },
+    { ratio: 10, capacitance: 0, resistance: 1000, frequency: 60 },
+  ])('rectificador con transformador $ratio:1, C = $capacitance F, R = $resistance Ω y $frequency Hz: ngspice termina y coincide con el MNA', { timeout: 60_000 }, async ({ ratio, capacitance, resistance, frequency }) => {
+    const b = new CircuitBuilder()
+      .add('ac', 'power.ac-voltage', 0, 0, { amplitude: 170, frequency })
+      .add('acg', 'power.ground', 0, 10)
+      .wire('ac.-', 'acg.G')
+      .add('t', 'power.transformer', 10, 0, { ratio })
+      .wire('ac.+', 't.P1')
+      .wire('t.P2', 'acg.G')
+      .add('br', 'semiconductor.bridge-rectifier', 20, 0)
+      .wire('t.S1', 'br.AC1')
+      .wire('t.S2', 'br.AC2')
+      .add('rl', 'passive.resistor', 40, 0, { resistance })
+      .add('g', 'power.ground', 50, 20)
+      .wire('br.+', 'rl.1')
+      .wire('br.-', 'g.G')
+      .wire('rl.2', 'g.G');
+    if (capacitance > 0) b.add('c', 'passive.capacitor-electrolytic', 30, 0, { capacitance }, { rotation: 90 }).wire('br.+', 'c.+').wire('c.-', 'g.G');
+    const { analog, netOf } = lower(b.build());
+    const period = 1 / frequency;
+    const [n, m] = await both(analog, { kind: 'tran', step: period / 333, stop: 6 * period });
+    const out = netOf('br.+');
+    // En un pico y un poco después.
+    for (const at of [5.25 * period, 5.4 * period]) {
+      const [vn, vm] = [n, m].map((r) => sampleAt(r.axis!, r.voltages[out]!, at)) as [number, number];
+      expect(vn).toBeGreaterThan(0);
+      expect(Math.abs(vn - vm)).toBeLessThan(0.02 * (170 / ratio));
+    }
   });
 
   it('el módulo de relé cierra NA con IN alto y lo abre con IN bajo', async () => {
