@@ -69,7 +69,7 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
 }
 
 const diodeModel = (m: DiodeModel): string => `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)})`;
-const bjtModel = (m: BjtModel): string => `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)})`;
+const bjtModel = (m: BjtModel): string => `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)}${m.nf === undefined ? '' : ` NF=${num(m.nf)} NR=${num(m.nf)}`})`;
 const mosModel = (m: MosModel): string =>
   `.model ${m.name} ${m.polarity.toUpperCase()}(LEVEL=1 VTO=${num(m.vto)} KP=${num(m.kp)} LAMBDA=${num(m.lambda)} IS=${num(m.is)})`;
 

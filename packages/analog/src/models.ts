@@ -14,7 +14,7 @@ import type { BjtModel, DiodeModel, Indicator, MosModel, SensorModel } from './i
 export const DIODE_MODELS: Readonly<Record<string, DiodeModel>> = {
   '1N4148': { name: 'D1N4148', is: 2.52e-9, n: 1.752, rs: 0.568 },
   '1N4007': { name: 'D1N4007', is: 7.03e-9, n: 1.81, rs: 0.034 },
-  '1N34A': { name: 'D1N34A', is: 2e-7, n: 1.3, rs: 7 },
+  '1N34A': { name: 'D1N34A', is: 2e-7, n: 1.3, rs: 7, gap: 0.67 },
 };
 
 const N_LED = 2;
@@ -24,7 +24,8 @@ const VT = (1.38064852e-23 * 300.15) / 1.6021766208e-19;
 /** IS que da la tensión directa `vf` a 10 mA, descontando RS. */
 const ledIs = (vf: number, rs: number): number => 0.01 / Math.expm1((vf - 0.01 * rs) / (N_LED * VT));
 
-const led = (name: string, vf: number): DiodeModel => ({ name, is: ledIs(vf, 2), n: N_LED, rs: 2 });
+/** El ancho de banda efectivo da unos −2 mV/°C, lo que indican las hojas de datos. */
+const led = (name: string, vf: number): DiodeModel => ({ name, is: ledIs(vf, 2), n: N_LED, rs: 2, gap: vf + 0.5 });
 
 export const LED_MODELS: Readonly<Record<string, DiodeModel>> = {
   rojo: led('LED_ROJO', 1.8),

@@ -10,4 +10,5 @@ export { probeValues, sampleAt } from './probes.js';
 export { MAX_FFT_POINTS, bodeMetrics, fft, interpolate, lowerBound, measure, resampleUniform, spectrum, triggerTimes, type BodeMetrics, type Measurements, type Spectrum, type TriggerEdge } from './dsp.js';
 export { stationsOf, tuningReport, type StationLevel, type TuningProblem, type TuningReport } from './tuning.js';
 export { CASE_TO_SINK, PACKAGE_THERMAL, THERMAL_MARGIN, dissipatedPower, thermalReading, type PackageThermal, type ThermalReading, type ThermalState } from './thermal.js';
+export { MAX_TEMPERATURE, NOMINAL_TEMPERATURE, SHUTDOWN_TEMPERATURE, bjtAt, diodeAt, heatedCircuit, mosAt, settleHeat, type HeatOptions, type HeatOutcome, type ThermalPart } from './heat.js';
 export { applyFactors, correlation, drawFactors, envelope, histogram, seededRandom, statistics, sweepValues, type Factors, type Histogram, type Statistics, type Tolerance } from './variation.js';
