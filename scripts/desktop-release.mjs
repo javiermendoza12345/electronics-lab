@@ -3,15 +3,17 @@
 // .github/workflows/desktop.yml: los renombra sin espacios y escribe `latest.json` (lo que
 // lee la aplicación para saber si hay una versión nueva) y las notas de la Release.
 //
-//   TAURI_UPDATER_PUBKEY=… node scripts/desktop-release.mjs <carpeta de artefactos> <carpeta de salida>
+//   TAURI_UPDATER_PUBKEY=… node scripts/desktop-release.mjs <carpeta de artefactos> <carpeta de salida> <sistema>…
 //
+// Los sistemas son windows, linux y macos. `latest.json` solo nombra los que se piden: la
+// Release sale con Windows y Linux, y se rehace con los tres cuando termina macOS.
 // Deja los archivos que se suben en <salida>/archivos y las notas en <salida>/notas.md.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const REPO = process.env.GITHUB_REPOSITORY ?? 'javiermendoza12345/electronics-lab';
-const [input, root] = process.argv.slice(2);
-if (!input || !root) fail('Uso: desktop-release.mjs <carpeta de artefactos> <carpeta de salida>');
+const [input, root, ...systems] = process.argv.slice(2);
+if (!input || !root || systems.length === 0) fail('Uso: desktop-release.mjs <carpeta de artefactos> <carpeta de salida> <sistema>…');
 const publicKey = process.env.TAURI_UPDATER_PUBKEY?.trim();
 if (!publicKey) fail('Falta TAURI_UPDATER_PUBKEY.');
 
@@ -22,19 +24,22 @@ const tag = `v${version}`;
 // `platforms`: claves de latest.json que sirve cada instalador. La aplicación busca primero
 // la de su propio tipo de instalador y después la general del sistema.
 const KINDS = [
-  { ends: '-setup.exe', name: `Electronics-Lab_${version}_windows-x64-setup.exe`, platforms: ['windows-x86_64-nsis', 'windows-x86_64'] },
-  { ends: '.msi', name: `Electronics-Lab_${version}_windows-x64.msi`, platforms: ['windows-x86_64-msi'] },
-  { ends: '.AppImage', name: `Electronics-Lab_${version}_linux-x64.AppImage`, platforms: ['linux-x86_64-appimage', 'linux-x86_64'] },
-  { ends: '.deb', name: `Electronics-Lab_${version}_linux-x64.deb`, platforms: ['linux-x86_64-deb'] },
-  { ends: '.app.tar.gz', name: `Electronics-Lab_${version}_macos-arm64.app.tar.gz`, platforms: ['darwin-aarch64-app', 'darwin-aarch64'] },
-  { ends: '.dmg', name: `Electronics-Lab_${version}_macos-arm64.dmg`, platforms: [] },
+  { system: 'windows', ends: '-setup.exe', name: `Electronics-Lab_${version}_windows-x64-setup.exe`, platforms: ['windows-x86_64-nsis', 'windows-x86_64'] },
+  { system: 'windows', ends: '.msi', name: `Electronics-Lab_${version}_windows-x64.msi`, platforms: ['windows-x86_64-msi'] },
+  { system: 'linux', ends: '.AppImage', name: `Electronics-Lab_${version}_linux-x64.AppImage`, platforms: ['linux-x86_64-appimage', 'linux-x86_64'] },
+  { system: 'linux', ends: '.deb', name: `Electronics-Lab_${version}_linux-x64.deb`, platforms: ['linux-x86_64-deb'] },
+  { system: 'macos', ends: '.app.tar.gz', name: `Electronics-Lab_${version}_macos-arm64.app.tar.gz`, platforms: ['darwin-aarch64-app', 'darwin-aarch64'] },
+  { system: 'macos', ends: '.dmg', name: `Electronics-Lab_${version}_macos-arm64.dmg`, platforms: [] },
 ];
+
+const unknown = systems.filter((s) => !KINDS.some((k) => k.system === s));
+if (unknown.length > 0) fail(`Sistema desconocido: ${unknown.join(', ')}.`);
 
 const files = walk(input);
 const output = join(root, 'archivos');
 mkdirSync(output, { recursive: true });
 const platforms = {};
-for (const kind of KINDS) {
+for (const kind of KINDS.filter((k) => systems.includes(k.system))) {
   const found = files.filter((f) => f.endsWith(kind.ends));
   if (found.length !== 1) fail(`Se esperaba un archivo *${kind.ends} y hay ${found.length}.`);
   const [file] = found;

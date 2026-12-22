@@ -4,15 +4,19 @@ name: Escritorio
 #
 # - En main, si la primera versión de frontend/src/app/releases.json todavía no está
 #   publicada, se construye, se firma y se publica como Release; las aplicaciones instaladas
-#   se actualizan desde ahí. Ocurre al cambiar ese archivo o a mano (Actions → Escritorio →
-#   Run workflow). Necesita la clave de firma: ver desktop/README.md.
+#   se actualizan desde ahí. Ocurre al cambiar ese archivo o este flujo, o a mano (Actions →
+#   Escritorio → Run workflow). Necesita la clave de firma: ver desktop/README.md.
+# - La Release sale en cuanto terminan Windows y Linux; macOS, que a veces espera mucho por una
+#   máquina libre, se añade después. Si su trabajo falla: Re-run failed jobs.
 # - En los PR que tocan la parte de escritorio, y a mano si no hay nada que publicar, los
 #   instaladores quedan solo como artefactos del run, firmados con una clave de usar y tirar.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['frontend/src/app/releases.json']
+    paths:
+      - 'frontend/src/app/releases.json'
+      - '.github/workflows/desktop.yml'
   pull_request:
     paths:
       - 'desktop/**'
@@ -88,12 +92,10 @@ jobs:
         include:
           - os: windows-latest
             name: windows
-          - os: macos-latest
-            name: macos
           - os: ubuntu-22.04
             name: linux
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &bundle-steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -154,7 +156,19 @@ jobs:
             desktop/src-tauri/target/release/bundle/appimage/*.AppImage*
           if-no-files-found: error
 
-  # Junta los tres sistemas, comprueba las firmas y escribe latest.json. También en los PR,
+  # Aparte, para que Windows y Linux no esperen por él.
+  bundle-macos:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos
+    runs-on: ${{ matrix.os }}
+    steps: *bundle-steps
+
+  # Junta Windows y Linux, comprueba las firmas y escribe latest.json. También en los PR,
   # para que un fallo se vea antes de publicar.
   prepare:
     needs: [version, bundle]
@@ -172,8 +186,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAURI_UPDATER_PUBKEY: ${{ needs.version.outputs.publish == 'true' && vars.TAURI_UPDATER_PUBKEY || needs.version.outputs.test-pub }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --pattern 'electronics-lab-*' --dir artefactos
-          node scripts/desktop-release.mjs artefactos release
+          gh run download "$GITHUB_RUN_ID" --name electronics-lab-windows --dir artefactos/windows
+          gh run download "$GITHUB_RUN_ID" --name electronics-lab-linux --dir artefactos/linux
+          node scripts/desktop-release.mjs artefactos release windows linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -198,3 +213,47 @@ jobs:
         run: |
           gh run download "$GITHUB_RUN_ID" --name release --dir release
           gh release create "$TAG" --target "$GITHUB_SHA" --title "Electronics Lab ${TAG#v}" --notes-file release/notas.md --latest release/archivos/*
+
+  # Lo mismo con los tres sistemas: `latest.json` se rehace entero.
+  prepare-macos:
+    needs: [version, bundle, bundle-macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Preparar los archivos de macOS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_UPDATER_PUBKEY: ${{ needs.version.outputs.publish == 'true' && vars.TAURI_UPDATER_PUBKEY || needs.version.outputs.test-pub }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'electronics-lab-*' --dir artefactos
+          node scripts/desktop-release.mjs artefactos release windows linux macos
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: release
+          if-no-files-found: error
+
+  publish-macos:
+    needs: [version, publish, prepare-macos]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      # latest.json va el último: nunca nombra un instalador que aún no está.
+      - name: Añadir macOS a la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name release-macos --dir release
+          gh release upload "$TAG" release/archivos/*_macos-* --clobber
+          gh release upload "$TAG" release/archivos/latest.json --clobber
