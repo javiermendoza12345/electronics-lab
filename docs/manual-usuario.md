@@ -80,14 +80,14 @@ El editor tiene cinco zonas:
 
 1. **Barra superior.** Volver a proyectos, nombre del proyecto, herramientas (seleccionar,
    cable, etiqueta), girar, reflejar y borrar, copiar, pegar, duplicar, **Organizar**
-   (alinear, repartir, agrupar), deshacer, rehacer, **Historial de cambios**, zoom,
-   **Encuadrar todo**, **Modo foco**, el selector **Esquema / Realista**, el estado de guardado,
+   (alinear, repartir, agrupar), deshacer, rehacer, **Historial de cambios**, buscador,
+   asistente, el selector **Esquema / Realista**, el estado de guardado,
    el tema, **Guardar imagen** y **Exportar**.
 2. **Componentes** (izquierda). La biblioteca, con buscador y categorías plegables: pasivos,
    semiconductores, fuentes, instrumentos, sensores, actuadores, visualizadores,
    electromecánicos, lógica digital y placas. Hay 65 piezas.
-3. **Lienzo** (centro). Donde se monta el circuito. Abajo a la izquierda se ven la posición del
-   puntero en la rejilla y el zoom.
+3. **Lienzo** (centro). Donde se monta el circuito. Abajo a la izquierda están el zoom,
+   **Encuadrar todo** y **Modo foco**, con la posición del puntero en la rejilla.
 4. **Simulación** (abajo). Elige el análisis, ajusta sus parámetros y pulsa **Simular**, o
    **Ejecutar** en tiempo real. Aquí aparecen resultados, gráficas, el programa del Arduino y el
    monitor serie.
@@ -546,14 +546,24 @@ serie o en el LCD siguen en español.
 
 ## 10. Paneles, modo foco y tema
 
-Para tener más lienzo puedes ocultar los paneles:
+En una ventana pequeña el editor empieza ya con la barra derecha y los resultados ocultos. Para
+repartir el espacio a tu gusto:
+
+- **Arrastra el borde** de un panel para cambiar su tamaño; doble clic en el borde lo devuelve al
+  automático.
+- **Pulsa la franja** de un panel lateral oculto para abrirlo encima del circuito, sin encogerlo. El
+  de componentes se cierra al elegir una pieza; el de propiedades, con la X o Esc. La chincheta lo
+  deja fijo.
+- **Doble clic en una pieza** abre sus propiedades si la barra derecha está oculta.
+
+También puedes ocultar y mostrar los paneles con el teclado:
 
 | Acción | Atajo | Botón |
 | --- | --- | --- |
 | Ocultar o mostrar **Componentes** | Ctrl+B | Icono junto a «Componentes» |
 | Ocultar o mostrar **Simulación** (resultados) | Ctrl+J | Icono a la derecha del panel de simulación |
 | Ocultar o mostrar la **barra derecha** | Ctrl+Alt+B | Icono junto a «Propiedades» |
-| **Modo foco** (todo el lienzo) | Ctrl+Mayús+F | Botón de la barra superior |
+| **Modo foco** (todo el lienzo) | Ctrl+Mayús+F | Botón junto al zoom, sobre el lienzo |
 
 ![Modo foco: los paneles se reducen a una franja y el lienzo ocupa la pantalla](img/editor-modo-foco.png)
 

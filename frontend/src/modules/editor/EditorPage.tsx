@@ -1,11 +1,11 @@
 import { BOARDS } from '@elab/arduino';
 import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, Project } from '@elab/schema';
-import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen, Pin, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
-import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
+import { closeFlyout, openFlyout, togglePanelLayout, useFlyout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
 import { dashboardHref, galleryShareHref, navigate } from '../../app/router';
 import { updateTab } from '../../app/tabs';
@@ -33,7 +33,9 @@ import { CommandPalette, usePaletteShortcut } from './CommandPalette';
 import { editorCommands } from './palette-commands';
 import { EditorContext, useEditor } from './editor-context';
 import { NetlistPanel, SectionToggle } from './NetlistPanel';
-import { CollapsedRail, PanelButton } from './PanelToggle';
+import { CollapsedRail, FloatingPanel, PanelButton, PanelResizer } from './PanelToggle';
+import { usePanelSize } from '../../app/panel-sizes';
+import { ZoomControls } from './ZoomControls';
 import { SimulationPanel } from './SimulationPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { StatusBar } from './StatusBar';
@@ -366,7 +368,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
         </Suspense>
       ) : null}
       <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
           {tour ? <TourBar view={tour} /> : null}
@@ -384,6 +386,8 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               {...(digitalMode ? { onToggle: toggleInput } : {})}
               onTune={tune.onTune}
               tuneOverrides={tune.overrides}
+              onOpenItem={openProperties}
+              corner={ZOOM_CONTROLS}
             />
             {tour ? <TourCanvasMarks view={tour} /> : null}
             {session ? <PeerOverlay session={session} /> : null}
@@ -401,34 +405,55 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   );
 }
 
+const ZOOM_CONTROLS = <ZoomControls />;
+/** Doble clic en una pieza: si la barra derecha está contraída, se abre sobre el lienzo. */
+const openProperties = () => openFlyout('sidebar');
+
 /** Barra derecha: Propiedades y Netlist, cada una contraíble; la barra entera con Ctrl+Alt+B. */
 const RightSidebar = memo(function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
+  const collapsed = usePanelLayout().sidebar;
+  const open = useFlyout() === 'sidebar';
+  if (!collapsed) return <Sidebar netlist={netlist} voltages={voltages} />;
+  return (
+    <>
+      {open ? (
+        <FloatingPanel side="right">
+          <Sidebar netlist={netlist} voltages={voltages} floating />
+        </FloatingPanel>
+      ) : null}
+      <CollapsedRail panel="sidebar" name={t('Mostrar propiedades y netlist')} title={t('Abrir propiedades y netlist sobre el lienzo (Ctrl+Alt+B las deja fijas)')} label={t('Propiedades · Netlist')} icon={<PanelRightOpen size={16} />} />
+    </>
+  );
+});
+
+function Sidebar({ netlist, voltages, floating = false }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined; readonly floating?: boolean }) {
   const layout = usePanelLayout();
-  if (layout.sidebar) {
-    return (
-      <CollapsedRail
-        side="right"
-        ariaLabel={t('Propiedades y netlist')}
-        title={t('Mostrar propiedades y netlist (Ctrl+Alt+B)')}
-        label={t('Propiedades · Netlist')}
-        icon={<PanelRightOpen size={16} />}
-        onExpand={() => togglePanelLayout('sidebar')}
-      />
-    );
-  }
+  const width = usePanelSize('sidebar');
   const propsOpen = !layout.properties;
   let propsSize = 'shrink-0';
   if (propsOpen) propsSize = layout.netlist ? 'min-h-0 flex-1' : 'max-h-[55%] shrink-0';
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-slate-200 bg-surface" aria-label={t('Propiedades y netlist')}>
+    <aside style={width === null ? undefined : { width }} className="relative flex h-full w-72 shrink-0 flex-col border-l border-slate-200 bg-surface 2xl:w-80" aria-label={t('Propiedades y netlist')}>
+      <PanelResizer panel="sidebar" label={t('Cambiar el ancho de la barra derecha')} />
       <div className={`flex min-h-0 flex-col ${propsSize}`}>
         <div className="flex items-center border-b border-slate-200 bg-slate-50 pr-1">
           <p className="min-w-0 flex-1">
             <SectionToggle label={t('Propiedades')} icon={<SlidersHorizontal size={13} />} collapsed={!propsOpen} controls="properties-body" onToggle={() => togglePanelLayout('properties')} />
           </p>
-          <PanelButton label={t('Ocultar barra lateral (Ctrl+Alt+B)')} expanded onClick={() => togglePanelLayout('sidebar')}>
-            <PanelRightClose size={14} />
-          </PanelButton>
+          {floating ? (
+            <>
+              <PanelButton label={t('Dejar fijo el panel (Ctrl+Alt+B)')} expanded onClick={() => togglePanelLayout('sidebar')}>
+                <Pin size={14} />
+              </PanelButton>
+              <PanelButton label={t('Cerrar el panel')} expanded onClick={closeFlyout}>
+                <X size={14} />
+              </PanelButton>
+            </>
+          ) : (
+            <PanelButton label={t('Ocultar barra lateral (Ctrl+Alt+B)')} expanded onClick={() => togglePanelLayout('sidebar')}>
+              <PanelRightClose size={14} />
+            </PanelButton>
+          )}
         </div>
         <div id="properties-body" data-tour="properties" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
           <PropertiesPanel />
@@ -437,7 +462,7 @@ const RightSidebar = memo(function RightSidebar({ netlist, voltages }: { readonl
       <NetlistPanel netlist={netlist} voltages={voltages} collapsed={layout.netlist} onToggle={() => togglePanelLayout('netlist')} />
     </aside>
   );
-});
+}
 
 function ToolHint() {
   const tool = useEditor((s) => s.tool);

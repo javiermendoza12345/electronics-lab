@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.13.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Más sitio para el circuito: la barra superior cabe en una fila, el zoom está sobre el lienzo y los paneles ocupan menos.", "en": "More room for the circuit: the top bar fits on one row, zoom sits on the canvas and the panels take up less space." },
+      { "es": "Un panel lateral oculto se abre sobre el circuito al pulsar su franja, sin encogerlo. Doble clic en una pieza abre sus propiedades.", "en": "A hidden side panel opens over the circuit when you click its strip, without shrinking it. Double-click a part to open its properties." },
+      { "es": "Arrastra el borde de cualquier panel para darle el tamaño que quieras.", "en": "Drag the edge of any panel to make it the size you want." },
+      { "es": "En pantallas pequeñas los resultados empiezan ocultos y se abren solos al simular.", "en": "On small screens the results start hidden and open by themselves when you simulate." }
+    ]
+  },
+  {
     "version": "0.12.0",
     "date": "2026-12-22",
     "changes": [

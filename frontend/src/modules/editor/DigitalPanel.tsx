@@ -38,7 +38,7 @@ export function DigitalBar({ onRun, onStop }: { readonly onRun: () => void; read
           <Play size={14} /> {t('Simular')}
         </button>
       )}
-      <output className="pb-1.5 text-xs text-slate-500">{status}</output>
+      <output className="text-xs text-slate-500">{status}</output>
     </>
   );
 }

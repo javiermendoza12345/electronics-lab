@@ -131,6 +131,8 @@ function NothingSelected() {
         <dd>{t('Empezar un cable')}</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Clic / doble clic')}</dt>
         <dd>{t('Codo / terminar en el vacío')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Doble clic')}</dt>
+        <dd>{t('Ver las propiedades de la pieza')}</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('W · L · Esc')}</dt>
         <dd>{t('Cable · etiqueta · cancelar')}</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('R · F · Supr')}</dt>

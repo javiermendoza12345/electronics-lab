@@ -2,8 +2,9 @@ import { formatEngineering } from '@elab/component-sdk';
 import type { SimulationConfig } from '@elab/schema';
 import { Activity, PanelBottomClose, PanelBottomOpen, Play, Square } from 'lucide-react';
 import { bodeMetrics, stationsOf, type BodeMetrics } from '@elab/analog';
-import { useMemo, useState, type ReactNode } from 'react';
-import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useIsActiveTab } from '../../app/active-tab';
+import { revealPanels, togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
 import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
@@ -13,7 +14,8 @@ import { DamagePanel, DamageToggle } from './DamagePanel';
 import { useEditor } from './editor-context';
 import { DigitalBar, DigitalBody, DigitalParams } from './DigitalPanel';
 import { Labeled, NumberField, SimulationError } from './fields';
-import { PanelButton } from './PanelToggle';
+import { PanelButton, PanelResizer } from './PanelToggle';
+import { usePanelSize } from '../../app/panel-sizes';
 import { ListenButton } from './analysis/ListenButton';
 import { ScopeView } from './analysis/ScopeView';
 import { SpectrumView } from './analysis/SpectrumView';
@@ -44,18 +46,26 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
   const choice = choiceOf(config);
   const interactive = choice === 'interactive';
   // Contraído (Ctrl+J) solo queda la barra de análisis: se puede seguir lanzando y parando.
-  const collapsed = usePanelLayout().simulation;
+  const { simulation: collapsed, resultsOnRun } = usePanelLayout();
+  const size = usePanelSize('simulation');
+  useResultsOnRun(collapsed && resultsOnRun);
   // Las gráficas del transitorio, del barrido y de Monte Carlo necesitan más sitio.
   const varied = !interactive && choice !== 'digital' && (config.variation?.mode ?? 'none') !== 'none';
   const height = collapsed ? '' : choice === 'tran' || varied ? 'h-[27rem]' : interactive || choice === 'digital' || choice === 'ac' ? 'h-80' : 'h-72';
 
   return (
-    <section className={`flex ${height} shrink-0 flex-col border-t border-slate-200 bg-surface`} aria-label={t('Simulación')}>
-      <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2">
-        <p className="panel-title self-center pr-1">
-          <Activity size={13} /> {t('Simulación')}
+    <section
+      style={collapsed || size === null ? undefined : { height: size }}
+      // En ventanas bajas los resultados nunca se quedan con más de la mitad del alto.
+      className={`relative flex ${height} ${size === null ? 'max-h-[60%] [@media(max-height:760px)]:max-h-[48%]' : 'max-h-[80%]'} shrink-0 flex-col border-t border-slate-200 bg-surface`}
+      aria-label={t('Simulación')}
+    >
+      {collapsed ? null : <PanelResizer panel="simulation" label={t('Cambiar el alto de los resultados')} />}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-slate-200 bg-slate-50 px-2 py-1 [&_.btn]:py-1 [&_.labeled]:flex-row [&_.labeled]:items-center [&_.labeled]:gap-1.5 [&_input:not([type=checkbox])]:w-20 [&_select]:max-w-68">
+        <p className="panel-title pr-1">
+          <Activity size={13} /> <span className="sr-only 2xl:not-sr-only">{t('Simulación')}</span>
         </p>
-        <Labeled label={t('Análisis')}>
+        <Labeled bare label={t('Análisis')}>
           {(id) => (
             <select
               id={id}
@@ -76,14 +86,21 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
         {choice === 'ac' ? <AcParams config={config} onChange={setConfig} /> : null}
         {choice === 'digital' ? <DigitalParams config={config} onChange={setConfig} /> : null}
         <PanelBar choice={choice} realtime={realtime} onRun={onRun} onStop={onStop} />
-        <span className="ml-auto self-center">
+        <span className="ml-auto">
           <PanelButton
             label={collapsed ? t('Mostrar resultados (Ctrl+J)') : t('Ocultar resultados (Ctrl+J)')}
             expanded={!collapsed}
             controls="simulation-results"
             onClick={() => togglePanelLayout('simulation')}
           >
-            {collapsed ? <PanelBottomOpen size={16} /> : <PanelBottomClose size={16} />}
+            {collapsed ? (
+              <>
+                <PanelBottomOpen size={16} />
+                <span className="pl-1 text-xs font-medium">{interactive ? t('Programa y lecturas') : t('Resultados')}</span>
+              </>
+            ) : (
+              <PanelBottomClose size={16} />
+            )}
           </PanelButton>
         </span>
       </div>
@@ -92,6 +109,18 @@ export function SimulationPanel({ onRun, onStop, realtime }: { readonly onRun: (
       </div>
     </section>
   );
+}
+
+/**
+ * Con los resultados ocultos por falta de alto, los despliega al terminar un análisis o al
+ * fallar. En tiempo real, si todo va bien, no: lo que se mira entonces es el circuito.
+ */
+function useResultsOnRun(enabled: boolean): void {
+  const active = useIsActiveTab();
+  const hasNews = useEditor((s) => s.output !== null || s.digitalOutput !== null || s.simulation.status === 'error' || s.live.status === 'error');
+  useEffect(() => {
+    if (enabled && active && hasNews) revealPanels(['simulation'], false);
+  }, [enabled, active, hasNews]);
 }
 
 interface PanelProps {
@@ -132,7 +161,7 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
   else if (output) status = t('{0} · {1} ms', { 0: output.native ? t('ngspice nativo') : engineName(output.engine), 1: Math.round(output.elapsedMs) });
   return (
     <>
-      <Labeled label={t('Motor')}>
+      <Labeled bare label={t('Motor')}>
         {(id) => (
           <select
             id={id}
@@ -159,7 +188,7 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
       )}
       {ac ? null : <DamageToggle />}
       <HeatToggle />
-      <span role="status" className="pb-1.5 text-xs text-slate-500">
+      <span role="status" className="text-xs text-slate-500">
         {status}
       </span>
     </>
