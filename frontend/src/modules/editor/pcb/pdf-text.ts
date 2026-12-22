@@ -46,24 +46,28 @@ function encode(ch: string): readonly [symbol: boolean, code: number] {
   return [false, winCode(ch.normalize('NFD').charAt(0)) ?? 63];
 }
 
+/** Ancho de un carácter en milésimas de em. */
+function widthOf(ch: string, symbol: boolean, code: number, font: PdfFont): number {
+  if (symbol) return SYMBOL[ch]?.[1] ?? 0;
+  if (font === 'mono') return MONO;
+  return (font === 'bold' ? BOLD : REGULAR)[code - 32] ?? 0;
+}
+
+/** Caracteres que de verdad se escriben. La negación con raya encima (Q̅) pasa a /Q, como en los esquemas en texto. */
+const written = (text: string): string[] => [...text.replace(/(.)\u0305/gu, '/$1').normalize('NFC')].flatMap((ch) => [...(SAME[ch] ?? ch)]);
+
 /** Parte un texto en tramos de una sola fuente. */
 export function textRuns(text: string, font: PdfFont): TextRun[] {
   const runs: { symbol: boolean; codes: number[]; width: number }[] = [];
-  const table = font === 'bold' ? BOLD : REGULAR;
-  // La negación con raya encima (Q̅) se escribe a la manera de los esquemas en texto: /Q.
-  for (const raw of text.replace(/(.)\u0305/gu, '/$1').normalize('NFC')) {
-    for (const ch of SAME[raw] ?? raw) {
-      const [symbol, code] = encode(ch);
-      let width = font === 'mono' ? MONO : (table[code - 32] ?? 0);
-      if (symbol) width = SYMBOL[ch]?.[1] ?? 0;
-      let last = runs.at(-1);
-      if (last?.symbol !== symbol) {
-        last = { symbol, codes: [], width: 0 };
-        runs.push(last);
-      }
-      last.codes.push(code);
-      last.width += width / 1000;
+  for (const ch of written(text)) {
+    const [symbol, code] = encode(ch);
+    let last = runs.at(-1);
+    if (last?.symbol !== symbol) {
+      last = { symbol, codes: [], width: 0 };
+      runs.push(last);
     }
+    last.codes.push(code);
+    last.width += widthOf(ch, symbol, code, font) / 1000;
   }
   return runs;
 }

@@ -18,7 +18,8 @@ export const SheetPreview = memo(function SheetPreview({ sheet }: { readonly she
 function PrimShape({ prim: p }: { readonly prim: Prim }) {
   switch (p.t) {
     case 'poly': {
-      const d = `${p.pts.map((q, i) => `${i === 0 ? 'M' : 'L'}${n(q.x)} ${n(q.y)}`).join('')}${p.close ? 'Z' : ''}`;
+      const points = p.pts.map((q) => `${n(q.x)} ${n(q.y)}`).join('L');
+      const d = `M${points}${p.close ? 'Z' : ''}`;
       return <path d={d} fill={p.fill ?? 'none'} stroke={p.color} strokeWidth={p.w} {...(p.dash ? { strokeDasharray: p.dash.join(' ') } : {})} />;
     }
     case 'circle':

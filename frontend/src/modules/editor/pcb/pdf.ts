@@ -1,5 +1,5 @@
 import type { Point } from '../../../stores/circuit/geometry';
-import { pdfLiteral, textRuns } from './pdf-text';
+import { pdfLiteral, textRuns, type PdfFont } from './pdf-text';
 import type { Prim, Sheet } from './sheets';
 
 /**
@@ -53,7 +53,8 @@ function primOps(p: Prim, h: number): string[] {
       return ops;
     }
     case 'text': {
-      const font = p.mono ? 'mono' : p.bold ? 'bold' : 'regular';
+      let font: PdfFont = p.bold ? 'bold' : 'regular';
+      if (p.mono) font = 'mono';
       const runs = textRuns(p.text, font);
       const w = runs.reduce((sum, r) => sum + r.width, 0) * p.size;
       let x = p.x;

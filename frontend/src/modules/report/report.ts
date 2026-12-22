@@ -65,21 +65,7 @@ export function practiceReport(input: ReportInput): Sheet[] {
   }
   if (input.include.program && input.programs.length > 0) programs(flow, input.programs);
 
-  flow.section(t('Mediciones'));
-  if (measurements) {
-    flow.paragraph(measurements.conditions);
-    for (const table of measurements.tables) flow.table(table);
-  } else {
-    flow.paragraph(t('Sin mediciones: el circuito no se ha simulado.'), { muted: true });
-  }
-  if (measurements && (measurements.charts.length > 0 || measurements.timing)) {
-    flow.section(t('Gráficas'), 72);
-    for (const chart of measurements.charts) flow.figure(chartFigure(chart, CONTENT_WIDTH), chart.title);
-    const { timing } = measurements;
-    if (timing) {
-      for (let i = 0; i < timing.signals.length; i += ROWS_PER_TIMING) flow.figure(timingFigure({ ...timing, signals: timing.signals.slice(i) }, CONTENT_WIDTH, ROWS_PER_TIMING), timing.title);
-    }
-  }
+  results(flow, measurements);
   if (input.advice.length > 0) {
     flow.section(t('Avisos de la simulación'), 12);
     for (const a of input.advice) flow.bullet(a.title, a.detail);
@@ -89,6 +75,22 @@ export function practiceReport(input: ReportInput): Sheet[] {
   if (texts.conclusions?.trim()) flow.paragraph(texts.conclusions);
   else flow.blankLines(7);
   return flow.finish(input.title);
+}
+
+function results(flow: ReportFlow, measurements: Measurements | null): void {
+  flow.section(t('Mediciones'));
+  if (!measurements) {
+    flow.paragraph(t('Sin mediciones: el circuito no se ha simulado.'), { muted: true });
+    return;
+  }
+  const { conditions, tables, charts, timing } = measurements;
+  flow.paragraph(conditions);
+  for (const table of tables) flow.table(table);
+  if (charts.length === 0 && !timing) return;
+  flow.section(t('Gráficas'), 72);
+  for (const chart of charts) flow.figure(chartFigure(chart, CONTENT_WIDTH), chart.title);
+  if (!timing) return;
+  for (let i = 0; i < timing.signals.length; i += ROWS_PER_TIMING) flow.figure(timingFigure({ ...timing, signals: timing.signals.slice(i) }, CONTENT_WIDTH, ROWS_PER_TIMING), timing.title);
 }
 
 function schematic(flow: ReportFlow, { circuit, resolve, include }: ReportInput): void {
