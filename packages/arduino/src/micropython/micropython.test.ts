@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { python, serialText, type Wire } from '../test-kit.js';
-import { MICROPYTHON_EXAMPLES, micropythonExample } from './examples.js';
+import { micropythonExample, micropythonExamples } from './examples.js';
 
 /** El intérprete real de MicroPython (WebAssembly) mueve los pines de un circuito simulado. */
 describe('MicroPython en la Raspberry Pi Pico y el ESP32', () => {
@@ -21,12 +21,12 @@ describe('MicroPython en la Raspberry Pi Pico y el ESP32', () => {
   });
 
   it('avisa de los errores con su línea y sigue vivo', async () => {
-    const sim = await python('esp32', 'import network\nx = 1\nprint(x / 0)\n');
+    const sim = await python('esp32', 'import machine\nx = 1\nprint(x / 0)\n');
     sim.run(0.1);
     expect(serialText(sim)).toMatch(/File "main\.py", line 3, in <module>\r\nZeroDivisionError/);
-    sim.serialWrite('u', new TextEncoder().encode('network.WLAN(0)\r'));
+    sim.serialWrite('u', new TextEncoder().encode('machine.Pin(99)\r'));
     sim.run(0.1);
-    expect(serialText(sim)).toContain('WiFi no disponible');
+    expect(serialText(sim)).toContain('invalid pin');
   });
 
   it('lee un pulsador con pull-up interna y una tensión con el conversor', async () => {
@@ -251,9 +251,10 @@ print("fin", total)
 
   it('todos los ejemplos arrancan en las dos placas', async () => {
     for (const board of ['pico', 'esp32'] as const) {
-      for (const id of MICROPYTHON_EXAMPLES) {
+      for (const id of micropythonExamples(board)) {
         const sim = await python(board, micropythonExample(id, board));
-        sim.run(0.3);
+        // Los de WiFi tardan algo más de un segundo en conectarse.
+        sim.run(id.startsWith('wifi-') ? 2 : 0.3);
         const text = serialText(sim);
         // Sin pantalla conectada, el ejemplo de la LCD y el de la OLED terminan con el error de I2C de la placa real.
         if (id === 'oled-ssd1306') expect(text).toContain(board === 'pico' ? 'OSError: [Errno 5] EIO' : 'OSError: [Errno 19] ENODEV');

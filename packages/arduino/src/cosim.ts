@@ -8,6 +8,8 @@ import { Ssd1306 } from './ssd1306.js';
 import { LogicCapture, type LogicEdges } from './logic/capture.js';
 import { MicroPythonChip } from './micropython/chip.js';
 import type { MicroPythonVm } from './micropython/vm.js';
+import { WifiNetwork } from './network/wifi.js';
+import { WifiPort } from './network/wifi-port.js';
 import { createPeripheral, type DeviceState, type Peripheral, type PeripheralHost } from './peripherals.js';
 
 /** Estado eléctrico de un pin según su modo y la alimentación de su placa. */
@@ -101,6 +103,8 @@ export class ArduinoSimulation {
   #accIndicator: number[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
+  /** Red WiFi simulada, si alguna placa tiene WiFi. */
+  readonly network: WifiNetwork | null;
   #capture: { readonly componentId: string; readonly logic: LogicCapture } | null = null;
 
   constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
@@ -112,6 +116,7 @@ export class ArduinoSimulation {
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
     for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev));
+    this.network = (circuit.mcus ?? []).some((m) => BOARDS[m.board]?.wifi) ? new WifiNetwork() : null;
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
       const board = BOARDS[binding.board];
       if (!board) throw new CosimError(`${binding.ref}: la placa «${binding.board}» no está soportada.`);
@@ -126,6 +131,7 @@ export class ArduinoSimulation {
 
   #createChip(board: BoardSpec, binding: McuBinding, program: Uint8Array, options: CosimOptions): Chip {
     const net = (pin: string): string | undefined => binding.nets[pin];
+    const { network } = this;
     const host: ChipHost = {
       pinsChanged: () => (this.#portsDirty = true),
       serial: (byte) => this.#serial(binding.componentId).push(byte),
@@ -143,6 +149,7 @@ export class ArduinoSimulation {
         }
       },
       connected: (a, b) => net(a) !== undefined && net(a) === net(b),
+      ...(network && board.wifi ? { wifi: (timeline) => new WifiPort(network, network.addRadio(binding.componentId, timeline)) } : {}),
     };
     const debug = options.debug?.get(binding.componentId);
     if (board.language === 'arduino') return new AvrChip(board, program, host, debug === true ? undefined : debug);

@@ -13,15 +13,21 @@ import parpadeo from '../../examples-micropython/parpadeo.py?raw';
 import pulsador from '../../examples-micropython/pulsador.py?raw';
 import servo from '../../examples-micropython/servo.py?raw';
 import tira from '../../examples-micropython/tira-ws2812.py?raw';
+import wifiMqtt from '../../examples-micropython/wifi-mqtt.py?raw';
+import wifiPeticion from '../../examples-micropython/wifi-peticion.py?raw';
+import wifiServidor from '../../examples-micropython/wifi-servidor-web.py?raw';
+import { DEFAULT_WIFI } from '../network/wifi.js';
 
 type PythonBoard = 'pico' | 'esp32';
 type Constants = Readonly<Record<string, string | number>>;
 
 interface Example {
   readonly body: string;
-  /** Constantes que cambian de una placa a otra: van al principio del programa. */
-  readonly constants: Readonly<Record<PythonBoard, Constants>>;
+  /** Constantes que cambian de una placa a otra: van al principio del programa. Sin ellas, la placa no puede con él. */
+  readonly constants: Readonly<Partial<Record<PythonBoard, Constants>>>;
 }
+
+const WIFI = { RED: `"${DEFAULT_WIFI.ssid}"`, CLAVE: `"${DEFAULT_WIFI.password}"` };
 
 const EXAMPLES = {
   parpadeo: { body: parpadeo, constants: { pico: { LED: '"LED"' }, esp32: { LED: 2 } } },
@@ -36,15 +42,27 @@ const EXAMPLES = {
   'nema17-a4988': { body: nema17, constants: { pico: { STEP: 17, DIR: 16 }, esp32: { STEP: 5, DIR: 18 } } },
   'tira-ws2812': { body: tira, constants: { pico: { DATOS: 6 }, esp32: { DATOS: 13 } } },
   'tareas-asyncio': { body: asyncio, constants: { pico: { LED: '"LED"' }, esp32: { LED: 2 } } },
+  'wifi-servidor-web': { body: wifiServidor, constants: { esp32: { ...WIFI, LED: 2, ENTRADA: 34 } } },
+  'wifi-mqtt': { body: wifiMqtt, constants: { esp32: { ...WIFI, BROKER: '"broker.lab"', LED: 2, ENTRADA: 34 } } },
+  'wifi-peticion': { body: wifiPeticion, constants: { esp32: { ...WIFI, SERVIDOR: '"http://api.lab"' } } },
 } as const satisfies Readonly<Record<string, Example>>;
 
 export type MicroPythonExampleId = keyof typeof EXAMPLES;
-export const MICROPYTHON_EXAMPLES = Object.keys(EXAMPLES) as readonly MicroPythonExampleId[];
+
+const boardKey = (board: string): PythonBoard => (board === 'esp32' ? 'esp32' : 'pico');
+
+/** Ejemplos que funcionan en una placa. */
+export function micropythonExamples(board: string): readonly MicroPythonExampleId[] {
+  return (Object.keys(EXAMPLES) as MicroPythonExampleId[]).filter((id) => {
+    const { constants }: Example = EXAMPLES[id];
+    return constants[boardKey(board)] !== undefined;
+  });
+}
 
 /** Programa de un ejemplo para una placa: el comentario inicial, sus pines y el resto. */
 export function micropythonExample(id: MicroPythonExampleId, board: string): string {
   const { body, constants }: Example = EXAMPLES[id];
-  const lines = Object.entries(constants[board === 'esp32' ? 'esp32' : 'pico']).map(([name, value]) => `${name} = ${value}`);
+  const lines = Object.entries(constants[boardKey(board)] ?? {}).map(([name, value]) => `${name} = ${value}`);
   // Las constantes van después de los import: RANGO, por ejemplo, usa ADC.
   const all = body.split('\n');
   const last = all.findLastIndex((l) => /^(import|from) /.test(l));

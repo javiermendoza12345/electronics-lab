@@ -18,7 +18,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e EM_CACHE=/tmp/emcache -v "$HERE:/w" -w
 # asyncio está escrito en Python: se carga como un archivo más de la placa.
 LIB="$HERE/../../packages/arduino/src/micropython/lib/asyncio"
 mkdir -p "$LIB"
-cp "$HERE"/src/extmod/asyncio/{__init__,core,event,funcs,lock}.py "$LIB/"
+cp "$HERE"/src/extmod/asyncio/{__init__,core,event,funcs,lock,stream}.py "$LIB/"
 DEST="$HERE/../../frontend/public/engines/micropython"
 mkdir -p "$DEST"
 cp "$HERE/build/micropython.mjs" "$DEST/micropython.mjs"

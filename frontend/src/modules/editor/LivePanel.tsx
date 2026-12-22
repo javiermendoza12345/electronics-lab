@@ -12,6 +12,7 @@ import type { RealtimeControls } from './useRealtime';
 import { formatRate, formatSimTime } from './sim-time';
 import { t } from '../../app/i18n';
 import { LogicTab } from './LogicTab';
+import { NetworkTab } from './NetworkTab';
 import { ProgramTab } from './ProgramTab';
 
 const LED_TYPE = 'semiconductor.led';
@@ -82,7 +83,7 @@ function liveStatus(live: LiveState): string | null {
   return `En marcha · t = ${formatSimTime(time)} · ${formatRate(speed)}${slow}`;
 }
 
-type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
+type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'network' } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
 
 const tabKey = (tab: Tab): string => ('boardId' in tab ? `${tab.kind}:${tab.boardId}` : tab.kind);
 
@@ -105,6 +106,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
       ...(b.board.mcu === 'attiny85' ? [] : [{ kind: 'serial', boardId: b.inst.id } as const]),
       { kind: 'logic', boardId: b.inst.id },
     ]),
+    ...(boards.some((b) => b.board.wifi) ? [{ kind: 'network' } as const] : []),
     { kind: 'controls' },
     { kind: 'readings' },
   ];
@@ -120,6 +122,8 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         return t('Monitor serie {0}', { 0: refOf(tb.boardId) });
       case 'logic':
         return t('Analizador lógico {0}', { 0: refOf(tb.boardId) });
+      case 'network':
+        return t('WiFi');
       case 'controls':
         return t('Mandos');
       default:
@@ -152,6 +156,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         {tab.kind === 'program' && boardOfTab ? <ProgramTab key={tab.boardId} boardId={tab.boardId} boardRef={refOf(tab.boardId)} board={boardOfTab} controls={controls} /> : null}
         {tab.kind === 'logic' && boardOfTab ? <LogicTab key={tab.boardId} boardId={tab.boardId} boardRef={refOf(tab.boardId)} board={boardOfTab} controls={controls} /> : null}
         {tab.kind === 'serial' ? <SerialTab boardId={tab.boardId} controls={controls} /> : null}
+        {tab.kind === 'network' ? <NetworkTab /> : null}
         {tab.kind === 'controls' ? <ControlsTab controls={controls} /> : null}
         {tab.kind === 'readings' ? <ReadingsTab /> : null}
       </div>

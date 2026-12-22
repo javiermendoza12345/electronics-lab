@@ -7,8 +7,11 @@ export { HEX_FILE, META_FILE, PYTHON_FILE, SKETCH_FILE, sourceFile, textHash } f
 export { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
 export { Ssd1306 } from './ssd1306.js';
 export type { LogicEdges, PinEdges } from './logic/capture.js';
-export { MICROPYTHON_EXAMPLES, micropythonExample, type MicroPythonExampleId } from './micropython/examples.js';
+export { micropythonExample, micropythonExamples, type MicroPythonExampleId } from './micropython/examples.js';
 export { MicroPythonVm, type MicroPythonFactory } from './micropython/vm.js';
+export type { MqttMessage } from './network/mqtt-broker.js';
+export { DEFAULT_WIFI, type NetworkBoard, type NetworkEvent, type NetworkReport, type WebRequest, type WebResponse, type WifiSettings } from './network/wifi.js';
+export { topicMatches } from './network/mqtt-broker.js';
 export { ECHO_US_PER_CM, NEMA17_STEPS, STEPPER_HALF_STEPS, type DeviceState, type PixelScreen } from './peripherals.js';
 export { BAUD_RATES, decodeI2c, decodeSpi, decodeUart, guessBaud, type Annotation, type SpiOptions } from './logic/decoders.js';
 export { logicCsv, logicVcd } from './logic/export.js';

@@ -97,7 +97,10 @@ function ProgramTools(props: ToolsProps) {
           </button>
         </div>
         <p className="text-slate-500">
-          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, lcd_i2c, ssd1306 y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado, y no hay WiFi ni Bluetooth.')}
+          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, lcd_i2c, ssd1306 y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado.')}{' '}
+          {board.wifi
+            ? t('El WiFi es una red simulada, sin salida a Internet: con network, socket, requests y umqtt. Mírala en la pestaña WiFi. No hay Bluetooth.')
+            : t('Esta placa no tiene WiFi ni Bluetooth.')}
         </p>
       </>
     );

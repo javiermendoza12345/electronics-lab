@@ -55,7 +55,8 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 ### ATtiny85, Raspberry Pi Pico y ESP32
 
 - **ATtiny85** emulado instrucción a instrucción, programado en Arduino y alimentado por VCC como el chip real.
-- **Raspberry Pi Pico y ESP32** con **MicroPython 1.26.1** real en WebAssembly: `machine` (Pin, PWM, ADC, I2C, SPI, UART, Timer), `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y `asyncio`. El procesador no se emula (los tiempos por instrucción son aproximados) y no hay WiFi ni Bluetooth.
+- **Raspberry Pi Pico y ESP32** con **MicroPython 1.26.1** real en WebAssembly: `machine` (Pin, PWM, ADC, I2C, SPI, UART, Timer), `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y `asyncio`. El procesador no se emula (los tiempos por instrucción son aproximados) y no hay Bluetooth.
+- **WiFi simulado en el ESP32**: `network`, `socket`, `requests` y `umqtt` sobre una red dentro de la aplicación, sin salida a Internet, con un navegador para las páginas de la placa y un broker MQTT. Ver [docs/simulation/red-wifi.md](docs/simulation/red-wifi.md).
 
 ### Depurador y analizador lógico
 
