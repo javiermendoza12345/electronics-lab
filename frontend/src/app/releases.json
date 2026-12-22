@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Los circuitos de cientos de piezas se simulan mucho más rápido con el motor MNA y en tiempo real.", "en": "Circuits with hundreds of parts simulate much faster with the MNA engine and in real time." },
+      { "es": "Mover piezas, desplazarse y ampliar responde con más fluidez en los esquemas grandes.", "en": "Moving parts, panning and zooming are smoother in large schematics." }
+    ]
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-22",
     "changes": [
