@@ -34,7 +34,7 @@ const WAKE_EVENT = 99;
 const PWM_AVERAGE_US = 200;
 /** Periodo mínimo (µs) de una PWM promediada que aún se dibuja en el analizador lógico. */
 const PWM_TRACE_US = 20;
-/** Un bit a 1 del DHT11 dura 70 µs a nivel alto; uno a 0, 26 µs. */
+/** Un bit a 1 del DHT11 o del DHT22 dura 70 µs a nivel alto; uno a 0, 26 µs. */
 const DHT_ONE_US = 48;
 /** Fondo de escala del conversor del ESP32 según su atenuación, en voltios. */
 const ESP32_RANGES = [1.1, 1.5, 2.2, 3.3];
@@ -60,7 +60,7 @@ interface Pin {
   analog: number | undefined;
   watchers: ((mode: PinMode, cycles: number) => void)[];
   pulse: { readonly level: boolean; start: number; width: number } | null;
-  /** Anchos (µs) de los pulsos altos recibidos, mientras se lee un DHT11. */
+  /** Anchos (µs) de los pulsos altos recibidos, mientras se lee un DHT11 o un DHT22. */
   highs: number[] | null;
   lastRise: number;
 }

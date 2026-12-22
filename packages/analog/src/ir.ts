@@ -167,6 +167,10 @@ export interface DiodeModel {
   readonly n: number;
   /** Resistencia serie (Ω). */
   readonly rs: number;
+  /** Ancho de banda (eV): cuánto cambia con la temperatura; el del silicio si falta. */
+  readonly gap?: number;
+  /** No cambia con la temperatura (la ruptura de un Zener, cuya deriva lleva su fuente). */
+  readonly tempStable?: true;
 }
 
 /** Transistor bipolar: Ebers-Moll (Gummel-Poon sin efecto Early ni alta inyección). */
@@ -178,6 +182,8 @@ export interface BjtModel {
   /** Ganancia de corriente directa e inversa. */
   readonly bf: number;
   readonly br: number;
+  /** Coeficiente de emisión de las dos uniones; 1 si falta. */
+  readonly nf?: number;
 }
 
 /**
@@ -225,6 +231,10 @@ export type Element =
       readonly noise?: RadioNoise;
       /** Magnitud y fase para el análisis AC (pequeña señal). */
       readonly ac?: { readonly magnitude: number; readonly phaseDeg: number };
+      /** Deriva de `dc` con la temperatura de la pieza (V/°C). */
+      readonly tempco?: number;
+      /** Referencia de un regulador: baja cuando se protege del calor. */
+      readonly reference?: true;
     })
   | (Base & { readonly kind: 'I'; readonly p: string; readonly n: string; readonly dc: number })
   | (Base & { readonly kind: 'D'; readonly a: string; readonly k: string; readonly model: DiodeModel })
@@ -338,7 +348,7 @@ export type Indicator =
 export interface I2cBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'lm75' | 'lcd1602';
+  readonly device: 'lm75' | 'lcd1602' | 'ssd1306';
   readonly address: number;
   readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
   readonly temperature: number;
@@ -357,12 +367,12 @@ export interface McuBinding {
 
 /**
  * Periférico digital de un Arduino que la co-simulación atiende por tiempos de los pines
- * (servo, motor paso a paso, sensor de distancia, DHT11, tira de LED direccionables).
+ * (servo, motores paso a paso, sensor de distancia, DHT11 y DHT22, tira de LED direccionables).
  */
 export interface PeripheralBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'servo' | 'stepper' | 'sonar' | 'dht11' | 'ws2812';
+  readonly device: 'servo' | 'stepper' | 'a4988' | 'sonar' | 'dht11' | 'dht22' | 'ws2812';
   /** Pin del periférico -> red. */
   readonly nets: Readonly<Record<string, string>>;
   /** Pin de salida del periférico -> elemento `P` que lo conduce. */

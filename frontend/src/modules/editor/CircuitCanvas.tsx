@@ -3,7 +3,7 @@ import { formatEngineering } from '@elab/component-sdk';
 import { pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Circle, Group, Layer, Line, Path, Rect, Shape, Stage, Text } from 'react-konva';
 import { BOARD_LEDS } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
@@ -18,6 +18,7 @@ import type { Connectivity } from '../../stores/circuit/connectivity';
 import { deselectWithGroup } from '../../stores/circuit/arrange';
 import { roundedPath } from '../../stores/circuit/wire-style';
 import {
+  boundsOf,
   circuitBounds,
   componentBounds,
   endPosition,
@@ -25,6 +26,7 @@ import {
   rectContains,
   rectContainsPoint,
   rectFromCorners,
+  rectsOverlap,
   snap,
   toWorld,
   wirePath,
@@ -37,6 +39,8 @@ import { ledBrightness } from '../../stores/simulation';
 import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
 import { pinchViewport, type TouchPair } from './touch-gestures';
+import { nextRegion, viewRect } from './visible-region';
+import { sameData } from '../../stores/circuit/same-data';
 import { t } from '../../app/i18n';
 import type { Damage } from '../../stores/damage';
 
@@ -288,6 +292,14 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     [circuit, selection, dragDelta],
   );
 
+  // Fuera de esta zona las piezas existen pero no se dibujan.
+  const visible = viewRect(viewport, size, GRID_PX);
+  const [region, setRegion] = useState(() => nextRegion(null, visible));
+  const wanted = nextRegion(region, visible);
+  if (wanted !== region) setRegion(wanted);
+
+  const { moving, move } = useViewMotion(store);
+
   const gridPointer = useCallback((): Point | null => {
     const p = stageRef.current?.getRelativePointerPosition();
     return p ? { x: p.x / GRID_PX, y: p.y / GRID_PX } : null;
@@ -405,7 +417,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       setBand(rectFromCorners(g.origin, p));
     } else {
       const ptr = stageRef.current?.getPointerPosition();
-      if (ptr) store.getState().setViewport({ ...g.view, x: g.view.x + ptr.x - g.pointer.x, y: g.view.y + ptr.y - g.pointer.y });
+      if (ptr) move({ ...g.view, x: g.view.x + ptr.x - g.pointer.x, y: g.view.y + ptr.y - g.pointer.y });
     }
   };
 
@@ -452,9 +464,9 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const v = store.getState().viewport;
     if (e.evt.ctrlKey || e.evt.metaKey) {
       const scale = clampScale(v.scale * Math.exp(-e.evt.deltaY * 0.0015));
-      store.getState().setViewport(zoomAround(v, ptr, scale));
+      move(zoomAround(v, ptr, scale));
     } else {
-      store.getState().setViewport({ ...v, x: v.x - e.evt.deltaX, y: v.y - e.evt.deltaY });
+      move({ ...v, x: v.x - e.evt.deltaX, y: v.y - e.evt.deltaY });
     }
   };
 
@@ -497,7 +509,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const g = gesture.current;
     if (g?.type === 'pinch') {
       const pair = touchPair(e.evt);
-      if (pair) store.getState().setViewport(pinchViewport(g.view, g.start, pair, clampScale));
+      if (pair) move(pinchViewport(g.view, g.start, pair, clampScale));
       return;
     }
     onMouseMove();
@@ -575,6 +587,9 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         <Layer>
           <CircuitLayer
             circuit={shown}
+            region={wanted}
+            // En tiempo real el dibujo cambia en cada fotograma: una foto no ahorraría nada.
+            frozen={moving && !live}
             selection={selection}
             connectivity={connectivity}
             highlightNet={highlightNet}
@@ -705,7 +720,7 @@ function itemsInRect(c: Circuit, r: GridRect): Set<ItemKey> {
 const unknownBounds = (inst: ComponentInstance): GridRect => ({ x: inst.position.x - 2, y: inst.position.y - 2, width: 4, height: 4 });
 
 /** Rejilla de puntos dibujada en una sola figura; solo cubre la zona visible. */
-function GridDots({ viewport, width, height }: { readonly viewport: Viewport; readonly width: number; readonly height: number }) {
+const GridDots = memo(function GridDots({ viewport, width, height }: { readonly viewport: Viewport; readonly width: number; readonly height: number }) {
   const COLORS = useColors();
   return (
     <Shape
@@ -726,10 +741,14 @@ function GridDots({ viewport, width, height }: { readonly viewport: Viewport; re
       }}
     />
   );
-}
+});
 
 interface CircuitLayerProps {
   readonly circuit: Circuit;
+  /** Zona que se dibuja, en unidades de rejilla. */
+  readonly region: GridRect;
+  /** Mientras se desplaza o se amplía el lienzo: se mueve una foto del dibujo. */
+  readonly frozen: boolean;
   readonly selection: Selection;
   readonly connectivity: Connectivity;
   readonly highlightNet: string | null;
@@ -741,58 +760,149 @@ interface CircuitLayerProps {
   readonly warnings: ReadonlyMap<string, 'danger' | 'warning'>;
 }
 
+/** Tiempo sin movimiento tras el que el dibujo vuelve a ser nítido, en milisegundos. */
+const SETTLE_MS = 150;
+/** Piezas a partir de las que compensa mover una foto; con menos, redibujar es inmediato. */
+const SNAPSHOT_FROM = 100;
+
+/** Llama a `fn` cuando ya se ha pintado el fotograma siguiente, tarde lo que tarde. */
+function afterNextPaint(fn: () => void): () => void {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(fn);
+  });
+  return () => cancelAnimationFrame(frame);
+}
+
+/** Mueve el encuadre con un gesto (rueda, arrastre, dos dedos) y dice si el gesto sigue. */
+function useViewMotion(store: ReturnType<typeof useEditorStore>): { readonly moving: boolean; readonly move: (view: Viewport) => void } {
+  const [moving, setMoving] = useState(false);
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancel.current?.(), []);
+  const move = useCallback(
+    (view: Viewport) => {
+      cancel.current?.();
+      cancel.current = afterNextPaint(() => {
+        const timer = setTimeout(() => setMoving(false), SETTLE_MS);
+        cancel.current = () => clearTimeout(timer);
+      });
+      setMoving(true);
+      store.getState().setViewport(view);
+    },
+    [store],
+  );
+  return { moving, move };
+}
+
+/**
+ * Con `active`, sustituye su contenido por una foto de la zona dibujada: desplazar o ampliar
+ * un circuito de cientos de piezas mueve una sola imagen, que sigue respondiendo al ratón.
+ */
+function Snapshot({ active, region, children }: { readonly active: boolean; readonly region: GridRect; readonly children: ReactNode }) {
+  const ref = useRef<Konva.Group>(null);
+  // Sin dependencias: si el contenido cambia a mitad del gesto, la foto se repite.
+  useLayoutEffect(() => {
+    const group = ref.current;
+    if (!active || !group) return;
+    const scale = group.getAbsoluteScale().x;
+    group.cache({
+      x: region.x * GRID_PX,
+      y: region.y * GRID_PX,
+      width: region.width * GRID_PX,
+      height: region.height * GRID_PX,
+      pixelRatio: scale * (window.devicePixelRatio || 1),
+      hitCanvasPixelRatio: scale,
+    });
+    return () => {
+      group.clearCache();
+    };
+  });
+  return <Group ref={ref} name="circuit">{children}</Group>;
+}
+
+/** Espacio alrededor de una pieza para su referencia, su valor, sus lecturas y sus avisos. */
+const TEXT_MARGIN = 10;
+
+/** Todo lo que puede pintar una pieza, rótulos incluidos. */
+function drawnBounds(inst: ComponentInstance, def: ComponentDefinition | undefined): GridRect {
+  const b = def ? componentBounds(inst, def) : unknownBounds(inst);
+  return { x: b.x - TEXT_MARGIN, y: b.y - TEXT_MARGIN, width: b.width + 2 * TEXT_MARGIN, height: b.height + 2 * TEXT_MARGIN };
+}
+
+interface WireNodeProps {
+  readonly id: string;
+  /** Vértices en píxeles, x e y alternados. */
+  readonly points: number[];
+  readonly visible: boolean;
+  readonly color: string;
+  readonly selected: boolean;
+  readonly highlighted: boolean;
+  readonly onHoverWire: (wire: string | null) => void;
+}
+
+const WireNode = memo(function WireNode({ id, points, visible, color, selected, highlighted, onHoverWire }: WireNodeProps) {
+  const COLORS = useColors();
+  const realistic = useContext(RealisticContext);
+  const hover = { onMouseEnter: () => onHoverWire(id), onMouseLeave: () => onHoverWire(null) };
+  if (realistic) {
+    // Vista realista: cable con aislante de color, brillo y esquinas curvas.
+    const data = roundedPath(points, GRID_PX * 1.2);
+    return (
+      <Group visible={visible}>
+        {selected || highlighted ? <Path data={data} stroke={selected ? COLORS.selected : COLORS.highlight} strokeWidth={7} lineCap="round" lineJoin="round" opacity={0.55} listening={false} /> : null}
+        <Path name={`w:${id}`} data={data} stroke={shade(color)} strokeWidth={4.2} hitStrokeWidth={12} lineCap="round" lineJoin="round" {...hover} />
+        <Path data={data} stroke={color} strokeWidth={3} lineCap="round" lineJoin="round" listening={false} />
+        <Path data={data} stroke="rgba(255,255,255,0.35)" strokeWidth={0.9} lineCap="round" lineJoin="round" listening={false} />
+      </Group>
+    );
+  }
+  let stroke = highlighted ? COLORS.highlight : color;
+  if (selected) stroke = COLORS.selected;
+  return <Line name={`w:${id}`} visible={visible} points={points} stroke={stroke} strokeWidth={selected || highlighted ? 3 : 2} hitStrokeWidth={12} lineCap="round" lineJoin="round" {...hover} />;
+}, sameData);
+
 const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
-  const { circuit, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings, warnings } = props;
+  const artLive = useContext(ArtLiveContext);
+  const { circuit, region, frozen, selection, connectivity, highlightNet, highlightPins, hoverPin, onHoverPin, onHoverWire, readings, warnings } = props;
+  const parts = bySocketFirst(circuit.components);
   return (
-    <>
+    <Snapshot active={frozen && parts.length >= SNAPSHOT_FROM} region={region}>
       {circuit.wires.map((w) => {
         const path = wirePath(circuit, w, resolveType);
         if (!path) return null;
-        const sel = selection.has(key('w', w.id));
-        const hl = highlightNet !== null && connectivity.netOfWire.get(w.id) === highlightNet;
-        if (realistic) {
-          // Vista realista: cable con aislante de color, brillo y esquinas curvas.
-          const color = w.color ?? connectivity.autoColor.get(w.id) ?? COLORS.wire;
-          const data = roundedPath(toPx(path), GRID_PX * 1.2);
-          return (
-            <Group key={w.id}>
-              {sel || hl ? <Path data={data} stroke={sel ? COLORS.selected : COLORS.highlight} strokeWidth={7} lineCap="round" lineJoin="round" opacity={0.55} listening={false} /> : null}
-              <Path name={`w:${w.id}`} data={data} stroke={shade(color)} strokeWidth={4.2} hitStrokeWidth={12} lineCap="round" lineJoin="round" onMouseEnter={() => onHoverWire(w.id)} onMouseLeave={() => onHoverWire(null)} />
-              <Path data={data} stroke={color} strokeWidth={3} lineCap="round" lineJoin="round" listening={false} />
-              <Path data={data} stroke="rgba(255,255,255,0.35)" strokeWidth={0.9} lineCap="round" lineJoin="round" listening={false} />
-            </Group>
-          );
-        }
         return (
-          <Line
+          <WireNode
             key={w.id}
-            name={`w:${w.id}`}
+            id={w.id}
             points={toPx(path)}
-            stroke={sel ? COLORS.selected : hl ? COLORS.highlight : (w.color ?? COLORS.wire)}
-            strokeWidth={sel || hl ? 3 : 2}
-            hitStrokeWidth={12}
-            lineCap="round"
-            lineJoin="round"
-            onMouseEnter={() => onHoverWire(w.id)}
-            onMouseLeave={() => onHoverWire(null)}
+            visible={rectsOverlap(region, boundsOf(path))}
+            color={w.color ?? (realistic ? connectivity.autoColor.get(w.id) : undefined) ?? COLORS.wire}
+            selected={selection.has(key('w', w.id))}
+            highlighted={highlightNet !== null && connectivity.netOfWire.get(w.id) === highlightNet}
+            onHoverWire={onHoverWire}
           />
         );
       })}
-      {bySocketFirst(circuit.components).map((inst) => (
-        <ComponentNode
-          key={inst.id}
-          inst={inst}
-          selected={selection.has(key('c', inst.id))}
-          connectivity={connectivity}
-          highlightPins={highlightPins}
-          hoverPin={hoverPin}
-          onHoverPin={onHoverPin}
-          reading={readings.get(inst.id)}
-          warning={warnings.get(inst.id)}
-        />
-      ))}
+      {parts.map((inst) => {
+        const def = resolveType(inst.typeId);
+        return (
+          <ComponentNode
+            key={inst.id}
+            inst={inst}
+            baseDef={def}
+            visible={rectsOverlap(region, drawnBounds(inst, def && realistic ? withArtBounds(def) : def))}
+            selected={selection.has(key('c', inst.id))}
+            degree={connectivity.degree}
+            highlightPins={highlightPins}
+            hoverPin={hoverPin?.startsWith(`${inst.id}:`) ? hoverPin : null}
+            onHoverPin={onHoverPin}
+            reading={readings.get(inst.id)}
+            warning={warnings.get(inst.id)}
+            live={artLive.get(inst.id)}
+          />
+        );
+      })}
       {circuit.junctions.map((j) => {
         const sel = selection.has(key('j', j.id));
         const deg = connectivity.degree.get(`j:${j.id}`) ?? 0;
@@ -823,7 +933,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
           </Group>
         );
       })}
-    </>
+    </Snapshot>
   );
 });
 
@@ -831,7 +941,7 @@ const CircuitLayer = memo(function CircuitLayer(props: CircuitLayerProps) {
  * Etiqueta de red en la vista realista: un terminal redondo (borne con tornillo) en el
  * punto de conexión y el nombre al lado, como los conectores de las fuentes de laboratorio.
  */
-function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; readonly name: string; readonly x: number; readonly y: number; readonly selected: boolean }) {
+const TerminalLabel = memo(function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; readonly name: string; readonly x: number; readonly y: number; readonly selected: boolean }) {
   const COLORS = useColors();
   const color = terminalColor(name);
   const r = 0.55 * GRID_PX;
@@ -847,7 +957,7 @@ function TerminalLabel({ id, name, x, y, selected }: { readonly id: string; read
       <Text x={r + 9} y={-5} text={name} fontSize={11} fontStyle="bold" fontFamily="ui-monospace, monospace" fill={COLORS.ink} listening={false} />
     </Group>
   );
-}
+});
 
 /** Las protoboards se dibujan debajo de todo: las piezas se pinchan encima de ellas. */
 function bySocketFirst(components: readonly ComponentInstance[]): readonly ComponentInstance[] {
@@ -857,25 +967,43 @@ function bySocketFirst(components: readonly ComponentInstance[]): readonly Compo
 
 interface ComponentNodeProps {
   readonly inst: ComponentInstance;
+  readonly baseDef: ComponentDefinition | undefined;
+  readonly visible: boolean;
   readonly selected: boolean;
-  readonly connectivity: Connectivity;
+  readonly degree: Connectivity['degree'];
   readonly highlightPins: ReadonlySet<string>;
+  /** Pin bajo el ratón, solo si es de esta pieza. */
   readonly hoverPin: string | null;
   readonly onHoverPin: (pin: string | null) => void;
   readonly reading: string | undefined;
-  readonly warning?: 'danger' | 'warning' | undefined;
+  readonly warning: 'danger' | 'warning' | undefined;
+  readonly live: ArtLive | undefined;
 }
 
-function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, onHoverPin, reading, warning }: ComponentNodeProps) {
+/**
+ * ¿Se dibujaría igual la pieza? La conectividad y el resaltado son de todo el circuito y
+ * cambian con cada edición: aquí solo cuentan los pines de esta pieza. Los datos en vivo
+ * llegan nuevos en cada fotograma aunque digan lo mismo, y se comparan por su contenido.
+ */
+function sameComponent(a: ComponentNodeProps, b: ComponentNodeProps): boolean {
+  if (a.inst !== b.inst || a.baseDef !== b.baseDef || a.visible !== b.visible || a.selected !== b.selected || a.hoverPin !== b.hoverPin) return false;
+  if (a.onHoverPin !== b.onHoverPin || a.reading !== b.reading || a.warning !== b.warning || !sameData(a.live, b.live)) return false;
+  if (a.degree === b.degree && a.highlightPins === b.highlightPins) return true;
+  return (a.baseDef?.pins ?? []).every((pin) => {
+    const k = pinKey(a.inst.id, pin.id);
+    return a.degree.get(k) === b.degree.get(k) && a.highlightPins.has(k) === b.highlightPins.has(k);
+  });
+}
+
+const ComponentNode = memo(function ComponentNode({ inst, baseDef, visible, selected, degree, highlightPins, hoverPin, onHoverPin, reading, warning, live }: ComponentNodeProps) {
   const COLORS = useColors();
   const realistic = useContext(RealisticContext);
-  const baseDef = resolveType(inst.typeId);
   const def = baseDef && realistic ? withArtBounds(baseDef) : baseDef;
   if (!def) {
     // Tipo desconocido (archivo de una versión más nueva): se conserva y se señala.
     const b = unknownBounds(inst);
     return (
-      <Group name={`c:${inst.id}`}>
+      <Group name={`c:${inst.id}`} visible={visible}>
         <Rect x={b.x * GRID_PX} y={b.y * GRID_PX} width={b.width * GRID_PX} height={b.height * GRID_PX} stroke={COLORS.unknown} dash={[4, 3]} fill="rgba(220,38,38,0.06)" />
         <Text x={b.x * GRID_PX} y={(b.y + b.height) * GRID_PX + 2} text={t('{0}: {1} (no disponible)', { 0: inst.ref, 1: inst.typeId })} fontSize={10} fill={COLORS.unknown} />
       </Group>
@@ -890,8 +1018,8 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
   const textWidth = 120;
 
   return (
-    <Group name={`c:${inst.id}`}>
-      <ComponentSymbol inst={inst} def={def} color={color} hitArea selected={selected} />
+    <Group name={`c:${inst.id}`} visible={visible}>
+      <ComponentSymbol inst={inst} def={def} color={color} hitArea selected={selected} live={live} />
       {def.typeId === 'power.ground' ? null : (
         <>
           <Text
@@ -924,8 +1052,8 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
       {def.pins.map((pin) => {
         const k = pinKey(inst.id, pin.id);
         const world = toWorld(inst, pin.position);
-        const connected = (connectivity.degree.get(k) ?? 0) > 0;
-        const many = (connectivity.degree.get(k) ?? 0) >= 2;
+        const connected = (degree.get(k) ?? 0) > 0;
+        const many = (degree.get(k) ?? 0) >= 2;
         const hover = hoverPin === k;
         const hl = highlightPins.has(k);
         if (def.socket === true && !connected && !hover && !hl) {
@@ -965,7 +1093,7 @@ function ComponentNode({ inst, selected, connectivity, highlightPins, hoverPin, 
       })}
     </Group>
   );
-}
+}, sameComponent);
 
 /** Pantalla táctil como puntero principal: el dedo necesita zonas sensibles mayores. */
 const COARSE_POINTER = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
@@ -1130,11 +1258,10 @@ function displayValue(def: ComponentDefinition, inst: ComponentInstance): string
 }
 
 /** Símbolo orientado del componente. Con `hitArea`, toda su caja responde al ratón. */
-function ComponentSymbol({ inst, def, color, hitArea = false, selected = false }: { readonly inst: ComponentInstance; readonly def: ComponentDefinition; readonly color: string; readonly hitArea?: boolean; readonly selected?: boolean }) {
+function ComponentSymbol({ inst, def, color, hitArea = false, selected = false, live }: { readonly inst: ComponentInstance; readonly def: ComponentDefinition; readonly color: string; readonly hitArea?: boolean; readonly selected?: boolean; readonly live?: ArtLive | undefined }) {
   const b = localBounds(def);
   const pad = 0.5;
   const realistic = useContext(RealisticContext) && hasRealisticArt(def.typeId);
-  const live = useContext(ArtLiveContext).get(inst.id);
   return (
     <Group x={inst.position.x * GRID_PX} y={inst.position.y * GRID_PX} rotation={inst.rotation} scaleX={inst.flipped ? -1 : 1}>
       {hitArea ? (

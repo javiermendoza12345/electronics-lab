@@ -17,6 +17,7 @@ import neopixel from './lib/neopixel.py?raw';
 import network from './lib/network.py?raw';
 import requests from './lib/requests.py?raw';
 import socket from './lib/socket.py?raw';
+import ssd1306 from './lib/ssd1306.py?raw';
 import ssl from './lib/ssl.py?raw';
 import tls from './lib/tls.py?raw';
 import umqttRobust from './lib/umqtt/robust.py?raw';
@@ -33,6 +34,7 @@ const MODULES: Readonly<Record<string, string>> = {
   neopixel,
   dht,
   lcd_i2c: lcdI2c,
+  ssd1306,
   network,
   'asyncio/__init__': asyncioInit,
   'asyncio/core': asyncioCore,

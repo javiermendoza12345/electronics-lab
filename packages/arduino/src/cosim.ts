@@ -4,6 +4,7 @@ import { BOARDS, type BoardSpec } from './boards.js';
 import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
 import type { DebugInfo } from './debug-info.js';
 import { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { Ssd1306 } from './ssd1306.js';
 import { LogicCapture, type LogicEdges } from './logic/capture.js';
 import { MicroPythonChip } from './micropython/chip.js';
 import type { MicroPythonVm } from './micropython/vm.js';
@@ -319,7 +320,7 @@ export class ArduinoSimulation {
     this.#accIndicator = this.#accIndicator.map(() => 0);
     const devices: Record<string, DeviceState> = {};
     for (const p of this.#peripherals) devices[p.componentId] = p.state();
-    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602) devices[id] = dev.view();
+    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602 || dev instanceof Ssd1306) devices[id] = dev.view();
     return { time: this.#time, pins, diodeCurrents, probes, indicators, devices };
   }
 
@@ -396,7 +397,14 @@ export class ArduinoSimulation {
 
   #i2cDevice(dev: I2cBinding): I2cDevice {
     const powered = () => this.#solver.voltage(dev.nets.VCC) - this.#solver.voltage(dev.nets.GND) >= LM75_MIN_SUPPLY;
-    return dev.device === 'lcd1602' ? new Lcd1602(dev.address, powered) : new Lm75(dev.address, dev.temperature, powered);
+    switch (dev.device) {
+      case 'lcd1602':
+        return new Lcd1602(dev.address, powered);
+      case 'ssd1306':
+        return new Ssd1306(dev.address, powered);
+      default:
+        return new Lm75(dev.address, dev.temperature, powered);
+    }
   }
 
   #refreshReadings(): void {

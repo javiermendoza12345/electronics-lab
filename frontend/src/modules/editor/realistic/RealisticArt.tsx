@@ -553,6 +553,8 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   ...INSTRUMENT_BOUNDS,
 };
 
+const widenedDefs = new WeakMap<ComponentDefinition, ComponentDefinition>();
+
 /**
  * Definición con la caja del dibujo realista añadida a su símbolo (como un rectángulo
  * invisible), para que el área de clic y los rótulos no queden encima de la pieza.
@@ -560,8 +562,13 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
 export function withArtBounds(def: ComponentDefinition): ComponentDefinition {
   const b = ART_BOUNDS[def.typeId];
   if (!b) return def;
-  const [x, y, width, height] = b;
-  return { ...def, symbol: { ...def.symbol, shapes: [...def.symbol.shapes, { type: 'rect', x, y, width, height }] } };
+  let widened = widenedDefs.get(def);
+  if (!widened) {
+    const [x, y, width, height] = b;
+    widened = { ...def, symbol: { ...def.symbol, shapes: [...def.symbol.shapes, { type: 'rect', x, y, width, height }] } };
+    widenedDefs.set(def, widened);
+  }
+  return widened;
 }
 
 /** Caja local del dibujo realista, si lo hay (para encuadrar miniaturas). */

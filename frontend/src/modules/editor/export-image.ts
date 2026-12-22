@@ -98,6 +98,9 @@ export function stagePng(stage: Konva.Stage, circuit: Circuit, resolve: Resolver
   const ratio = Math.min(PNG_RATIO, PNG_MAX / world.width, PNG_MAX / world.height) / scale;
   const grid = stage.findOne('.grid');
   grid?.hide();
+  // El lienzo no dibuja las piezas que quedan lejos de lo que se ve; en la imagen van todas.
+  const skipped = stage.findOne<Konva.Group>('.circuit')?.getChildren((node) => !node.visible()) ?? [];
+  for (const node of skipped) node.show();
   try {
     const shot = stage.toCanvas({ x: world.x * scale + stage.x(), y: world.y * scale + stage.y(), width: world.width * scale, height: world.height * scale, pixelRatio: ratio });
     // Lienzo auxiliar fuera del documento: fondo del tema y encima la captura.
@@ -112,6 +115,7 @@ export function stagePng(stage: Konva.Stage, circuit: Circuit, resolve: Resolver
     return canvas.toDataURL('image/png');
   } finally {
     grid?.show();
+    for (const node of skipped) node.hide();
   }
 }
 

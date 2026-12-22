@@ -85,7 +85,7 @@ for lib in Wire SPI SoftwareSerial EEPROM; do
   add_lib "$lib" "$WORK/core/libraries/$lib/src" "$CORE_TAG" LGPL-2.1-or-later "arduino/ArduinoCore-avr"
 done
 # Bibliotecas de LIBRARIES
-grep -v '^#' "$HERE/LIBRARIES" | while read -r name repo tag commit license; do
+grep -v '^#' "$HERE/LIBRARIES" | while read -r name repo tag commit license deps; do
   [[ -n "$name" ]] || continue
   clone "$WORK/lib-$name" "$repo" "$tag" "$commit"
   src="$WORK/lib-$name"; [[ -d "$src/src" ]] && src="$src/src"
@@ -97,7 +97,14 @@ grep -v '^#' "$HERE/LIBRARIES" | while read -r name repo tag commit license; do
   fi
   # DHT_U necesita Adafruit_Sensor, que no se incluye: solo DHT.
   [[ "$name" == DHT ]] && rm -f "$src/DHT_U.cpp" "$src/DHT_U.h"
-  add_lib "$name" "$src" "$tag" "$license" "$repo"
+  # De las fuentes de Adafruit_GFX (1,5 MB) solo se incluyen unas pocas.
+  if [[ "$name" == Adafruit_GFX ]]; then
+    rm -rf "$src/fontconvert"
+    find "$src/Fonts" -name '*.h' ! -name 'FreeSans9pt7b.h' ! -name 'FreeSansBold9pt7b.h' ! -name 'FreeSans12pt7b.h' \
+      ! -name 'FreeSansBold18pt7b.h' ! -name 'FreeMono9pt7b.h' ! -name 'Picopixel.h' ! -name 'TomThumb.h' -delete
+  fi
+  # shellcheck disable=SC2086  # deps son varias palabras.
+  add_lib "$name" "$src" "$tag" "$license" "$repo" $deps
 done
 # Bibliotecas propias del repositorio
 cp -r "$HERE/libraries/LiquidCrystal_I2C" "$WORK/lib-LiquidCrystal_I2C"

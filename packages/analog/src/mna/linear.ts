@@ -1,12 +1,23 @@
 /** Pivote mínimo, relativo a la escala de su fila, por debajo del cual la matriz es singular. */
-const RELATIVE_PIVOT = 1e-13;
+export const RELATIVE_PIVOT = 1e-13;
+
+/** Sistema lineal A·x = b que el solver llena elemento a elemento en cada iteración. */
+export interface LinearSystem {
+  readonly size: number;
+  clear(): void;
+  /** Suma a A[row][col]; los índices negativos (tierra) se ignoran. */
+  add(row: number, col: number, value: number): void;
+  addRhs(row: number, value: number): void;
+  /** Resuelve sin modificar el sistema. Lanza SingularMatrixError si no tiene solución única. */
+  solve(): Float64Array;
+}
 
 /**
  * Sistema lineal denso A·x = b resuelto por eliminación gaussiana con pivoteo parcial.
- * Para los circuitos educativos (decenas de nodos) es más rápido que una matriz
- * dispersa; la interfaz permite cambiarlo sin tocar el solver.
+ * Para circuitos pequeños (pocas decenas de nodos) es más rápido que una matriz
+ * dispersa; para los grandes, ver SparseSystem.
  */
-export class DenseSystem {
+export class DenseSystem implements LinearSystem {
   readonly size: number;
   readonly a: Float64Array;
   readonly b: Float64Array;

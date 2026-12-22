@@ -72,9 +72,19 @@ const EXAMPLES: readonly (readonly [string, Project])[] = [...TUTORIALS, ...PRAC
   .filter((p) => p.project.kind !== 'plc' && !p.project.circuit.components.some((c) => c.typeId === 'board.breadboard'))
   .map((p) => [p.id, p.project] as const);
 
+/** Cada ejemplo se monta una sola vez: montarlos todos de nuevo en una prueba roza su límite de tiempo. */
+const assembled = new Map<Project, ReturnType<typeof ready>>();
+function assemble(project: Project): ReturnType<typeof ready> {
+  const known = assembled.get(project);
+  if (known) return known;
+  const result = ready(recipeOf(project));
+  assembled.set(project, result);
+  return result;
+}
+
 describe('asistente: monta cualquier circuito de la Academia a partir de sus piezas y conexiones', () => {
   it.each(EXAMPLES)('%s', (_id, project) => {
-    const { built, recipe } = ready(recipeOf(project));
+    const { built, recipe } = assemble(project);
     const { circuit } = built;
     expect(() => Circuit.parse(circuit)).not.toThrow();
     expect(connections(circuit)).toEqual(connections(project.circuit, uniqueRefs(project.circuit)));
@@ -98,7 +108,7 @@ describe('asistente: monta cualquier circuito de la Academia a partir de sus pie
   });
 
   it('casi todo se une con cables: las etiquetas son la excepción', () => {
-    const labelled = EXAMPLES.filter(([, p]) => ready(recipeOf(p)).built.circuit.labels.length > 0);
+    const labelled = EXAMPLES.filter(([, p]) => assemble(p).built.circuit.labels.length > 0);
     expect(labelled.length).toBeLessThanOrEqual(3);
   });
 });

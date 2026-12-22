@@ -9,10 +9,12 @@ import {
   MOS_MODELS,
   GROUND,
   LED_MODELS,
+  PACKAGE_THERMAL,
   fromSpice,
   mnaOperatingPoint,
   mnaTransient,
   sampleAt,
+  settleHeat,
   toSpice,
   type AnalogCircuit,
   type AnalogResult,
@@ -260,5 +262,26 @@ describe('ngspice y MNA frente a la solución analítica', () => {
     const n = await ngspice(c, analysis);
     const m = mnaTransient(c, analysis.step, analysis.stop);
     expect(maxTranDiff(n, m, 'out')).toBeLessThan(1e-3);
+  });
+});
+
+describe('efecto del calor', () => {
+  const v = (name: string, p: string, dc: number): Element => el({ kind: 'V', name, componentId: name, p, n: '0', dc });
+  const r = (name: string, a: string, b: string, value: number): Element => el({ kind: 'R', name, componentId: name, a, b, value });
+  const heated: [string, string, AnalogCircuit][] = [
+    ['diodo', '1N4007', circuit(['vcc', 'a'], [v('V1', 'vcc', 5), r('R1', 'vcc', 'a', 5), el({ kind: 'D', name: 'D1', componentId: 'x', a: 'a', k: '0', model: DIODE_MODELS['1N4007'] })])],
+    ['bipolar', '2N2222', circuit(['vcc', 'b', 'e'], [v('V1', 'vcc', 12), v('V2', 'b', 1.71), r('R1', 'e', '0', 47), el({ kind: 'Q', name: 'Q1', componentId: 'x', c: 'vcc', b: 'b', e: 'e', model: BJT_MODELS['2N2222'] })])],
+    ['MOSFET', '2N7000', circuit(['vcc', 'g', 'd'], [v('V1', 'vcc', 5), v('V2', 'g', 5), r('R1', 'vcc', 'd', 12), el({ kind: 'M', name: 'M1', componentId: 'x', d: 'd', g: 'g', s: '0', model: MOS_MODELS['2N7000'] })])],
+  ];
+  it.each(heated)('%s: los dos motores llegan al mismo equilibrio', async (_, model, c) => {
+    const options = { ambient: 25, parts: new Map([['x', { package: PACKAGE_THERMAL[model]!, heatsink: 0 }]]) };
+    const spice = await settleHeat(c, async (h) => ({ result: await ngspice(h, { kind: 'op' }) }), options);
+    const mna = await settleHeat(c, (h) => Promise.resolve({ result: mnaOperatingPoint(h) }), options);
+    expect(mna.heat.settled).toBe(true);
+    expect(mna.heat.temperatures.get('x')).toBeGreaterThan(40);
+    expect(Math.abs(spice.heat.temperatures.get('x')! - mna.heat.temperatures.get('x')!)).toBeLessThan(1);
+    // El mismo circuito caliente, resuelto por los dos.
+    const [a, b] = [await ngspice(mna.circuit, { kind: 'op' }), mnaOperatingPoint(mna.circuit)];
+    for (const n of c.nodes) expect(Math.abs(a.voltages[n]![0]! - b.voltages[n]![0]!)).toBeLessThan(2e-3);
   });
 });

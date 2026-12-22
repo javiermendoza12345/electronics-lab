@@ -1,6 +1,6 @@
 import type { Damage } from './damage';
 import type { PropertyValue } from '@elab/component-sdk';
-import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { AnalogCircuit, AnalogResult, HeatOutcome } from '@elab/analog';
 import type { DebugPause, DeviceState } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
@@ -58,6 +58,8 @@ export interface SimulationOutput {
   readonly spice: string | null;
   /** Simulado con el ngspice nativo de la versión de escritorio. */
   readonly native: boolean;
+  /** Equilibrio térmico con el que se simuló; null si no se simuló el efecto del calor. */
+  readonly heat: HeatOutcome | null;
   readonly circuitRevision: number;
 }
 

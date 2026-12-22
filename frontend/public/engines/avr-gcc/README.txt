@@ -12,7 +12,8 @@ Licencias (textos en licenses/):
 - avr-libc: licencia BSD (avr-libc.txt).
 - Núcleo de Arduino, Wire, SPI, SoftwareSerial, EEPROM, Servo, LiquidCrystal, Stepper:
   GNU LGPL 2.1 (LGPL-2.1.txt). Adafruit_NeoPixel: GNU LGPL 3.0. DHT sensor library: MIT
-  (DHT-sensor-library-MIT.txt). LiquidCrystal_I2C: MIT (Electronics Lab).
+  (DHT-sensor-library-MIT.txt). Adafruit_BusIO: MIT (Adafruit-BusIO-MIT.txt). Adafruit_GFX y
+  Adafruit_SSD1306: BSD (Adafruit-GFX-BSD.txt, Adafruit-SSD1306-BSD.txt). LiquidCrystal_I2C: MIT (Electronics Lab).
 
 Código fuente correspondiente
 -----------------------------

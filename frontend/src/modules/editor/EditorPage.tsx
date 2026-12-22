@@ -3,7 +3,7 @@ import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
@@ -47,6 +47,8 @@ import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 import { useTune } from './useTune';
 import { t } from '../../app/i18n';
+import { TourBar, TourCanvasMarks, TourPointer, useTourView } from '../tour/GuidedTour';
+import { launchTour } from '../tour/launch';
 import { LiveBadge } from '../collab/LiveBadge';
 import { PeerOverlay, useSendPresence } from '../collab/PeerOverlay';
 import { useCollab } from '../collab/useCollab';
@@ -305,10 +307,14 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const viewMode = useViewMode();
   const themePreference = useThemePreference();
   const interactive = useEditor((s) => s.project.simulation.analysis === 'interactive');
+  const simulate = () => (interactive ? void realtime.start() : void run());
+  const editorRoot = useRef<HTMLDivElement>(null);
+  const measured = liveFrame !== null || (output !== null && fresh);
+  const tour = useTourView({ projectId: store.getState().project.id, netlist, currents: measured ? (overlay?.ledCurrents ?? null) : null, simulate });
   const getCommands = () =>
     editorCommands({
       store,
-      simulate: () => (interactive ? void realtime.start() : void run()),
+      simulate,
       stop: () => (interactive ? realtime.stop() : stop()),
       save,
       exportProject: () => void onExport(),
@@ -319,13 +325,15 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       collaborate: openCollab,
       publish,
       tutor: tutorLocked ? null : () => setTutorOpen(true),
+      tour: tutorLocked ? null : () => void launchTour(),
       assistant: tutorLocked ? null : openAssistant,
       viewMode,
       theme: themePreference,
     });
 
   return (
-    <div className="flex h-full flex-col bg-slate-50">
+    <div ref={editorRoot} className="flex h-full flex-col bg-slate-50">
+      {tour ? <TourPointer view={tour} root={editorRoot} /> : null}
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
       {paletteOpen ? <CommandPalette getCommands={getCommands} onClose={() => setPaletteOpen(false)} /> : null}
       {studio ? (
@@ -350,6 +358,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
+          {tour ? <TourBar view={tour} /> : null}
           <div ref={canvasArea} className="relative min-h-0 flex-1">
             <CircuitCanvas
               connectivity={conn}
@@ -365,6 +374,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               onTune={tune.onTune}
               tuneOverrides={tune.overrides}
             />
+            {tour ? <TourCanvasMarks view={tour} /> : null}
             {session ? <PeerOverlay session={session} /> : null}
             <LiveBadge session={session} onOpen={openCollab} className="absolute right-3 top-2" />
             {tutorOpen && !tutorLocked ? <TutorPanel onClose={closeTutor} /> : null}
@@ -381,7 +391,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
 }
 
 /** Barra derecha: Propiedades y Netlist, cada una contraíble; la barra entera con Ctrl+Alt+B. */
-function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
+const RightSidebar = memo(function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
   const layout = usePanelLayout();
   if (layout.sidebar) {
     return (
@@ -409,14 +419,14 @@ function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readon
             <PanelRightClose size={14} />
           </PanelButton>
         </div>
-        <div id="properties-body" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
+        <div id="properties-body" data-tour="properties" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
           <PropertiesPanel />
         </div>
       </div>
       <NetlistPanel netlist={netlist} voltages={voltages} collapsed={layout.netlist} onToggle={() => togglePanelLayout('netlist')} />
     </aside>
   );
-}
+});
 
 function ToolHint() {
   const tool = useEditor((s) => s.tool);

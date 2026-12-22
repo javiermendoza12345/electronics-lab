@@ -31,7 +31,7 @@ export function sweepTargets(components: readonly ComponentInstance[], resolve: 
     const def = resolve(component.typeId);
     // La propiedad que da nombre al valor de la pieza, la primera: es la que casi siempre se quiere.
     const props = [...(def?.properties ?? [])].sort((a, b) => Number(b.key === def?.valueProperty) - Number(a.key === def?.valueProperty));
-    // El disipador no cambia el circuito eléctrico.
+    // El disipador no se barre: su 0 no es el mejor, sino que no lleva ninguno.
     return props.flatMap((property) => (property.type === 'number' && property.key !== 'heatsink' ? [{ component, property }] : []));
   });
 }
