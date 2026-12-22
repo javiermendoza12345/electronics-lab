@@ -77,8 +77,8 @@ function partStep(plan: BreadboardPlan, p: PlacedPart): BuildStep {
   switch (body.style) {
     case 'dip': {
       const low = Math.max(...legs.map((l) => holePoint(l.hole).y));
-      const first = legs.filter((l) => holePoint(l.hole).y === low).reduce((m, l) => (l.hole.col < m.hole.col ? l : m));
-      text = t('Ponlo a caballo del canal central, con la muesca hacia la izquierda y la patilla 1 en {0}. Tiene {1} patillas.', { 0: holeName(first.hole, plan.board), 1: legs.length });
+      const [first] = legs.filter((l) => holePoint(l.hole).y === low).sort((m, l) => m.hole.col - l.hole.col);
+      text = t('Ponlo a caballo del canal central, con la muesca hacia la izquierda y la patilla 1 en {0}. Tiene {1} patillas.', { 0: first ? holeName(first.hole, plan.board) : '', 1: legs.length });
       tips.push(t('Endereza las patillas contra la mesa y empuja por los dos lados a la vez para no doblarlas.'));
       if (part.chip) {
         tips.push(t('Hace de {0} del esquema.', { 0: part.chip.units.join(', ') }));

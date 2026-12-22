@@ -430,7 +430,7 @@ class Router {
       done.push(best.strip);
     }
     const outer = (): Hole => {
-      const strip = done.reduce((a, b) => (room(b) > room(a) ? b : a));
+      const strip = done.reduce((a, b) => (room(b) > room(a) ? b : a), done[0] ?? '');
       const holes = this.table.freeHoles(strip);
       // El agujero más cercano al borde de la placa.
       const hole = strip.includes(':T') ? holes[0] : holes.at(-1);
