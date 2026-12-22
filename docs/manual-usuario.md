@@ -34,8 +34,25 @@ para seguir los pasos.
 - **Tus datos se quedan en tu equipo.** Los proyectos se guardan en el almacenamiento del
   navegador (IndexedDB). No se envían a ningún servidor. Si cambias de equipo o de navegador,
   exporta el proyecto a un archivo (ver [sección 11](#11-guardar-exportar-e-importar)).
-- **La forma más rápida de aprender** es ir a la **Academia**, abrir un tutorial y pulsar
+- **Si es tu primera vez**, pulsa **Empezar el recorrido** en la pantalla de inicio (ver
+  [Recorrido guiado](#recorrido-guiado)).
+- **Para seguir aprendiendo**, ve a la **Academia**, abrir un tutorial y pulsar
   **Abrir en el simulador**: tendrás un circuito ya montado para experimentar.
+
+### Recorrido guiado
+
+![Recorrido guiado: marcas 1 y 2 sobre los puntos que hay que unir](img/recorrido-guiado.png)
+
+En unos tres minutos enciendes tu primer LED: colocas la pieza, la conectas, simulas y cambias
+una resistencia para ver qué pasa. Cada paso señala dónde hacer clic y avanza solo cuando el
+circuito está como debe, lo hagas como lo hagas.
+
+- **Hacerlo por mí** completa el paso si te atascas.
+- Si deshaces o borras algo, el recorrido vuelve al paso que falta.
+- Puedes salir con la **X**. Si solo cambias de pantalla, el inicio te ofrece seguir donde lo dejaste.
+- Para repetirlo: **Recorrido guiado** en la pantalla de inicio o en la paleta (**Ctrl+K**).
+
+El circuito, «Mi primer circuito», queda guardado en tus proyectos como cualquier otro.
 
 ## 2. Panel de proyectos
 

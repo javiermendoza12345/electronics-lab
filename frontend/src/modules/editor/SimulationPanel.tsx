@@ -153,7 +153,7 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
           <Square size={14} /> {t('Detener')}
         </button>
       ) : (
-        <button type="button" onClick={onRun} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
+        <button type="button" onClick={onRun} data-tour="run" className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
           <Play size={14} /> {t('Simular')}
         </button>
       )}

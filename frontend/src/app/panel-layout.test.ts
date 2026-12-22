@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXPANDED, initialLayout, parsePanelLayout, toggleAll, togglePanel } from './panel-layout';
+import { EXPANDED, initialLayout, parsePanelLayout, reveal, toggleAll, togglePanel } from './panel-layout';
 
 describe('paneles del editor', () => {
   it('por defecto todo está desplegado y se descartan valores no válidos', () => {
@@ -7,6 +7,12 @@ describe('paneles del editor', () => {
     expect(parsePanelLayout('no es json')).toEqual(EXPANDED);
     expect(parsePanelLayout('42')).toEqual(EXPANDED);
     expect(parsePanelLayout('{"library":true,"netlist":"sí","otro":true}')).toEqual({ ...EXPANDED, library: true });
+  });
+
+  it('despliega lo que hace falta y, con poco ancho, contrae el lateral contrario', () => {
+    const closed = { ...EXPANDED, library: true, sidebar: true };
+    expect(reveal(closed, ['library'], false)).toEqual({ ...EXPANDED, sidebar: true });
+    expect(reveal({ ...EXPANDED, library: false, sidebar: true }, ['sidebar', 'properties'], true)).toEqual({ ...EXPANDED, library: true });
   });
 
   it('contrae y despliega un panel', () => {
