@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Asistente que arma un circuito desde una descripción: copias las instrucciones en tu chat de IA, pegas su respuesta y el circuito aparece colocado y cableado.", "en": "Assistant that builds a circuit from a description: copy the instructions into your AI chat, paste its reply and the circuit appears placed and wired." },
+      { "es": "La respuesta se comprueba antes de añadirla: piezas, terminales, valores y fallos típicos, con una corrección lista para copiar.", "en": "The reply is checked before it is added: parts, pins, values and common mistakes, with a correction ready to copy." }
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-22",
     "changes": [

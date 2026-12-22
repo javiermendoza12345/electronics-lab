@@ -1,6 +1,6 @@
 import { checkPropertyValue, defaultProps, type PropertyValue } from '@elab/component-sdk';
 import type { Circuit, ComponentInstance, GridPoint, Junction, NetLabel, Wire, WireEnd } from '@elab/schema';
-import { componentBounds, endPosition, nearestOnPath, orthogonalPath, wirePath, type Resolver } from './geometry';
+import { circuitBounds, componentBounds, endPosition, nearestOnPath, orthogonalPath, wirePath, type Resolver } from './geometry';
 import { idsOf, key, type ItemKey, type Selection } from './selection';
 import { t } from '../../app/i18n';
 
@@ -329,6 +329,52 @@ export function pasteFragment(
       labels: [...circuit.labels, ...labels],
     },
     selection,
+  };
+}
+
+const INSERT_GAP = 8;
+const GROUND_LABELS = new Set(['GND', '0']);
+
+/**
+ * Añade un circuito nuevo, cuyos identificadores no existen todavía, a la derecha de lo que ya
+ * hay (o centrado si está vacío). Conserva los identificadores, porque los programas de las
+ * placas apuntan a ellos, y cambia solo las referencias y etiquetas que ya estén en uso.
+ */
+export function insertFragment(circuit: Circuit, ctx: EditContext, fragment: Circuit): { circuit: Circuit; selection: Selection } {
+  const here = circuitBounds(circuit, ctx.resolve);
+  const box = circuitBounds(fragment, ctx.resolve) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const target = here ? { x: here.x + here.width + INSERT_GAP, y: here.y } : { x: -box.width / 2, y: -box.height / 2 };
+  const dx = Math.ceil(target.x - box.x);
+  const dy = Math.round(target.y - box.y);
+  const shift = (p: GridPoint): GridPoint => ({ x: p.x + dx, y: p.y + dy });
+
+  const used = new Set(circuit.components.map((c) => c.ref.toUpperCase()));
+  const taken = new Set(fragment.components.map((c) => c.ref));
+  const components = fragment.components.map((c) => {
+    let ref = c.ref;
+    if (used.has(ref.toUpperCase())) {
+      ref = nextRef(circuit, ctx.resolve(c.typeId)?.refPrefix ?? withoutTrailingDigits(ref), taken);
+      taken.add(ref);
+    }
+    return { ...c, ref, position: shift(c.position) };
+  });
+  const names = new Set(circuit.labels.map((l) => l.name));
+  const renamed = new Map<string, string>();
+  for (const { name } of fragment.labels) {
+    if (renamed.has(name)) continue;
+    let next = name;
+    if (!GROUND_LABELS.has(name)) for (let n = 2; names.has(next); n++) next = `${name}_${n}`;
+    names.add(next);
+    renamed.set(name, next);
+  }
+  return {
+    circuit: {
+      components: [...circuit.components, ...components],
+      junctions: [...circuit.junctions, ...fragment.junctions.map((j) => ({ ...j, position: shift(j.position) }))],
+      wires: [...circuit.wires, ...fragment.wires.map((w) => ({ ...w, points: w.points.map(shift) }))],
+      labels: [...circuit.labels, ...fragment.labels.map((l) => ({ ...l, name: renamed.get(l.name) ?? l.name, position: shift(l.position) }))],
+    },
+    selection: new Set<ItemKey>(components.map((c) => key('c', c.id))),
   };
 }
 
