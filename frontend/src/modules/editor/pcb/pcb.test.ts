@@ -6,7 +6,9 @@ import { EMPTY_CIRCUIT, addComponent, addLabel, addWire, pinEnd, type EditContex
 import { PRACTICE_PROJECTS } from '../../../../../content/practice/index';
 import { gerberFiles } from './gerber';
 import { pcbLayout, type PcbLayout } from './layout';
+import { runDrc } from './drc';
 import { pdfString, sheetsPdf } from './pdf';
+import { PCB_RULES } from './rules';
 import { pcbSheets } from './sheets';
 
 const catalog = createCatalog();
@@ -189,6 +191,30 @@ describe('placa de todas las prácticas', () => {
       // Las piezas propias usan su huella; los puentes nunca salen de la placa.
       for (const part of l.parts) if (!part.external) expect(part.footprint).toBeDefined();
     }
+  });
+
+  it('a una cara pasa la revisión de reglas: sin cortos ni redes sin unir', () => {
+    for (const p of PRACTICE_PROJECTS) {
+      const errors = runDrc(pcbLayout(p.project.circuit, resolve), PCB_RULES.fab).issues.filter((i) => i.severity === 'error');
+      expect(`${p.id}: ${errors.map((e) => e.text).join('; ')}`).toBe(`${p.id}: `);
+    }
+  });
+
+  it('dos cables de redes distintas que van uno sobre otro no se funden en una pista', () => {
+    const c = ctx();
+    let circuit = EMPTY_CIRCUIT;
+    const add = (x: number, y: number): string => {
+      const r = addComponent(circuit, c, 'passive.resistor', { x, y });
+      circuit = r.circuit;
+      return r.id;
+    };
+    const [r1, r2, r3, r4] = [add(0, 0), add(20, 0), add(0, 10), add(20, 10)];
+    const right = (id: string) => pinEnd(id, '2');
+    const left = (id: string) => pinEnd(id, '1');
+    // Los dos bajan al mismo pasillo (y = 5) y comparten el tramo del medio.
+    circuit = addWire(circuit, c, right(r1), left(r2), [{ x: 6, y: 0 }, { x: 6, y: 5 }, { x: 14, y: 5 }, { x: 14, y: 0 }]).circuit;
+    circuit = addWire(circuit, c, right(r3), left(r4), [{ x: 8, y: 10 }, { x: 8, y: 5 }, { x: 12, y: 5 }, { x: 12, y: 10 }]).circuit;
+    expect(runDrc(pcbLayout(circuit, resolve), PCB_RULES.fab).issues.filter((i) => i.severity === 'error')).toEqual([]);
   });
 
   it('el Gerber de cada práctica trae todas las capas y un agujero por pad', () => {
