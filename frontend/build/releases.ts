@@ -25,6 +25,9 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const APP = 'frontend/src/app';
 const DIR = `${APP}/releases`;
 
+/** Ruta fija de git, sin buscarlo en el PATH: una carpeta escribible ahí podría suplantarlo. */
+const GIT = ['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git', String.raw`C:\Program Files\Git\cmd\git.exe`].find((path) => existsSync(path));
+
 interface Batch {
   readonly date: string;
   readonly files: readonly string[];
@@ -54,7 +57,10 @@ export function readReleases(repo: string = REPO): BuiltRelease[] {
 
 /** Archivos de novedades que añadió cada commit de la línea principal, del más antiguo al más nuevo. */
 function mergedBatches(repo: string): Batch[] {
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const git = (...args: string[]) => {
+    if (!GIT) throw new Error('No se encontró git para calcular la versión.');
+    return execFileSync(GIT, ['-c', 'core.quotePath=false', ...args], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  };
   let log: string;
   try {
     // Con el historial cortado saldría otro número: en CI es un error (fetch-depth: 0).
@@ -62,7 +68,7 @@ function mergedBatches(repo: string): Batch[] {
     log = git('log', '--first-parent', '--diff-merges=first-parent', '--no-renames', '--diff-filter=A', '--reverse', '--format=%x00%cs', '--name-only', 'HEAD', '--', DIR);
   } catch (error) {
     if (process.env['CI']) throw error;
-    // Sin git (código descargado en un zip): todo lo pendiente cuenta como una sola versión.
+    // Sin git o sin historial (código descargado en un zip): todo lo pendiente cuenta como una sola versión.
     return [];
   }
   return log
