@@ -1,0 +1,22 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "La versión de escritorio avisa cuando hay una versión nueva, la descarga y se actualiza sola.", "en": "The desktop version tells you when there is a new version, downloads it and updates itself." },
+      { "es": "El número de versión y la lista de novedades se ven en el panel de proyectos.", "en": "The version number and the list of what's new are shown in the projects panel." }
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "2026-12-21",
+    "changes": [
+      { "es": "Editor de circuitos con simulación analógica, digital, Arduino y PLC.", "en": "Circuit editor with analog, digital, Arduino and PLC simulation." },
+      { "es": "ATtiny85, Raspberry Pi Pico y ESP32, con depurador paso a paso y analizador lógico.", "en": "ATtiny85, Raspberry Pi Pico and ESP32, with a step-by-step debugger and a logic analyzer." },
+      { "es": "Barrido, Monte Carlo, temperatura de las piezas y radio de FM a su frecuencia real en el escritorio.", "en": "Sweep, Monte Carlo, part temperature and FM radio at its real frequency on the desktop." },
+      { "es": "Placa de una o dos caras: PDF para calcar, Gerber, vista 3D, reglas de diseño y lista de materiales.", "en": "One- or two-sided board: PDF to trace, Gerber, 3D view, design rules and bill of materials." },
+      { "es": "Academia, prácticas, retos, exámenes y tutor de circuitos, en español e inglés.", "en": "Academy, practice projects, challenges, exams and a circuit tutor, in Spanish and English." },
+      { "es": "Edición entre varias personas, galería e historial de versiones de cada proyecto.", "en": "Editing with other people, gallery and version history for each project." }
+    ]
+  }
+]

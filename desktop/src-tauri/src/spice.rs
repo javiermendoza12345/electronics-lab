@@ -19,6 +19,12 @@ use tauri::Manager;
 #[derive(Default)]
 pub struct SpiceState(Arc<AtomicBool>);
 
+impl SpiceState {
+    pub fn stop(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
 const MAX_WALL_TIME: Duration = Duration::from_secs(300);
 const MAX_NETLIST_BYTES: usize = 4 * 1024 * 1024;
 /// Tamaño máximo del resultado: el mismo que comprueba el frontend antes de simular.
@@ -120,7 +126,7 @@ pub async fn ngspice_run(app: tauri::AppHandle, state: tauri::State<'_, SpiceSta
 
 #[tauri::command]
 pub fn ngspice_stop(state: tauri::State<'_, SpiceState>) {
-    state.0.store(true, Ordering::SeqCst);
+    state.stop();
 }
 
 fn simulate(program: &Path, netlist: &str, cancel: &AtomicBool) -> Result<Vec<u8>, String> {

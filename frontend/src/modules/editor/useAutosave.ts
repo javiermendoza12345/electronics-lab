@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsActiveTab } from '../../app/active-tab';
+import { registerEditor } from '../../app/unsaved';
 import { projectEvents, projects, type ProjectChange } from '../../storage';
 import { contentKey } from '../../storage/content-key';
 import type { Project } from '@elab/schema';
@@ -101,6 +102,16 @@ export function useAutosave<S extends { readonly revision: number }>(store: Stor
   );
   const flush = useCallback(() => save(false), [save]);
   const keepMine = useCallback(() => save(true), [save]);
+
+  // Antes de cerrar para actualizar la aplicación se guarda todo lo abierto.
+  useEffect(
+    () =>
+      registerEditor(async () => {
+        await flush();
+        return store.getState().revision === savedRevision.current;
+      }),
+    [store, flush],
+  );
 
   // Avisos de otras pestañas (y del panel de proyectos de esta) sobre el mismo proyecto.
   useEffect(() => {

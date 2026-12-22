@@ -64,3 +64,22 @@ test('la barra del editor nunca se sale de la pantalla: con poco ancho baja a ot
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `ancho de la página a ${width} px`).toBeLessThanOrEqual(width);
   }
 });
+
+test('el número de versión abre las novedades y avisa después de actualizar', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/');
+  const version = page.getByRole('button', { name: /^Versión \d+\.\d+\.\d+/ });
+  // En la primera visita no hay nada que avisar.
+  await expect(version).not.toContainText('Novedades');
+  await page.evaluate(() => localStorage.setItem('elab.seenVersion', '0.0.1'));
+  await page.reload();
+  await expect(version).toContainText('Novedades');
+  await version.click();
+  const dialog = page.getByRole('dialog', { name: 'Novedades' });
+  await expect(dialog.getByRole('heading', { name: /Versión 0\.1\.0/ })).toBeVisible();
+  // Buscar actualizaciones solo existe en la aplicación de escritorio.
+  await expect(dialog.getByRole('button', { name: 'Buscar actualizaciones' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(version).not.toContainText('Novedades');
+  expect(problems).toEqual([]);
+});

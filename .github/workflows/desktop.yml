@@ -1,15 +1,23 @@
 name: Escritorio
 
-# Instaladores de la versión de escritorio (Tauri) para Windows, macOS y Linux. Se
-# construyen a mano (Actions → Escritorio → Run workflow), con cada etiqueta v* y en los PR
-# que tocan la parte de escritorio. Los instaladores quedan como artefactos del run.
+# Instaladores de la versión de escritorio (Tauri) para Windows, macOS y Linux.
+#
+# - En main, si la primera versión de frontend/src/app/releases.json todavía no está
+#   publicada, se construye, se firma y se publica como Release; las aplicaciones instaladas
+#   se actualizan desde ahí. Ocurre al cambiar ese archivo o a mano (Actions → Escritorio →
+#   Run workflow). Necesita la clave de firma: ver desktop/README.md.
+# - En los PR que tocan la parte de escritorio, y a mano si no hay nada que publicar, los
+#   instaladores quedan solo como artefactos del run, firmados con una clave de usar y tirar.
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['frontend/src/app/releases.json']
   pull_request:
     paths:
       - 'desktop/**'
+      - 'scripts/desktop-*.mjs'
+      - 'frontend/src/app/releases.json'
       - 'frontend/src/hardware/**'
       - 'frontend/src/simulation/engines/ngspice/**'
       - 'engines-build/ngspice/**'
@@ -18,8 +26,62 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Dos publicaciones a la vez se pisarían; los PR van por separado.
+  group: escritorio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.decide.outputs.tag }}
+      publish: ${{ steps.decide.outputs.publish }}
+      build: ${{ steps.decide.outputs.build }}
+      test-key: ${{ steps.test-key.outputs.key }}
+      test-pub: ${{ steps.test-key.outputs.pub }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: ¿Hay una versión por publicar?
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && vars.TAURI_UPDATER_PUBKEY != '' }}
+        run: |
+          tag="v$(jq -r '.[0].version' frontend/src/app/releases.json)"
+          publish=false
+          if [ "$EVENT" != pull_request ] && [ "$REF" = refs/heads/main ]; then
+            published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
+            if grep -qxF "$tag" <<<"$published"; then
+              echo "::notice::$tag ya está publicada."
+            elif [ "$HAS_KEY" = true ]; then
+              publish=true
+            else
+              echo "::warning::$tag no se publica: falta el secreto TAURI_SIGNING_PRIVATE_KEY o la variable TAURI_UPDATER_PUBKEY (ver desktop/README.md)."
+            fi
+          fi
+          # Un push a main solo construye si va a publicar.
+          build=true
+          if [ "$EVENT" = push ] && [ "$publish" = false ]; then build=false; fi
+          { echo "tag=$tag"; echo "publish=$publish"; echo "build=$build"; } | tee -a "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: steps.decide.outputs.publish != 'true' && steps.decide.outputs.build == 'true'
+      # No protege nada: solo sirve para que los PR recorran el mismo camino que una
+      # publicación. Las aplicaciones firmadas con ella no buscan actualizaciones.
+      - name: Clave de firma de usar y tirar
+        id: test-key
+        if: steps.decide.outputs.publish != 'true' && steps.decide.outputs.build == 'true'
+        run: |
+          pnpm install --frozen-lockfile --filter @elab/desktop
+          pnpm --filter @elab/desktop exec tauri signer generate --ci -w "$RUNNER_TEMP/prueba.key" > /dev/null
+          echo "key=$(cat "$RUNNER_TEMP/prueba.key")" >> "$GITHUB_OUTPUT"
+          echo "pub=$(cat "$RUNNER_TEMP/prueba.key.pub")" >> "$GITHUB_OUTPUT"
+
   bundle:
+    needs: version
+    if: needs.version.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -59,15 +121,80 @@ jobs:
       - name: Pruebas de la parte nativa
         working-directory: desktop/src-tauri
         run: cargo test
-      - name: Construir los instaladores
-        run: pnpm --filter @elab/desktop build
+      - name: Construir los instaladores de prueba
+        if: needs.version.outputs.publish != 'true'
+        shell: bash
+        env:
+          TAURI_UPDATER_PUBKEY: ${{ needs.version.outputs.test-pub }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ needs.version.outputs.test-key }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          node scripts/desktop-updater-config.mjs desktop/updater.conf.json
+          pnpm --filter @elab/desktop build --config updater.conf.json
+      - name: Construir los instaladores que se publican
+        if: needs.version.outputs.publish == 'true'
+        shell: bash
+        env:
+          ELAB_PUBLISH: 'true'
+          TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          node scripts/desktop-updater-config.mjs desktop/updater.conf.json
+          pnpm --filter @elab/desktop build --config updater.conf.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: electronics-lab-${{ matrix.name }}
           path: |
-            desktop/src-tauri/target/release/bundle/msi/*.msi
-            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi*
+            desktop/src-tauri/target/release/bundle/nsis/*.exe*
             desktop/src-tauri/target/release/bundle/dmg/*.dmg
-            desktop/src-tauri/target/release/bundle/deb/*.deb
-            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz*
+            desktop/src-tauri/target/release/bundle/deb/*.deb*
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage*
           if-no-files-found: error
+
+  # Junta los tres sistemas, comprueba las firmas y escribe latest.json. También en los PR,
+  # para que un fallo se vea antes de publicar.
+  prepare:
+    needs: [version, bundle]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Preparar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAURI_UPDATER_PUBKEY: ${{ needs.version.outputs.publish == 'true' && vars.TAURI_UPDATER_PUBKEY || needs.version.outputs.test-pub }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'electronics-lab-*' --dir artefactos
+          node scripts/desktop-release.mjs artefactos release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  publish:
+    needs: [version, prepare]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      # gh sube todos los archivos a un borrador y lo publica al final: nadie ve una
+      # versión a medias.
+      - name: Publicar la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name release --dir release
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Electronics Lab ${TAG#v}" --notes-file release/notas.md --latest release/archivos/*

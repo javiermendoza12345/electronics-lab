@@ -1,15 +1,18 @@
 //! Electronics Lab de escritorio: la aplicación web dentro de la vista web del sistema y,
 //! además, acceso a los puertos serie para subir programas a un Arduino real por USB y un
-//! ngspice nativo para las simulaciones que no caben en el navegador.
+//! ngspice nativo para las simulaciones que no caben en el navegador, y actualizaciones firmadas.
 
 mod serial;
 mod spice;
+mod update;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(serial::SerialState::default())
         .manage(spice::SpiceState::default())
+        .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             serial::serial_ports,
             serial::serial_open,
@@ -21,6 +24,10 @@ pub fn run() {
             spice::ngspice_available,
             spice::ngspice_run,
             spice::ngspice_stop,
+            update::update_supported,
+            update::update_check,
+            update::update_download,
+            update::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Electronics Lab");

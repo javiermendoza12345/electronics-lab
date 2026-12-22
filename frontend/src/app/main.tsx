@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../styles/index.css';
 import { App } from './App';
+import { startDesktopUpdates } from './desktop-update';
 import { registerServiceWorker } from './pwa';
 import { initLang } from './i18n';
 import { initTheme } from './theme';
@@ -24,3 +25,4 @@ createRoot(root).render(
   </StrictMode>,
 );
 registerServiceWorker();
+startDesktopUpdates();

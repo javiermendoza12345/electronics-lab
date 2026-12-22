@@ -7,6 +7,7 @@ import { academyHref, editorHref, navigate, practicesHref } from '../../app/rout
 import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 import { t } from '../../app/i18n';
+import { VersionButton } from './VersionButton';
 
 type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[] } | null;
 
@@ -75,7 +76,10 @@ export function Dashboard() {
         <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="card animate-slide-up overflow-hidden">
             <div className="border-b border-slate-200 bg-gradient-to-br from-blue-50 to-transparent p-6">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Electronics Lab')}</h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('Electronics Lab')}</h1>
+                <VersionButton />
+              </div>
               <p className="mt-1 max-w-2xl text-sm text-slate-600">
                 {t('Diseña esquemas, simula circuitos analógicos y digitales, programa Arduino y PLC. Tus proyectos se guardan solo en este navegador; exporta un archivo para llevarlos a otro equipo.')}
               </p>
