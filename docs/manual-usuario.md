@@ -218,6 +218,24 @@ resistencia en serie), un **LED al revés**, una **resistencia de 1/4 W sobrecar
 la Academia que lo enseña, que se abre en otra pestaña. Pulsa el nombre de la pieza para
 seleccionarla.
 
+### Armar un circuito desde una descripción
+
+Pulsa la **varita** de la barra superior (o búscalo en Ctrl+K). El asistente prepara el encargo y monta
+el resultado; el modelo de lenguaje lo pones tú, en el chat de IA que prefieras:
+
+1. **Describe el circuito**: qué debe hacer, con qué se alimenta y qué piezas quieres usar.
+2. **Copiar instrucciones** y pégalas en tu chat. Llevan tu descripción y la lista de piezas.
+3. **Pega aquí su respuesta**. Verás el circuito ya colocado y cableado, con su explicación.
+
+**Añadir al circuito** lo pone en el lienzo, al lado de lo que ya tengas, y se deshace de una vez con
+Ctrl+Z. Si incluye una placa, su programa queda en la pestaña **Programa**.
+
+Antes de añadirlo se comprueba que las piezas, los terminales y los valores existan, que haya tierra
+y que no haya cortocircuitos. Si algo falla, **Copiar corrección** te da el mensaje para pedir el
+arreglo en el mismo chat. El tutor avisa además de lo que se montaría pero no funcionaría bien, como
+un LED sin resistencia. La aplicación no envía nada, y la IA puede equivocarse: revisa el resultado.
+Durante un examen sin ayudas el asistente está desactivado.
+
 ### Tutor: ¿por qué no funciona?
 
 ![El tutor explica por qué el relé no se activa](img/tutor.png)

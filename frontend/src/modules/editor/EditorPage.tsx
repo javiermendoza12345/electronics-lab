@@ -64,6 +64,8 @@ type Loaded =
 const Board3DView = lazy(() => import('./pcb/Board3DView'));
 /** Yjs y la conexión entre navegadores solo se descargan al invitar a alguien. */
 const CollabDialog = lazy(() => import('../collab/CollabDialog'));
+/** Asistente que arma un circuito desde una descripción: se carga al abrirlo. */
+const AssistantDialog = lazy(() => import('./AssistantDialog'));
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 /** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
 const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
@@ -145,10 +147,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const session = useCollab(store, currentProject);
   const canvasArea = useRef<HTMLDivElement>(null);
   useSendPresence(session, canvasArea);
-  const [dialog, setDialog] = useState<'versions' | 'collab' | null>(null);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const openVersions = useCallback(() => setDialog('versions'), []);
   const openCollab = useCallback(() => setDialog('collab'), []);
+  const openAssistant = useCallback(() => setDialog('assistant'), []);
   const publish = useCallback(() => navigate(galleryShareHref(store.getState().project.id)), [store]);
   const getProject = useCallback(() => currentProject(store.getState()), [store]);
   const circuit = useEditor((s) => s.history.present);
@@ -299,7 +302,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   usePaletteShortcut(togglePalette);
   const [tutorOpen, setTutorOpen] = useState(false);
   const closeTutor = useCallback(() => setTutorOpen(false), []);
-  // En un examen sin ayudas el tutor no está disponible, ni siquiera en otro proyecto.
+  // En un examen sin ayudas ni el tutor ni el asistente están disponibles, ni siquiera en otro proyecto.
   const tutorLocked = useHelpLocked();
   const viewMode = useViewMode();
   const themePreference = useThemePreference();
@@ -323,6 +326,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       publish,
       tutor: tutorLocked ? null : () => setTutorOpen(true),
       tour: tutorLocked ? null : () => void launchTour(),
+      assistant: tutorLocked ? null : openAssistant,
       viewMode,
       theme: themePreference,
     });
@@ -345,10 +349,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       ) : null}
       {dialog ? (
         <Suspense fallback={null}>
-          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} />}
+          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : null}
+          {dialog === 'collab' ? <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} /> : null}
+          {dialog === 'assistant' && !tutorLocked ? <AssistantDialog onClose={closeDialog} /> : null}
         </Suspense>
       ) : null}
-      <Toolbar onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">

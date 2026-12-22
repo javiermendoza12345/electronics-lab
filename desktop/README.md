@@ -10,7 +10,8 @@ puede hacer: **subir el programa a un Arduino Uno o Nano real por USB** en cualq
 ## Descargar los instaladores
 
 En la [última Release](https://github.com/javiermendoza12345/electronics-lab/releases/latest):
-`.exe` o `.msi` (Windows), `.dmg` (macOS con Apple Silicon) y `.AppImage` o `.deb` (Linux).
+`.exe` o `.msi` (Windows), `.AppImage` o `.deb` (Linux) y `.dmg` (macOS con Apple Silicon, que a
+veces llega un poco más tarde que los demás).
 
 Los instaladores no llevan certificado de Microsoft ni de Apple: Windows SmartScreen y macOS Gatekeeper avisarán la
 primera vez («Más información → Ejecutar de todas formas» en Windows; clic derecho → Abrir en macOS).
@@ -30,9 +31,10 @@ hay que instalar la 0.2.0 a mano. Las compiladas en local tampoco.
 
 1. Añade la versión y sus novedades (en español e inglés) al principio de
    `frontend/src/app/releases.json` y pon el mismo número en `desktop/package.json`.
-2. Al llegar a `main`, el flujo **Escritorio** construye los tres sistemas, los firma y publica la
-   Release `vX.Y.Z`. Si falla un sistema (a veces GitHub no tiene un macOS libre), no se publica
-   nada: en el run, **Re-run failed jobs**.
+2. Al llegar a `main`, el flujo **Escritorio** construye y firma los tres sistemas. La Release
+   `vX.Y.Z` sale con Windows y Linux en cuanto terminan los dos, y macOS se añade después. Si
+   GitHub no tiene un macOS libre, ese trabajo falla sin afectar a los demás: en el run, **Re-run
+   failed jobs**. Hasta entonces, en macOS la aplicación no ofrece la versión nueva.
 
 En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar.
 
