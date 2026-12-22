@@ -11,12 +11,23 @@ import { OPAMP_MIN_HALF, SWITCH_ARG_LIMIT } from './mna/devices.js';
  *   y ambos motores resuelvan exactamente el mismo circuito.
  * - Transistores: BJT de Gummel-Poon con solo IS, BF y BR, y MOSFET de nivel 1 con
  *   W = L = 100 µm y el sustrato en la fuente, las mismas ecuaciones que el solver MNA.
+ * - Los diodos conectados a un transformador llevan capacidad de unión ({@link WINDING_DIODE_CAPACITANCE}).
  * - El operacional es una fuente B con la misma expresión que usa el solver MNA.
  * - El transitorio usa `uic`: las fuentes se conectan en t = 0 y condensadores y
  *   bobinas parten de sus valores iniciales.
  */
 
 export const GMIN_RESISTANCE = 1e12;
+
+/**
+ * Capacidad de unión (F), constante (M = 0), de los diodos conectados a un transformador; es
+ * la de un 1N4007. Sin ella, cuando los diodos de un rectificador se cortan, la corriente de
+ * la inductancia de dispersión no tiene por dónde seguir: ngspice reduce el paso sin fin o
+ * aborta con «Timestep too small». El solver MNA no la necesita porque su paso es fijo, y a
+ * las frecuencias de un transformador el resultado es el mismo. Los demás diodos no la
+ * llevan: desintonizaría las radios y ngspice no completaría el multivibrador con LED.
+ */
+export const WINDING_DIODE_CAPACITANCE = 15e-12;
 
 export interface SpiceDeck {
   readonly text: string;
@@ -50,9 +61,11 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
   const lines = [`* ${title.replace(/[\r\n]/g, ' ')}`];
   const models = new Map<string, string>();
   const branchOf = new Map<string, string>();
-  for (const e of circuit.elements) {
+  const windingDiodes = diodesOnWindings(circuit.elements);
+  for (const original of circuit.elements) {
+    const e = original.kind === 'D' && windingDiodes.has(original) ? { ...original, model: { ...original.model, name: `${original.model.name}_CJ` } } : original;
     lines.push(elementLine(e, node));
-    const model = modelLine(e);
+    const model = modelLine(e, windingDiodes.has(original));
     if (model) models.set(model[0], model[1]);
     if (e.kind === 'X') models.set(`x:${e.subckt}`, e.definition);
     if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
@@ -68,7 +81,9 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
   return { text: lines.join('\n'), nodeOf, branchOf };
 }
 
-const diodeModel = (m: DiodeModel): string => `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)})`;
+const JUNCTION_CAPACITANCE = ` CJO=${num(WINDING_DIODE_CAPACITANCE)} M=0`;
+const diodeModel = (m: DiodeModel, capacitance: boolean): string =>
+  `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)}${capacitance ? JUNCTION_CAPACITANCE : ''})`;
 const bjtModel = (m: BjtModel): string => {
   const emission = m.nf === undefined ? '' : ` NF=${num(m.nf)} NR=${num(m.nf)}`;
   return `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)}${emission})`;
@@ -76,9 +91,61 @@ const bjtModel = (m: BjtModel): string => {
 const mosModel = (m: MosModel): string =>
   `.model ${m.name} ${m.polarity.toUpperCase()}(LEVEL=1 VTO=${num(m.vto)} KP=${num(m.kp)} LAMBDA=${num(m.lambda)} IS=${num(m.is)})`;
 
+/** Lo que hay en un nodo, visto desde la corriente de un devanado. */
+interface NodeLinks {
+  /** Nodos al otro lado de resistencias, bobinas, contactos y amperímetros. */
+  readonly series: string[];
+  readonly diodes: Element[];
+  /** Hay un condensador. */
+  capacitor: boolean;
+}
+
+function linksByNode(elements: readonly Element[]): ReadonlyMap<string, NodeLinks> {
+  const links = new Map<string, NodeLinks>();
+  const at = (id: string): NodeLinks => {
+    const known = links.get(id);
+    if (known) return known;
+    const created: NodeLinks = { series: [], diodes: [], capacitor: false };
+    links.set(id, created);
+    return created;
+  };
+  const join = (a: string, b: string): void => {
+    at(a).series.push(b);
+    at(b).series.push(a);
+  };
+  for (const e of elements) {
+    if (e.kind === 'R' || e.kind === 'L' || e.kind === 'G') join(e.a, e.b);
+    else if (e.kind === 'V') join(e.p, e.n);
+    else if (e.kind === 'D') [e.a, e.k].forEach((id) => at(id).diodes.push(e));
+    else if (e.kind === 'C') [e.a, e.b].forEach((id) => (at(id).capacitor = true));
+  }
+  return links;
+}
+
+/**
+ * Diodos conectados a un devanado de un transformador, directamente o a través de
+ * resistencias, bobinas, contactos o amperímetros. No se sigue más allá de tierra, de otro
+ * diodo ni de un condensador: ahí la corriente ya tiene camino.
+ */
+function diodesOnWindings(elements: readonly Element[]): ReadonlySet<Element> {
+  const found = new Set<Element>();
+  const pending = elements.flatMap((e) => (e.kind === 'XF' ? [e.p1, e.n1, e.p2, e.n2] : []));
+  if (pending.length === 0) return found;
+  const links = linksByNode(elements);
+  const seen = new Set<string>([GROUND]);
+  for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
+    const node = links.get(id);
+    if (!node || seen.has(id)) continue;
+    seen.add(id);
+    node.diodes.forEach((d) => found.add(d));
+    if (node.diodes.length === 0 && !node.capacitor) pending.push(...node.series);
+  }
+  return found;
+}
+
 /** Línea `.model` que necesita el elemento, con su nombre. */
-function modelLine(e: Element): readonly [string, string] | undefined {
-  if (e.kind === 'D') return [e.model.name, diodeModel(e.model)];
+function modelLine(e: Element, junctionCapacitance: boolean): readonly [string, string] | undefined {
+  if (e.kind === 'D') return [e.model.name, diodeModel(e.model, junctionCapacitance)];
   if (e.kind === 'Q') return [e.model.name, bjtModel(e.model)];
   if (e.kind === 'M') return [e.model.name, mosModel(e.model)];
   return undefined;

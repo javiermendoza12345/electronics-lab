@@ -1,11 +1,19 @@
 [
   {
-    "version": "0.4.0",
+    "version": "0.5.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "El calor cambia el comportamiento de diodos, LED, transistores, Zener y reguladores: la simulación busca la temperatura a la que se equilibra cada pieza.", "en": "Heat changes how diodes, LEDs, transistors, Zeners and regulators behave: the simulation finds the temperature at which each part settles." },
       { "es": "Un regulador demasiado caliente se protege y baja su salida, y un transistor mal polarizado se embala.", "en": "An overheated regulator protects itself and lowers its output, and a badly biased transistor goes into thermal runaway." },
       { "es": "Con la casilla «Efecto del calor» se vuelve a simular todo a 27 °C.", "en": "Use the “Heat effect” checkbox to go back to simulating everything at 27 °C." }
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Los rectificadores con transformador ya terminan de simular con ngspice.", "en": "Rectifiers with a transformer now finish simulating with ngspice." },
+      { "es": "Todas las prácticas, los retos y los tutoriales analógicos se comprueban con ngspice antes de publicar cada versión.", "en": "All analog practice projects, challenges and tutorials are checked with ngspice before each version is published." }
     ]
   },
   {

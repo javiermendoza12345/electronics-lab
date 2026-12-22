@@ -109,10 +109,25 @@ function verifyAnalog(project: Project, checks: readonly Check[]): CheckResult[]
     if (e instanceof MnaError) return failAll(checks, say('El simulador no pudo resolver el circuito: {0}', e.message));
     throw e;
   }
+  return analogResults(circuit, { op, tran }, checks);
+}
+
+/** Punto de operación y transitorio de un circuito; null si no se calculó. */
+interface AnalogResults {
+  readonly op: AnalogResult | null;
+  readonly tran: AnalogResult | null;
+}
+
+/** Comprueba lecturas, LED y actuadores sobre resultados ya calculados, con el motor que sea. */
+export function checkAnalogResults(project: Project, circuit: AnalogCircuit, results: AnalogResults, checks: readonly Check[]): CheckResult[] {
+  return analogResults(circuit, results, normalize(project, checks));
+}
+
+function analogResults(circuit: AnalogCircuit, results: AnalogResults, checks: readonly Check[]): CheckResult[] {
   return checks.map((c) => {
-    if (c.kind === 'led') return ledCheck(circuit, op, c);
-    if (c.kind === 'actuator') return actuatorCheck(circuit, op, c);
-    if (c.kind === 'reading') return readingCheck(circuit, c.at === undefined ? op : tran, c);
+    if (c.kind === 'led') return ledCheck(circuit, results.op, c);
+    if (c.kind === 'actuator') return actuatorCheck(circuit, results.op, c);
+    if (c.kind === 'reading') return readingCheck(circuit, c.at === undefined ? results.op : results.tran, c);
     return { label: c.label, ok: false, detail: say('Comprobación no analógica.') };
   });
 }
