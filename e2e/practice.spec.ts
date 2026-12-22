@@ -42,3 +42,15 @@ test('el filtro por tipo y la comprobación de la copia funcionan', async ({ pag
   await expect(result.locator('.text-red-800')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+/** Con ngspice esta simulación no terminaba nunca: se detenía al minuto por límite de tiempo. */
+test('el rectificador de onda completa termina de simular con ngspice', async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto('/#/practicas/rectificador-onda-completa');
+  await page.getByRole('button', { name: 'Abrir en el simulador' }).click();
+  await expect(page).toHaveURL(/#\/proyecto\//);
+  await page.getByRole('button', { name: 'Simular', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Gráfica de tensión' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Netlist SPICE enviada a ngspice')).toBeVisible();
+  expect(problems).toEqual([]);
+});
