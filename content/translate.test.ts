@@ -1,12 +1,11 @@
 import type { Check } from '@elab/academy';
 import { verifyProject } from '@elab/academy';
 import { describe, expect, it } from 'vitest';
-import en from './locales/en.json';
+import { en as dictionary } from './locales/en';
 import { CHALLENGES, PRACTICE_PROJECTS } from './practice';
 import { hasWords, translateChallenge, translatePractice, translateTutorial, translator } from './translate';
 import { TUTORIALS } from './tutorials';
 
-const dictionary: Readonly<Record<string, string>> = en;
 const english = translator(dictionary);
 
 /** Todos los textos que se piden al diccionario al traducir el contenido completo. */
