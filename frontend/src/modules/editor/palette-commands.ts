@@ -24,6 +24,10 @@ export interface CommandDeps {
   readonly publish: () => void;
   /** Abre el tutor; null si no está disponible (examen). */
   readonly tutor: (() => void) | null;
+  /** Empieza el recorrido guiado; null si no está disponible (examen). */
+  readonly tour: (() => void) | null;
+  /** Abre el asistente que arma circuitos; null si no está disponible (examen). */
+  readonly assistant: (() => void) | null;
   readonly viewMode: ViewMode;
   readonly theme: ThemePreference;
 }
@@ -44,6 +48,8 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('run', t('Iniciar simulación'), d.simulate, { keywords: t('simular ejecutar play correr analizar') }),
     cmd('stop', t('Parar simulación'), d.stop, { keywords: t('detener stop') }),
     ...(d.tutor ? [cmd('tutor', t('Tutor: ¿por qué no funciona?'), d.tutor, { keywords: t('ayuda error fallo explicar diagnostico') })] : []),
+    ...(d.tour ? [cmd('tour', t('Recorrido guiado'), d.tour, { keywords: t('ayuda aprender principiante primera vez') })] : []),
+    ...(d.assistant ? [cmd('assistant', t('Armar un circuito desde una descripción'), d.assistant, { keywords: t('asistente ia generar crear describir texto') })] : []),
     cmd('wire', t('Herramienta cable'), () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: t('conectar unir trazar') }),
     cmd('label', t('Herramienta etiqueta de red'), () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: t('nombre red net') }),
     cmd('select', t('Herramienta seleccionar'), () => s.setTool({ kind: 'select' }), { shortcut: 'V' }),
@@ -82,6 +88,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('studio', t('Diseñar la placa: dos caras, reglas y materiales'), () => d.pcb('studio'), { keywords: 'pcb drc bom vias plano tierra precios lista doble cara' }),
     cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
     cmd('gerber', t('Archivos Gerber para fabricar la placa'), () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
+    cmd('kicad', t('Exportar a KiCad (esquema y placa)'), () => d.pcb('kicad'), { keywords: 'kicad pcb esquema exportar zip' }),
     cmd('3d', t('Vista 3D de la placa'), () => d.pcb('3d'), { keywords: 'pcb tres dimensiones montada' }),
   ];
 }

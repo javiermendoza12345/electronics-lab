@@ -44,6 +44,18 @@ export function toggleAll(layout: PanelLayout): PanelLayout {
   return anyOpen ? { ...layout, library: true, simulation: true, sidebar: true } : { ...layout, library: false, simulation: false, sidebar: false };
 }
 
+/**
+ * Despliega los paneles que hacen falta. En pantallas estrechas no caben los dos laterales
+ * a la vez con el lienzo: al abrir uno se contrae el otro.
+ */
+export function reveal(layout: PanelLayout, panels: readonly PanelId[], narrow: boolean): PanelLayout {
+  const next: Record<PanelId, boolean> = { ...layout };
+  for (const p of panels) next[p] = false;
+  if (narrow && panels.includes('library')) next.sidebar = true;
+  if (narrow && panels.includes('sidebar')) next.library = true;
+  return next;
+}
+
 const listeners = new Set<() => void>();
 
 function read(): PanelLayout {
@@ -67,6 +79,7 @@ export function setPanelLayout(next: PanelLayout): void {
 }
 
 export const togglePanelLayout = (panel: PanelId): void => setPanelLayout(togglePanel(layout, panel));
+export const revealPanels = (panels: readonly PanelId[], narrow: boolean): void => setPanelLayout(reveal(layout, panels, narrow));
 export const toggleFocusMode = (): void => setPanelLayout(toggleAll(layout));
 
 const subscribe = (cb: () => void): (() => void) => {

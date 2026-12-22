@@ -18,7 +18,7 @@ import { ListenButton } from './analysis/ListenButton';
 import { ScopeView } from './analysis/ScopeView';
 import { SpectrumView } from './analysis/SpectrumView';
 import { StationsView } from './analysis/StationsView';
-import { ThermalView } from './analysis/ThermalView';
+import { HeatToggle, ThermalView } from './analysis/ThermalView';
 import { VariationSelect, VariationSettings } from './analysis/VariationSettings';
 import { VariationView } from './analysis/VariationView';
 import { ActuatorTable, LedTable, LiveBar, LiveBody } from './LivePanel';
@@ -153,11 +153,12 @@ function AnalogBar({ ac, onRun, onStop }: { readonly ac: boolean; readonly onRun
           <Square size={14} /> {t('Detener')}
         </button>
       ) : (
-        <button type="button" onClick={onRun} className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
+        <button type="button" onClick={onRun} data-tour="run" className="btn bg-emerald-600 text-white shadow-sm hover:bg-emerald-700">
           <Play size={14} /> {t('Simular')}
         </button>
       )}
       {ac ? null : <DamageToggle />}
+      <HeatToggle />
       <span role="status" className="pb-1.5 text-xs text-slate-500">
         {status}
       </span>
@@ -219,7 +220,7 @@ function ResultSections({ output, dimmed }: { readonly output: SimulationOutput;
   const variation = useEditor((s) => s.variationOutput);
   const components = useEditor((s) => s.history.present.components);
   const ambient = useEditor((s) => s.project.simulation.ambient);
-  const thermal = useMemo(() => thermalReport(components, output.circuit, output.result, ambient), [components, output, ambient]);
+  const thermal = useMemo(() => thermalReport(components, output.circuit, output.result, ambient, output.heat), [components, output, ambient]);
   const [chosen, setChosen] = useState<Section | null>(null);
   // Un barrido nuevo se enseña nada más terminar, salvo que se elija otra vista después.
   const [seen, setSeen] = useState(variation);
@@ -233,7 +234,7 @@ function ResultSections({ output, dimmed }: { readonly output: SimulationOutput;
   const section = sections.some(([id]) => id === chosen) ? chosen : variation ? 'variation' : 'results';
   let body: ReactNode;
   if (section === 'variation' && variation) body = <VariationView output={variation} />;
-  else if (section === 'thermal') body = <ThermalView rows={thermal} />;
+  else if (section === 'thermal') body = <ThermalView rows={thermal} heat={output.heat} />;
   else body = <Results output={output} />;
   return (
     <div className={dimmed ? 'opacity-50' : undefined}>

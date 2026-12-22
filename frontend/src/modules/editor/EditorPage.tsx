@@ -3,7 +3,7 @@ import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
@@ -25,6 +25,7 @@ import { circuitSvg, downloadUrl, stagePng } from './export-image';
 import { gerberZip } from './pcb/gerber';
 import { pcbLayout, type PcbLayout } from './pcb/layout';
 import { sheetsPdf } from './pcb/pdf';
+import type { PcbRules } from './pcb/rules';
 import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
@@ -47,6 +48,8 @@ import { useRealtime } from './useRealtime';
 import { useSimulation } from './useSimulation';
 import { useTune } from './useTune';
 import { t } from '../../app/i18n';
+import { TourBar, TourCanvasMarks, TourPointer, useTourView } from '../tour/GuidedTour';
+import { launchTour } from '../tour/launch';
 import { LiveBadge } from '../collab/LiveBadge';
 import { PeerOverlay, useSendPresence } from '../collab/PeerOverlay';
 import { useCollab } from '../collab/useCollab';
@@ -62,6 +65,8 @@ type Loaded =
 const Board3DView = lazy(() => import('./pcb/Board3DView'));
 /** Yjs y la conexión entre navegadores solo se descargan al invitar a alguien. */
 const CollabDialog = lazy(() => import('../collab/CollabDialog'));
+/** Asistente que arma un circuito desde una descripción: se carga al abrirlo. */
+const AssistantDialog = lazy(() => import('./AssistantDialog'));
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 /** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
 const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
@@ -143,10 +148,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const session = useCollab(store, currentProject);
   const canvasArea = useRef<HTMLDivElement>(null);
   useSendPresence(session, canvasArea);
-  const [dialog, setDialog] = useState<'versions' | 'collab' | null>(null);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const openVersions = useCallback(() => setDialog('versions'), []);
   const openCollab = useCallback(() => setDialog('collab'), []);
+  const openAssistant = useCallback(() => setDialog('assistant'), []);
   const publish = useCallback(() => navigate(galleryShareHref(store.getState().project.id)), [store]);
   const getProject = useCallback(() => currentProject(store.getState()), [store]);
   const circuit = useEditor((s) => s.history.present);
@@ -278,18 +284,28 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
     if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else if (kind === 'kicad') void outputKicad();
     else outputPcb(kind, pcbLayout(history.present, resolveType));
   };
-  const outputPcb = (kind: Exclude<PcbExport, 'studio'>, layout: PcbLayout) => {
+  const downloadBytes = (bytes: Uint8Array<ArrayBuffer>, type: string, suffix: string) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  /** Sin placa elegida en la ventana de diseño sale una de dos caras con plano de tierra. */
+  const outputKicad = async (board: { readonly layout?: PcbLayout; readonly rules?: PcbRules } = {}) => {
+    const { project, history } = store.getState();
+    const { kicadZip } = await import('./kicad/export');
+    downloadBytes(kicadZip(history.present, project.name, resolveType, board), 'application/zip', '-kicad.zip');
+  };
+  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad'>, layout: PcbLayout) => {
     const { project } = store.getState();
     if (kind === '3d') {
       setBoard3d({ layout, name: project.name });
       return;
     }
-    const [bytes, type, suffix] = kind === 'pdf' ? [sheetsPdf(pcbSheets(layout, project.name), project.name), 'application/pdf', '-placa.pdf'] : [gerberZip(layout, project.name), 'application/zip', '-gerber.zip'];
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    if (kind === 'pdf') downloadBytes(sheetsPdf(pcbSheets(layout, project.name), project.name), 'application/pdf', '-placa.pdf');
+    else downloadBytes(gerberZip(layout, project.name), 'application/zip', '-gerber.zip');
   };
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -297,15 +313,19 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   usePaletteShortcut(togglePalette);
   const [tutorOpen, setTutorOpen] = useState(false);
   const closeTutor = useCallback(() => setTutorOpen(false), []);
-  // En un examen sin ayudas el tutor no está disponible, ni siquiera en otro proyecto.
+  // En un examen sin ayudas ni el tutor ni el asistente están disponibles, ni siquiera en otro proyecto.
   const tutorLocked = useHelpLocked();
   const viewMode = useViewMode();
   const themePreference = useThemePreference();
   const interactive = useEditor((s) => s.project.simulation.analysis === 'interactive');
+  const simulate = () => (interactive ? void realtime.start() : void run());
+  const editorRoot = useRef<HTMLDivElement>(null);
+  const measured = liveFrame !== null || (output !== null && fresh);
+  const tour = useTourView({ projectId: store.getState().project.id, netlist, currents: measured ? (overlay?.ledCurrents ?? null) : null, simulate });
   const getCommands = () =>
     editorCommands({
       store,
-      simulate: () => (interactive ? void realtime.start() : void run()),
+      simulate,
       stop: () => (interactive ? realtime.stop() : stop()),
       save,
       exportProject: () => void onExport(),
@@ -316,18 +336,21 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       collaborate: openCollab,
       publish,
       tutor: tutorLocked ? null : () => setTutorOpen(true),
+      tour: tutorLocked ? null : () => void launchTour(),
+      assistant: tutorLocked ? null : openAssistant,
       viewMode,
       theme: themePreference,
     });
 
   return (
-    <div className="flex h-full flex-col bg-slate-50">
+    <div ref={editorRoot} className="flex h-full flex-col bg-slate-50">
+      {tour ? <TourPointer view={tour} root={editorRoot} /> : null}
       <SyncBanner status={status} onKeepMine={() => void keepMine()} {...sync} />
       {paletteOpen ? <CommandPalette getCommands={getCommands} onClose={() => setPaletteOpen(false)} /> : null}
       {studio ? (
         <Suspense fallback={null}>
           {/* Con la vista 3D encima, Esc cierra primero la vista. */}
-          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={outputPcb} />
+          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={(kind, layout, rules) => (kind === 'kicad' ? void outputKicad({ layout, rules }) : outputPcb(kind, layout))} />
         </Suspense>
       ) : null}
       {board3d ? (
@@ -337,13 +360,16 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       ) : null}
       {dialog ? (
         <Suspense fallback={null}>
-          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} />}
+          {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : null}
+          {dialog === 'collab' ? <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} /> : null}
+          {dialog === 'assistant' && !tutorLocked ? <AssistantDialog onClose={closeDialog} /> : null}
         </Suspense>
       ) : null}
-      <Toolbar onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
       <div className="flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
+          {tour ? <TourBar view={tour} /> : null}
           <div ref={canvasArea} className="relative min-h-0 flex-1">
             <CircuitCanvas
               connectivity={conn}
@@ -359,6 +385,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
               onTune={tune.onTune}
               tuneOverrides={tune.overrides}
             />
+            {tour ? <TourCanvasMarks view={tour} /> : null}
             {session ? <PeerOverlay session={session} /> : null}
             <LiveBadge session={session} onOpen={openCollab} className="absolute right-3 top-2" />
             {tutorOpen && !tutorLocked ? <TutorPanel onClose={closeTutor} /> : null}
@@ -375,7 +402,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
 }
 
 /** Barra derecha: Propiedades y Netlist, cada una contraíble; la barra entera con Ctrl+Alt+B. */
-function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
+const RightSidebar = memo(function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
   const layout = usePanelLayout();
   if (layout.sidebar) {
     return (
@@ -403,14 +430,14 @@ function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readon
             <PanelRightClose size={14} />
           </PanelButton>
         </div>
-        <div id="properties-body" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
+        <div id="properties-body" data-tour="properties" hidden={!propsOpen} className="min-h-0 overflow-y-auto">
           <PropertiesPanel />
         </div>
       </div>
       <NetlistPanel netlist={netlist} voltages={voltages} collapsed={layout.netlist} onToggle={() => togglePanelLayout('netlist')} />
     </aside>
   );
-}
+});
 
 function ToolHint() {
   const tool = useEditor((s) => s.tool);

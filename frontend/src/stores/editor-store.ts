@@ -1,6 +1,6 @@
 import type { Damage } from './damage';
 import type { PropertyValue } from '@elab/component-sdk';
-import type { AnalogCircuit, AnalogResult } from '@elab/analog';
+import type { AnalogCircuit, AnalogResult, HeatOutcome } from '@elab/analog';
 import type { DebugPause, DeviceState } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
@@ -20,6 +20,7 @@ import {
   deleteItems,
   extractFragment,
   flipItems,
+  insertFragment,
   junctionEnd,
   moveItems,
   pasteFragment,
@@ -57,6 +58,8 @@ export interface SimulationOutput {
   readonly spice: string | null;
   /** Simulado con el ngspice nativo de la versión de escritorio. */
   readonly native: boolean;
+  /** Equilibrio térmico con el que se simuló; null si no se simuló el efecto del calor. */
+  readonly heat: HeatOutcome | null;
   readonly circuitRevision: number;
 }
 
@@ -201,6 +204,8 @@ export interface EditorActions {
   clearSerial(componentId: string): void;
   /** Sustituye el código de una placa (programa y fuente). */
   setCode(unit: CodeUnit): void;
+  /** Añade un circuito ya montado (con el programa de sus placas) en un solo paso del historial. */
+  assemble(added: { readonly circuit: Circuit; readonly code: readonly CodeUnit[]; readonly simulation: SimulationConfig }): void;
   /** Vuelve al contenido de otra versión del proyecto (el circuito se puede deshacer). */
   restore(version: Project): void;
   /** Lleva el proyecto al estado compartido con otra persona, sin tocar lo que se puede deshacer. */
@@ -489,6 +494,24 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         const p = get().project;
         const others = (p.code ?? []).filter((u) => u.boardComponentId !== unit.boardComponentId);
         set({ project: { ...p, code: [...others, unit] }, revision: get().revision + 1 });
+      },
+      assemble: (added) => {
+        get().cancelDraft();
+        const s = get();
+        const present = s.history.present;
+        const empty = present.components.length === 0;
+        const r = insertFragment(present, ctx, added.circuit);
+        const code = [...(s.project.code ?? []), ...added.code];
+        set({
+          // En un circuito que ya tenía piezas se respeta el análisis elegido.
+          project: { ...s.project, ...(added.code.length > 0 ? { code } : {}), ...(empty ? { simulation: added.simulation } : {}) },
+          history: push(s.history, r.circuit),
+          selection: r.selection,
+          tool: { kind: 'select' },
+          error: null,
+          revision: s.revision + 1,
+          circuitRevision: s.circuitRevision + 1,
+        });
       },
       applyRemote: (target) => {
         const s = get();

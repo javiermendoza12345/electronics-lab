@@ -62,9 +62,12 @@ export function CircuitLayers({ circuit, paint = () => undefined, nets = false }
                   return <circle key={pin.id} cx={at.x} cy={at.y} r={0.2} fill="#cbd5e1" stroke="none" />;
                 })
               : null}
-            <text x={label.x} y={label.y} fontSize={1} fill={p?.color ?? '#334155'} stroke="none" textAnchor="middle">
-              {c.ref}
-            </text>
+            {/* La masa no lleva rótulo, igual que en el lienzo. */}
+            {c.typeId === 'power.ground' ? null : (
+              <text x={label.x} y={label.y} fontSize={1} fill={p?.color ?? '#334155'} stroke="none" textAnchor="middle">
+                {c.ref}
+              </text>
+            )}
           </g>
         );
       })}

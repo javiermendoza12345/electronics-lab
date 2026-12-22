@@ -34,8 +34,25 @@ para seguir los pasos.
 - **Tus datos se quedan en tu equipo.** Los proyectos se guardan en el almacenamiento del
   navegador (IndexedDB). No se envían a ningún servidor. Si cambias de equipo o de navegador,
   exporta el proyecto a un archivo (ver [sección 11](#11-guardar-exportar-e-importar)).
-- **La forma más rápida de aprender** es ir a la **Academia**, abrir un tutorial y pulsar
+- **Si es tu primera vez**, pulsa **Empezar el recorrido** en la pantalla de inicio (ver
+  [Recorrido guiado](#recorrido-guiado)).
+- **Para seguir aprendiendo**, ve a la **Academia**, abre un tutorial y pulsa
   **Abrir en el simulador**: tendrás un circuito ya montado para experimentar.
+
+### Recorrido guiado
+
+![Recorrido guiado: marcas 1 y 2 sobre los puntos que hay que unir](img/recorrido-guiado.png)
+
+En unos tres minutos enciendes tu primer LED: colocas la pieza, la conectas, simulas y cambias
+una resistencia para ver qué pasa. Cada paso señala dónde hacer clic y avanza solo cuando el
+circuito está como debe, lo hagas como lo hagas.
+
+- **Hacerlo por mí** completa el paso si te atascas.
+- Si deshaces o borras algo, el recorrido vuelve al paso que falta.
+- Puedes salir con la **X**. Si solo cambias de pantalla, el inicio te ofrece seguir donde lo dejaste.
+- Para repetirlo: **Recorrido guiado** en la pantalla de inicio o en la paleta (**Ctrl+K**).
+
+El circuito, «Mi primer circuito», queda guardado en tus proyectos como cualquier otro.
 
 ## 2. Panel de proyectos
 
@@ -47,6 +64,7 @@ Es la pantalla de inicio. Desde aquí puedes:
 | --- | --- |
 | **Nuevo proyecto** | Escribe un nombre, elige el tipo y pulsa **Nuevo proyecto**. *Circuito* sirve para analógica, Arduino y digital; *Programa de PLC* abre el editor de Ladder, FBD y ST. |
 | **Importar archivo .elab.json** | Abre un proyecto que exportaste antes o que te pasó otra persona. |
+| **Importar de KiCad** | Abre el esquema de un proyecto de KiCad. Ver [KiCad](#kicad). |
 | **Academia** | Lleva a los tutoriales. |
 | **Mis proyectos** | Tarjetas con tus proyectos. Los iconos de cada tarjeta son, en orden: abrir, renombrar, duplicar, exportar y eliminar. |
 | **Copia de seguridad** | Guarda todos los proyectos en un archivo o en una carpeta, y los recupera. Ver [sección 11](#copia-de-seguridad). |
@@ -201,6 +219,24 @@ resistencia en serie), un **LED al revés**, una **resistencia de 1/4 W sobrecar
 la Academia que lo enseña, que se abre en otra pestaña. Pulsa el nombre de la pieza para
 seleccionarla.
 
+### Armar un circuito desde una descripción
+
+Pulsa la **varita** de la barra superior (o búscalo en Ctrl+K). El asistente prepara el encargo y monta
+el resultado; el modelo de lenguaje lo pones tú, en el chat de IA que prefieras:
+
+1. **Describe el circuito**: qué debe hacer, con qué se alimenta y qué piezas quieres usar.
+2. **Copiar instrucciones** y pégalas en tu chat. Llevan tu descripción y la lista de piezas.
+3. **Pega aquí su respuesta**. Verás el circuito ya colocado y cableado, con su explicación.
+
+**Añadir al circuito** lo pone en el lienzo, al lado de lo que ya tengas, y se deshace de una vez con
+Ctrl+Z. Si incluye una placa, su programa queda en la pestaña **Programa**.
+
+Antes de añadirlo se comprueba que las piezas, los terminales y los valores existan, que haya tierra
+y que no haya cortocircuitos. Si algo falla, **Copiar corrección** te da el mensaje para pedir el
+arreglo en el mismo chat. El tutor avisa además de lo que se montaría pero no funcionaría bien, como
+un LED sin resistencia. La aplicación no envía nada, y la IA puede equivocarse: revisa el resultado.
+Durante un examen sin ayudas el asistente está desactivado.
+
 ### Tutor: ¿por qué no funciona?
 
 ![El tutor explica por qué el relé no se activa](img/tutor.png)
@@ -278,8 +314,23 @@ LED «L» de la placa parpadea y los instrumentos se actualizan en vivo.
 ![Monitor serie con el ejemplo «Eco serie»](img/arduino-monitor-serie.png)
 
 **Ejemplos incluidos:** Parpadeo, Pulsador y LED, Eco serie, Lectura analógica, Servo SG90,
-Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C y Tira
-WS2812.
+Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C, Temperatura
+y humedad DHT22, Pantalla OLED 128×64, NEMA 17 con A4988 y Tira WS2812.
+
+### Pantalla OLED, DHT22 y motor NEMA 17
+
+- **Pantalla OLED 128×64:** SDA a A4 y SCL a A5 (21 y 22 en el ESP32, GP4 y GP5 en la Pico). Se
+  programa con `Adafruit_SSD1306` y `Adafruit_GFX`, y en MicroPython con `ssd1306`. Lo dibujado
+  aparece al llamar a `display()` (o a `show()`). Si queda en negro, revisa la dirección (0x3C o
+  0x3D). Con ella vienen siete fuentes de GFX, como `Fonts/FreeSans9pt7b.h`. El desplazamiento
+  automático (`startscroll…`) no se simula.
+- **DHT22:** se conecta como el DHT11 y mide con un decimal, de −40 a 80 °C. Cambia la temperatura y
+  la humedad en **Mandos**.
+- **NEMA 17 con A4988:** cada pulso de STEP avanza un paso (200 por vuelta) hacia donde diga DIR;
+  MS1, MS2 y MS3 eligen el micropaso. VMOT necesita una fuente aparte de 8 a 35 V con el negativo
+  unido a GND; si no se mueve, **Lecturas** dice por qué. No se simula la pérdida de pasos: un motor
+  real necesita acelerar poco a poco, como hace el ejemplo. En la Pico y el ESP32, genera los pulsos
+  con el pin y no con un PWM de más de 5 kHz, del que el circuito solo ve el valor medio.
 
 ### Usar tu propio código
 
@@ -294,8 +345,8 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
   punto y coma»), y se marcan en el editor; pasa el ratón por la marca para leer el mensaje.
 - Tras compilar se ve cuánta memoria flash y RAM usa el programa.
 - **Bibliotecas disponibles:** Servo, LiquidCrystal_I2C, LiquidCrystal, Wire (I2C), SPI,
-  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22) y Adafruit_NeoPixel (WS2812). Basta con su
-  `#include`, como en el IDE.
+  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22), Adafruit_NeoPixel (WS2812), Adafruit_GFX y
+  Adafruit_SSD1306 (OLED). Basta con su `#include`, como en el IDE.
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
@@ -309,12 +360,40 @@ Están también en la categoría Placas y se usan igual, con estas diferencias:
   enviar texto usa `SoftwareSerial`. Bibliotecas: SoftwareSerial y EEPROM.
 - **Raspberry Pi Pico y ESP32:** se programan en **MicroPython**. Tu programa es `main.py` y se
   ejecuta al pulsar **Ejecutar**, sin compilar. Los errores y lo que escribas con `print` salen en
-  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c` y `asyncio`. Sus
-  pines trabajan a 3,3 V.
+  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y
+  `asyncio`. Sus pines trabajan a 3,3 V.
 
 En la Pico y el ESP32 el intérprete de MicroPython es el real, pero el procesador no se emula: el
-tiempo que tarda cada instrucción es aproximado. No hay WiFi ni Bluetooth, y no se pueden cargar
-programas `.uf2` ni sketches de Arduino en ellas.
+tiempo que tarda cada instrucción es aproximado. No hay Bluetooth, y no se pueden cargar programas
+`.uf2` ni sketches de Arduino en ellas.
+
+### WiFi en el ESP32
+
+El ESP32 se conecta a una red **simulada**, que vive dentro de la aplicación y no tiene salida a
+Internet. Para probarla, carga uno de los ejemplos **WiFi** y pulsa **Ejecutar**. Todo se ve en la
+pestaña **WiFi** del panel:
+
+- **Red WiFi:** el nombre es `Laboratorio` y la clave, `electronica`. Es inventada: no pongas la de tu
+  casa. Aquí ves la dirección de cada placa y lo que le va pasando. Desmarca **Router encendido** para
+  comprobar si tu programa sabe reconectarse.
+- **Navegador:** escribe la dirección de tu placa (por ejemplo, `192.168.1.50`) y pulsa **Abrir**. Los
+  enlaces, los formularios y la recarga automática funcionan; el JavaScript de la página no se ejecuta.
+- **MQTT:** muestra todos los mensajes que pasan por el broker y permite publicar otros. El filtro
+  admite `+` (un nivel) y `#` (todos los siguientes).
+
+En la red también hay dos servicios para tus programas:
+
+- `http://api.lab`: datos de prueba en JSON (`/hora`, `/clima?ciudad=Lima` y `/eco`, que devuelve la
+  petición que recibe). El tiempo es inventado.
+- `broker.lab`, puerto 1883: broker MQTT sin usuario ni clave. Las direcciones `test.mosquitto.org`,
+  `broker.hivemq.com` y `broker.emqx.io`, habituales en los tutoriales, llevan a este mismo broker.
+
+Módulos: `network` (conectarse a una red o crear la propia), `socket` (TCP), `requests`,
+`umqtt.simple`, `umqtt.robust` y los servidores de `asyncio`. Varias placas del mismo circuito
+pueden hablar entre sí. No hay `https`, UDP ni `ntptime`.
+
+Para pasar el programa a un ESP32 real, cambia el nombre y la clave por los de tu red y las
+direcciones `.lab` por servidores que existan.
 
 ### Depurar paso a paso
 
@@ -500,7 +579,7 @@ El botón de tema alterna **claro → oscuro → sistema**:
   enlaces largos: si un programa de mensajería los corta, envía el archivo exportado.
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
   esquema, para informes y presentaciones. También saca la **placa de circuito impreso**: PDF a
-  tamaño real para calcar, Gerber para fabricarla y vista 3D.
+  tamaño real para calcar, Gerber para fabricarla, vista 3D y [proyecto de KiCad](#kicad).
 - **Diseñar la placa** (en el mismo menú) abre la ventana de diseño:
   - **Una o dos caras.** A dos caras, el autoenrutador traza las pistas con vías; el **plano de
     tierra** rellena la cara de abajo y une todas las tierras.
@@ -514,6 +593,32 @@ El botón de tema alterna **claro → oscuro → sistema**:
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
+
+### KiCad
+
+[KiCad](https://www.kicad.org) es un programa libre y profesional para diseñar placas.
+
+**Llevar un circuito a KiCad.** Elige **Guardar imagen → Proyecto de KiCad (esquema y placa en
+ZIP)**, o pulsa **Proyecto de KiCad** en la ventana **Diseñar la placa** para llevarte la placa con
+las caras y las reglas que hayas elegido ahí. Descomprime el ZIP y abre el archivo `.kicad_pro` con
+KiCad 7 o posterior. Dentro van el esquema, la placa con sus pistas, y los símbolos y huellas que usan.
+
+- Si la placa tiene plano de tierra, pulsa **B** en el editor de placas para rellenarlo.
+- Los puentes de cable salen como huellas **JP**. KiCad marca sus extremos como sin conectar, porque
+  los une un cable soldado y no una pista.
+
+**Traer un esquema de KiCad.** En el panel de proyectos pulsa **Importar de KiCad** y elige el ZIP de
+la carpeta del proyecto. Si el esquema tiene una sola hoja, basta el `.kicad_sch`; si tiene varias,
+selecciónalas todas a la vez. Sirven los archivos de KiCad 6 en adelante.
+
+- Las piezas conocidas (resistencias, condensadores, diodos, transistores, operacionales, puertas
+  74xx y 40xx, 555, reguladores, Arduino…) se pueden simular. Las demás conservan su dibujo y sus
+  conexiones, pero no se simulan. Al importar se te dice cuáles son.
+- Un transistor o un diodo que no esté en el catálogo usa otro modelo, y también se avisa.
+- KiCad suele dibujar la alimentación solo como un nombre (`+5V`): para simular, conecta ahí una fuente.
+- Se importa el esquema, no la placa (`.kicad_pcb`). Las señales que pasan de una hoja a otra por un
+  bus quedan sin unir.
+- El código de Arduino y los ajustes de simulación no viajan a KiCad ni vuelven de él.
 
 ### Copia de seguridad
 

@@ -7,6 +7,7 @@ import asyncioCore from './lib/asyncio/core.py?raw';
 import asyncioEvent from './lib/asyncio/event.py?raw';
 import asyncioFuncs from './lib/asyncio/funcs.py?raw';
 import asyncioLock from './lib/asyncio/lock.py?raw';
+import asyncioStream from './lib/asyncio/stream.py?raw';
 import boardEsp32 from './lib/board_esp32.py?raw';
 import boardPico from './lib/board_pico.py?raw';
 import dht from './lib/dht.py?raw';
@@ -14,16 +15,26 @@ import lcdI2c from './lib/lcd_i2c.py?raw';
 import machine from './lib/machine.py?raw';
 import neopixel from './lib/neopixel.py?raw';
 import network from './lib/network.py?raw';
+import requests from './lib/requests.py?raw';
+import socket from './lib/socket.py?raw';
+import ssd1306 from './lib/ssd1306.py?raw';
+import ssl from './lib/ssl.py?raw';
+import tls from './lib/tls.py?raw';
+import umqttRobust from './lib/umqtt/robust.py?raw';
+import umqttSimple from './lib/umqtt/simple.py?raw';
+import urequests from './lib/urequests.py?raw';
+import usocket from './lib/usocket.py?raw';
 
 /**
  * Módulos de Python de la placa: el hardware (`machine`), los periféricos del catálogo y
- * asyncio, que es el de MicroPython sin cambios (sin `stream`, porque no hay red).
+ * asyncio, que es el de MicroPython sin cambios.
  */
 const MODULES: Readonly<Record<string, string>> = {
   machine,
   neopixel,
   dht,
   lcd_i2c: lcdI2c,
+  ssd1306,
   network,
   'asyncio/__init__': asyncioInit,
   'asyncio/core': asyncioCore,
@@ -31,6 +42,22 @@ const MODULES: Readonly<Record<string, string>> = {
   'asyncio/funcs': asyncioFuncs,
   'asyncio/lock': asyncioLock,
 };
+
+/** Módulos de red, solo en las placas con WiFi. `requests` y `umqtt` son los de micropython-lib. */
+const WIFI_MODULES: Readonly<Record<string, string>> = {
+  socket,
+  usocket,
+  tls,
+  ssl,
+  requests,
+  urequests,
+  'asyncio/stream': asyncioStream,
+  'umqtt/simple': umqttSimple,
+  'umqtt/robust': umqttRobust,
+};
+
+/** Archivos que caben en el intérprete (engines-build/micropython/port/main.c). */
+const MAX_FILES = 24;
 
 /** Operación del módulo `machine` sobre el hardware simulado: `w` son los datos que salen y `r` los que llegan. */
 export type HostCall = (op: number, a: number, b: number, c: number, d: number, w: Uint8Array, r: Uint8Array) => number;
@@ -75,12 +102,13 @@ interface VmBoard {
   readonly heapBytes: number;
   /** Tiempo simulado que cuesta cada instrucción del intérprete, en microsegundos. */
   readonly usPerOp: number;
+  readonly wifi: boolean;
 }
 
 /** Memoria libre y velocidad aproximadas de MicroPython en cada placa. */
 const VM_BOARDS: Readonly<Record<string, VmBoard>> = {
-  pico: { platform: 'rp2', module: boardPico, heapBytes: 192 * 1024, usPerOp: 0.5 },
-  esp32: { platform: 'esp32', module: boardEsp32, heapBytes: 160 * 1024, usPerOp: 0.3 },
+  pico: { platform: 'rp2', module: boardPico, heapBytes: 192 * 1024, usPerOp: 0.5, wifi: false },
+  esp32: { platform: 'esp32', module: boardEsp32, heapBytes: 160 * 1024, usPerOp: 0.3, wifi: true },
 };
 
 const DEBUG_MODES: Readonly<Record<DebugCommand, number>> = { continue: 0, into: 1, over: 2, out: 3, pause: 4 };
@@ -97,6 +125,7 @@ export class MicroPythonVm {
   #signalled = false;
   #running = false;
   #target = 0;
+  #files = 0;
 
   private constructor(module: MicroPythonExports, bridge: { host: VmHost; resume: (() => void) | null; paused: DebugPause | null }) {
     this.#module = module;
@@ -125,7 +154,7 @@ export class MicroPythonVm {
     });
     const vm = new MicroPythonVm(module, bridge);
     module._elab_init(options.heapBytes, options.usPerOp, vm.#text(options.platform));
-    for (const [name, source] of Object.entries(MODULES)) vm.addFile(`${name}.py`, source);
+    for (const [name, source] of Object.entries({ ...MODULES, ...(options.wifi ? WIFI_MODULES : {}) })) vm.addFile(`${name}.py`, source);
     vm.addFile('_board.py', options.module);
     return vm;
   }
@@ -144,6 +173,8 @@ export class MicroPythonVm {
   }
 
   addFile(name: string, source: string): void {
+    // El intérprete descarta sin avisar los que no caben.
+    if (++this.#files > MAX_FILES) throw new Error(`Demasiados módulos de Python: no cabe «${name}».`);
     this.#module._elab_file(this.#text(name), this.#text(source), new TextEncoder().encode(source).length);
   }
 

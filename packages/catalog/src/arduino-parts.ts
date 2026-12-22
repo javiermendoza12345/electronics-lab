@@ -2,8 +2,8 @@ import { defineComponent, type PinDef, type PinKind, type SymbolShape } from '@e
 import { arc, line, text } from './shapes.js';
 
 /**
- * Periféricos para Arduino: servo, motor paso a paso con driver, sensor de distancia por
- * ultrasonidos, sensor de temperatura y humedad, pantalla LCD con I2C y tira de LED
+ * Periféricos para Arduino: servo, motores paso a paso con driver, sensor de distancia por
+ * ultrasonidos, sensores de temperatura y humedad, pantallas LCD y OLED con I2C y tira de LED
  * direccionables. Eléctricamente son su consumo; el protocolo lo simula la co-simulación
  * con el microcontrolador (solo en tiempo real).
  */
@@ -58,6 +58,34 @@ export const stepper = defineComponent({
   },
 });
 
+const a4988Pins = [
+  pin('EN', 0, 0, 'digital-in'),
+  pin('MS1', 0, 2, 'digital-in'),
+  pin('MS2', 0, 4, 'digital-in'),
+  pin('MS3', 0, 6, 'digital-in'),
+  pin('STEP', 0, 8, 'digital-in'),
+  pin('DIR', 0, 10, 'digital-in'),
+  pin('VCC', 0, 12, 'power', 'VDD'),
+  pin('GND', 0, 14, 'power'),
+  pin('VMOT', 0, 16, 'power'),
+];
+
+export const nema17 = defineComponent({
+  typeId: 'actuator.stepper-a4988',
+  version: 1,
+  name: 'Motor NEMA 17 con driver A4988',
+  category: 'actuator',
+  refPrefix: 'M',
+  pins: a4988Pins,
+  properties: [],
+  symbol: { width: 14, height: 16, shapes: [box(1, -1, 5, 18), ...leftPins(a4988Pins), { type: 'circle', x: 10.5, y: 8, radius: 3 }, text(10.5, 8, 'M', 12), line(6, 8, 7.5, 8)] },
+  models: analog('A4988'),
+  docs: {
+    description:
+      'Motor bipolar NEMA 17 de 200 pasos por vuelta (1,8°) con su driver A4988: cada pulso de STEP avanza un paso en el sentido de DIR. MS1–MS3 eligen el micropaso (000 paso completo, 100 medio, 010 cuarto, 110 octavo, 111 dieciseisavo) y EN en alto suelta el motor. VMOT necesita de 8 a 35 V de una fuente aparte, con la masa común; VDD, de 3 a 5,5 V. RESET y SLEEP ya van unidos en la placa. No se simula la pérdida de pasos por exceso de velocidad o de carga.',
+  },
+});
+
 const sonarPins = [pin('VCC', 0, 4, 'power'), pin('TRIG', 2, 4, 'digital-in'), pin('ECHO', 4, 4, 'digital-out'), pin('GND', 6, 4, 'power')];
 
 export const sonar = defineComponent({
@@ -102,6 +130,22 @@ export const dht11 = defineComponent({
   },
 });
 
+export const dht22 = defineComponent({
+  ...dht11,
+  typeId: 'sensor.dht22',
+  name: 'Sensor de temperatura y humedad DHT22',
+  properties: [
+    { key: 'temperature', label: 'Temperatura', type: 'number', unit: '°C', default: 25, min: -40, max: 80 },
+    { key: 'humidity', label: 'Humedad relativa', type: 'number', unit: '%', default: 50, min: 0, max: 100 },
+  ],
+  symbol: { width: 4, height: 6, shapes: [box(-1, -1, 6, 6), ...bottomPins(dhtPins, 6), text(2, 1.4, 'DHT22', 9)] },
+  models: analog('DHT22'),
+  docs: {
+    description:
+      'El hermano preciso del DHT11 (también AM2302): mide de −40 a 80 °C y de 0 a 100 % de humedad con un decimal, incluidas temperaturas bajo cero. Usa el mismo hilo y la misma biblioteca DHT, con DHT dht(pin, DHT22). El módulo lleva la resistencia de pull-up. El sensor real necesita 2 s entre lecturas.',
+  },
+});
+
 const lcdPins = [pin('GND', 0, 0, 'power'), pin('VCC', 0, 2, 'power'), pin('SDA', 0, 4, 'digital-io'), pin('SCL', 0, 6, 'digital-in')];
 
 export const lcdI2c = defineComponent({
@@ -118,6 +162,23 @@ export const lcdI2c = defineComponent({
   docs: {
     description:
       'LCD de 2 líneas de 16 caracteres (controlador HD44780) con adaptador I2C PCF8574. Conecta SDA a A4 y SCL a A5 y usa la biblioteca LiquidCrystal_I2C. Simula la escritura de texto, el borrado, el cursor y la luz de fondo.',
+  },
+});
+
+export const oledI2c = defineComponent({
+  typeId: 'display.oled-ssd1306',
+  version: 1,
+  name: 'Pantalla OLED 128×64 I2C',
+  category: 'display',
+  refPrefix: 'OLED',
+  pins: lcdPins,
+  properties: [{ key: 'address', label: 'Dirección I2C', type: 'enum', default: '0x3C', options: ['0x3C', '0x3D'] }],
+  valueProperty: 'address',
+  symbol: { width: 14, height: 6, shapes: [box(1, -1, 13, 8), ...leftPins(lcdPins), box(4.6, 0.4, 8.6, 5), text(8.9, 2.9, 'OLED', 10)] },
+  models: analog('OLED_I2C'),
+  docs: {
+    description:
+      'Pantalla gráfica de 0,96" con controlador SSD1306: 128×64 puntos que brillan solos. Conecta SDA a A4 y SCL a A5 y usa las bibliotecas Adafruit_SSD1306 y Adafruit_GFX, con display.begin(SSD1306_SWITCHCAPVCC, 0x3C). Lo dibujado aparece al llamar a display.display(). No se simula el desplazamiento automático (startscroll).',
   },
 });
 
@@ -144,4 +205,4 @@ export const neopixel = defineComponent({
   },
 });
 
-export const ARDUINO_PARTS = [servo, stepper, sonar, dht11, lcdI2c, neopixel] as const;
+export const ARDUINO_PARTS = [servo, stepper, nema17, sonar, dht11, dht22, lcdI2c, oledI2c, neopixel] as const;

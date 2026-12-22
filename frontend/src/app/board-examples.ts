@@ -1,7 +1,7 @@
 import tinyBrillo from '@elab/arduino/examples-attiny85/brillo-pwm.ino?raw';
 import tinyParpadeo from '@elab/arduino/examples-attiny85/parpadeo.ino?raw';
 import tinySerie from '@elab/arduino/examples-attiny85/serie-por-programa.ino?raw';
-import { MICROPYTHON_EXAMPLES, micropythonExample, type BoardSpec, type MicroPythonExampleId } from '@elab/arduino';
+import { micropythonExample, micropythonExamples, type BoardSpec, type MicroPythonExampleId } from '@elab/arduino';
 import type { ProgramExample } from '../stores/programs';
 import { ARDUINO_EXAMPLES } from './arduino-examples';
 import { t } from './i18n';
@@ -25,12 +25,18 @@ const PYTHON_TEXTS: Readonly<Record<MicroPythonExampleId, Pick<BoardExample, 'na
   'lcd-i2c': { name: t('Pantalla LCD I2C'), summary: t('Escribe un saludo y los segundos en una LCD 16x2.') },
   'distancia-ultrasonidos': { name: t('Distancia HC-SR04'), summary: t('Mide la distancia y la escribe en la consola.') },
   dht11: { name: t('Temperatura y humedad DHT11'), summary: t('Lee el sensor cada segundo y lo escribe en la consola.') },
+  dht22: { name: t('Temperatura y humedad DHT22'), summary: t('Lee el sensor cada dos segundos, con un decimal.') },
+  'oled-ssd1306': { name: t('Pantalla OLED 128×64'), summary: t('Dibuja los segundos y una barra que avanza en una OLED por I2C.') },
+  'nema17-a4988': { name: t('NEMA 17 con A4988'), summary: t('Una vuelta en cada sentido, con aceleración. VMOT va a una fuente aparte de 8 a 35 V.') },
   'tira-ws2812': { name: t('Tira WS2812'), summary: t('Arcoíris que avanza en 8 LED direccionables.') },
   'tareas-asyncio': { name: t('Dos tareas con asyncio'), summary: t('Un LED que parpadea y un contador, a la vez.') },
+  'wifi-servidor-web': { name: t('WiFi: página web'), summary: t('El ESP32 sirve una página que enciende su LED. Ábrela en la pestaña WiFi.') },
+  'wifi-mqtt': { name: t('WiFi: MQTT'), summary: t('Publica una medida cada 2 s y obedece las órdenes que le llegan por MQTT.') },
+  'wifi-peticion': { name: t('WiFi: pedir datos'), summary: t('Lee el tiempo y la hora de un servidor web, en JSON.') },
 };
 
 /** Ejemplos para una placa, con sus pines. */
 export function examplesFor(board: BoardSpec): readonly BoardExample[] {
-  if (board.language === 'micropython') return MICROPYTHON_EXAMPLES.map((id) => ({ id, ...PYTHON_TEXTS[id], sketch: micropythonExample(id, board.id) }));
+  if (board.language === 'micropython') return micropythonExamples(board.id).map((id) => ({ id, ...PYTHON_TEXTS[id], sketch: micropythonExample(id, board.id) }));
   return board.mcu === 'attiny85' ? ATTINY85_EXAMPLES : ARDUINO_EXAMPLES;
 }

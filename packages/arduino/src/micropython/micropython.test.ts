@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { python, serialText, type Wire } from '../test-kit.js';
-import { MICROPYTHON_EXAMPLES, micropythonExample } from './examples.js';
+import { micropythonExample, micropythonExamples } from './examples.js';
 
 /** El intérprete real de MicroPython (WebAssembly) mueve los pines de un circuito simulado. */
 describe('MicroPython en la Raspberry Pi Pico y el ESP32', () => {
@@ -21,12 +21,12 @@ describe('MicroPython en la Raspberry Pi Pico y el ESP32', () => {
   });
 
   it('avisa de los errores con su línea y sigue vivo', async () => {
-    const sim = await python('esp32', 'import network\nx = 1\nprint(x / 0)\n');
+    const sim = await python('esp32', 'import machine\nx = 1\nprint(x / 0)\n');
     sim.run(0.1);
     expect(serialText(sim)).toMatch(/File "main\.py", line 3, in <module>\r\nZeroDivisionError/);
-    sim.serialWrite('u', new TextEncoder().encode('network.WLAN(0)\r'));
+    sim.serialWrite('u', new TextEncoder().encode('machine.Pin(99)\r'));
     sim.run(0.1);
-    expect(serialText(sim)).toContain('WiFi no disponible');
+    expect(serialText(sim)).toContain('invalid pin');
   });
 
   it('lee un pulsador con pull-up interna y una tensión con el conversor', async () => {
@@ -156,6 +156,41 @@ print(time_pulse_us(echo, 1, 1000))
     expect([pixels?.[0], pixels?.[1], pixels?.[7]]).toEqual(['#ff0010', '#000000', '#002000']);
   });
 
+  it('DHT22 bajo cero, OLED y NEMA 17 con A4988', async () => {
+    const source = `from machine import I2C, Pin
+from dht import DHT22
+from ssd1306 import SSD1306_I2C
+d = DHT22(Pin(15))
+d.measure()
+print("%.1f %.1f" % (d.temperature(), d.humidity()))
+oled = SSD1306_I2C(128, 64, I2C(0, sda=Pin(21), scl=Pin(22), freq=400000))
+oled.fill_rect(120, 60, 8, 4, 1)
+oled.show()
+sentido = Pin(18, Pin.OUT, value=0)
+paso = Pin(5, Pin.OUT, value=0)
+for i in range(50):
+    paso.on()
+    paso.off()
+`;
+    const wires: Wire[] = [
+      ...['h', 'o', 'm'].flatMap((id): Wire[] => [['u', 'VIN', id, 'VCC'], ['u', 'GND', id, 'GND']]),
+      ['u', 'IO15', 'h', 'DATA'],
+      ['u', 'IO21', 'o', 'SDA'],
+      ['u', 'IO22', 'o', 'SCL'],
+      ['u', 'IO5', 'm', 'STEP'],
+      ['u', 'IO18', 'm', 'DIR'],
+      ['v', '+', 'm', 'VMOT'],
+      ['v', '-', 'u', 'GND'],
+    ];
+    const sim = await python('esp32', source, [['h', 'sensor.dht22', { temperature: -7.3, humidity: 45.6 }], ['o', 'display.oled-ssd1306'], ['m', 'actuator.stepper-a4988'], ['v', 'power.dc-voltage', { voltage: 12 }]], wires);
+    sim.run(0.3);
+    expect(serialText(sim)).toMatch(/^-7\.3 45\.6\r\n/);
+    const { devices } = sim.snapshot();
+    const bits = [...(devices['o']?.screen?.bits ?? [])];
+    expect(bits.flatMap((b, i) => (b === 0 ? [] : [[i, b]]))).toEqual([60, 61, 62, 63].map((y) => [y * 16 + 15, 0xff]));
+    expect(devices['m']?.angle).toBeCloseTo(-90, 6);
+  });
+
   it('puerto serie y SPI en bucle', async () => {
     const source = `from machine import UART, SPI, Pin
 import time
@@ -216,12 +251,14 @@ print("fin", total)
 
   it('todos los ejemplos arrancan en las dos placas', async () => {
     for (const board of ['pico', 'esp32'] as const) {
-      for (const id of MICROPYTHON_EXAMPLES) {
+      for (const id of micropythonExamples(board)) {
         const sim = await python(board, micropythonExample(id, board));
-        sim.run(0.3);
+        // Los de WiFi tardan algo más de un segundo en conectarse.
+        sim.run(id.startsWith('wifi-') ? 2 : 0.3);
         const text = serialText(sim);
-        // Sin pantalla conectada, el ejemplo de la LCD termina con el error de I2C de la placa real.
-        if (id === 'lcd-i2c') expect(text).toContain('Direcciones I2C: []\r\nTraceback');
+        // Sin pantalla conectada, el ejemplo de la LCD y el de la OLED terminan con el error de I2C de la placa real.
+        if (id === 'oled-ssd1306') expect(text).toContain(board === 'pico' ? 'OSError: [Errno 5] EIO' : 'OSError: [Errno 19] ENODEV');
+        else if (id === 'lcd-i2c') expect(text).toContain('Direcciones I2C: []\r\nTraceback');
         else expect(text, `${board}/${id}`).not.toMatch(/Traceback|>>>/);
       }
     }

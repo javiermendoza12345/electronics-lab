@@ -1,0 +1,391 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.1.0"
+  },
+  "exportedAt": "2026-12-22T05:19:39.443Z",
+  "project": {
+    "id": "efecto-calor",
+    "name": "Efecto del calor",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "v1",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 30
+          }
+        },
+        {
+          "id": "u1",
+          "typeId": "power.regulator-7805",
+          "typeVersion": 1,
+          "ref": "U1",
+          "position": {
+            "x": 10,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "heatsink": 0
+          }
+        },
+        {
+          "id": "r1",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R1",
+          "position": {
+            "x": 24,
+            "y": 6
+          },
+          "rotation": 90,
+          "flipped": false,
+          "props": {
+            "resistance": 110
+          }
+        },
+        {
+          "id": "r2",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R2",
+          "position": {
+            "x": 30,
+            "y": 6
+          },
+          "rotation": 90,
+          "flipped": false,
+          "props": {
+            "resistance": 110
+          }
+        },
+        {
+          "id": "r3",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R3",
+          "position": {
+            "x": 36,
+            "y": 6
+          },
+          "rotation": 90,
+          "flipped": false,
+          "props": {
+            "resistance": 110
+          }
+        },
+        {
+          "id": "gnd1",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND1",
+          "position": {
+            "x": 0,
+            "y": 14
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "v2",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V2",
+          "position": {
+            "x": 46,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 12
+          }
+        },
+        {
+          "id": "v3",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V3",
+          "position": {
+            "x": 54,
+            "y": 6
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 0.71
+          }
+        },
+        {
+          "id": "q1",
+          "typeId": "semiconductor.npn",
+          "typeVersion": 1,
+          "ref": "Q1",
+          "position": {
+            "x": 64,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "model": "2N2222",
+            "heatsink": 0
+          }
+        },
+        {
+          "id": "gnd2",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND2",
+          "position": {
+            "x": 46,
+            "y": 14
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "v1",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "IN"
+          },
+          "points": []
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "u1",
+            "pinId": "OUT"
+          },
+          "to": {
+            "componentId": "r1",
+            "pinId": "1"
+          },
+          "points": [
+            {
+              "x": 24,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "r1",
+            "pinId": "1"
+          },
+          "to": {
+            "componentId": "r2",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "r2",
+            "pinId": "1"
+          },
+          "to": {
+            "componentId": "r3",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "v1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "points": [
+            {
+              "x": 13,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "r1",
+            "pinId": "2"
+          },
+          "points": [
+            {
+              "x": 24,
+              "y": 3
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "from": {
+            "componentId": "r1",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "r2",
+            "pinId": "2"
+          },
+          "points": []
+        },
+        {
+          "id": "w8",
+          "from": {
+            "componentId": "r2",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "r3",
+            "pinId": "2"
+          },
+          "points": []
+        },
+        {
+          "id": "w9",
+          "from": {
+            "componentId": "r3",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "gnd1",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 0,
+              "y": 12
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "from": {
+            "componentId": "v2",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "q1",
+            "pinId": "C"
+          },
+          "points": [
+            {
+              "x": 68,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "from": {
+            "componentId": "v3",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "q1",
+            "pinId": "B"
+          },
+          "points": [
+            {
+              "x": 64,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "from": {
+            "componentId": "v2",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "v3",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 54,
+              "y": 6
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "from": {
+            "componentId": "v3",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "q1",
+            "pinId": "E"
+          },
+          "points": [
+            {
+              "x": 68,
+              "y": 12
+            }
+          ]
+        },
+        {
+          "id": "w14",
+          "from": {
+            "componentId": "q1",
+            "pinId": "E"
+          },
+          "to": {
+            "componentId": "gnd2",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 46,
+              "y": 3
+            }
+          ]
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "simulation": {
+      "analysis": "op"
+    },
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "698f8f4b374bd28f8230627234afd3949130a616766f80008bd327a37f0a5f0f"
+  }
+}

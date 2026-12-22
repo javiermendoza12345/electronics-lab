@@ -1,9 +1,68 @@
 [
   {
-    "version": "0.5.0",
+    "version": "0.12.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "La placa de una cara (PDF para calcar y Gerber) ya no sale con cortocircuitos cuando los cables del esquema se pisan o pasan por la patilla de otra pieza.", "en": "The one-sided board (PDF to trace and Gerber) no longer comes out with short circuits when wires in the schematic overlap or run through another part's pin." }
+    ]
+  },
+  {
+    "version": "0.11.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Exporta tu circuito a KiCad: esquema, placa con sus pistas, símbolos y huellas, en un ZIP que se abre con KiCad 7 o posterior.", "en": "Export your circuit to KiCad: schematic, board with its tracks, symbols and footprints, in a ZIP that opens with KiCad 7 or later." },
+      { "es": "Importa esquemas de KiCad con todas sus hojas. Las piezas que el simulador no conoce conservan su dibujo y sus conexiones.", "en": "Import KiCad schematics with all their sheets. Parts the simulator doesn't know keep their drawing and connections." }
+    ]
+  },
+  {
+    "version": "0.10.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "WiFi simulado en el ESP32: se conecta a una red, sirve páginas web y pide datos con requests.", "en": "Simulated WiFi on the ESP32: it joins a network, serves web pages and requests data with requests." },
+      { "es": "Pestaña WiFi con un navegador para abrir la página de tu placa y un panel MQTT para ver y publicar mensajes.", "en": "WiFi tab with a browser to open your board's page and an MQTT panel to see and publish messages." },
+      { "es": "Tres ejemplos nuevos para el ESP32: página web, MQTT y pedir datos.", "en": "Three new ESP32 examples: web page, MQTT and requesting data." }
+    ]
+  },
+  {
+    "version": "0.9.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Los circuitos de cientos de piezas se simulan mucho más rápido con el motor MNA y en tiempo real.", "en": "Circuits with hundreds of parts simulate much faster with the MNA engine and in real time." },
+      { "es": "Mover piezas, desplazarse y ampliar responde con más fluidez en los esquemas grandes.", "en": "Moving parts, panning and zooming are smoother in large schematics." }
+    ]
+  },
+  {
+    "version": "0.8.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "El calor cambia el comportamiento de diodos, LED, transistores, Zener y reguladores: la simulación busca la temperatura a la que se equilibra cada pieza.", "en": "Heat changes how diodes, LEDs, transistors, Zeners and regulators behave: the simulation finds the temperature at which each part settles." },
+      { "es": "Un regulador demasiado caliente se protege y baja su salida, y un transistor mal polarizado se embala.", "en": "An overheated regulator protects itself and lowers its output, and a badly biased transistor goes into thermal runaway." },
+      { "es": "Con la casilla «Efecto del calor» se vuelve a simular todo a 27 °C.", "en": "Use the “Heat effect” checkbox to go back to simulating everything at 27 °C." }
+    ]
+  },
+  {
+    "version": "0.7.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Recorrido guiado para quien empieza: enciende tu primer LED paso a paso, con marcas que dicen dónde hacer clic. Está en el panel de proyectos y en Ctrl+K.", "en": "Guided tour for beginners: light your first LED step by step, with marks that show where to click. Find it in the projects panel and in Ctrl+K." }
+    ]
+  },
+  {
+    "version": "0.6.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Pantalla OLED 128×64 (SSD1306): dibuja texto y gráficos con Adafruit_SSD1306 y Adafruit_GFX, que el compilador ya incluye.", "en": "128×64 OLED display (SSD1306): draw text and graphics with Adafruit_SSD1306 and Adafruit_GFX, now included in the compiler." },
+      { "es": "Motor NEMA 17 con driver A4988: STEP, DIR, EN y micropasos, con la fuente del motor aparte.", "en": "NEMA 17 motor with A4988 driver: STEP, DIR, EN and microstepping, with a separate motor supply." },
+      { "es": "Sensor DHT22, con decimales y temperaturas bajo cero.", "en": "DHT22 sensor, with decimals and below-zero temperatures." },
+      { "es": "Ejemplos de las tres piezas para Arduino, Raspberry Pi Pico y ESP32.", "en": "Examples of the three parts for Arduino, Raspberry Pi Pico and ESP32." }
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Asistente que arma un circuito desde una descripción: copias las instrucciones en tu chat de IA, pegas su respuesta y el circuito aparece colocado y cableado.", "en": "Assistant that builds a circuit from a description: copy the instructions into your AI chat, paste its reply and the circuit appears placed and wired." },
+      { "es": "La respuesta se comprueba antes de añadirla: piezas, terminales, valores y fallos típicos, con una corrección lista para copiar.", "en": "The reply is checked before it is added: parts, pins, values and common mistakes, with a correction ready to copy." }
     ]
   },
   {

@@ -4,6 +4,7 @@ import type { Circuit } from '@elab/schema';
 import { AlertTriangle, ChevronDown, CircleAlert, Info, Network } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { resolveType } from '../../app/catalog';
+import { byId } from '../../stores/circuit/geometry';
 import { key, type ItemKey } from '../../stores/circuit/selection';
 import { useEditor } from './editor-context';
 import { t } from '../../app/i18n';
@@ -27,7 +28,7 @@ export function NetlistPanel({
 
   const refOf = new Map(circuit.components.map((c) => [c.id, c.ref]));
   const pinLabel = (componentId: string, pinId: string): string => {
-    const c = circuit.components.find((x) => x.id === componentId);
+    const c = byId(circuit.components, componentId);
     const label = c && resolveType(c.typeId)?.pins.find((p) => p.id === pinId)?.label;
     return `${refOf.get(componentId) ?? '?'}.${label ?? pinId}`;
   };
@@ -35,7 +36,8 @@ export function NetlistPanel({
   // Los agujeros de una protoboard se resumen: una tira sin nada insertado no se lista.
   const socket = new Set(circuit.components.filter((c) => resolveType(c.typeId)?.socket === true).map((c) => c.id));
   const nets = netlist.nets.flatMap((net) => {
-    const pins = net.pins.filter((p) => !socket.has(p.componentId));
+    // Lo que hay dentro de un bloque no está en este circuito y no tiene nombre que enseñar.
+    const pins = net.pins.filter((p) => !socket.has(p.componentId) && refOf.has(p.componentId));
     if (pins.length === 0 && net.labels.length === 0 && !net.isGround) return [];
     const holes = new Map<string, number>();
     for (const p of net.pins) if (socket.has(p.componentId)) holes.set(p.componentId, (holes.get(p.componentId) ?? 0) + 1);
