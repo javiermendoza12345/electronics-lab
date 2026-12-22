@@ -1,6 +1,7 @@
 import { LibraryPart as LibraryPartSchema, type LibraryPart } from '@elab/schema';
 import { resolvePins } from '../app/catalog';
 import { AcademyRepository } from './academy';
+import { BackupRepository } from './backup';
 import { openDatabase, type ElabDatabase } from './db';
 import { ProjectEvents } from './events';
 import { ProjectRepository } from './projects';
@@ -12,11 +13,13 @@ export { exportFileName, type ProjectSummary, type SaveOutcome } from './project
 export type { ProjectChange } from './events';
 export type { ProjectRepository } from './projects';
 export type { ProjectVersion } from './versions';
+export { readBackup, type Backup, type BackupItem, type BackupRepository } from './backup';
 
 let db: ElabDatabase | null = null;
 let instance: ProjectRepository | null = null;
 let versionsInstance: VersionRepository | null = null;
 let academyInstance: AcademyRepository | null = null;
+let backupsInstance: BackupRepository | null = null;
 let events: ProjectEvents | null = null;
 
 const database = (): ElabDatabase => (db ??= openDatabase());
@@ -67,6 +70,12 @@ export function academy(): AcademyRepository {
   return academyInstance;
 }
 
+/** Copias de seguridad de todo lo guardado en este navegador. */
+export function backups(): BackupRepository {
+  backupsInstance ??= new BackupRepository(database(), { onChange: (change) => projectEvents().emit(change) });
+  return backupsInstance;
+}
+
 /** Pide al navegador que no borre los datos locales por falta de espacio. */
 export async function requestPersistentStorage(): Promise<boolean> {
   if (!navigator.storage?.persist) return false;
@@ -76,7 +85,11 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 /** Descarga un texto como archivo sin pasar por ningún servidor. */
 export function downloadText(fileName: string, text: string, type = 'application/json'): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  downloadBlob(fileName, new Blob([text], { type }));
+}
+
+export function downloadBlob(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
