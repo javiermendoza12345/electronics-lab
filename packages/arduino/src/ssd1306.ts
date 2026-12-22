@@ -29,6 +29,7 @@ const ARGUMENTS: Readonly<Record<number, number>> = {
 };
 
 type Addressing = 'horizontal' | 'vertical' | 'page';
+const ADDRESSING: readonly Addressing[] = ['horizontal', 'vertical', 'page'];
 
 /**
  * Pantalla OLED de 128×64 puntos (SSD1306). Cada transacción empieza con un byte de control:
@@ -148,7 +149,7 @@ export class Ssd1306 implements I2cDevice {
   #configure(code: number, a: number, b: number): void {
     switch (code) {
       case 0x20:
-        this.#mode = (a & 3) === 0 ? 'horizontal' : (a & 3) === 1 ? 'vertical' : 'page';
+        this.#mode = ADDRESSING[a & 3] ?? 'page';
         break;
       case 0x21:
         this.#columns = [a & 0x7f, b & 0x7f];

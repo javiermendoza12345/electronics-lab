@@ -3,7 +3,7 @@ import type { ComponentInstance } from '@elab/schema';
 import { Play, Square } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { resolveType } from '../../app/catalog';
-import type { DeviceState } from '@elab/arduino';
+import type { DeviceState, PixelScreen } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { boardSpec } from '../../stores/boards';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
@@ -496,11 +496,21 @@ const IDLE_TEXT: Readonly<Record<NonNullable<DeviceState['idle']>, string>> = {
   disabled: t('suelto: EN está en alto'),
 };
 
+function screenSummary({ bits, width, height }: PixelScreen): string {
+  return bits.some((b) => b !== 0) ? t('imagen de {0}×{1} puntos', { 0: width, 1: height }) : t('en negro');
+}
+
+/** Por qué no se mueve un motor con A4988 o, si puede moverse, su micropaso. */
+function driverSummary(microsteps: number, idle: DeviceState['idle']): string {
+  if (idle) return IDLE_TEXT[idle];
+  return microsteps === 1 ? t('paso completo') : t('1/{0} de paso', { 0: microsteps });
+}
+
 /** Resumen del estado de un periférico de Arduino. */
 export function deviceSummary(d: DeviceState): string {
   if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : t(' (sin luz)'));
-  if (d.screen) return d.screen.bits.some((b) => b !== 0) ? t('imagen de {0}×{1} puntos', { 0: d.screen.width, 1: d.screen.height }) : t('en negro');
-  if (d.microsteps !== undefined) return `${Math.round(d.angle ?? 0)}° · ${d.idle ? IDLE_TEXT[d.idle] : d.microsteps === 1 ? t('paso completo') : t('1/{0} de paso', { 0: d.microsteps })}`;
+  if (d.screen) return screenSummary(d.screen);
+  if (d.microsteps !== undefined) return `${Math.round(d.angle ?? 0)}° · ${driverSummary(d.microsteps, d.idle)}`;
   if (d.pixels) return d.pixels.slice(0, 8).join(' ') + (d.pixels.length > 8 ? ' …' : '');
   if (d.coils) return t('{0}° · bobinas {1}', { 0: Math.round(d.angle ?? 0), 1: d.coils.map((on) => (on ? '1' : '0')).join('') });
   if (d.angle !== undefined) return `${Math.round(d.angle)}°`;
