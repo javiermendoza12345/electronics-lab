@@ -78,7 +78,7 @@ export function autoAdvance(shown: TourStep, facts: TourFacts): TourStep | null 
 export function settleLed(store: EditorStore): void {
   const s = store.getState();
   const led = s.history.present.components.find((c) => c.typeId === LED_TYPE);
-  if (!led || led.rotation !== 0 || led.flipped) return;
+  if (led?.rotation !== 0 || led.flipped) return;
   const [dx, dy] = [LED_SLOT.x - led.position.x, LED_SLOT.y - led.position.y];
   if ((dx === 0 && dy === 0) || Math.abs(dx) > 6 || Math.abs(dy) > 3) return;
   s.select(new Set([key('c', led.id)]));

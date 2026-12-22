@@ -189,9 +189,8 @@ function ringTarget({ shown, facts, current }: TourView, placing: boolean, selec
   if (needsCircuit(shown) && facts.broken) return null;
   const run = '[data-tour="run"]';
   if (shown === 'place') return placing ? null : `[data-tour="${LED_TYPE}"]`;
-  if (shown === 'run') return current === undefined ? run : null;
   if (shown === 'value' && !facts.bigResistor) return selected ? '[data-tour="properties"]' : null;
-  if (shown === 'value') return current === undefined ? run : null;
+  if (shown === 'run' || shown === 'value') return current === undefined ? run : null;
   return shown === 'help' ? '[data-tour="tutor"]' : null;
 }
 
