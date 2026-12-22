@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Copia de seguridad de todos los proyectos en un solo archivo, con sus versiones, tus piezas propias y tu progreso en la Academia.", "en": "Back up all your projects to a single file, with their versions, your custom parts and your Academy progress." },
+      { "es": "Copia automática en una carpeta, también en una de OneDrive o Google Drive.", "en": "Automatic backup to a folder, including a OneDrive or Google Drive one." },
+      { "es": "Al restaurar eliges qué proyectos recuperar, y lo que tenías queda en el historial de versiones.", "en": "When restoring you choose which projects to recover, and what you had stays in the version history." }
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-22",
     "changes": [

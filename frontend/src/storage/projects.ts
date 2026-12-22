@@ -8,11 +8,12 @@ import {
   type ImportIssue,
   type Project,
 } from '@elab/schema';
+import { APP_VERSION } from '../app/releases';
 import type { ElabDatabase, StoredProject } from './db';
 import type { ProjectChange } from './events';
 import { keepBeforeOverwrite } from './versions';
 
-export const APP_INFO = { name: 'Electronics Lab', version: '0.2.0' } as const;
+export const APP_INFO = { name: 'Electronics Lab', version: APP_VERSION } as const;
 
 export interface ProjectSummary {
   readonly id: string;
@@ -218,7 +219,7 @@ export class ProjectRepository {
   }
 }
 
-function storedRow(checked: Project): StoredProject {
+export function storedRow(checked: Project): StoredProject {
   return {
     id: checked.id,
     name: checked.name,

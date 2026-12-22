@@ -49,6 +49,7 @@ Es la pantalla de inicio. Desde aquí puedes:
 | **Importar archivo .elab.json** | Abre un proyecto que exportaste antes o que te pasó otra persona. |
 | **Academia** | Lleva a los tutoriales. |
 | **Mis proyectos** | Tarjetas con tus proyectos. Los iconos de cada tarjeta son, en orden: abrir, renombrar, duplicar, exportar y eliminar. |
+| **Copia de seguridad** | Guarda todos los proyectos en un archivo o en una carpeta, y los recupera. Ver [sección 11](#copia-de-seguridad). |
 | **Disponible sin conexión** | Indica que la aplicación ya está guardada en el navegador y funciona sin Internet. |
 | **Diagnóstico del motor de simulación** | Comprueba que ngspice (WebAssembly) carga bien en tu navegador. Útil si una simulación no arranca. |
 | **Botón de tema** (arriba a la derecha) | Cambia entre tema claro, oscuro y el del sistema. |
@@ -490,7 +491,8 @@ El botón de tema alterna **claro → oscuro → sistema**:
 - **Guardado automático:** cada cambio se guarda en el navegador. La barra superior muestra
   **Guardado en este navegador**. **Ctrl+S** fuerza el guardado al momento.
 - **Exportar** (barra superior o tarjeta del proyecto) descarga un archivo `.elab.json` con el
-  proyecto completo. Es la forma de hacer copias de seguridad o pasar un proyecto a otro equipo.
+  proyecto completo. Es la forma de pasar un proyecto a otro equipo; para guardarlos todos, usa la
+  [copia de seguridad](#copia-de-seguridad).
 - **Importar archivo .elab.json** (panel de proyectos) lo abre de nuevo, sin pérdidas.
 - **Compartir enlace** crea una URL que lleva el proyecto comprimido dentro (tras el `#`, que
   el navegador nunca envía al servidor) y la copia al portapapeles. Quien la abra recibe su
@@ -512,6 +514,23 @@ El botón de tema alterna **claro → oscuro → sistema**:
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
+
+### Copia de seguridad
+
+Los proyectos viven solo en tu navegador: si borras sus datos, se pierden. En el panel de
+proyectos, **Copia de seguridad** guarda en un solo archivo todos los proyectos con sus versiones,
+tus piezas propias y tu progreso en la Academia. No incluye los ajustes de la aplicación (tema,
+idioma, precios de materiales) ni los exámenes en curso.
+
+- **Guardar copia en un archivo** crea un `.elab.gz`. Guárdalo fuera del equipo.
+- **Copia automática en una carpeta** guarda una copia cada 10 minutos, mientras la aplicación esté
+  abierta y si algo cambió. Quedan las 10 últimas y una por día de los 30 últimos días con cambios.
+  Con una carpeta de OneDrive, Google Drive o Dropbox, la copia también sube a la nube. Funciona en
+  Chrome, Edge y la aplicación de escritorio. El navegador puede pedir permiso otra vez al volver a
+  abrirlo: pulsa **Reanudar** en el panel de proyectos.
+- **Restaurar** abre una copia y muestra qué proyectos contiene y en qué se diferencian de los tuyos.
+  Marca los que quieras recuperar. No se borra nada: si reemplazas un proyecto, lo que tenías queda
+  en su historial de versiones.
 
 ### Versiones del proyecto
 

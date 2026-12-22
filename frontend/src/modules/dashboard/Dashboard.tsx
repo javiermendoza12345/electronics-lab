@@ -1,5 +1,5 @@
 import { Activity, CircuitBoard, Copy, Cpu, Download, FilePlus2, FolderOpen, GraduationCap, Pencil, Stethoscope, Trash2, Upload, WifiOff, Wrench } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { EngineSelfTest } from '../../app/EngineSelfTest';
 import { AppHeader } from '../../components/AppHeader';
 import { useOfflineReady } from '../../app/pwa';
@@ -7,7 +7,10 @@ import { academyHref, editorHref, navigate, practicesHref } from '../../app/rout
 import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 import { t } from '../../app/i18n';
+import { BackupButton, BackupPaused } from './BackupButton';
 import { VersionButton } from './VersionButton';
+
+const BackupDialog = lazy(() => import('./BackupDialog').then((m) => ({ default: m.BackupDialog })));
 
 type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[] } | null;
 
@@ -15,6 +18,7 @@ type Notice = { readonly kind: 'ok' | 'error'; readonly lines: readonly string[]
 export function Dashboard() {
   const [list, setList] = useState<ProjectSummary[] | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
+  const [backup, setBackup] = useState(false);
   const offlineReady = useOfflineReady();
 
   const refresh = useCallback(async () => {
@@ -126,10 +130,12 @@ export function Dashboard() {
         {notice ? <NoticeBox notice={notice} onClose={() => setNotice(null)} /> : null}
 
         <section aria-label={t('Mis proyectos')} className="space-y-3">
-          <div className="flex items-baseline justify-between">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h2 className="text-lg font-semibold text-slate-800">{t('Mis proyectos')}</h2>
             {list && list.length > 0 ? <span className="text-xs text-slate-500">{list.length} {t('en este navegador')}</span> : null}
+            {list ? <BackupButton projects={list.length} onOpen={() => setBackup(true)} /> : null}
           </div>
+          <BackupPaused />
           {list === null ? <p className="text-sm text-slate-500">{t('Cargando…')}</p> : null}
           {list?.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t('Todavía no hay proyectos. Crea uno o importa un archivo .elab.json.')}</p>
@@ -159,6 +165,11 @@ export function Dashboard() {
           ) : null}
         </footer>
       </main>
+      {backup ? (
+        <Suspense fallback={null}>
+          <BackupDialog projects={list?.length ?? 0} onClose={() => setBackup(false)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

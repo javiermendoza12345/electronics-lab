@@ -51,11 +51,25 @@ export interface StoredVersion {
   readonly project: Project;
 }
 
+/** Lo que esta instalación recuerda de sus copias de seguridad. No viaja en ellas. */
+export interface BackupSettings {
+  readonly id: 'settings';
+  /** Distingue las copias de este equipo de las de otro que use la misma carpeta. */
+  readonly device: string;
+  /** Carpeta elegida en el navegador (en el escritorio la recuerda el lado Rust). */
+  readonly folder?: FileSystemDirectoryHandle;
+  /** Última copia en la carpeta y huella de lo que contenía. */
+  readonly lastFolder?: { readonly at: string; readonly signature: string };
+  /** Última copia guardada en un archivo suelto. */
+  readonly lastFile?: string;
+}
+
 export type ElabDatabase = Dexie & {
   projects: EntityTable<StoredProject, 'id'>;
   academy: EntityTable<TutorialProgress, 'tutorialId'>;
   parts: EntityTable<StoredPart, 'typeId'>;
   versions: EntityTable<StoredVersion, 'id'>;
+  backup: EntityTable<BackupSettings, 'id'>;
 };
 
 export const DATABASE_NAME = 'electronics-lab';
@@ -70,5 +84,7 @@ export function openDatabase(name: string = DATABASE_NAME): ElabDatabase {
   db.version(3).stores({ projects: 'id, updatedAt, name', academy: 'tutorialId', parts: 'typeId' });
   // Versión 4: historial de versiones de cada proyecto. Solo se declara la tabla nueva.
   db.version(4).stores({ versions: 'id, projectId' });
+  // Versión 5: carpeta y fecha de las copias de seguridad.
+  db.version(5).stores({ backup: 'id' });
   return db;
 }

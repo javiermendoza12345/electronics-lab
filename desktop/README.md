@@ -49,6 +49,12 @@ En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar.
 Guarda una copia de `electronics-lab.key` y su contraseña fuera del repositorio. Si se pierden,
 las aplicaciones ya instaladas no aceptarán más actualizaciones y habrá que reinstalarlas a mano.
 
+## Copias de seguridad
+
+La carpeta de las copias automáticas la elige la persona en el diálogo del sistema y la recuerda el
+lado Rust (`src-tauri/src/backup.rs`, archivo `carpeta-de-copias.txt` en la configuración de la
+aplicación). La interfaz solo manda nombres de copia, nunca rutas. Formato y reglas: ADR 0016.
+
 ## Construir en local
 
 Requisitos: Node 22 y pnpm, [Rust estable](https://rustup.rs/) y, en Linux,

@@ -13,9 +13,10 @@ const isEmpty = (p: Project): boolean => p.kind !== 'plc' && p.circuit.component
 
 const byAge = (a: StoredVersion, b: StoredVersion): number => Date.parse(a.at) - Date.parse(b.at);
 
-async function add(db: ElabDatabase, version: StoredVersion, existing: readonly StoredVersion[]): Promise<void> {
-  await db.versions.put(version);
-  const expiring = [...existing, version].filter((v) => v.kind !== 'named').sort(byAge);
+/** Añade versiones de un proyecto a las que ya tiene y borra las automáticas que sobran. */
+export async function addVersions(db: ElabDatabase, added: readonly StoredVersion[], existing: readonly StoredVersion[]): Promise<void> {
+  await db.versions.bulkPut(added);
+  const expiring = [...existing, ...added].filter((v) => v.kind !== 'named').sort(byAge);
   const excess = expiring.slice(0, Math.max(0, expiring.length - MAX_AUTO)).map((v) => v.id);
   if (excess.length > 0) await db.versions.bulkDelete(excess);
 }
@@ -35,7 +36,7 @@ export async function keepBeforeOverwrite(db: ElabDatabase, previous: Project, n
   if (!options.always && !rested && !spaced) return;
   const key = contentKey(previous);
   if (key === contentKey(next) || (last && contentKey(last.project) === key)) return;
-  await add(db, { id: options.id, projectId: previous.id, at: previous.updatedAt, kind: 'auto', project: previous }, existing);
+  await addVersions(db, [{ id: options.id, projectId: previous.id, at: previous.updatedAt, kind: 'auto', project: previous }], existing);
 }
 
 /** Historial de versiones: listar, guardar una con nombre, renombrar y borrar. */
@@ -73,7 +74,7 @@ export class VersionRepository {
       project: ProjectSchema.parse(project),
     };
     await this.#db.transaction('rw', this.#db.versions, async () => {
-      await add(this.#db, version, await this.#db.versions.where('projectId').equals(project.id).toArray());
+      await addVersions(this.#db, [version], await this.#db.versions.where('projectId').equals(project.id).toArray());
     });
     return version;
   }
