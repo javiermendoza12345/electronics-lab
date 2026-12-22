@@ -17,6 +17,8 @@ import { PCB_RULES, type PcbRules } from './rules';
  * cables que llegaban al pin del esquema. Lo que en el esquema no es una pista se resuelve así:
  *  - dos cables de redes distintas que se cruzan: la pista se corta y el hueco se salva
  *    con un puente (un trozo de cable por el lado de las piezas);
+ *  - una pista que tocaría otra red de cualquier otra forma (cables encimados, una patilla en
+ *    medio): se quita y la vuelve a trazar el enrutador;
  *  - pines unidos sin cable (tierras, etiquetas de red, protoboard): un enrutador de
  *    laberinto busca la pista más corta y con menos codos que no toque otras redes;
  *    si no la hay, un puente.
@@ -257,6 +259,7 @@ export function pcbLayout(circuit: Circuit, resolve: Resolver, options: PcbOptio
   }
 
   // 5. Islas de cobre de cada red y unión de las islas por la pista más corta.
+  removeShorts([...pads.values()], traces, jumpers, jumperPads);
   pruneStubs(traces, new Set([...pads.keys(), ...jumperPads.map(key), ...pinSpots.map(key)]));
   bridgeIslands([...pads.values()], traces, jumpers, jumperPads, netlist.nets.map((n) => n.id));
 
@@ -340,12 +343,8 @@ function clearSpot(
   return fp;
 }
 
-/** Longitud y punto a distancia `s` de `a` sobre un segmento ortogonal. */
-const along = (a: Point, b: Point, s: number): Point => {
-  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-  const f = len === 0 ? 0 : s / len;
-  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
-};
+/** Punto a distancia `s` de `a` sobre un segmento ortogonal, sin dividir: los puntos se comparan exactos. */
+const along = (a: Point, b: Point, s: number): Point => ({ x: a.x + Math.sign(b.x - a.x) * s, y: a.y + Math.sign(b.y - a.y) * s });
 
 function addWireSegment(seg: PcbSegment, traces: PcbSegment[], jumpers: PcbJumper[], jumperPads: Point[]): void {
   const len = Math.abs(seg.b.x - seg.a.x) + Math.abs(seg.b.y - seg.a.y);
@@ -379,6 +378,56 @@ function addWireSegment(seg: PcbSegment, traces: PcbSegment[], jumpers: PcbJumpe
     start = j1;
   }
   if (start < len) traces.push({ net: seg.net, a: along(seg.a, seg.b, start), b: seg.b });
+}
+
+/**
+ * Quita las pistas que tocan cobre de otra red: dos cables que en el esquema van uno sobre otro o
+ * se rozan en un codo, o que pasan por donde ha quedado la patilla de otra pieza. Lo que
+ * unían queda como islas sueltas, que después se unen por otro camino.
+ */
+function removeShorts(pads: readonly PcbPad[], traces: PcbSegment[], jumpers: PcbJumper[], jumperPads: Point[]): void {
+  const box = (t: PcbSegment) => ({ x0: Math.min(t.a.x, t.b.x), x1: Math.max(t.a.x, t.b.x), y0: Math.min(t.a.y, t.b.y), y1: Math.max(t.a.y, t.b.y) });
+  const netAt = new Map(pads.map((p) => [key(p), p.net]));
+  const before = traces.length + jumpers.length;
+  // Un puente no puede acabar en el agujero de otra red ni en el de otro puente.
+  for (let i = jumpers.length - 1; i >= 0; i--) {
+    const { net, a, b } = jumpers[i] as PcbJumper;
+    const taken = (p: Point): boolean => (netAt.get(key(p)) ?? net) !== net || jumpers.some((k, n) => n < i && k.net !== net && (same(k.a, p) || same(k.b, p)));
+    if (taken(a) || taken(b)) jumpers.splice(i, 1);
+  }
+  const holes = [...pads, ...jumpers.flatMap((j) => [{ ...j.a, net: j.net }, { ...j.b, net: j.net }])];
+  for (let i = traces.length - 1; i >= 0; i--) {
+    const t = traces[i] as PcbSegment;
+    if (holes.some((h) => h.net !== t.net && onSegment(h, t.a, t.b))) traces.splice(i, 1);
+  }
+  // Entre dos pistas sobra la que choca con más redes; a igualdad, la más corta.
+  for (;;) {
+    const boxes = traces.map(box);
+    let worst = -1;
+    let score = 0;
+    traces.forEach((t, i) => {
+      const { x0, x1, y0, y1 } = boxes[i] as ReturnType<typeof box>;
+      const hits = traces.filter((o, n) => {
+        const q = boxes[n] as ReturnType<typeof box>;
+        return o.net !== t.net && q.x0 <= x1 && q.x1 >= x0 && q.y0 <= y1 && q.y1 >= y0;
+      }).length;
+      const value = hits === 0 ? 0 : hits + 1 / (2 + x1 - x0 + y1 - y0);
+      if (value > score) [worst, score] = [i, value];
+    });
+    if (worst < 0) break;
+    traces.splice(worst, 1);
+  }
+  if (traces.length + jumpers.length === before) return;
+  // Los puentes que se han quedado sin pista en una punta ya no llevan a ningún sitio.
+  for (let i = jumpers.length - 1; i >= 0; i--) {
+    const j = jumpers[i] as PcbJumper;
+    const reached = (p: Point): boolean =>
+      netAt.get(key(p)) === j.net || traces.some((t) => t.net === j.net && onSegment(p, t.a, t.b)) || jumpers.some((k) => k !== j && k.net === j.net && (same(k.a, p) || same(k.b, p)));
+    if (reached(j.a) && reached(j.b)) continue;
+    jumpers.splice(i, 1);
+    i = jumpers.length;
+  }
+  jumperPads.splice(0, jumperPads.length, ...jumpers.flatMap((j) => [j.a, j.b]));
 }
 
 interface Island {
