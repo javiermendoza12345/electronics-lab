@@ -40,7 +40,7 @@ export function buildCircuit(recipe: Recipe, ctx: EditContext, measure: Measure 
   for (const step of routeNets(placed, recipe.nets.map((n) => n.name))) {
     if (step.kind === 'label') circuit = addLabel(circuit, ctx, end(step.pin), step.net).circuit;
     else if (step.kind === 'ground') {
-      const at = step.path[step.path.length - 1] ?? step.pin.at;
+      const at = step.path.at(-1) ?? step.pin.at;
       const def = ctx.resolve(GROUND_TYPE);
       if (!def) throw new BuildError(GROUND_TYPE);
       const ground: ComponentInstance = { id: ctx.newId(), typeId: GROUND_TYPE, typeVersion: def.version, ref: nextRef(circuit, def.refPrefix), position: { x: at.x, y: at.y }, rotation: 0, flipped: false, props: {} };

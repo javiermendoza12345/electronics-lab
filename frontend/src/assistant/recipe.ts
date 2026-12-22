@@ -58,7 +58,7 @@ export type RecipeResult =
 export const MAX_PARTS = 80;
 const MAX_REPLY = 400_000;
 const MAX_SOURCE = 100_000;
-const REF = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
+const REF = /^[A-Za-z]\w{0,31}$/;
 const GROUND_TYPE = 'power.ground';
 const GROUND_NAMES = new Set(['0', 'GND', 'GROUND', 'TIERRA', 'MASA']);
 
@@ -251,7 +251,8 @@ function readValue(prop: PropertyDef, value: unknown): PropertyValue | null {
     }
     case 'boolean':
       if (typeof value === 'boolean') return value;
-      return value === 'true' ? true : value === 'false' ? false : null;
+      if (value === 'true') return true;
+      return value === 'false' ? false : null;
     case 'string':
       return typeof value === 'string' ? value : null;
   }
@@ -260,7 +261,7 @@ function readValue(prop: PropertyDef, value: unknown): PropertyValue | null {
 function quantity(value: unknown, unit?: string): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
-  const s = value.trim().replace(/\u2126/g, 'Ω').replace(/(ohms?|ohmios?)$/i, 'Ω');
+  const s = value.trim().replaceAll('\u2126', 'Ω').replace(/(ohms?|ohmios?)$/i, 'Ω');
   return parseEngineering(s, unit === undefined || unit === '' ? undefined : unit);
 }
 
@@ -308,9 +309,10 @@ function readNets(raw: unknown, { parts, grounds, rejected }: ReadParts, problem
 
 /** Nombre único que también sirve como etiqueta de red. */
 function netName(given: string, index: number, used: Set<string>): string {
-  const base = given.replace(/\+/g, 'P').replace(/[^A-Za-z0-9_]+/g, '_').slice(0, 24) || `NET${index + 1}`;
+  const base = given.replaceAll('+', 'P').replace(/\W+/g, '_').slice(0, 24) || `NET${index + 1}`;
   let name = base;
-  for (let n = 2; used.has(name); n++) name = `${base}_${n}`;
+  let n = 2;
+  while (used.has(name)) name = `${base}_${n++}`;
   used.add(name);
   return name;
 }

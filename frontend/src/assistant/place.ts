@@ -100,6 +100,12 @@ function positiveRails(recipe: Recipe): Set<string> {
   return new Set(recipe.nets.filter((n) => n.name !== GROUND_NET && n.pins.some((p) => p.pinId === '+' && sources.has(p.ref))).map((n) => n.name));
 }
 
+/** Coste de un terminal según su salida: ninguno hacia el lado bueno, `against` al contrario y `across` de lado. */
+function sideCost(good: number, against: number, across: number): number {
+  if (good > 0) return 0;
+  return good < 0 ? against : across;
+}
+
 function shapeOf(part: RecipePart, rotation: Rotation, measure: Measure, netOf: ReadonlyMap<string, string>, rails: ReadonlySet<string>): Shape {
   const turn = (p: Point): Point => orient(p, rotation, false);
   const body = turned(localBounds(measure(part.def)), turn);
@@ -112,8 +118,8 @@ function shapeOf(part: RecipePart, rotation: Rotation, measure: Measure, netOf: 
     if (p.net === GROUND_NET) {
       const foot = add(p.at, p.out);
       room = union(room, { x: foot.x - 1, y: foot.y, width: 2, height: GROUND_ROOM - 1 });
-      if (pins.length === 2) bias += p.out.y > 0 ? 0 : p.out.y < 0 ? 8 : 3;
-    } else if (p.net !== null && rails.has(p.net) && pins.length === 2) bias += p.out.y < 0 ? 0 : p.out.y > 0 ? 6 : 1;
+      if (pins.length === 2) bias += sideCost(p.out.y, 8, 3);
+    } else if (p.net !== null && rails.has(p.net) && pins.length === 2) bias += sideCost(-p.out.y, 6, 1);
   }
   // Ánodo o terminal 1 a la izquierda: la señal se lee de izquierda a derecha.
   if (rotation === 180) bias += 2;
@@ -134,6 +140,9 @@ const union = (a: Rect, b: Rect): Rect => {
   const y = Math.min(a.y, b.y);
   return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
 };
+
+/** Caja que contiene todas las demás. */
+export const unionAll = (boxes: readonly Rect[]): Rect => boundsOf(boxes.flatMap((b) => [{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y + b.height }]));
 
 /**
  * Hacia dónde sale un terminal: como el trazo del símbolo que acaba en él o, si no lo hay o
@@ -209,7 +218,7 @@ function bestSpot(piece: Piece, spots: ReadonlyMap<Piece, Spot>, current?: Spot)
   if (!first) throw new Error('Pieza sin orientaciones.');
   if (spots.size === 0) return current ?? { shape: first, at: { x: 0, y: 0 } };
   const rooms = [...spots.values()].map((s) => move(s.shape.room, s.at));
-  const all = rooms.reduce(union);
+  const all = unionAll(rooms);
   const placed = new Map<string, { box: Rect; pins: PlacedPin[] }>();
   for (const s of spots.values()) {
     for (const p of s.shape.pins) {

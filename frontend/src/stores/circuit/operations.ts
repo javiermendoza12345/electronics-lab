@@ -363,7 +363,8 @@ export function insertFragment(circuit: Circuit, ctx: EditContext, fragment: Cir
   for (const { name } of fragment.labels) {
     if (renamed.has(name)) continue;
     let next = name;
-    if (!GROUND_LABELS.has(name)) for (let n = 2; names.has(next); n++) next = `${name}_${n}`;
+    let n = 2;
+    while (!GROUND_LABELS.has(name) && names.has(next)) next = `${name}_${n++}`;
     names.add(next);
     renamed.set(name, next);
   }

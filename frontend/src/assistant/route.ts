@@ -1,6 +1,6 @@
 import type { Point, Rect } from '../stores/circuit/geometry';
 import { GROUND_NET } from '@elab/netlist';
-import type { PlacedPart, PlacedPin } from './place';
+import { unionAll, type PlacedPart, type PlacedPin } from './place';
 
 /**
  * Traza los cables por la rejilla con una búsqueda del camino más corto (Dijkstra) que
@@ -101,7 +101,7 @@ function routeNet(grid: Grid, net: string, pins: readonly Pin[]): RouteStep[] {
       const targets = new Map(left.map((p) => [grid.index(p.at), p]));
       const path = grid.search(net, tree, (i) => targets.has(i));
       const from = path?.[0];
-      const end = path?.[path.length - 1];
+      const end = path?.at(-1);
       const target = end && targets.get(grid.index(end));
       if (!path || !from || !target) break;
       grid.occupy(net, path);
@@ -119,7 +119,7 @@ function routeGround(grid: Grid, pin: Pin): RouteStep {
   const path = grid.search(GROUND_NET, [pin.at], (i, dir) => i !== start && dir !== 3 && grid.groundFits(i), GROUND_MAX);
   if (!path) return { kind: 'label', net: 'GND', pin: pinAt(pin) };
   grid.occupy(GROUND_NET, path);
-  const end = path[path.length - 1];
+  const end = path.at(-1);
   if (end) grid.blockGround(end);
   return { kind: 'ground', pin: pinAt(pin), path };
 }
@@ -159,11 +159,7 @@ class Grid {
   private readonly owner = new Map<number, string>();
 
   constructor(parts: readonly PlacedPart[]) {
-    const box = parts.map((p) => p.body).reduce((a, b) => {
-      const x = Math.min(a.x, b.x);
-      const y = Math.min(a.y, b.y);
-      return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
-    });
+    const box = unionAll(parts.map((p) => p.body));
     this.x0 = Math.floor(box.x) - MARGIN;
     this.y0 = Math.floor(box.y) - MARGIN;
     this.width = Math.ceil(box.width) + 2 * MARGIN + 2;
