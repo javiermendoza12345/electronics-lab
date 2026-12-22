@@ -100,7 +100,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - **Español e inglés:** botón ES/EN en la cabecera; se recuerda en el navegador. Incluye tutoriales, prácticas, retos y corrección; el código de los ejemplos sigue en español.
 - **Tableta y pantalla táctil:** tocar coloca piezas y tiende cables, un dedo desplaza el lienzo, dos dedos lo amplían y el doble toque cierra un cable. En pantallas estrechas el editor empieza sin paneles laterales.
 - **Subir a un Arduino real por USB:** en la pestaña del programa, «Subir a la placa por USB» graba y verifica el programa en un Uno o Nano (Chrome, Edge o la versión de escritorio). En otros navegadores se puede descargar el .hex.
-- **Versión de escritorio** (Tauri) para Windows, macOS y Linux: ver [desktop/README.md](desktop/README.md).
+- **Versión de escritorio** (Tauri) para Windows, macOS y Linux, que se actualiza sola: ver [desktop/README.md](desktop/README.md).
 - **PWA:** funciona sin conexión desde la primera visita, se puede instalar y avisa cuando hay una versión nueva.
 
 ![Modo foco: el lienzo ocupa toda la pantalla](docs/img/editor-modo-foco.png)

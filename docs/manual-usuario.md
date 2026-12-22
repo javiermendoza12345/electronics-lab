@@ -564,6 +564,13 @@ Para instalarla como una aplicación más, usa el icono de instalar de la barra 
 (Chrome, Edge) o **Compartir → Añadir a pantalla de inicio** (Safari en iPhone y iPad). Cuando
 haya una versión nueva verás un aviso con **Actualizar ahora**.
 
+### Versión y novedades
+
+Junto al título del panel de proyectos está el número de versión: al pulsarlo se ven las novedades
+de cada una. La aplicación de escritorio avisa cuando hay una versión nueva; **Actualizar y
+reiniciar** la descarga, guarda tus proyectos y la instala. Con **Más tarde** el aviso no vuelve
+hasta que abras de nuevo la aplicación o pulses **Buscar actualizaciones** en esa misma ventana.
+
 ## 13. Atajos de teclado
 
 El panel de propiedades muestra una chuleta cuando no hay nada seleccionado.

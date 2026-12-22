@@ -9,13 +9,45 @@ puede hacer: **subir el programa a un Arduino Uno o Nano real por USB** en cualq
 
 ## Descargar los instaladores
 
-El flujo **Escritorio** de GitHub Actions (`.github/workflows/desktop.yml`) construye
-`.msi`/`.exe` (Windows), `.dmg` (macOS) y `.deb`/`.AppImage` (Linux). Se lanza a mano en
-*Actions → Escritorio → Run workflow*, con cada etiqueta `v*` y en los PR que tocan esta
-carpeta; los instaladores quedan como artefactos del run.
+En la [última Release](https://github.com/javiermendoza12345/electronics-lab/releases/latest):
+`.exe` o `.msi` (Windows), `.dmg` (macOS con Apple Silicon) y `.AppImage` o `.deb` (Linux).
 
-Los instaladores no están firmados: Windows SmartScreen y macOS Gatekeeper avisarán la
+Los instaladores no llevan certificado de Microsoft ni de Apple: Windows SmartScreen y macOS Gatekeeper avisarán la
 primera vez («Más información → Ejecutar de todas formas» en Windows; clic derecho → Abrir en macOS).
+
+## Actualizaciones
+
+La aplicación busca una versión nueva al abrir y cada 6 horas, avisa con la lista de novedades y,
+si la persona acepta, la descarga, guarda los proyectos abiertos, la instala y se reinicia. También
+se puede buscar a mano: panel de proyectos → **Versión x.y.z** → **Buscar actualizaciones**. Es la
+única conexión que hace por su cuenta: pide `latest.json` a las Releases de GitHub, sin enviar datos.
+
+Cada instalador va firmado con la clave privada del proyecto y la aplicación rechaza el que no lo
+esté o el que se firmó para otra versión (`src-tauri/src/update.rs`). La 0.1.0 no se actualiza sola:
+hay que instalar la 0.2.0 a mano. Las compiladas en local tampoco.
+
+### Publicar una versión
+
+1. Añade la versión y sus novedades (en español e inglés) al principio de
+   `frontend/src/app/releases.json` y pon el mismo número en `desktop/package.json`.
+2. Al llegar a `main`, el flujo **Escritorio** construye los tres sistemas, los firma y publica la
+   Release `vX.Y.Z`. Si falla un sistema (a veces GitHub no tiene un macOS libre), no se publica
+   nada: en el run, **Re-run failed jobs**.
+
+En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar.
+
+### Clave de firma (una sola vez)
+
+1. Crea la pareja de claves en tu equipo, con contraseña:
+   `npx @tauri-apps/cli@2 signer generate -w electronics-lab.key`
+2. En GitHub, **Settings → Secrets and variables → Actions**:
+   - pestaña *Secrets*: `TAURI_SIGNING_PRIVATE_KEY` (contenido de `electronics-lab.key`) y
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (la contraseña);
+   - pestaña *Variables*: `TAURI_UPDATER_PUBKEY` (contenido de `electronics-lab.key.pub`).
+3. **Actions → Escritorio → Run workflow** en `main` publica la versión que esté pendiente.
+
+Guarda una copia de `electronics-lab.key` y su contraseña fuera del repositorio. Si se pierden,
+las aplicaciones ya instaladas no aceptarán más actualizaciones y habrá que reinstalarlas a mano.
 
 ## Construir en local
 
