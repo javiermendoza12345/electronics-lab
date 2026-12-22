@@ -11,6 +11,7 @@ import { between } from '../tutorials/shared';
 import { truthColumn } from './digital-kit';
 import { DOWN, UP, practiceProject } from './helpers';
 import type { PracticeProject } from './model';
+import { cargadorSolar } from './potencia';
 import { addUno, BOTTOM, lcdBelow, RIGHT_X, rowOf, UNO_ID } from './uno-layout';
 
 const REALTIME = { analysis: 'interactive' } as const;
@@ -683,6 +684,7 @@ export const INTERMEDIO: readonly PracticeProject[] = [
   transistorRele,
   rectificador,
   regulador,
+  cargadorSolar,
   sumador,
   contador,
   termometro,

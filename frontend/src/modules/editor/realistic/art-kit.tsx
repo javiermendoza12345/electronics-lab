@@ -17,6 +17,8 @@ export interface ArtLive {
   readonly traces?: readonly (readonly number[])[];
   /** Estado de un periférico de Arduino: ángulo del servo, texto de la pantalla, color de cada LED… */
   readonly device?: DeviceState;
+  /** Carga que le queda a una batería (0 a 1). */
+  readonly charge?: number;
 }
 
 export interface ArtProps {

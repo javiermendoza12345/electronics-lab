@@ -54,6 +54,12 @@ export class RealtimeSolver {
     this.#dirty = true;
   }
 
+  /** Cambia una fuente de corriente (un panel solar con otra luz). */
+  setCurrent(element: string, amps: number): void {
+    this.#solver.setCurrent(element, amps);
+    this.#dirty = true;
+  }
+
   /** Reparte la resistencia total de un potenciómetro según la posición (0 a 1). */
   setPot(elements: readonly [string, string], total: number, position: number, minimum = 1e-3): void {
     const p = Math.min(1, Math.max(0, position));

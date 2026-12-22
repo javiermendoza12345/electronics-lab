@@ -213,7 +213,15 @@ interface Base {
 
 export type Element =
   | (Base & { readonly kind: 'R'; readonly a: string; readonly b: string; readonly value: number })
-  | (Base & { readonly kind: 'C'; readonly a: string; readonly b: string; readonly value: number; readonly ic: number })
+  | (Base & {
+      readonly kind: 'C';
+      readonly a: string;
+      readonly b: string;
+      readonly value: number;
+      readonly ic: number;
+      /** Memoria con dos estados estables (un tiristor): el punto de operación se busca partiendo de descargada. */
+      readonly latch?: true;
+    })
   | (Base & { readonly kind: 'L'; readonly a: string; readonly b: string; readonly value: number; readonly ic: number })
   | (Base & {
       readonly kind: 'V';
@@ -284,6 +292,24 @@ export type Element =
    */
   | (Base & { readonly kind: 'XF'; readonly p1: string; readonly n1: string; readonly p2: string; readonly n2: string; readonly ratio: number })
   /**
+   * Fuente de corriente controlada por corriente (F de SPICE): de `a` a `b` circula `gain`
+   * veces la corriente de la fuente de tensión `source` (0 V en serie con lo que se mide).
+   * Es lineal; la usan la luz de un optoacoplador y la carga que pierde una batería.
+   */
+  | (Base & { readonly kind: 'F'; readonly a: string; readonly b: string; readonly source: string; readonly gain: number })
+  /**
+   * Fuente de tensión que sigue una tabla: V(p) − V(n) = f(V(cp) − V(cn)), con f lineal entre
+   * los puntos (x crecientes) y constante fuera de ellos. Es la curva de descarga de una batería.
+   */
+  | (Base & {
+      readonly kind: 'T';
+      readonly p: string;
+      readonly n: string;
+      readonly cp: string;
+      readonly cn: string;
+      readonly points: readonly (readonly [number, number])[];
+    })
+  /**
    * Instancia de un subcircuito SPICE (pieza propia o modelo de fabricante). Solo lo
    * resuelve ngspice: `definition` es el texto `.subckt … .ends` que se añade a la netlist.
    */
@@ -330,6 +356,8 @@ export const controlKey = (c: { readonly componentId: string; readonly part?: st
 export type SensorModel =
   | { readonly kind: 'ldr'; readonly r10: number; readonly gamma: number }
   | { readonly kind: 'ntc'; readonly r25: number; readonly beta: number }
+  /** Panel solar: su corriente es proporcional a la luz (W/m²); `isc` es la de cortocircuito a 1000 W/m². */
+  | { readonly kind: 'solar'; readonly isc: number }
   | { readonly kind: 'i2c-temperature' }
   /** Magnitudes de los periféricos de Arduino que no son resistencias. */
   | { readonly kind: 'distance' | 'dht-temperature' | 'dht-humidity' };
@@ -381,6 +409,38 @@ export interface PeripheralBinding {
   readonly params: Readonly<Record<string, number>>;
 }
 
+/**
+ * Pieza que alimenta el circuito: por dónde sale su corriente y, si es una batería, su carga.
+ * De aquí salen el consumo y la autonomía.
+ */
+export interface Supply {
+  readonly componentId: string;
+  readonly kind: 'dc' | 'ac' | 'solar' | 'battery' | 'board';
+  /** Salida de una placa con varias (5V, 3V3). */
+  readonly pin?: string;
+  readonly plus: string;
+  readonly minus: string;
+  /** Fuente de tensión por la que pasa su corriente (entra por el + interno cuando se carga). */
+  readonly element: string;
+  readonly battery?: BatteryState;
+}
+
+export interface BatteryState {
+  /** Red interna cuya tensión respecto a tierra es la carga que queda (1 = llena). */
+  readonly charge: string;
+  /** Capacidad (Ah). */
+  readonly capacity: number;
+  /** Resistencia interna (Ω). */
+  readonly resistance: number;
+  /** Tensión en vacío según la carga (0 a 1). */
+  readonly curve: readonly (readonly [number, number])[];
+  /** Tensión en la que se da por agotada (V). */
+  readonly cutoff: number;
+  /** Corriente que aguanta sin sufrir (A). */
+  readonly maxCurrent: number;
+  readonly rechargeable: boolean;
+}
+
 export interface AnalogCircuit {
   /** Redes distintas de tierra, en orden estable. */
   readonly nodes: readonly string[];
@@ -391,6 +451,7 @@ export interface AnalogCircuit {
   readonly indicators?: readonly Indicator[];
   readonly i2c?: readonly I2cBinding[];
   readonly peripherals?: readonly PeripheralBinding[];
+  readonly supplies?: readonly Supply[];
 }
 
 export type Analysis =

@@ -8,6 +8,7 @@ import type { ArtLive } from './art-kit';
 import { BOARD_ARTS, BOARD_BOUNDS } from './BoardArt';
 import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
+import { POWER_ARTS, POWER_BOUNDS } from './PowerArt';
 import { RADIO_ARTS, RADIO_BOUNDS } from './RadioArt';
 import { INSTRUMENT_ARTS, INSTRUMENT_BOUNDS } from './InstrumentArt';
 
@@ -526,6 +527,7 @@ const ARTS: Readonly<Record<string, Art>> = {
   ...BOARD_ARTS,
   ...MORE_ARTS,
   ...RADIO_ARTS,
+  ...POWER_ARTS,
   ...INSTRUMENT_ARTS,
 };
 
@@ -550,6 +552,7 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   ...BOARD_BOUNDS,
   ...MORE_BOUNDS,
   ...RADIO_BOUNDS,
+  ...POWER_BOUNDS,
   ...INSTRUMENT_BOUNDS,
 };
 

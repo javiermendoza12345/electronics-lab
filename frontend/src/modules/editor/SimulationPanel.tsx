@@ -8,6 +8,7 @@ import { revealPanels, togglePanelLayout, usePanelLayout } from '../../app/panel
 import { Plot, SERIES_COLORS, type Series } from '../../components/Plot';
 import type { SimulationOutput } from '../../stores/editor-store';
 import { DEFAULT_AC, DEFAULT_DIGITAL, DEFAULT_TRAN, bode, opDiodeCurrents, opIndicators, defaultSignals, signalImag, signalValues, signalsOf, type Signal } from '../../stores/simulation';
+import { circuitConsumption } from '../../stores/consumption';
 import { thermalReport } from '../../stores/thermal';
 import { AdvicePanel, useAdvice } from './AdvicePanel';
 import { DamagePanel, DamageToggle } from './DamagePanel';
@@ -20,6 +21,7 @@ import { ListenButton } from './analysis/ListenButton';
 import { ScopeView } from './analysis/ScopeView';
 import { SpectrumView } from './analysis/SpectrumView';
 import { StationsView } from './analysis/StationsView';
+import { ConsumptionView } from './analysis/ConsumptionView';
 import { HeatToggle, ThermalView } from './analysis/ThermalView';
 import { VariationSelect, VariationSettings } from './analysis/VariationSettings';
 import { VariationView } from './analysis/VariationView';
@@ -242,7 +244,7 @@ function AcParams({ config, onChange }: { readonly config: SimulationConfig; rea
   );
 }
 
-type Section = 'results' | 'variation' | 'thermal';
+type Section = 'results' | 'variation' | 'consumption' | 'thermal';
 
 /** Resultados del circuito y, si los hay, los del barrido o Monte Carlo y las temperaturas. */
 function ResultSections({ output, dimmed }: { readonly output: SimulationOutput; readonly dimmed: boolean }) {
@@ -250,6 +252,7 @@ function ResultSections({ output, dimmed }: { readonly output: SimulationOutput;
   const components = useEditor((s) => s.history.present.components);
   const ambient = useEditor((s) => s.project.simulation.ambient);
   const thermal = useMemo(() => thermalReport(components, output.circuit, output.result, ambient, output.heat), [components, output, ambient]);
+  const consumption = useMemo(() => circuitConsumption(components, output.circuit, output.result), [components, output]);
   const [chosen, setChosen] = useState<Section | null>(null);
   // Un barrido nuevo se enseña nada más terminar, salvo que se elija otra vista después.
   const [seen, setSeen] = useState(variation);
@@ -259,10 +262,12 @@ function ResultSections({ output, dimmed }: { readonly output: SimulationOutput;
   }
   const sections: [Section, string][] = [['results', t('Resultados')]];
   if (variation) sections.push(['variation', variation.mode === 'sweep' ? t('Barrido') : t('Monte Carlo')]);
+  if (consumption.supplies.length > 0) sections.push(['consumption', t('Consumo')]);
   if (thermal.length > 0) sections.push(['thermal', t('Temperatura')]);
   const section = sections.some(([id]) => id === chosen) ? chosen : variation ? 'variation' : 'results';
   let body: ReactNode;
   if (section === 'variation' && variation) body = <VariationView output={variation} />;
+  else if (section === 'consumption') body = <ConsumptionView consumption={consumption} />;
   else if (section === 'thermal') body = <ThermalView rows={thermal} heat={output.heat} />;
   else body = <Results output={output} />;
   return (
