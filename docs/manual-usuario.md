@@ -36,7 +36,7 @@ para seguir los pasos.
   exporta el proyecto a un archivo (ver [sección 11](#11-guardar-exportar-e-importar)).
 - **Si es tu primera vez**, pulsa **Empezar el recorrido** en la pantalla de inicio (ver
   [Recorrido guiado](#recorrido-guiado)).
-- **Para seguir aprendiendo**, ve a la **Academia**, abrir un tutorial y pulsar
+- **Para seguir aprendiendo**, ve a la **Academia**, abre un tutorial y pulsa
   **Abrir en el simulador**: tendrás un circuito ya montado para experimentar.
 
 ### Recorrido guiado
