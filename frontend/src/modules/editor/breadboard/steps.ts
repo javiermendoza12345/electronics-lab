@@ -151,8 +151,8 @@ const endName = (plan: BreadboardPlan, e: WireEndPoint, phrase = false): string 
 
 /** Lo que une un cable, con los nombres del esquema: «R1 y Q1». */
 function joins(plan: BreadboardPlan, w: PlanWire): string {
-  const refs = [...new Set([...plan.parts.filter((p) => p.legs.some((l) => l.net === w.net)).map((p) => p.part.chip?.units.join(', ') ?? p.part.ref), ...plan.bench.externals.filter((x) => x.pins.some((p) => p.net === w.net)).map((x) => x.ref)])];
-  return refs.join(', ');
+  const refs = [...new Set([...plan.parts.flatMap((p) => p.legs.filter((l) => l.net === w.net).map((l) => (p.part.chip ? (l.pin.split('.')[0] ?? '') : p.part.ref))), ...plan.bench.externals.filter((x) => x.pins.some((p) => p.net === w.net)).map((x) => x.ref)])];
+  return refs.length > 6 ? `${refs.slice(0, 6).join(', ')}…` : refs.join(', ');
 }
 
 function wireStep(plan: BreadboardPlan, w: PlanWire, colors: ReadonlyMap<string, WireColor>, group: string): BuildStep {

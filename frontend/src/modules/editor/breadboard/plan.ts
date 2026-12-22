@@ -347,7 +347,9 @@ class Router {
     for (const net of railed) this.toRails(net, strips.get(net) ?? []);
     // Todo lo de fuera entra por el mismo lado: el que ya tiene más raíles en uso.
     const usedOn = (side: string) => railed.filter((net) => this.railsOf(net).some((r) => r.startsWith(`0:${side}`) && this.rails.get(r) === net)).length;
-    const side = usedOn('B') > usedOn('T') ? 'B' : 'T';
+    // Las señales que vienen de fuera también tiran hacia su mitad de la placa.
+    const signalsOn = (side: string) => [...loose.keys()].filter((net) => !supply.includes(net) && strips.get(net)?.[0]?.includes(`:${side}`)).length;
+    const side = 2 * usedOn('B') + signalsOn('B') > 2 * usedOn('T') + signalsOn('T') ? 'B' : 'T';
     for (const net of railed) this.feed(net, loose.get(net) ?? [], side);
     const all = [...new Set([...strips.keys(), ...loose.keys()])].filter((n) => !supply.includes(n));
     // De izquierda a derecha, para que los cables se numeren en el orden en que se ven.

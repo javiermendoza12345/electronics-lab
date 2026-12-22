@@ -590,6 +590,8 @@ El botón de tema alterna **claro → oscuro → sistema**:
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
   esquema, para informes y presentaciones. También saca la **placa de circuito impreso**: PDF a
   tamaño real para calcar, Gerber para fabricarla, vista 3D y [proyecto de KiCad](#kicad).
+- **Montar en protoboard, cable por cable** (en el mismo menú) te guía para armar el circuito de
+  verdad. Ver [montaje en protoboard](#montaje-en-protoboard).
 - **Diseñar la placa** (en el mismo menú) abre la ventana de diseño:
   - **Una o dos caras.** A dos caras, el autoenrutador traza las pistas con vías; el **plano de
     tierra** rellena la cara de abajo y une todas las tierras.
@@ -603,6 +605,25 @@ El botón de tema alterna **claro → oscuro → sistema**:
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
+
+### Montaje en protoboard
+
+Elige **Guardar imagen → Montar en protoboard, cable por cable**. La aplicación reparte tu circuito
+en una protoboard real de 400 u 830 puntos (o en varias, si es grande) y te da un paso por pieza y
+por cable, con los agujeros exactos: «La patilla larga (+) en c5 y la corta en c6».
+
+- El orden es el de un montaje a mano: integrados, cables cortos, piezas de la más baja a la más alta,
+  módulos y Arduino, repaso sin tensión y, al final, la alimentación.
+- Pulsa **Hecho, siguiente** o las flechas ← y → del teclado. El avance se guarda en el navegador,
+  así que puedes dejarlo a medias; si cambias el circuito, los pasos empiezan de nuevo.
+- **Acercar al paso** amplía la zona donde trabajas y **Ver terminado** enseña el montaje completo.
+- Las compuertas, biestables y contadores se convierten en chips reales (74HC08, CD4013…) con su
+  alimentación. Cada entrada lógica es un cable que cambias del raíl + al − para poner 1 o 0.
+- La colocación es propia de la guía: usa las medidas de las piezas reales y no la posición del
+  esquema, aunque hayas dibujado una protoboard en él.
+- Relés, motores, sensores en módulo, pantallas y placas quedan fuera, unidos con cables.
+- No montes nunca en una protoboard un circuito conectado a la red eléctrica. La guía avisa si alguna
+  fuente pasa de 42 V.
 
 ### KiCad
 

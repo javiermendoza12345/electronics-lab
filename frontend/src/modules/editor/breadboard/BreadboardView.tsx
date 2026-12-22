@@ -60,7 +60,7 @@ export function externalBoxes(plan: BreadboardPlan): ExternalBox[] {
       const y = top ? frame.y - 3 - BOX_HEIGHT - row * (BOX_HEIGHT + 2) : frame.y + frame.height + 3 + row * (BOX_HEIGHT + 2);
       const edge = top ? y + BOX_HEIGHT : y;
       const start = x + (d.width - (d.pins.length - 1) * PIN_GAP) / 2;
-      const at = d.pins.map((p, i) => ({ id: p.id, text: p.id.length <= 4 ? p.id.replace(/^-$/, '−') : p.label, at: { x: start + i * PIN_GAP, y: edge } }));
+      const at = d.pins.map((p, i) => ({ id: p.id, text: p.label.length > 5 && p.id.length <= 4 ? p.id.replace(/^-$/, '−') : p.label, at: { x: start + i * PIN_GAP, y: edge } }));
       out.push({ id: d.x.id, title: d.title, x, y, width: d.width, height: BOX_HEIGHT, pins: new Map(at.map((p) => [p.id, p.at])), labels: at.map((p) => ({ text: p.text, at: { x: p.at.x, y: p.at.y + (top ? -0.7 : 1.2) } })) });
     }
   }

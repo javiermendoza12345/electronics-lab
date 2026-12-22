@@ -141,7 +141,7 @@ export default function BreadboardGuide({ circuit, name, projectId, onClose }: {
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <label className="flex items-center gap-1">
           {t('Protoboard')}
-          <select value={size} onChange={(e) => setSize(e.target.value === 'auto' ? 'auto' : e.target.value === '400' ? 400 : 830)} className="rounded border border-slate-300 bg-transparent px-1 py-0.5">
+          <select aria-label={t('Protoboard')} value={size} onChange={(e) => setSize(e.target.value === 'auto' ? 'auto' : e.target.value === '400' ? 400 : 830)} className="rounded border border-slate-300 bg-transparent px-1 py-0.5">
             <option value="auto">{t('La más pequeña que sirva')}</option>
             <option value="400">{t('400 puntos (30 columnas)')}</option>
             <option value="830">{t('830 puntos (63 columnas)')}</option>
