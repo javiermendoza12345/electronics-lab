@@ -13,6 +13,7 @@ import {
   Spline,
   Tag,
   Trash2,
+  WandSparkles,
   Undo2,
   ZoomIn,
   ZoomOut,
@@ -35,7 +36,7 @@ import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu, type PcbExport }
 import type { SaveStatus } from './useAutosave';
 import { t } from '../../app/i18n';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette, onVersions, onCollaborate, onPublish }: { readonly onVersions: () => void; readonly onCollaborate: () => void; readonly onPublish: () => void; readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette, onAssistant, onVersions, onCollaborate, onPublish }: { /** Asistente; null durante un examen sin ayudas. */ readonly onAssistant: (() => void) | null; readonly onVersions: () => void; readonly onCollaborate: () => void; readonly onPublish: () => void; readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -119,6 +120,9 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
       </Group>
       <ToolButton label={t('Buscar en el circuito y comandos (Ctrl+K)')} onClick={onPalette}>
         <Search size={18} />
+      </ToolButton>
+      <ToolButton label={onAssistant ? t('Armar un circuito desde una descripción') : t('El asistente está desactivado durante el examen')} disabled={onAssistant === null} onClick={() => onAssistant?.()}>
+        <WandSparkles size={18} />
       </ToolButton>
       <ViewToggle />
       {/* Un solo bloque a la derecha: si no cabe en la fila, baja entero y sigue alineado a la derecha. */}

@@ -1,12 +1,20 @@
 [
   {
-    "version": "0.5.0",
+    "version": "0.6.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "Pantalla OLED 128×64 (SSD1306): dibuja texto y gráficos con Adafruit_SSD1306 y Adafruit_GFX, que el compilador ya incluye.", "en": "128×64 OLED display (SSD1306): draw text and graphics with Adafruit_SSD1306 and Adafruit_GFX, now included in the compiler." },
       { "es": "Motor NEMA 17 con driver A4988: STEP, DIR, EN y micropasos, con la fuente del motor aparte.", "en": "NEMA 17 motor with A4988 driver: STEP, DIR, EN and microstepping, with a separate motor supply." },
       { "es": "Sensor DHT22, con decimales y temperaturas bajo cero.", "en": "DHT22 sensor, with decimals and below-zero temperatures." },
       { "es": "Ejemplos de las tres piezas para Arduino, Raspberry Pi Pico y ESP32.", "en": "Examples of the three parts for Arduino, Raspberry Pi Pico and ESP32." }
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Asistente que arma un circuito desde una descripción: copias las instrucciones en tu chat de IA, pegas su respuesta y el circuito aparece colocado y cableado.", "en": "Assistant that builds a circuit from a description: copy the instructions into your AI chat, paste its reply and the circuit appears placed and wired." },
+      { "es": "La respuesta se comprueba antes de añadirla: piezas, terminales, valores y fallos típicos, con una corrección lista para copiar.", "en": "The reply is checked before it is added: parts, pins, values and common mistakes, with a correction ready to copy." }
     ]
   },
   {
