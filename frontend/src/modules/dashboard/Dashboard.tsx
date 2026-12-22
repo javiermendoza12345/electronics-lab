@@ -8,6 +8,7 @@ import { closeTab } from '../../app/tabs';
 import { downloadText, exportFileName, projectEvents, projects, requestPersistentStorage, type ProjectSummary } from '../../storage';
 import { t } from '../../app/i18n';
 import { BackupButton, BackupPaused } from './BackupButton';
+import { TourButton, TourCard } from './TourCard';
 import { VersionButton } from './VersionButton';
 
 const BackupDialog = lazy(() => import('./BackupDialog').then((m) => ({ default: m.BackupDialog })));
@@ -77,6 +78,7 @@ export function Dashboard() {
         ) : null}
       </AppHeader>
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
+        {list ? <TourCard projects={list} /> : null}
         <section className="grid gap-4 lg:grid-cols-[1fr_20rem]">
           <div className="card animate-slide-up overflow-hidden">
             <div className="border-b border-slate-200 bg-gradient-to-br from-blue-50 to-transparent p-6">
@@ -99,12 +101,15 @@ export function Dashboard() {
                 <FilePlus2 size={13} /> {t('Nuevo proyecto')}
               </h2>
               <NewProjectForm onCreated={(id) => navigate(editorHref(id))} />
-              <ImportButton
-                onResult={async (n) => {
-                  setNotice(n);
-                  await refresh();
-                }}
-              />
+              <div className="flex flex-wrap items-center gap-x-2">
+                <ImportButton
+                  onResult={async (n) => {
+                    setNotice(n);
+                    await refresh();
+                  }}
+                />
+                <TourButton />
+              </div>
             </div>
           </div>
           <div className="flex flex-col gap-4">

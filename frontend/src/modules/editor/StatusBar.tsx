@@ -66,6 +66,7 @@ export function StatusBar({ onRun, onStop, realtime, tutor }: { readonly tutor: 
           disabled={active && !paused}
           title={paused ? t('Reanudar simulación (sigue a la velocidad elegida)') : t('Iniciar simulación')}
           aria-label={playLabel}
+          data-tour="run"
           className={`${BUTTON} text-emerald-600 hover:bg-emerald-50`}
         >
           <Play size={14} className="fill-current" />
@@ -146,6 +147,7 @@ export function StatusBar({ onRun, onStop, realtime, tutor }: { readonly tutor: 
       <button
         type="button"
         onClick={tutor.toggle}
+        data-tour="tutor"
         disabled={tutor.locked}
         aria-expanded={tutor.open && !tutor.locked}
         title={tutor.locked ? t('El tutor está desactivado durante el examen') : t('Explica qué le pasa al circuito y cómo arreglarlo')}

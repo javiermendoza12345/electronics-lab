@@ -24,6 +24,8 @@ export interface CommandDeps {
   readonly publish: () => void;
   /** Abre el tutor; null si no está disponible (examen). */
   readonly tutor: (() => void) | null;
+  /** Empieza el recorrido guiado; null si no está disponible (examen). */
+  readonly tour: (() => void) | null;
   /** Abre el asistente que arma circuitos; null si no está disponible (examen). */
   readonly assistant: (() => void) | null;
   readonly viewMode: ViewMode;
@@ -46,6 +48,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('run', t('Iniciar simulación'), d.simulate, { keywords: t('simular ejecutar play correr analizar') }),
     cmd('stop', t('Parar simulación'), d.stop, { keywords: t('detener stop') }),
     ...(d.tutor ? [cmd('tutor', t('Tutor: ¿por qué no funciona?'), d.tutor, { keywords: t('ayuda error fallo explicar diagnostico') })] : []),
+    ...(d.tour ? [cmd('tour', t('Recorrido guiado'), d.tour, { keywords: t('ayuda aprender principiante primera vez') })] : []),
     ...(d.assistant ? [cmd('assistant', t('Armar un circuito desde una descripción'), d.assistant, { keywords: t('asistente ia generar crear describir texto') })] : []),
     cmd('wire', t('Herramienta cable'), () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: t('conectar unir trazar') }),
     cmd('label', t('Herramienta etiqueta de red'), () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: t('nombre red net') }),

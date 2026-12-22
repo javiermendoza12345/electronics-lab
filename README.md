@@ -95,6 +95,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 ### Interfaz
 
+- **Recorrido guiado** para quien empieza: enciende un primer LED con marcas que dicen dónde hacer clic, y avanza según el estado real del circuito.
 - Paneles plegables y **modo foco** con atajos: Ctrl+B (componentes), Ctrl+J (resultados), Ctrl+Alt+B (barra derecha) y Ctrl+Mayús+F (todo el lienzo). La disposición se recuerda.
 - Tema claro, oscuro o el del sistema.
 - **Español e inglés:** botón ES/EN en la cabecera; se recuerda en el navegador. Incluye tutoriales, prácticas, retos y corrección; el código de los ejemplos sigue en español.
