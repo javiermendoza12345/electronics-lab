@@ -33,6 +33,12 @@ export function HeatToggle() {
   );
 }
 
+function stateLabel(r: ThermalRow): string {
+  if (r.runaway) return t('Se embala');
+  if (r.level !== null) return t('Se protege: da el {0} % de su tensión', { 0: Math.round(r.level * 100) });
+  return STATE[r.state].label;
+}
+
 /** Temperatura de la unión de cada transistor, diodo y regulador, y el disipador que necesita. */
 export function ThermalView({ rows, heat }: { readonly rows: readonly ThermalRow[]; readonly heat: HeatOutcome | null }) {
   const store = useEditorStore();
@@ -59,7 +65,7 @@ export function ThermalView({ rows, heat }: { readonly rows: readonly ThermalRow
         </thead>
         <tbody>
           {rows.map((r) => {
-            const { label, Icon, className } = STATE[r.state];
+            const { Icon, className } = STATE[r.state];
             return (
               <tr key={r.componentId} className="border-b border-slate-100" data-thermal={r.ref}>
                 <td className="py-1">
@@ -75,7 +81,7 @@ export function ThermalView({ rows, heat }: { readonly rows: readonly ThermalRow
                 <td className="whitespace-nowrap pl-3 text-right font-mono">{r.package.maxJunction} °C</td>
                 <td className={`pl-4 ${className}`}>
                   <span className="inline-flex items-center gap-1">
-                    <Icon size={13} /> {r.runaway ? t('Se embala') : r.level === null ? label : t('Se protege: da el {0} % de su tensión', { 0: Math.round(r.level * 100) })}
+                    <Icon size={13} /> {stateLabel(r)}
                   </span>
                 </td>
                 <td>
