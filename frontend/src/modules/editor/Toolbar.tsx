@@ -4,8 +4,6 @@ import {
   CircuitBoard,
   Download,
   FlipHorizontal2,
-  Focus,
-  Maximize,
   MousePointer2,
   Redo2,
   RotateCw,
@@ -15,21 +13,15 @@ import {
   Trash2,
   WandSparkles,
   Undo2,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { resolveType } from '../../app/catalog';
-import { toggleFocusMode, usePanelLayout } from '../../app/panel-layout';
 import { dashboardHref } from '../../app/router';
 import { BrandMark } from '../../components/BrandMark';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { LanguageToggle } from '../../components/LanguageToggle';
 import { setViewMode, useViewMode, type ViewMode } from '../../app/view-mode';
-import { circuitBounds } from '../../stores/circuit/geometry';
 import { canRedo, canUndo } from '../../stores/circuit/history';
-import { fitViewport, type Tool } from '../../stores/editor-store';
-import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
+import type { Tool } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
 import { ShareButton } from './ShareButton';
 import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu, type PcbExport } from './ToolbarMenus';
@@ -43,17 +35,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
   const undoable = useEditor((s) => canUndo(s.history));
   const redoable = useEditor((s) => canRedo(s.history));
   const s = store.getState();
-  const panels = usePanelLayout();
-  const focused = panels.library && panels.simulation && panels.sidebar;
 
-  const zoom = (factor: number) => {
-    const { viewport, viewSize } = store.getState();
-    s.setViewport(zoomAround(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 }, clampScale(viewport.scale * factor)));
-  };
-  const fit = () => {
-    const st = store.getState();
-    st.setViewport(fitViewport(st.history.present, st.viewSize, GRID_PX, (c) => circuitBounds(c, resolveType)));
-  };
   const toolButton = (t: Tool, label: string, icon: ReactNode) => (
     <ToolButton label={label} active={tool.kind === t.kind} onClick={() => s.setTool(t)}>
       {icon}
@@ -61,7 +43,7 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
   );
 
   return (
-    <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 bg-surface px-2 py-1.5 shadow-panel">
+    <header className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-slate-200 bg-surface px-2 py-0.5 shadow-panel">
       <a href={dashboardHref} className="group flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-slate-700 hover:bg-slate-100" title={t('Volver a mis proyectos')}>
         <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-0.5" />
         <BrandMark size={22} />
@@ -103,20 +85,6 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
         <Redo2 size={18} />
       </ToolButton>
       <HistoryMenu onVersions={onVersions} />
-      </Group>
-      <Group>
-      <ToolButton label={t('Alejar')} onClick={() => zoom(1 / 1.25)}>
-        <ZoomOut size={18} />
-      </ToolButton>
-      <ToolButton label={t('Acercar')} onClick={() => zoom(1.25)}>
-        <ZoomIn size={18} />
-      </ToolButton>
-      <ToolButton label={t('Encuadrar todo')} onClick={fit}>
-        <Maximize size={18} />
-      </ToolButton>
-      <ToolButton label={t('Modo foco: ocultar paneles (Ctrl+Mayús+F)')} active={focused} onClick={toggleFocusMode}>
-        <Focus size={18} />
-      </ToolButton>
       </Group>
       <ToolButton label={t('Buscar en el circuito y comandos (Ctrl+K)')} onClick={onPalette}>
         <Search size={18} />
@@ -201,7 +169,7 @@ function Group({ children }: { readonly children: ReactNode }) {
   return <div className="mx-0.5 flex shrink-0 items-center gap-0.5 rounded-lg bg-slate-50 p-0.5">{children}</div>;
 }
 
-function ToolButton({ label, active = false, disabled = false, onClick, children }: { readonly label: string; readonly active?: boolean; readonly disabled?: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
+export function ToolButton({ label, active = false, disabled = false, onClick, children }: { readonly label: string; readonly active?: boolean; readonly disabled?: boolean; readonly onClick: () => void; readonly children: ReactNode }) {
   return (
     <button
       type="button"
@@ -230,7 +198,7 @@ function ViewToggle() {
       className="tool-btn gap-1 px-2 text-xs font-medium"
     >
       {icon}
-      <span className="hidden lg:inline">{value === 'realistic' ? t('Realista') : t('Esquema')}</span>
+      <span className="hidden 2xl:inline">{value === 'realistic' ? t('Realista') : t('Esquema')}</span>
     </button>
   );
   return (

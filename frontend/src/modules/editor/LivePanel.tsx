@@ -66,7 +66,7 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
           <Play size={14} /> {t('Ejecutar')}
         </button>
       )}
-      <output className="pb-1.5 font-mono text-xs text-slate-500">{liveStatus(live)}</output>
+      <output className="font-mono text-xs text-slate-500">{liveStatus(live)}</output>
     </>
   );
 }

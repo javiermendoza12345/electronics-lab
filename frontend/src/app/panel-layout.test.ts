@@ -33,10 +33,28 @@ describe('paneles del editor', () => {
   });
 
   it('en una tableta en vertical el lienzo empieza sin paneles laterales', () => {
-    expect(initialLayout(1440)).toEqual(EXPANDED);
-    expect(initialLayout(800)).toEqual({ ...EXPANDED, library: true, sidebar: true });
+    expect(initialLayout(1440, 900)).toEqual(EXPANDED);
+    expect(initialLayout(800, 900)).toEqual({ ...EXPANDED, library: true, sidebar: true });
     // Lo guardado manda sobre el ancho.
-    expect(parsePanelLayout(JSON.stringify(EXPANDED), initialLayout(800))).toEqual(EXPANDED);
-    expect(parsePanelLayout(null, initialLayout(800)).library).toBe(true);
+    expect(parsePanelLayout(JSON.stringify(EXPANDED), initialLayout(800, 900))).toEqual(EXPANDED);
+    expect(parsePanelLayout(null, initialLayout(800, 900)).library).toBe(true);
+  });
+
+  it('en un portátil con la pantalla ampliada quedan la biblioteca y el lienzo', () => {
+    const laptop = initialLayout(1280, 640);
+    expect(laptop).toEqual({ ...EXPANDED, sidebar: true, simulation: true, resultsOnRun: true });
+    // Lo que guardaba la versión anterior sin haber tocado nada no cuenta como elección.
+    expect(parsePanelLayout('{"library":false,"simulation":false,"sidebar":false,"properties":false,"netlist":false}', laptop)).toEqual(laptop);
+    expect(parsePanelLayout('{"library":true,"simulation":false}', laptop)).toEqual({ ...EXPANDED, library: true });
+    expect(parsePanelLayout(JSON.stringify(laptop))).toEqual(laptop);
+  });
+
+  it('los resultados cerrados a mano no vuelven a abrirse solos', () => {
+    const laptop = initialLayout(1280, 640);
+    const closed = togglePanel(togglePanel(laptop, 'simulation'), 'simulation');
+    expect(closed).toMatchObject({ simulation: true, resultsOnRun: false });
+    expect(togglePanel(laptop, 'library').resultsOnRun).toBe(true);
+    expect(reveal(laptop, ['simulation'], false)).toMatchObject({ simulation: false, resultsOnRun: false });
+    expect(toggleAll(laptop).resultsOnRun).toBe(false);
   });
 });

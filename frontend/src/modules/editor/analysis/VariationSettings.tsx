@@ -26,7 +26,7 @@ export function VariationSelect() {
     setConfig({ ...config, variation });
   };
   return (
-    <Labeled label={t('Simular')}>
+    <Labeled bare label={t('Simular')}>
       {(id) => (
         <select id={id} value={config.variation?.mode ?? 'none'} disabled={running} onChange={(e) => choose(e.target.value as Mode)} className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm disabled:opacity-60">
           {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (

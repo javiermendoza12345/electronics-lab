@@ -1,6 +1,6 @@
 import { CATEGORY_LABELS } from '@elab/catalog';
 import type { ComponentCategory, ComponentDefinition } from '@elab/component-sdk';
-import { Boxes, ChevronDown, FileUp, Layers, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search } from 'lucide-react';
+import { Boxes, ChevronDown, FileUp, Layers, PanelLeftClose, PanelLeftOpen, Pencil, Pin, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { allTypes, catalog } from '../../app/catalog';
 import { isUserType } from '@elab/catalog';
@@ -13,36 +13,39 @@ import { BlockDialog } from './parts/BlockDialog';
 import { extractFragment } from '../../stores/circuit/operations';
 import type { Circuit } from '@elab/schema';
 import { useEditorStore } from './editor-context';
-import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
+import { closeFlyout, togglePanelLayout, useFlyout, usePanelLayout } from '../../app/panel-layout';
 import { useViewMode } from '../../app/view-mode';
 import { SymbolIcon } from '../../components/SymbolIcon';
 import { LIBRARY_MIME } from './CircuitCanvas';
-import { CollapsedRail, PanelButton } from './PanelToggle';
+import { CollapsedRail, FloatingPanel, PanelButton, PanelResizer } from './PanelToggle';
+import { usePanelSize } from '../../app/panel-sizes';
 import { useEditor } from './editor-context';
 import { ICON_PX, useRealisticIcons } from './realistic/palette-icons';
 import { t } from '../../app/i18n';
 
 const CATALOG_DEFS = catalog.list();
 
-/** Biblioteca: clic para colocar con el ratón, o arrastrar al lienzo. Se contrae con Ctrl+B. */
+/** Biblioteca: clic para colocar con el ratón, o arrastrar al lienzo. Se contrae con Ctrl+B y entonces se abre sobre el lienzo. */
 export function ComponentLibrary() {
   const collapsed = usePanelLayout().library;
-  if (collapsed) {
-    return (
-      <CollapsedRail
-        side="left"
-        ariaLabel={t('Biblioteca de componentes')}
-        title={t('Mostrar componentes (Ctrl+B)')}
-        label={t('Componentes')}
-        icon={<PanelLeftOpen size={16} />}
-        onExpand={() => togglePanelLayout('library')}
-      />
-    );
-  }
-  return <Library />;
+  const open = useFlyout() === 'library';
+  if (!collapsed) return <Library />;
+  return (
+    <>
+      <CollapsedRail panel="library" name={t('Mostrar componentes')} title={t('Abrir los componentes sobre el lienzo (Ctrl+B los deja fijos)')} label={t('Componentes')} icon={<PanelLeftOpen size={16} />} />
+      {open ? (
+        <FloatingPanel side="left">
+          <Library floating />
+        </FloatingPanel>
+      ) : null}
+    </>
+  );
 }
 
-function Library() {
+function Library({ floating = false }: { /** Abierta sobre el lienzo: se cierra al elegir una pieza. */ readonly floating?: boolean }) {
+  const width = usePanelSize('library');
+  // Quitar del DOM el origen de un arrastre lo cancela: se esconde y se cierra al soltar.
+  const [dragging, setDragging] = useState(false);
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
   const realistic = useViewMode() === 'realistic';
@@ -80,17 +83,28 @@ function Library() {
   const found = groups.reduce((n, [, defs]) => n + defs.length, 0);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-slate-50" aria-label={t('Biblioteca de componentes')}>
-      <div className="space-y-2 border-b border-slate-200 bg-surface p-2">
+    <aside
+      style={width === null ? undefined : { width }}
+      className={`relative flex h-full w-52 shrink-0 flex-col border-r border-slate-200 bg-slate-50 2xl:w-60 ${dragging ? 'pointer-events-none opacity-0' : ''}`}
+      aria-label={t('Biblioteca de componentes')}
+    >
+      <PanelResizer panel="library" label={t('Cambiar el ancho de la biblioteca')} />
+      <div className="space-y-1.5 border-b border-slate-200 bg-surface p-2">
         <h2 className="panel-title justify-between px-1">
           <span className="flex items-center gap-1.5">
             <Layers size={13} /> {t('Componentes')}
           </span>
           <span className="flex items-center gap-1 font-normal normal-case tracking-normal">
             {found}
-            <PanelButton label={t('Ocultar componentes (Ctrl+B)')} expanded onClick={() => togglePanelLayout('library')}>
-              <PanelLeftClose size={14} />
-            </PanelButton>
+            {floating ? (
+              <PanelButton label={t('Dejar fijo el panel (Ctrl+B)')} expanded onClick={() => togglePanelLayout('library')}>
+                <Pin size={14} />
+              </PanelButton>
+            ) : (
+              <PanelButton label={t('Ocultar componentes (Ctrl+B)')} expanded onClick={() => togglePanelLayout('library')}>
+                <PanelLeftClose size={14} />
+              </PanelButton>
+            )}
           </span>
         </h2>
         <label className="relative block">
@@ -148,7 +162,7 @@ function Library() {
               <p className="px-1 text-[11px] text-slate-500">{t('Dibuja tus propias piezas o importa los modelos SPICE de un fabricante.')}</p>
             ) : null}
             {query === '' && collapsed.has(category) ? null : (
-            <ul className="grid animate-fade-in grid-cols-2 gap-1">
+            <ul className="grid animate-fade-in grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-1">
               {defs.map((def) => {
                 const active = tool.kind === 'place' && tool.typeId === def.typeId;
                 return (
@@ -170,9 +184,14 @@ function Library() {
                       onDragStart={(e) => {
                         e.dataTransfer.setData(LIBRARY_MIME, def.typeId);
                         e.dataTransfer.effectAllowed = 'copy';
+                        if (floating) requestAnimationFrame(() => setDragging(true));
                       }}
-                      onClick={() => setTool(active ? { kind: 'select' } : { kind: 'place', typeId: def.typeId })}
-                      title={`${def.name}: ${def.docs.description}`}
+                      onDragEnd={floating ? closeFlyout : undefined}
+                      onClick={() => {
+                        setTool(active ? { kind: 'select' } : { kind: 'place', typeId: def.typeId });
+                        if (floating) closeFlyout();
+                      }}
+                      title={`${def.name}: ${def.docs.description}\n${t('Clic y clic en el lienzo para colocar (Mayús para varios), o arrastra.')}`}
                       aria-pressed={active}
                       data-tour={def.typeId}
                       className={`flex w-full cursor-grab flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-center text-[11px] leading-tight transition-[color,border-color,box-shadow,transform] active:cursor-grabbing ${
@@ -207,9 +226,6 @@ function Library() {
       ) : null}
       {dialog?.kind === 'block' ? <BlockDialog fragment={dialog.fragment} onClose={() => setDialog(null)} onCreated={(part) => setTool({ kind: 'place', typeId: part.typeId })} /> : null}
       {dialog?.kind === 'edit' ? <PartEditor initial={dialog.part} saved={dialog.saved} onClose={() => setDialog(null)} onSaved={() => undefined} /> : null}
-      <p className="border-t border-slate-200 bg-surface p-2 text-[11px] text-slate-500">
-        {t('Clic y clic en el lienzo para colocar (Mayús para varios), o arrastra.')}
-      </p>
     </aside>
   );
 }

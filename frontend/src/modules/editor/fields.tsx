@@ -4,11 +4,12 @@ import type { SimulationState } from '../../stores/editor-store';
 
 let labeledCounter = 0;
 
-export function Labeled({ label, children }: { readonly label: string; readonly children: (id: string) => ReactNode }) {
+/** Campo con su etiqueta. Con `bare` la etiqueta queda como título y para lectores de pantalla: ahorra una línea en la barra. */
+export function Labeled({ label, bare = false, children }: { readonly label: string; readonly bare?: boolean; readonly children: (id: string) => ReactNode }) {
   const [id] = useState(() => `sim-field-${++labeledCounter}`);
   return (
-    <div className="flex flex-col gap-0.5">
-      <label htmlFor={id} className="text-[11px] font-medium text-slate-500">
+    <div className="labeled flex flex-col gap-0.5" title={bare ? label : undefined}>
+      <label htmlFor={id} className={bare ? 'sr-only' : 'text-[11px] font-medium text-slate-500'}>
         {label}
       </label>
       {children(id)}

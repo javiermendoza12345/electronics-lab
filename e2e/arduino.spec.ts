@@ -90,7 +90,7 @@ test('Arduino Uno: pulsador en D2 y LED en D13, pulsado desde el esquema', async
   await expect(panel(page).getByTestId('serial-output')).toHaveText(/pulsado\s+suelto/);
 
   // Editar el circuito detiene la ejecución.
-  await place('Resistencia', -26, 12);
+  await place('Resistencia', -26, 6);
   await page.keyboard.press('Escape');
   await expect(panel(page).getByRole('button', { name: 'Ejecutar' })).toBeVisible();
   expect(problems).toEqual([]);

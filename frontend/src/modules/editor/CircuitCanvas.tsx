@@ -199,6 +199,10 @@ export interface CanvasProps {
   readonly onTune?: (componentId: string, prop: TuneSpec['prop'], value: number | boolean) => void;
   /** Valores momentáneos de esos mandos durante una simulación en tiempo real. */
   readonly tuneOverrides?: ReadonlyMap<string, number | boolean>;
+  /** Doble clic sobre una pieza (para abrir sus propiedades). */
+  readonly onOpenItem?: () => void;
+  /** Mandos en la esquina inferior izquierda, junto a las coordenadas. */
+  readonly corner?: ReactNode;
 }
 
 export interface LiveOverlayState {
@@ -221,7 +225,7 @@ const realisticResolve = (typeId: string): ComponentDefinition | undefined => {
 const PUSHBUTTON = 'electromechanical.pushbutton';
 const LOGIC_INPUT = 'logic.input';
 
-export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS, onTune, tuneOverrides = NO_OVERRIDES }: CanvasProps) {
+export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS, onTune, tuneOverrides = NO_OVERRIDES, onOpenItem, corner }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
   const viewMode = useViewMode();
   const store = useEditorStore();
@@ -259,11 +263,14 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
       const height = Math.max(1, entry.contentRect.height);
       setSize({ width, height });
       const st = store.getState();
+      const fit = (size: { width: number; height: number }) => fitViewport(st.history.present, size, GRID_PX, (c) => circuitBounds(c, resolveType));
+      // Si el circuito estaba encuadrado, lo sigue estando al abrir, cerrar o ajustar un panel.
+      const wasFitted = st.history.present.components.length > 0 && sameView(st.viewport, fit(st.viewSize));
       st.setViewSize(width, height);
-      if (!fitted.current) {
+      if (!fitted.current || wasFitted) {
         // Encuadre inicial en cuanto se conoce el tamaño real del lienzo.
         fitted.current = true;
-        st.setViewport(fitViewport(st.history.present, { width, height }, GRID_PX, (c) => circuitBounds(c, resolveType)));
+        st.setViewport(fit({ width, height }));
       }
     });
     ro.observe(el);
@@ -444,10 +451,16 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     setBand(null);
   };
 
-  const onDblClick = () => {
+  const onDblClick = (e: Konva.KonvaEventObject<Event>) => {
     const p = gridPointer();
     const s = store.getState();
-    if (!p || !s.draft) return;
+    if (!p) return;
+    if (!s.draft) {
+      // Con una simulación en marcha los clics son para los mandos del circuito.
+      const target = parseTarget(e.target);
+      if (s.tool.kind === 'select' && !onPress && !onToggle && target.kind === 'c' && s.selection.size === 1 && s.selection.has(key('c', target.id))) onOpenItem?.();
+      return;
+    }
     // Konva da doble clic con dos clics rápidos aunque caigan en sitios distintos (dos
     // codos seguidos): solo se cierra si los dos clics pusieron el mismo vértice.
     const at = snap(p);
@@ -649,7 +662,10 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
         </RealisticContext.Provider>
         </CanvasColorsContext.Provider>
       </Stage>
-      <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
+      <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-2">
+        {corner ? <div className="pointer-events-auto">{corner}</div> : null}
+        <StatusOverlay cursor={cursorGrid} scale={viewport.scale} />
+      </div>
       {probe && hoverWire && cursor && !draft ? <ProbeTip lines={probe(hoverWire)} x={cursor.x * GRID_PX * viewport.scale + viewport.x} y={cursor.y * GRID_PX * viewport.scale + viewport.y} /> : null}
     </div>
   );
@@ -669,11 +685,13 @@ function ProbeTip({ lines, x, y }: { readonly lines: readonly string[] | null; r
 
 function StatusOverlay({ cursor, scale }: { readonly cursor: GridPoint | null; readonly scale: number }) {
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-slate-200 bg-surface/90 px-2 py-0.5 font-mono text-[11px] text-slate-600 shadow-panel backdrop-blur">
+    <div className="rounded-md border border-slate-200 bg-surface/90 px-2 py-0.5 font-mono text-[11px] text-slate-600 shadow-panel backdrop-blur">
       {cursor ? `x ${cursor.x}  y ${cursor.y}` : '—'} · {Math.round(scale * 100)} %
     </div>
   );
 }
+
+const sameView = (a: Viewport, b: Viewport): boolean => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.scale - b.scale) < 1e-3;
 
 export function isTyping(target: EventTarget | null): boolean {
   let el = target as HTMLElement | null;
