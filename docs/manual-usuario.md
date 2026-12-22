@@ -299,8 +299,8 @@ de verdad (avr8js), ciclo a ciclo, y su salida se resuelve junto al resto del ci
 
 Las pestañas del panel inferior son:
 
-- **Programa U1:** escribe tu código y pulsa **Compilar**, elige un **Ejemplo** y pulsa
-  **Cargar**, o usa **Cargar .hex**. **Descargar .ino** guarda el código fuente.
+- **Programa U1:** escribe tu código (o [prográmalo con bloques](#programar-con-bloques)) y pulsa
+  **Compilar**, elige un **Ejemplo** y pulsa **Cargar**, o usa **Cargar .hex**. **Descargar .ino** guarda el código fuente.
 - **Monitor serie U1:** lo que el programa envía con `Serial.print`, y una caja para enviarle
   texto.
 - **Mandos:** pulsadores, interruptores, potenciómetros y sensores que puedes accionar mientras
@@ -350,6 +350,33 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
+
+### Programar con bloques
+
+En la pestaña **Programa** de un Arduino Uno, un Nano o un ATtiny85, pulsa **Bloques**. Se abre a
+toda la ventana: a la izquierda arrastras bloques, como en Scratch, y a la derecha ves el código
+Arduino que generan.
+
+![Programar con bloques: a la derecha, el código que generan](img/bloques.png)
+
+1. Lo que metas en **al encender la placa** se hace una vez (`setup()`); lo de **por siempre** se
+   repite sin parar (`loop()`). Un bloque suelto, sin encajar, se ve apagado y no hace nada.
+2. Pulsa **Probar en el circuito**: compila el programa y lo ejecuta con tus piezas.
+3. **Volver al circuito** deja los bloques en el panel inferior, y **Ampliar los bloques** los
+   vuelve a abrir. En **Ejemplo** hay ocho programas ya hechos.
+
+- `pinMode`, `Serial.begin` y las bibliotecas se añaden solos según los bloques que uses.
+- Las variables no necesitan tipo: se elige `bool`, `long` o `float` según lo que guardes en ellas.
+- Si un pin se usa para dos cosas incompatibles, sale un aviso junto a los bloques.
+- **Contar con…** cuenta hacia atrás solo si los dos límites son números escritos en el bloque.
+- El engranaje de **si** añade casos, y el de una función, parámetros.
+- Los bloques se guardan con el proyecto y van en los enlaces y las copias. Si dos personas editan a
+  la vez los mismos bloques, queda el último cambio.
+
+Con **Código** sigues a mano a partir de lo generado. Los bloques se conservan, pero el camino
+contrario no existe: si cambias el código, al volver a **Bloques** se sustituye (antes te avisa).
+**Depurar** va línea a línea por el código generado. El ATtiny85 no tiene los bloques de servo, DHT,
+pantallas y puerto serie, y la Pico y el ESP32 se programan solo con MicroPython.
 
 ### ATtiny85, Raspberry Pi Pico y ESP32
 

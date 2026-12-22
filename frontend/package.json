@@ -29,6 +29,7 @@
     "@elab/plc": "workspace:*",
     "@elab/schema": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
+    "blockly": "^13.5.1",
     "codemirror": "^6.0.2",
     "dexie": "^4.4.7",
     "konva": "^10.14.0",
