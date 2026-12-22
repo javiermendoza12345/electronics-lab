@@ -36,7 +36,8 @@ export function NetlistPanel({
   // Los agujeros de una protoboard se resumen: una tira sin nada insertado no se lista.
   const socket = new Set(circuit.components.filter((c) => resolveType(c.typeId)?.socket === true).map((c) => c.id));
   const nets = netlist.nets.flatMap((net) => {
-    const pins = net.pins.filter((p) => !socket.has(p.componentId));
+    // Lo que hay dentro de un bloque no está en este circuito y no tiene nombre que enseñar.
+    const pins = net.pins.filter((p) => !socket.has(p.componentId) && refOf.has(p.componentId));
     if (pins.length === 0 && net.labels.length === 0 && !net.isGround) return [];
     const holes = new Map<string, number>();
     for (const p of net.pins) if (socket.has(p.componentId)) holes.set(p.componentId, (holes.get(p.componentId) ?? 0) + 1);

@@ -25,6 +25,7 @@ import { circuitSvg, downloadUrl, stagePng } from './export-image';
 import { gerberZip } from './pcb/gerber';
 import { pcbLayout, type PcbLayout } from './pcb/layout';
 import { sheetsPdf } from './pcb/pdf';
+import type { PcbRules } from './pcb/rules';
 import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
@@ -283,18 +284,28 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
     if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else if (kind === 'kicad') void outputKicad();
     else outputPcb(kind, pcbLayout(history.present, resolveType));
   };
-  const outputPcb = (kind: Exclude<PcbExport, 'studio'>, layout: PcbLayout) => {
+  const downloadBytes = (bytes: Uint8Array<ArrayBuffer>, type: string, suffix: string) => {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+  /** Sin placa elegida en la ventana de diseño sale una de dos caras con plano de tierra. */
+  const outputKicad = async (board: { readonly layout?: PcbLayout; readonly rules?: PcbRules } = {}) => {
+    const { project, history } = store.getState();
+    const { kicadZip } = await import('./kicad/export');
+    downloadBytes(kicadZip(history.present, project.name, resolveType, board), 'application/zip', '-kicad.zip');
+  };
+  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad'>, layout: PcbLayout) => {
     const { project } = store.getState();
     if (kind === '3d') {
       setBoard3d({ layout, name: project.name });
       return;
     }
-    const [bytes, type, suffix] = kind === 'pdf' ? [sheetsPdf(pcbSheets(layout, project.name), project.name), 'application/pdf', '-placa.pdf'] : [gerberZip(layout, project.name), 'application/zip', '-gerber.zip'];
-    const url = URL.createObjectURL(new Blob([bytes], { type }));
-    downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    if (kind === 'pdf') downloadBytes(sheetsPdf(pcbSheets(layout, project.name), project.name), 'application/pdf', '-placa.pdf');
+    else downloadBytes(gerberZip(layout, project.name), 'application/zip', '-gerber.zip');
   };
 
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -339,7 +350,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       {studio ? (
         <Suspense fallback={null}>
           {/* Con la vista 3D encima, Esc cierra primero la vista. */}
-          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={outputPcb} />
+          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={(kind, layout, rules) => (kind === 'kicad' ? void outputKicad({ layout, rules }) : outputPcb(kind, layout))} />
         </Suspense>
       ) : null}
       {board3d ? (
