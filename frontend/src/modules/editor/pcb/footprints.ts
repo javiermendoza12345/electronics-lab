@@ -251,11 +251,15 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return header(def, ['GND', 'VCC', 'SIG']);
     case 'actuator.stepper':
       return header(def, ['IN1', 'IN2', 'IN3', 'IN4', 'VCC', 'GND']);
+    case 'actuator.stepper-a4988':
+      return header(def, ['EN', 'MS1', 'MS2', 'MS3', 'STEP', 'DIR', 'VCC', 'GND', 'VMOT']);
     case 'sensor.ultrasonic':
       return header(def, ['VCC', 'TRIG', 'ECHO', 'GND']);
     case 'sensor.dht11':
+    case 'sensor.dht22':
       return header(def, ['VCC', 'DATA', 'GND']);
     case 'display.lcd-i2c':
+    case 'display.oled-ssd1306':
       return header(def, ['GND', 'VCC', 'SDA', 'SCL']);
     case 'display.ws2812-strip':
       return header(def, ['GND', 'VCC', 'DIN']);

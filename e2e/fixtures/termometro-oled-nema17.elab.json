@@ -1,0 +1,409 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.4.0"
+  },
+  "exportedAt": "2026-12-22T05:17:27.753Z",
+  "project": {
+    "id": "termometro-aguja",
+    "name": "Termómetro con DHT22, OLED y NEMA 17",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "u1",
+          "typeId": "board.arduino-uno",
+          "typeVersion": 1,
+          "ref": "U1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "u2",
+          "typeId": "sensor.dht22",
+          "typeVersion": 1,
+          "ref": "U2",
+          "position": {
+            "x": 8,
+            "y": -20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "temperature": 23.4,
+            "humidity": 61.5
+          }
+        },
+        {
+          "id": "m1",
+          "typeId": "actuator.stepper-a4988",
+          "typeVersion": 1,
+          "ref": "M1",
+          "position": {
+            "x": 42,
+            "y": -20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "oled1",
+          "typeId": "display.oled-ssd1306",
+          "typeVersion": 1,
+          "ref": "OLED1",
+          "position": {
+            "x": 44,
+            "y": 6
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "v1",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V1",
+          "position": {
+            "x": 32,
+            "y": 4
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 12
+          }
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D2"
+          },
+          "to": {
+            "componentId": "u2",
+            "pinId": "DATA"
+          },
+          "points": [
+            {
+              "x": 24,
+              "y": -8
+            },
+            {
+              "x": 10,
+              "y": -8
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "u2",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "GND2"
+          },
+          "points": [
+            {
+              "x": 12,
+              "y": -6
+            },
+            {
+              "x": 0,
+              "y": -6
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "u2",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "5V"
+          },
+          "points": [
+            {
+              "x": 8,
+              "y": -10
+            },
+            {
+              "x": -4,
+              "y": -10
+            },
+            {
+              "x": -4,
+              "y": 18
+            },
+            {
+              "x": 2,
+              "y": 18
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D3"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "STEP"
+          },
+          "points": [
+            {
+              "x": 22,
+              "y": -12
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D4"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "DIR"
+          },
+          "points": [
+            {
+              "x": 20,
+              "y": -10
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D5"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "EN"
+          },
+          "points": [
+            {
+              "x": 18,
+              "y": -20
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "from": {
+            "componentId": "u1",
+            "pinId": "5V"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": 18
+            },
+            {
+              "x": 36,
+              "y": 18
+            },
+            {
+              "x": 36,
+              "y": -8
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "from": {
+            "componentId": "u1",
+            "pinId": "GND2"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "GND"
+          },
+          "points": [
+            {
+              "x": 0,
+              "y": -6
+            }
+          ]
+        },
+        {
+          "id": "w9",
+          "from": {
+            "componentId": "v1",
+            "pinId": "+"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "VMOT"
+          },
+          "points": [
+            {
+              "x": 32,
+              "y": -4
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "from": {
+            "componentId": "v1",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "points": [
+            {
+              "x": 32,
+              "y": 20
+            },
+            {
+              "x": 4,
+              "y": 20
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A4"
+          },
+          "to": {
+            "componentId": "oled1",
+            "pinId": "SDA"
+          },
+          "points": [
+            {
+              "x": 16,
+              "y": 24
+            },
+            {
+              "x": 40,
+              "y": 24
+            },
+            {
+              "x": 40,
+              "y": 10
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A5"
+          },
+          "to": {
+            "componentId": "oled1",
+            "pinId": "SCL"
+          },
+          "points": [
+            {
+              "x": 18,
+              "y": 22
+            },
+            {
+              "x": 42,
+              "y": 22
+            },
+            {
+              "x": 42,
+              "y": 12
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "from": {
+            "componentId": "oled1",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "m1",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 36,
+              "y": 8
+            },
+            {
+              "x": 36,
+              "y": -8
+            }
+          ]
+        },
+        {
+          "id": "w14",
+          "from": {
+            "componentId": "oled1",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "v1",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 38,
+              "y": 6
+            },
+            {
+              "x": 38,
+              "y": 20
+            },
+            {
+              "x": 32,
+              "y": 20
+            }
+          ]
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "code": [
+      {
+        "id": "k1",
+        "boardComponentId": "u1",
+        "language": "arduino-cpp",
+        "files": {
+          "sketch.ino": "// Termómetro de aguja: el DHT22 mide, la OLED lo muestra y el NEMA 17 mueve la aguja\n// (3,6 grados por cada °C, con 0 °C arriba).\n#include <DHT.h>\n#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n\nconst int PIN_STEP = 3;\nconst int PIN_DIR = 4;\nconst int PIN_EN = 5;\n\nDHT dht(2, DHT22);\nAdafruit_SSD1306 pantalla(128, 64, &Wire, -1);\nint posicion = 0;  // En pasos de 1,8 grados.\n\nvoid moverAguja(int destino) {\n  digitalWrite(PIN_DIR, destino > posicion ? HIGH : LOW);\n  while (posicion != destino) {\n    digitalWrite(PIN_STEP, HIGH);\n    delayMicroseconds(5);\n    digitalWrite(PIN_STEP, LOW);\n    delay(5);\n    posicion += destino > posicion ? 1 : -1;\n  }\n}\n\nvoid setup() {\n  pinMode(PIN_STEP, OUTPUT);\n  pinMode(PIN_DIR, OUTPUT);\n  pinMode(PIN_EN, OUTPUT);\n  digitalWrite(PIN_EN, LOW);\n  dht.begin();\n  pantalla.begin(SSD1306_SWITCHCAPVCC, 0x3C);\n  pantalla.setTextColor(SSD1306_WHITE);\n}\n\nvoid loop() {\n  float t = dht.readTemperature();\n  float h = dht.readHumidity();\n  pantalla.clearDisplay();\n  pantalla.drawRoundRect(0, 0, 128, 64, 6, SSD1306_WHITE);\n  pantalla.setTextSize(3);\n  pantalla.setCursor(12, 10);\n  pantalla.print(t, 1);\n  pantalla.setTextSize(1);\n  pantalla.print(\" C\");\n  pantalla.setCursor(12, 38);\n  pantalla.print(\"Humedad \");\n  pantalla.print(h, 1);\n  pantalla.print(\" %\");\n  pantalla.drawRect(12, 50, 104, 7, SSD1306_WHITE);\n  pantalla.fillRect(14, 52, (int)h, 3, SSD1306_WHITE);\n  pantalla.display();\n  if (!isnan(t)) moverAguja(round(t * 2));\n  delay(2000);\n}\n"
+        }
+      }
+    ],
+    "simulation": {
+      "analysis": "interactive"
+    },
+    "createdAt": "2026-12-22T00:00:00.000Z",
+    "updatedAt": "2026-12-22T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "d9242a0ae35c02d7a4b4e25cc052145916af2d519a5379dbcd306b4d76dc762b"
+  }
+}

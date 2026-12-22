@@ -40,6 +40,10 @@ const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
     { prop: 'temperature', unit: '°C', min: 0, max: 50, log: false, part: 't', step: 1 },
     { prop: 'humidity', unit: '%', min: 20, max: 90, log: false, part: 'h', step: 1 },
   ],
+  'sensor.dht22': [
+    { prop: 'temperature', unit: '°C', min: -40, max: 80, log: false, part: 't', step: 0.1 },
+    { prop: 'humidity', unit: '%', min: 0, max: 100, log: false, part: 'h', step: 0.1 },
+  ],
 };
 
 const JOYSTICK_TYPE = 'sensor.joystick';
@@ -486,9 +490,17 @@ export function actuatorState(inst: ComponentInstance, value: number): string {
   return value >= min ? t('suena ({0} V)', { 0: value.toFixed(2) }) : t('en silencio ({0} V)', { 0: value.toFixed(2) });
 }
 
+const IDLE_TEXT: Readonly<Record<NonNullable<DeviceState['idle']>, string>> = {
+  vmot: t('sin fuerza: VMOT necesita de 8 a 35 V'),
+  vdd: t('sin alimentación en VDD'),
+  disabled: t('suelto: EN está en alto'),
+};
+
 /** Resumen del estado de un periférico de Arduino. */
 export function deviceSummary(d: DeviceState): string {
   if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : t(' (sin luz)'));
+  if (d.screen) return d.screen.bits.some((b) => b !== 0) ? t('imagen de {0}×{1} puntos', { 0: d.screen.width, 1: d.screen.height }) : t('en negro');
+  if (d.microsteps !== undefined) return `${Math.round(d.angle ?? 0)}° · ${d.idle ? IDLE_TEXT[d.idle] : d.microsteps === 1 ? t('paso completo') : t('1/{0} de paso', { 0: d.microsteps })}`;
   if (d.pixels) return d.pixels.slice(0, 8).join(' ') + (d.pixels.length > 8 ? ' …' : '');
   if (d.coils) return t('{0}° · bobinas {1}', { 0: Math.round(d.angle ?? 0), 1: d.coils.map((on) => (on ? '1' : '0')).join('') });
   if (d.angle !== undefined) return `${Math.round(d.angle)}°`;
