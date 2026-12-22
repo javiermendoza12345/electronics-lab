@@ -61,3 +61,7 @@ La versión de escritorio lleva la misma versión de ngspice como ejecutable apa
 - `frontend/src/simulation/analog/radio.test.ts`: radios de AM y FM, cuatro emisoras con ruido y, si está compilado el ngspice nativo, FM a 92, 98 y 104 MHz.
 - `e2e/advanced-simulation.spec.ts`: Monte Carlo, barrido, temperatura y emisoras en el navegador.
 - `e2e/simulation.spec.ts`: el circuito dibujado con el ratón se simula en el navegador con los dos motores.
+
+## Circuitos grandes (motor MNA)
+
+A partir de 30 incógnitas el solver usa una matriz dispersa (`packages/analog/src/mna/sparse.ts`); por debajo, la densa. El orden de eliminación (Markowitz con umbral) se elige una vez y se reutiliza mientras los pivotes sigan siendo estables. Si la matriz parece singular, decide la densa, así que los avisos son los mismos en los dos casos.
