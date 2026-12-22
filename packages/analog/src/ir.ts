@@ -338,7 +338,7 @@ export type Indicator =
 export interface I2cBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'lm75' | 'lcd1602';
+  readonly device: 'lm75' | 'lcd1602' | 'ssd1306';
   readonly address: number;
   readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
   readonly temperature: number;
@@ -357,12 +357,12 @@ export interface McuBinding {
 
 /**
  * Periférico digital de un Arduino que la co-simulación atiende por tiempos de los pines
- * (servo, motor paso a paso, sensor de distancia, DHT11, tira de LED direccionables).
+ * (servo, motores paso a paso, sensor de distancia, DHT11 y DHT22, tira de LED direccionables).
  */
 export interface PeripheralBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'servo' | 'stepper' | 'sonar' | 'dht11' | 'ws2812';
+  readonly device: 'servo' | 'stepper' | 'a4988' | 'sonar' | 'dht11' | 'dht22' | 'ws2812';
   /** Pin del periférico -> red. */
   readonly nets: Readonly<Record<string, string>>;
   /** Pin de salida del periférico -> elemento `P` que lo conduce. */

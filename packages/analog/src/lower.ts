@@ -13,7 +13,7 @@ export type AnalogElementKind =
   | 'R' | 'POT' | 'C' | 'L' | 'VDC' | 'VSIN' | 'IDC' | 'D' | 'LED' | 'SW' | 'BTN' | 'GND' | 'VM' | 'AM' | 'SCOPE' | 'MCU'
   | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
   | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
-  | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C'
+  | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C'
   | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
   | 'FGEN' | 'DMM' | 'FUSE'
   | 'SUBCKT' | 'BLOCK' | 'PORT';
@@ -22,7 +22,7 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'R', 'POT', 'C', 'L', 'VDC', 'VSIN', 'IDC', 'D', 'LED', 'SW', 'BTN', 'GND', 'VM', 'AM', 'SCOPE', 'MCU',
   'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
   'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
-  'SERVO', 'STEPPER', 'SONAR', 'DHT', 'NEOPIXEL', 'LCD_I2C',
+  'SERVO', 'STEPPER', 'A4988', 'SONAR', 'DHT', 'DHT22', 'NEOPIXEL', 'LCD_I2C', 'OLED_I2C',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
   'FGEN', 'DMM', 'FUSE',
   'SUBCKT', 'BLOCK', 'PORT',

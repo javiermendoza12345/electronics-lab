@@ -4,7 +4,7 @@ import { buildNetlist } from '@elab/netlist';
 import type { Circuit, ComponentInstance, WireEnd } from '@elab/schema';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ArduinoSimulation, BOARDS, parseIntelHex, STEPPER_HALF_STEPS } from './index.js';
+import { ArduinoSimulation, BOARDS, parseIntelHex, type PixelScreen, STEPPER_HALF_STEPS } from './index.js';
 
 /**
  * Periféricos de Arduino con sketches reales (examples/*.ino, compilados con
@@ -107,6 +107,65 @@ describe('periféricos de Arduino', { timeout: 20_000 }, () => {
     const sim = simulate([['u', 'board.arduino-uno'], ['d', 'sensor.dht11']], [...power('d'), ['u', 'D3', 'd', 'DATA']], 'dht11-serie');
     sim.run(0.3);
     expect(lines(sim)).toEqual(['Error de lectura']);
+  });
+
+  it('DHT22: décimas y temperaturas bajo cero, leídas con la biblioteca DHT', () => {
+    const sim = simulate([['u', 'board.arduino-uno'], ['d', 'sensor.dht22', { temperature: 23.4, humidity: 61.7 }]], [...power('d'), ['u', 'D2', 'd', 'DATA']], 'dht22-serie');
+    sim.run(1);
+    expect(lines(sim)).toEqual(['Humedad: 61.7 %  Temperatura: 23.4 C']);
+    sim.setSensor('d:t', -12.5);
+    sim.setSensor('d:h', 100);
+    sim.run(2);
+    expect(lines(sim)).toEqual(['Humedad: 100.0 %  Temperatura: -12.5 C']);
+  });
+
+  const nemaParts = (volts: number): Part[] => [['u', 'board.arduino-uno'], ['m', 'actuator.stepper-a4988'], ['v', 'power.dc-voltage', { voltage: volts }]];
+  const nemaWires: Wire[] = [...power('m'), ['u', 'D3', 'm', 'STEP'], ['u', 'D4', 'm', 'DIR'], ['u', 'D5', 'm', 'EN'], ['v', '+', 'm', 'VMOT'], ['v', '-', 'u', 'GND']];
+
+  it('NEMA 17 con A4988: una vuelta exacta de 200 pasos y otra de regreso', () => {
+    const sim = simulate(nemaParts(12), nemaWires, 'nema17-a4988');
+    sim.run(0.8);
+    expect(sim.snapshot().devices['m']).toMatchObject({ angle: expect.closeTo(360, 6), microsteps: 1 });
+    sim.run(1.1);
+    expect(sim.snapshot().devices['m']?.angle).toBeCloseTo(0, 6);
+  });
+
+  it('NEMA 17 con A4988: MS1–MS3 a 5 V dan 1/16 de paso', () => {
+    const sim = simulate(nemaParts(12), [...nemaWires, ...['MS1', 'MS2', 'MS3'].map((p): Wire => ['u', '5V', 'm', p])], 'nema17-a4988');
+    sim.run(0.8);
+    expect(sim.snapshot().devices['m']).toMatchObject({ angle: expect.closeTo(360 / 16, 6), microsteps: 16 });
+  });
+
+  it('NEMA 17 con A4988: sin tensión suficiente o con EN en alto no se mueve', () => {
+    const low = simulate(nemaParts(5), nemaWires, 'nema17-a4988');
+    low.run(0.8);
+    expect(low.snapshot().devices['m']).toMatchObject({ angle: 0, idle: 'vmot' });
+    const off = simulate(nemaParts(12), [...nemaWires.filter((w) => w[3] !== 'EN'), ['u', '5V', 'm', 'EN']], 'nema17-a4988');
+    off.run(0.8);
+    expect(off.snapshot().devices['m']).toMatchObject({ angle: 0, idle: 'disabled' });
+  });
+
+  it('OLED SSD1306: las bibliotecas de Adafruit dibujan derecho y en su sitio', () => {
+    const wires: Wire[] = [...power('o'), ['u', 'A4', 'o', 'SDA'], ['u', 'A5', 'o', 'SCL']];
+    const sim = simulate([['u', 'board.arduino-uno'], ['o', 'display.oled-ssd1306']], wires, 'oled-ssd1306');
+    sim.run(1.3);
+    const screen = sim.snapshot().devices['o']?.screen as PixelScreen;
+    const lit = (x: number, y: number): boolean => ((screen.bits[(y * 128 + x) >> 3] ?? 0) & (0x80 >> (x & 7))) !== 0;
+    // Marco redondeado: lados encendidos y esquinas apagadas.
+    expect([lit(64, 0), lit(64, 63), lit(0, 32), lit(127, 32)]).toEqual([true, true, true, true]);
+    expect([lit(0, 0), lit(127, 63), lit(64, 48)]).toEqual([false, false, false]);
+    // La barra avanza de izquierda a derecha, abajo: 108 puntos en 10 s.
+    const bar = Array.from({ length: 108 }, (_, i) => lit(10 + i, 54));
+    const filled = bar.lastIndexOf(true) + 1;
+    expect(filled).toBeGreaterThanOrEqual(11);
+    expect(filled).toBeLessThanOrEqual(14);
+    expect(bar.slice(0, filled).every(Boolean)).toBe(true);
+    // La «E» de «Electronics Lab» (x 10, y 8) tiene el palo a la izquierda.
+    expect(['#####', '#    ', '#    ', '#### ', '#    ', '#    ', '#####']).toEqual(Array.from({ length: 7 }, (_, y) => Array.from({ length: 5 }, (_, x) => (lit(10 + x, 8 + y) ? '#' : ' ')).join('')));
+    // Con otra dirección no recibe nada: queda en negro.
+    const other = simulate([['u', 'board.arduino-uno'], ['o', 'display.oled-ssd1306', { address: '0x3D' }]], wires, 'oled-ssd1306');
+    other.run(0.5);
+    expect(other.snapshot().devices['o']?.screen?.bits.some((b) => b !== 0)).toBe(false);
   });
 
   it('LCD 16×2 I2C: muestra el texto enviado por el PCF8574 en modo de 4 bits', () => {

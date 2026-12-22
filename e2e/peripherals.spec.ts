@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { newProject, watchConsole } from './helpers';
 
 /**
@@ -126,5 +127,25 @@ test('historial, organizar, color de cable e imagen del esquema', async ({ page 
   await expect(studio).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(studio).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('DHT22, OLED y NEMA 17: el sketch con bibliotecas de Adafruit compila y mueve la aguja', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await page.getByTestId('import-input').setInputFiles(fileURLToPath(new URL('./fixtures/termometro-oled-nema17.elab.json', import.meta.url)));
+  await page.getByRole('link', { name: /Termómetro con DHT22/ }).click();
+  await panel(page).getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel(page).getByRole('status')).toContainText(/En marcha · t = \d/, { timeout: 60_000 });
+  await panel(page).getByRole('tab', { name: 'Lecturas' }).click();
+  await expect(panel(page).locator('[data-device="OLED1"]')).toHaveText('imagen de 128×64 puntos', { timeout: 20_000 });
+  // 23,4 °C → 47 pasos de 1,8°.
+  await expect(panel(page).locator('[data-device="M1"]')).toHaveText('85° · paso completo', { timeout: 20_000 });
+  await panel(page).getByRole('tab', { name: 'Mandos' }).click();
+  await panel(page).locator('[data-sensor="U2:t"]').fill('-10');
+  await panel(page).getByRole('tab', { name: 'Lecturas' }).click();
+  await expect(panel(page).locator('[data-device="M1"]')).toHaveText('-36° · paso completo', { timeout: 20_000 });
+  await panel(page).getByRole('button', { name: 'Detener' }).click();
   expect(problems).toEqual([]);
 });

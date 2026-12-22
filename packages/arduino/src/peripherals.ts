@@ -1,4 +1,4 @@
-import type { PeripheralBinding, PinDrive } from '@elab/analog';
+import { A4988_MOTOR_OHMS, type PeripheralBinding, type PinDrive } from '@elab/analog';
 import type { Chip, PinMode } from './chip.js';
 
 /**
@@ -7,12 +7,27 @@ import type { Chip, PinMode } from './chip.js';
  * esperar al siguiente intervalo de sincronización con el circuito.
  */
 
+/** Imagen de una pantalla monocroma: un bit por punto, por filas, con el bit alto a la izquierda. */
+export interface PixelScreen {
+  readonly width: number;
+  readonly height: number;
+  readonly bits: Uint8Array;
+  /** Brillo de los puntos encendidos, de 0 a 1. */
+  readonly brightness: number;
+}
+
 /** Estado visible de un periférico en cada fotograma. */
 export interface DeviceState {
   /** Ángulo del eje (servo, paso a paso), en grados. */
   readonly angle?: number;
   /** Bobinas activas del paso a paso (IN1…IN4). */
   readonly coils?: readonly boolean[];
+  /** Micropasos por paso del driver A4988 (1, 2, 4, 8 o 16). */
+  readonly microsteps?: number;
+  /** Por qué el driver no mueve el motor, si es el caso. */
+  readonly idle?: 'vmot' | 'vdd' | 'disabled';
+  /** Puntos de una pantalla gráfica. */
+  readonly screen?: PixelScreen;
   /** Color de cada LED de una tira WS2812, en #rrggbb. */
   readonly pixels?: readonly string[];
   /** Líneas de texto de una pantalla. */
@@ -135,6 +150,90 @@ class Stepper implements Peripheral {
   }
 }
 
+// ───────────────────────── NEMA 17 con A4988 ─────────────────────────
+
+/** Pasos completos por vuelta de un NEMA 17 (1,8° por paso). */
+export const NEMA17_STEPS = 200;
+/** Tensiones mínimas del A4988 (hoja de datos: VBB de 8 a 35 V y VDD de 3 a 5,5 V). */
+const A4988_MIN_VMOT = 8;
+const A4988_MIN_VDD = 3;
+/** Pulso mínimo de STEP que reconoce el A4988. */
+const A4988_PULSE_US = 1;
+/** Micropasos por paso según MS1, MS2 y MS3. Las combinaciones que la hoja no define cuentan como paso completo. */
+const A4988_MICROSTEPS: Readonly<Record<string, number>> = { '000': 1, '100': 2, '010': 4, '110': 8, '111': 16 };
+
+class A4988 implements Peripheral {
+  readonly componentId: string;
+  readonly #host: PeripheralHost;
+  readonly #links = new Map<string, PinLink>();
+  #turns = 0;
+  /** Nivel anterior de STEP cuando no lo mueve una placa (un 555, un pulsador). */
+  #step: boolean | null = null;
+  #consuming = false;
+
+  constructor(binding: PeripheralBinding, host: PeripheralHost) {
+    this.componentId = binding.componentId;
+    this.#host = host;
+    host.drive('VMOT', RELEASED);
+    for (const pin of ['STEP', 'DIR', 'EN', 'MS1', 'MS2', 'MS3']) {
+      const link = host.link(pin);
+      if (link) this.#links.set(pin, link);
+    }
+    const step = this.#links.get('STEP');
+    if (!step) return;
+    let fall = Number.NEGATIVE_INFINITY;
+    let high = step.chip.pinMode(step.pin) === 'high';
+    step.chip.watchPin(step.pin, (mode, cycles) => {
+      const now = mode === 'high';
+      if (now === high) return;
+      high = now;
+      if (!now) fall = cycles;
+      else if (cycles - fall >= us(step.chip, A4988_PULSE_US)) this.#advance();
+    });
+  }
+
+  /** Nivel de una entrada: el que escribe la placa, exacto en el ciclo, o el de su red. */
+  #level(pin: string): boolean {
+    const link = this.#links.get(pin);
+    const mode = link?.chip.pinMode(link.pin);
+    if (mode === 'high' || mode === 'low') return mode === 'high';
+    return this.#host.volts(pin) - this.#host.volts('GND') > (this.#host.volts('VCC') - this.#host.volts('GND')) / 2;
+  }
+
+  #microsteps(): number {
+    return A4988_MICROSTEPS[['MS1', 'MS2', 'MS3'].map((p) => (this.#level(p) ? '1' : '0')).join('')] ?? 1;
+  }
+
+  #idle(): DeviceState['idle'] {
+    const gnd = this.#host.volts('GND');
+    if (this.#host.volts('VCC') - gnd < A4988_MIN_VDD) return 'vdd';
+    if (this.#host.volts('VMOT') - gnd < A4988_MIN_VMOT) return 'vmot';
+    return this.#level('EN') ? 'disabled' : undefined;
+  }
+
+  #advance(): void {
+    if (this.#idle() !== undefined) return;
+    this.#turns += (this.#level('DIR') ? 1 : -1) / (NEMA17_STEPS * this.#microsteps());
+  }
+
+  sync(): void {
+    const on = this.#idle() === undefined;
+    if (on !== this.#consuming) {
+      this.#consuming = on;
+      this.#host.drive('VMOT', on ? { g: 1 / A4988_MOTOR_OHMS, v: 0 } : RELEASED);
+    }
+    if (this.#links.has('STEP')) return;
+    const step = this.#level('STEP');
+    if (step && this.#step === false) this.#advance();
+    this.#step = step;
+  }
+
+  state(): DeviceState {
+    const idle = this.#idle();
+    return { angle: this.#turns * 360, microsteps: this.#microsteps(), ...(idle === undefined ? {} : { idle }) };
+  }
+}
+
 // ───────────────────────── HC-SR04 ─────────────────────────
 
 /** Ida y vuelta del sonido a 343 m/s: microsegundos de eco por centímetro. */
@@ -185,18 +284,36 @@ class Sonar implements Peripheral {
   }
 }
 
-// ───────────────────────── DHT11 ─────────────────────────
+// ───────────────────────── DHT11 y DHT22 ─────────────────────────
 
 /** Duración mínima del pulso de inicio que reconoce el sensor (la hoja pide 18 ms). */
 const DHT_START_US = 800;
 
-class Dht11 implements Peripheral {
+/** DHT11: humedad entera y decimal, y temperatura entera y decimal. */
+function dht11Bytes(temperature: number, humidity: number): number[] {
+  const h = Math.round(Math.min(100, Math.max(0, humidity)));
+  const t = Math.max(0, temperature);
+  const ti = Math.floor(t);
+  return [h, 0, ti & 0xff, Math.min(9, Math.round((t - ti) * 10))];
+}
+
+/** DHT22: décimas en 16 bits; el bit alto de la temperatura es el signo (no es complemento a dos). */
+function dht22Bytes(temperature: number, humidity: number): number[] {
+  const h = Math.round(Math.min(100, Math.max(0, humidity)) * 10);
+  const t = Math.round(Math.min(80, Math.max(-40, temperature)) * 10);
+  const word = Math.abs(t) | (t < 0 ? 0x8000 : 0);
+  return [h >> 8, h & 0xff, word >> 8, word & 0xff];
+}
+
+class Dht implements Peripheral {
   readonly componentId: string;
+  readonly #encode: (temperature: number, humidity: number) => number[];
   #temperature: number;
   #humidity: number;
 
   constructor(binding: PeripheralBinding, host: PeripheralHost) {
     this.componentId = binding.componentId;
+    this.#encode = binding.device === 'dht22' ? dht22Bytes : dht11Bytes;
     this.#temperature = binding.params['temperature'] ?? 25;
     this.#humidity = binding.params['humidity'] ?? 50;
     const link = host.link('DATA');
@@ -232,13 +349,9 @@ class Dht11 implements Peripheral {
     });
   }
 
-  /** Humedad entera y decimal, temperatura entera y decimal, y suma de comprobación. */
+  /** Cuatro bytes de datos y su suma de comprobación. */
   #frame(): number[] {
-    const h = Math.round(Math.min(100, Math.max(0, this.#humidity)));
-    const t = Math.max(0, this.#temperature);
-    const ti = Math.floor(t);
-    const td = Math.min(9, Math.round((t - ti) * 10));
-    const bytes = [h, 0, ti & 0xff, td];
+    const bytes = this.#encode(this.#temperature, this.#humidity);
     return [...bytes, bytes.reduce((a, b) => a + b, 0) & 0xff];
   }
 
@@ -310,8 +423,10 @@ class Ws2812 implements Peripheral {
 const FACTORIES: Readonly<Record<PeripheralBinding['device'], new (b: PeripheralBinding, h: PeripheralHost) => Peripheral>> = {
   servo: Servo,
   stepper: Stepper,
+  a4988: A4988,
   sonar: Sonar,
-  dht11: Dht11,
+  dht11: Dht,
+  dht22: Dht,
   ws2812: Ws2812,
 };
 
