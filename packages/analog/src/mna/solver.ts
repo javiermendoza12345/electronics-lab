@@ -2,7 +2,8 @@ import { GROUND, noiseTones, waveValue, type AmStation, type AnalogCircuit, type
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
 import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
-import { DenseSystem, SingularMatrixError } from './linear.js';
+import { DenseSystem, SingularMatrixError, type LinearSystem } from './linear.js';
+import { SparseSystem } from './sparse.js';
 
 /**
  * Solver MNA (análisis nodal modificado) propio, para análisis rápidos e interactivos.
@@ -34,7 +35,11 @@ export class MnaError extends Error {
 export interface MnaOptions {
   readonly maxIterations?: number;
   readonly maxPoints?: number;
+  /** Número de incógnitas a partir del cual se usa la matriz dispersa. */
+  readonly sparseFrom?: number;
 }
+
+const SPARSE_FROM = 30;
 
 const NODE_GMIN = 1 / GMIN_RESISTANCE;
 export const JUNCTION_GMIN = 1e-12; // GMIN de ngspice en paralelo con cada unión
@@ -86,6 +91,52 @@ function layout(c: AnalogCircuit): Layout {
   return { size: next, nodeCount, node: (id) => (id === GROUND ? -1 : (index.get(id) ?? -1)), branch, internal };
 }
 
+/** Nodos de cada elemento, en el orden en que los estampa `#stamp`. */
+function terminals(e: Element): readonly string[] {
+  switch (e.kind) {
+    case 'R':
+    case 'C':
+    case 'L':
+      return [e.a, e.b];
+    case 'P':
+      return [e.node];
+    case 'V':
+    case 'I':
+      return [e.p, e.n];
+    case 'D':
+      return [e.a, e.k];
+    case 'Q':
+      return [e.c, e.b, e.e];
+    case 'M':
+      return [e.d, e.g, e.s];
+    case 'G':
+      return [e.a, e.b, e.cp, e.cn];
+    case 'XF':
+      return [e.p1, e.n1, e.p2, e.n2];
+    case 'OA':
+      return [e.out, e.p, e.n, e.vcc, e.vee];
+    case 'X':
+      return [];
+  }
+}
+
+/** Elemento con sus filas ya resueltas: el estampado se repite en cada iteración de cada paso. */
+interface Placed {
+  readonly e: Element;
+  readonly nodes: readonly number[];
+  /** Fila de su corriente de rama, o −1. */
+  readonly branch: number;
+  /** Tensión crítica de sus uniones (diodos y bipolares), que es constante. */
+  readonly vcrit: number;
+}
+
+function place(e: Element, l: Layout): Placed {
+  let v = 0;
+  if (e.kind === 'D') v = vcrit(e);
+  else if (e.kind === 'Q') v = bjtVcrit(e.model);
+  return { e, nodes: terminals(e).map(l.node), branch: l.branch.get(e.name) ?? -1, vcrit: v };
+}
+
 export type Method = 'be' | 'trap';
 
 /** Estado dinámico entre pasos de tiempo. */
@@ -102,7 +153,7 @@ type Mode =
 
 export const at = (x: Float64Array, i: number): number => (i < 0 ? 0 : (x[i] ?? 0));
 
-function stampConductance(sys: DenseSystem, a: number, b: number, g: number): void {
+function stampConductance(sys: LinearSystem, a: number, b: number, g: number): void {
   sys.add(a, a, g);
   sys.add(b, b, g);
   sys.add(a, b, -g);
@@ -110,7 +161,7 @@ function stampConductance(sys: DenseSystem, a: number, b: number, g: number): vo
 }
 
 /** Corriente `i` que sale del nodo `a` y entra en el nodo `b` a través del elemento. */
-function stampCurrent(sys: DenseSystem, a: number, b: number, i: number): void {
+function stampCurrent(sys: LinearSystem, a: number, b: number, i: number): void {
   sys.addRhs(a, -i);
   sys.addRhs(b, i);
 }
@@ -177,23 +228,26 @@ interface ControlVoltage {
  * v_m = t·(V(plus) − V(minus)) y t la polaridad (+1 o −1).
  */
 function stampLinearized(
-  sys: DenseSystem,
-  terminals: readonly number[],
+  sys: LinearSystem,
+  rows: readonly number[],
   currents: readonly number[],
   deriv: readonly (readonly number[])[],
   controls: readonly ControlVoltage[],
   t: number,
 ): void {
-  terminals.forEach((k, i) => {
+  for (let i = 0; i < rows.length; i++) {
+    const k = rows[i] ?? -1;
     let rhs = currents[i] ?? 0;
-    controls.forEach((c, m) => {
+    for (let m = 0; m < controls.length; m++) {
+      const c = controls[m];
+      if (!c) continue;
       const g = deriv[i]?.[m] ?? 0;
       sys.add(k, c.plus, g * t);
       sys.add(k, c.minus, -g * t);
       rhs -= g * c.v;
-    });
+    }
     sys.addRhs(k, -rhs);
-  });
+  }
 }
 
 const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA', 'G']);
@@ -201,7 +255,9 @@ const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA', 'G
 export class Solver {
   readonly #c: AnalogCircuit;
   readonly #l: Layout;
-  readonly #sys: DenseSystem;
+  readonly #placed: readonly Placed[];
+  readonly #nonlinear: boolean;
+  readonly #sys: LinearSystem;
   readonly #maxIter: number;
   /** Tensión de unión de cada diodo en la última linealización. */
   readonly #vd = new Map<string, number>();
@@ -219,8 +275,11 @@ export class Solver {
     if (spice) throw new MnaError('INVALID_ANALYSIS', `${spice.name}: las piezas con modelo SPICE propio solo se simulan con ngspice.`);
     this.#c = circuit;
     for (const e of circuit.elements) if (e.kind === 'V' && e.noise) this.#noise.set(e.name, noiseTones(e.noise));
-    this.#l = layout(circuit);
-    this.#sys = new DenseSystem(this.#l.size);
+    const l = layout(circuit);
+    this.#l = l;
+    this.#placed = circuit.elements.map((e) => place(e, l));
+    this.#nonlinear = circuit.elements.some((e) => NONLINEAR.has(e.kind));
+    this.#sys = this.#l.size >= (options.sparseFrom ?? SPARSE_FROM) ? new SparseSystem(this.#l.size) : new DenseSystem(this.#l.size);
     this.#maxIter = options.maxIterations ?? 150;
   }
 
@@ -248,21 +307,22 @@ export class Solver {
 
   #stamp(x: Float64Array, mode: Mode): void {
     const sys = this.#sys;
-    const { node, branch, internal } = this.#l;
+    const { internal } = this.#l;
     sys.clear();
     for (let i = 0; i < this.#c.nodes.length; i++) sys.add(i, i, NODE_GMIN);
 
-    for (const e of this.#c.elements) {
+    for (const placed of this.#placed) {
+      const { e, nodes, branch: k } = placed;
+      const [n0 = -1, n1 = -1] = nodes;
       switch (e.kind) {
         case 'R':
-          stampConductance(sys, node(e.a), node(e.b), 1 / (this.#resistance.get(e.name) ?? e.value));
+          stampConductance(sys, n0, n1, 1 / (this.#resistance.get(e.name) ?? e.value));
           break;
         case 'P': {
           const d = this.#pins.get(e.name);
           if (d && d.g > 0) {
-            const k = node(e.node);
-            sys.add(k, k, d.g);
-            sys.addRhs(k, d.g * d.v);
+            sys.add(n0, n0, d.g);
+            sys.addRhs(n0, d.g * d.v);
           }
           break;
         }
@@ -272,18 +332,15 @@ export class Solver {
           const i0 = mode.state.iC.get(e.name) ?? 0;
           const g = (mode.method === 'trap' ? 2 : 1) * (e.value / mode.h);
           const ieq = mode.method === 'trap' ? -g * v0 - i0 : -g * v0;
-          stampConductance(sys, node(e.a), node(e.b), g);
-          stampCurrent(sys, node(e.a), node(e.b), ieq);
+          stampConductance(sys, n0, n1, g);
+          stampCurrent(sys, n0, n1, ieq);
           break;
         }
         case 'L': {
-          const k = branch.get(e.name) ?? -1;
-          const a = node(e.a);
-          const b = node(e.b);
-          sys.add(a, k, 1);
-          sys.add(b, k, -1);
-          sys.add(k, a, 1);
-          sys.add(k, b, -1);
+          sys.add(n0, k, 1);
+          sys.add(n1, k, -1);
+          sys.add(k, n0, 1);
+          sys.add(k, n1, -1);
           if (mode.kind === 'tran') {
             const i0 = mode.state.iL.get(e.name) ?? 0;
             const v0 = mode.state.vL.get(e.name) ?? 0;
@@ -293,49 +350,44 @@ export class Solver {
           }
           break;
         }
-        case 'V': {
-          const k = branch.get(e.name) ?? -1;
-          const p = node(e.p);
-          const n = node(e.n);
-          sys.add(p, k, 1);
-          sys.add(n, k, -1);
-          sys.add(k, p, 1);
-          sys.add(k, n, -1);
+        case 'V':
+          sys.add(n0, k, 1);
+          sys.add(n1, k, -1);
+          sys.add(k, n0, 1);
+          sys.add(k, n1, -1);
           sys.addRhs(k, sourceValue(e, mode, this.#noise.get(e.name)));
           break;
-        }
         case 'I': {
           const value = mode.kind === 'dc' ? e.dc * mode.scale : e.dc;
-          stampCurrent(sys, node(e.p), node(e.n), value);
+          stampCurrent(sys, n0, n1, value);
           break;
         }
         case 'D': {
-          const k = node(e.k);
-          const ai = internal.get(e.name) ?? node(e.a);
-          if (e.model.rs > 0) stampConductance(sys, node(e.a), ai, 1 / e.model.rs);
+          const ai = internal.get(e.name) ?? n0;
+          if (e.model.rs > 0) stampConductance(sys, n0, ai, 1 / e.model.rs);
           const vt = nvt(e);
-          const vd = pnjlim(at(x, ai) - at(x, k), this.#vd.get(e.name) ?? 0, vt, vcrit(e));
+          const vd = pnjlim(at(x, ai) - at(x, n1), this.#vd.get(e.name) ?? 0, vt, placed.vcrit);
           this.#vd.set(e.name, vd);
           const ex = Math.exp(Math.min(vd / vt, 700));
           const id = e.model.is * (ex - 1) + JUNCTION_GMIN * vd;
           const gd = (e.model.is * ex) / vt + JUNCTION_GMIN;
-          stampConductance(sys, ai, k, gd);
-          stampCurrent(sys, ai, k, id - gd * vd);
+          stampConductance(sys, ai, n1, gd);
+          stampCurrent(sys, ai, n1, id - gd * vd);
           break;
         }
         case 'Q':
-          this.#stampBjt(x, e);
+          this.#stampBjt(x, e, placed);
           break;
         case 'M':
-          this.#stampMos(x, e);
+          this.#stampMos(x, e, nodes);
           break;
         case 'G': {
-          const [a, b, cp, cn] = [node(e.a), node(e.b), node(e.cp), node(e.cn)];
-          const vab = at(x, a) - at(x, b);
+          const [, , cp = -1, cn = -1] = nodes;
+          const vab = at(x, n0) - at(x, n1);
           const vc = at(x, cp) - at(x, cn);
           const f = switchEval(e, vab, vc);
-          stampLinearized(sys, [a, b], [f.i, -f.i], [f.d, [-f.d[0], -f.d[1]]], [
-            { plus: a, minus: b, v: vab },
+          stampLinearized(sys, [n0, n1], [f.i, -f.i], [f.d, [-f.d[0], -f.d[1]]], [
+            { plus: n0, minus: n1, v: vab },
             { plus: cp, minus: cn, v: vc },
           ], 1);
           break;
@@ -343,25 +395,22 @@ export class Solver {
         case 'XF': {
           // Fila k: V(p2) − V(n2) − (V(p1) − V(n1))/n = 0; la corriente ib entra por p2 y
           // por el primario entra −ib/n, de modo que la potencia se conserva.
-          const k = branch.get(e.name) ?? -1;
-          const [p1, n1, p2, n2] = [node(e.p1), node(e.n1), node(e.p2), node(e.n2)];
+          const [, , p2 = -1, n2 = -1] = nodes;
           const inv = 1 / e.ratio;
           sys.add(p2, k, 1);
           sys.add(n2, k, -1);
-          sys.add(p1, k, -inv);
+          sys.add(n0, k, -inv);
           sys.add(n1, k, inv);
           sys.add(k, p2, 1);
           sys.add(k, n2, -1);
-          sys.add(k, p1, -inv);
+          sys.add(k, n0, -inv);
           sys.add(k, n1, inv);
           break;
         }
         case 'OA': {
-          const k = branch.get(e.name) ?? -1;
-          const out = node(e.out);
-          sys.add(out, k, 1);
-          sys.add(k, out, 1);
-          const pins = [node(e.p), node(e.n), node(e.vcc), node(e.vee)];
+          sys.add(n0, k, 1);
+          sys.add(k, n0, 1);
+          const pins = nodes.slice(1);
           const v = pins.map((i) => at(x, i));
           const f = opampEval(e.gain, v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0);
           let rhs = f.v;
@@ -378,28 +427,28 @@ export class Solver {
   }
 
   /** Tensiones de control de un transistor calculadas a partir de la solución `x`. */
-  #controls(x: Float64Array, e: Extract<Element, { kind: 'Q' | 'M' }>): [number, number] {
-    const { node } = this.#l;
-    const v = (id: string): number => at(x, node(id));
+  #controls(x: Float64Array, e: Extract<Element, { kind: 'Q' | 'M' }>, nodes: readonly number[]): [number, number] {
+    // Bipolar: colector, base, emisor. MOSFET: drenador, puerta, fuente.
+    const v0 = at(x, nodes[0] ?? -1);
+    const v1 = at(x, nodes[1] ?? -1);
+    const v2 = at(x, nodes[2] ?? -1);
     if (e.kind === 'Q') {
       const t = e.model.polarity === 'npn' ? 1 : -1;
-      return [t * (v(e.b) - v(e.e)), t * (v(e.b) - v(e.c))];
+      return [t * (v1 - v2), t * (v1 - v0)];
     }
     const t = e.model.polarity === 'nmos' ? 1 : -1;
-    return [t * (v(e.g) - v(e.s)), t * (v(e.d) - v(e.s))];
+    return [t * (v1 - v2), t * (v0 - v2)];
   }
 
-  #stampBjt(x: Float64Array, e: Extract<Element, { kind: 'Q' }>): void {
-    const { node } = this.#l;
+  #stampBjt(x: Float64Array, e: Extract<Element, { kind: 'Q' }>, { nodes, vcrit }: Placed): void {
     const t = e.model.polarity === 'npn' ? 1 : -1;
-    const [vbeNew, vbcNew] = this.#controls(x, e);
+    const [vbeNew, vbcNew] = this.#controls(x, e, nodes);
     const [vbeOld, vbcOld] = this.#lim.get(e.name) ?? [0, 0];
-    const vcrit = bjtVcrit(e.model);
     const vbe = pnjlim(vbeNew, vbeOld, VT, vcrit);
     const vbc = pnjlim(vbcNew, vbcOld, VT, vcrit);
     this.#lim.set(e.name, [vbe, vbc]);
     const q = bjtEval(e.model, vbe, vbc);
-    const [c, b, em] = [node(e.c), node(e.b), node(e.e)];
+    const [c = -1, b = -1, em = -1] = nodes;
     stampLinearized(
       this.#sys,
       [c, b, em],
@@ -413,10 +462,9 @@ export class Solver {
     );
   }
 
-  #stampMos(x: Float64Array, e: Extract<Element, { kind: 'M' }>): void {
-    const { node } = this.#l;
+  #stampMos(x: Float64Array, e: Extract<Element, { kind: 'M' }>, nodes: readonly number[]): void {
     const t = e.model.polarity === 'nmos' ? 1 : -1;
-    const [vgsNew, vdsNew] = this.#controls(x, e);
+    const [vgsNew, vdsNew] = this.#controls(x, e, nodes);
     const old = this.#lim.get(e.name);
     let vgs = vgsNew;
     let vds = vdsNew;
@@ -434,7 +482,7 @@ export class Solver {
     }
     this.#lim.set(e.name, [vgs, vds]);
     const m = mosEval(e.model, vgs, vds);
-    const [d, g, src] = [node(e.d), node(e.g), node(e.s)];
+    const [d = -1, g = -1, src = -1] = nodes;
     stampLinearized(
       this.#sys,
       [d, src],
@@ -451,11 +499,10 @@ export class Solver {
   /** Newton-Raphson desde `x0`. Devuelve null si no converge. */
   #newton(x0: Float64Array, mode: Mode): Float64Array | null {
     let x = x0;
-    const nonlinear = this.#c.elements.some((e) => NONLINEAR.has(e.kind));
     for (let it = 0; it < this.#maxIter; it++) {
       this.#stamp(x, mode);
       const next = this.#solveLinear();
-      if (!nonlinear) return next;
+      if (!this.#nonlinear) return next;
       const tol = it < STRICT_ITERATIONS ? STRICT : SPICE;
       if (it > 0 && converged(x, next, tol) && this.#junctionsSettled(next, tol)) return next;
       x = next;
@@ -465,16 +512,16 @@ export class Solver {
 
   #junctionsSettled(x: Float64Array, tol: Tolerance): boolean {
     const close = (v: number, old: number): boolean => Math.abs(v - old) <= tol.abs + tol.rel * Math.abs(v);
-    for (const e of this.#c.elements) {
+    for (const { e, nodes } of this.#placed) {
       if (e.kind === 'Q' || e.kind === 'M') {
         const old = this.#lim.get(e.name) ?? [0, 0];
-        const [a, b] = this.#controls(x, e);
+        const [a, b] = this.#controls(x, e, nodes);
         if (!close(a, old[0]) || !close(b, old[1])) return false;
         continue;
       }
       if (e.kind !== 'D') continue;
-      const ai = this.#l.internal.get(e.name) ?? this.#l.node(e.a);
-      const vd = at(x, ai) - at(x, this.#l.node(e.k));
+      const ai = this.#l.internal.get(e.name) ?? nodes[0] ?? -1;
+      const vd = at(x, ai) - at(x, nodes[1] ?? -1);
       if (!close(vd, this.#vd.get(e.name) ?? 0)) return false;
     }
     return true;
@@ -551,18 +598,17 @@ export class Solver {
 
   /** Actualiza el estado de condensadores y bobinas tras aceptar un paso. */
   advance(x: Float64Array, h: number, method: Method, state: Dynamic): void {
-    const { node, branch } = this.#l;
-    for (const e of this.#c.elements) {
+    for (const { e, nodes, branch } of this.#placed) {
+      const v = at(x, nodes[0] ?? -1) - at(x, nodes[1] ?? -1);
       if (e.kind === 'C') {
-        const v = at(x, node(e.a)) - at(x, node(e.b));
         const v0 = state.vC.get(e.name) ?? 0;
         const i0 = state.iC.get(e.name) ?? 0;
         const g = (method === 'trap' ? 2 : 1) * (e.value / h);
         state.iC.set(e.name, method === 'trap' ? g * (v - v0) - i0 : g * (v - v0));
         state.vC.set(e.name, v);
       } else if (e.kind === 'L') {
-        state.iL.set(e.name, at(x, branch.get(e.name) ?? -1));
-        state.vL.set(e.name, at(x, node(e.a)) - at(x, node(e.b)));
+        state.iL.set(e.name, at(x, branch));
+        state.vL.set(e.name, v);
       }
     }
   }

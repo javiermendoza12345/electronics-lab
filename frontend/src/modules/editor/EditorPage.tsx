@@ -3,7 +3,7 @@ import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { editContext, resolveType } from '../../app/catalog';
 import { togglePanelLayout, usePanelLayout } from '../../app/panel-layout';
 import { checkForUpdate } from '../../app/pwa';
@@ -375,7 +375,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
 }
 
 /** Barra derecha: Propiedades y Netlist, cada una contraíble; la barra entera con Ctrl+Alt+B. */
-function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
+const RightSidebar = memo(function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readonly voltages: ReadonlyMap<string, number> | undefined }) {
   const layout = usePanelLayout();
   if (layout.sidebar) {
     return (
@@ -410,7 +410,7 @@ function RightSidebar({ netlist, voltages }: { readonly netlist: Netlist; readon
       <NetlistPanel netlist={netlist} voltages={voltages} collapsed={layout.netlist} onToggle={() => togglePanelLayout('netlist')} />
     </aside>
   );
-}
+});
 
 function ToolHint() {
   const tool = useEditor((s) => s.tool);
