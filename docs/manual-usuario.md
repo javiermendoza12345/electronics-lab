@@ -237,6 +237,22 @@ arreglo en el mismo chat. El tutor avisa además de lo que se montaría pero no 
 un LED sin resistencia. La aplicación no envía nada, y la IA puede equivocarse: revisa el resultado.
 Durante un examen sin ayudas el asistente está desactivado.
 
+### Crear un circuito desde una tabla de verdad
+
+Pulsa el botón de la **cuadrícula con una marca** de la barra superior (o búscalo en Ctrl+K):
+
+1. Elige un ejemplo o el número de **entradas** (de 2 a 4) y añade hasta 8 salidas. Los nombres se pueden cambiar.
+2. Pulsa cada salida para ponerla a 0, a 1 o a **X** (una combinación que no importa). También puedes
+   pulsar las celdas del mapa.
+3. El **mapa de Karnaugh** rodea los grupos con los colores de la lista, que dice qué término da cada uno.
+   Debajo queda la ecuación más corta.
+4. En **Compuertas** elige con cuáles montarlo: AND, OR y NOT agrupando unos o ceros, solo NAND o solo NOR.
+   El número entre paréntesis es cuántas hacen falta. Las salidas comparten las que coinciden.
+
+**Añadir al circuito** lo dibuja con entradas lógicas y sondas que llevan los nombres de la tabla. Pulsa
+**Simular** para comprobar que su tabla de verdad es la que has escrito. Durante un examen sin ayudas está
+desactivado.
+
 ### Tutor: ¿por qué no funciona?
 
 ![El tutor explica por qué el relé no se activa](img/tutor.png)
@@ -427,7 +443,7 @@ La pestaña **Analizador lógico U1** dibuja los niveles de los pines de la plac
 ## 7. Electrónica digital
 
 Monta el circuito con compuertas (AND, OR, NOT, NAND, NOR, XOR…), biestables (D, T, JK, SR),
-el contador de 4 bits, **Entradas lógicas**, **Relojes**, **Sondas lógicas** y el
+el contador de 4 bits, multiplexores, decodificadores, el sumador de 4 bits, **Entradas lógicas**, **Relojes**, **Sondas lógicas** y el
 **Visualizador hexadecimal**. Elige el análisis **Digital: cronograma y tabla de verdad** y
 pulsa **Simular**.
 
@@ -481,12 +497,12 @@ La tabla **Variables** asigna a cada nombre su tipo y su dirección (`%IX0.0` en
 
 ![Lista de tutoriales de la Academia](img/academia-lista.png)
 
-29 tutoriales en tres niveles:
+30 tutoriales en tres niveles:
 
 - **Principiante:** introducción, tensión, corriente y resistencia, ley de Ohm, serie,
   paralelo, multímetro, protoboard y LED.
 - **Intermedio:** condensadores, bobinas, diodos, transistores, electrónica digital, Arduino,
-  sensores, actuadores y comunicación serie.
+  sensores, actuadores, comunicación serie y de la tabla de verdad al circuito.
 - **Avanzado:** electrónica analógica, amplificadores operacionales, ADC y DAC, PWM,
   I2C/SPI/UART, programación avanzada, PLC, Ladder, automatización industrial y sistemas de
   control.

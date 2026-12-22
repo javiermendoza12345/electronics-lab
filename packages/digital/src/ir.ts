@@ -1,3 +1,4 @@
+import { COMBINATIONAL_DELAY_NS, COMBINATIONAL_PINS, type CombinationalModel } from './combinational.js';
 import type { GateOp } from './logic.js';
 
 /**
@@ -11,6 +12,7 @@ export type DeviceModel =
   | 'JKFF'
   | 'SRLATCH'
   | 'COUNTER4'
+  | CombinationalModel
   | 'SWITCH'
   | 'CLOCK'
   | 'PROBE'
@@ -34,6 +36,8 @@ export interface DeviceParams {
   readonly op?: GateOp;
   /** Biestables y contador: estado al arrancar (0 o 1; para el contador, la cuenta). */
   readonly initial?: number;
+  /** Decodificador: la salida elegida vale 0 y las demás 1, como en la mayoría de los 74HC. */
+  readonly activeLow?: boolean;
   /** Entrada lógica: valor que fija. */
   readonly value?: 0 | 1;
   /** Reloj: semiperiodo en nanosegundos. */
@@ -55,6 +59,7 @@ export const MODEL_PINS: Readonly<Record<DeviceModel, { readonly inputs: readonl
   JKFF: { inputs: ['J', 'K', 'CLK', 'S', 'R'], outputs: ['Q', 'QN'] },
   SRLATCH: { inputs: ['S', 'R'], outputs: ['Q', 'QN'] },
   COUNTER4: { inputs: ['CLK', 'EN', 'CLR'], outputs: ['Q0', 'Q1', 'Q2', 'Q3', 'CO'] },
+  ...COMBINATIONAL_PINS,
   SWITCH: { inputs: [], outputs: ['Y'] },
   CLOCK: { inputs: [], outputs: ['Y'] },
   PROBE: { inputs: ['A'], outputs: [] },
@@ -69,6 +74,7 @@ export const MODEL_DELAY_NS: Readonly<Record<DeviceModel, number>> = {
   JKFF: 15,
   SRLATCH: 10,
   COUNTER4: 20,
+  ...COMBINATIONAL_DELAY_NS,
   SWITCH: 0,
   CLOCK: 0,
   PROBE: 0,
