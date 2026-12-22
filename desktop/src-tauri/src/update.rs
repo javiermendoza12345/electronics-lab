@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -58,11 +58,20 @@ pub fn update_supported(app: AppHandle) -> bool {
     is_configured(app.config().plugins.0.get("updater"))
 }
 
+/// La Release sale con Windows y Linux, y macOS se añade cuando termina. Mientras el instalador
+/// de este sistema no esté en `latest.json`, no hay nada que ofrecer: no es un error.
+fn published_for_this_system<T>(found: tauri_plugin_updater::Result<Option<T>>) -> Result<Option<T>, String> {
+    match found {
+        Err(Error::TargetNotFound(_) | Error::TargetsNotFound(_)) => Ok(None),
+        other => other.map_err(err),
+    }
+}
+
 /// Busca una versión más nueva que la instalada; None si ya es la última.
 #[tauri::command]
 pub async fn update_check(app: AppHandle, state: State<'_, UpdateState>) -> Result<Option<UpdateInfo>, String> {
     let updater = app.updater_builder().timeout(CHECK_TIMEOUT).build().map_err(err)?;
-    let found = updater.check().await.map_err(err)?;
+    let found = published_for_this_system(updater.check().await)?;
     let info = found.as_ref().map(|u| UpdateInfo {
         version: u.version.clone(),
         releases: u.raw_json["releases"].clone(),
@@ -111,8 +120,17 @@ pub async fn update_install(app: AppHandle, state: State<'_, UpdateState>, spice
 
 #[cfg(test)]
 mod tests {
-    use super::is_configured;
+    use super::{is_configured, published_for_this_system};
     use serde_json::json;
+    use tauri_plugin_updater::Error;
+
+    #[test]
+    fn a_release_without_this_system_is_not_an_error() {
+        assert_eq!(published_for_this_system::<u8>(Err(Error::TargetNotFound("darwin-aarch64".into()))), Ok(None));
+        assert_eq!(published_for_this_system::<u8>(Err(Error::TargetsNotFound(vec!["darwin-aarch64-app".into()]))), Ok(None));
+        assert_eq!(published_for_this_system(Ok(Some(1))), Ok(Some(1)));
+        assert!(published_for_this_system::<u8>(Err(Error::ReleaseNotFound)).is_err());
+    }
 
     #[test]
     fn only_published_builds_update_themselves() {

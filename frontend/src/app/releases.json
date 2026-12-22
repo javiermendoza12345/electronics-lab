@@ -1,11 +1,19 @@
 [
   {
-    "version": "0.5.0",
+    "version": "0.8.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "El calor cambia el comportamiento de diodos, LED, transistores, Zener y reguladores: la simulación busca la temperatura a la que se equilibra cada pieza.", "en": "Heat changes how diodes, LEDs, transistors, Zeners and regulators behave: the simulation finds the temperature at which each part settles." },
       { "es": "Un regulador demasiado caliente se protege y baja su salida, y un transistor mal polarizado se embala.", "en": "An overheated regulator protects itself and lowers its output, and a badly biased transistor goes into thermal runaway." },
       { "es": "Con la casilla «Efecto del calor» se vuelve a simular todo a 27 °C.", "en": "Use the “Heat effect” checkbox to go back to simulating everything at 27 °C." }
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Asistente que arma un circuito desde una descripción: copias las instrucciones en tu chat de IA, pegas su respuesta y el circuito aparece colocado y cableado.", "en": "Assistant that builds a circuit from a description: copy the instructions into your AI chat, paste its reply and the circuit appears placed and wired." },
+      { "es": "La respuesta se comprueba antes de añadirla: piezas, terminales, valores y fallos típicos, con una corrección lista para copiar.", "en": "The reply is checked before it is added: parts, pins, values and common mistakes, with a correction ready to copy." }
     ]
   },
   {
