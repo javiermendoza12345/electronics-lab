@@ -1,6 +1,6 @@
 import type { AmStation, DiodeModel, FmStation, Element, PeripheralBinding, RadioNoise } from './ir.js';
 import { prop, R_CLOSED, R_OPEN, type AnalogElementKind, type LowerContext } from './lower.js';
-import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
+import { A4988_MOTOR_OHMS, BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
 
 /**
  * Traducción de los componentes compuestos (reguladores, 555, relés, transformador,
@@ -261,7 +261,7 @@ function lowerPir(c: LowerContext): void {
 
 /**
  * Periférico atendido por la co-simulación: su consumo como resistencias y, en tiempo
- * real, un elemento `P` por cada pin que el periférico conduce (eco, datos del DHT11).
+ * real, un elemento `P` por cada pin que el periférico conduce (eco, datos del DHT).
  */
 function peripheral(c: LowerContext, device: PeripheralBinding['device'], pins: readonly string[], outputs: readonly string[], supplyOhms: number, params: Readonly<Record<string, number>>): void {
   add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: supplyOhms });
@@ -283,6 +283,18 @@ function lowerStepper(c: LowerContext): void {
   peripheral(c, 'stepper', ['IN1', 'IN2', 'IN3', 'IN4'], [], 100, {});
 }
 
+/** Lógica del A4988: unos 5 mA de VDD. */
+const A4988_LOGIC_OHMS = 1_000;
+
+/** Driver A4988 con un NEMA 17. En tiempo real, el motor solo consume mientras el driver está activado. */
+function lowerA4988(c: LowerContext): void {
+  const inputs = ['STEP', 'DIR', 'EN', 'MS1', 'MS2', 'MS3'];
+  // Resistencias a masa de la placa: una entrada al aire queda a 0 (y EN a 0 activa el driver).
+  for (const pin of inputs) add(c, 'R', pin, { kind: 'R', a: c.net(pin), b: c.net('GND'), value: 100_000 });
+  if (!c.realtime) add(c, 'R', 'motor', { kind: 'R', a: c.net('VMOT'), b: c.net('GND'), value: A4988_MOTOR_OHMS });
+  peripheral(c, 'a4988', [...inputs, 'VCC', 'VMOT', 'GND'], ['VMOT'], A4988_LOGIC_OHMS, {});
+}
+
 function lowerSonar(c: LowerContext): void {
   const distance = c.num('distance');
   if (!(distance > 0)) c.bad('distancia');
@@ -297,7 +309,7 @@ function lowerDht(c: LowerContext): void {
   if (!(humidity >= 0 && humidity <= 100)) c.bad('humedad');
   // El módulo lleva la resistencia de pull-up de la línea de datos.
   add(c, 'R', 'pullup', { kind: 'R', a: c.net('DATA'), b: c.net('VCC'), value: 10_000 });
-  peripheral(c, 'dht11', ['DATA'], ['DATA'], 50_000, { temperature, humidity });
+  peripheral(c, c.kind === 'DHT22' ? 'dht22' : 'dht11', ['DATA'], ['DATA'], 50_000, { temperature, humidity });
   if (c.realtime) {
     c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, part: 't', sensor: { kind: 'dht-temperature' }, value: temperature });
     c.out.controls.push({ kind: 'sensor', componentId: c.inst.id, part: 'h', sensor: { kind: 'dht-humidity' }, value: humidity });
@@ -310,13 +322,18 @@ function lowerNeopixel(c: LowerContext): void {
   peripheral(c, 'ws2812', ['DIN'], [], 5_000, { count });
 }
 
-/** LCD 16×2 con adaptador I2C (PCF8574): el bus lo atiende la co-simulación como al LM75. */
-function lowerLcd(c: LowerContext): void {
+/** Pantalla I2C: el bus lo atiende la co-simulación como al LM75. */
+function i2cDisplay(c: LowerContext, device: 'lcd1602' | 'ssd1306', supplyOhms: number): void {
   const address = Number.parseInt(String(prop(c.def, c.inst, 'address')), 16);
   if (!Number.isInteger(address)) c.bad('dirección');
-  add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: 2_000 });
-  c.out.i2c.push({ componentId: c.inst.id, ref: c.inst.ref, device: 'lcd1602', address, nets: { SDA: c.net('SDA'), SCL: c.net('SCL'), VCC: c.net('VCC'), GND: c.net('GND') }, temperature: 0 });
+  add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: supplyOhms });
+  c.out.i2c.push({ componentId: c.inst.id, ref: c.inst.ref, device, address, nets: { SDA: c.net('SDA'), SCL: c.net('SCL'), VCC: c.net('VCC'), GND: c.net('GND') }, temperature: 0 });
 }
+
+/** LCD 16×2 con adaptador I2C (PCF8574). */
+const lowerLcd = (c: LowerContext): void => i2cDisplay(c, 'lcd1602', 2_000);
+/** OLED 128×64 (SSD1306): unos 10 mA a 5 V. */
+const lowerOled = (c: LowerContext): void => i2cDisplay(c, 'ssd1306', 500);
 
 // ───────────────────────── Radio ─────────────────────────
 
@@ -382,7 +399,7 @@ function lowerEarphone(c: LowerContext): void {
   c.out.probes.push({ kind: 'voltage', componentId: c.inst.id, label: c.inst.ref, plus: c.net('1'), minus: c.net('2') });
 }
 
-export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'SONAR' | 'DHT' | 'NEOPIXEL' | 'LCD_I2C' | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
+export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C' | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
   ZENER: lowerZener,
   BRIDGE: lowerBridge,
   REG: lowerRegulator,
@@ -396,10 +413,13 @@ export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: Lowe
   PIR: lowerPir,
   SERVO: lowerServo,
   STEPPER: lowerStepper,
+  A4988: lowerA4988,
   SONAR: lowerSonar,
   DHT: lowerDht,
+  DHT22: lowerDht,
   NEOPIXEL: lowerNeopixel,
   LCD_I2C: lowerLcd,
+  OLED_I2C: lowerOled,
   CVAR: lowerVariableCapacitor,
   AMANT: lowerAntenna,
   FMANT: lowerAntenna,

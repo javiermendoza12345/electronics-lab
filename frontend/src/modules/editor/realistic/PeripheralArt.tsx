@@ -1,9 +1,11 @@
-import { Circle, Group, Line, Rect, Text } from 'react-konva';
+import type { PixelScreen } from '@elab/arduino';
+import { useMemo } from 'react';
+import { Circle, Group, Image, Line, Rect, Text } from 'react-konva';
 import { Label, Lead, PIN_METAL, prop, verticalGradient, type Art, type Bounds } from './art-kit';
 
 /**
- * Periféricos de Arduino en vista realista: servo, paso a paso con su placa ULN2003,
- * HC-SR04, DHT11, LCD 16×2 y tira WS2812. Su estado (ángulo, bobinas, texto, colores)
+ * Periféricos de Arduino en vista realista: servo, paso a paso con su placa ULN2003, NEMA 17
+ * con A4988, HC-SR04, DHT11 y DHT22, LCD 16×2, OLED 128×64 y tira WS2812. Su estado (ángulo, bobinas, texto, colores)
  * llega de la co-simulación en `live.device`.
  */
 
@@ -90,6 +92,50 @@ const StepperArt: Art = ({ def, u, live }) => {
   );
 };
 
+// ───────────────────────── NEMA 17 con A4988 ─────────────────────────
+
+/** Driver A4988 en su placa roja, con disipador, y motor NEMA 17 con el eje girado. */
+const Nema17Art: Art = ({ def, u, live }) => {
+  const device = live?.device;
+  const angle = device?.angle ?? 0;
+  const active = device !== undefined && device.idle === undefined;
+  const [mx, my] = [11, 8];
+  return (
+    <Group listening={false}>
+      {def.pins.map((p) => (
+        <Lead key={p.id} points={[0, p.position.y, 1.2, p.position.y]} u={u} />
+      ))}
+      <Rect x={0.7 * u} y={-1.1 * u} width={5.2 * u} height={18.2 * u} cornerRadius={0.3 * u} {...verticalGradient(-1.1, 17.1, u, [0, '#dc2626', 1, '#991b1b'])} stroke="#450a0a" strokeWidth={0.8} />
+      {def.pins.map((p) => (
+        <Group key={p.id}>
+          <HeaderPin x={1.2} y={p.position.y} u={u} />
+          <Label cx={2.5} cy={p.position.y} text={p.label} size={0.42} u={u} fill="#fee2e2" />
+        </Group>
+      ))}
+      <Rect x={3.5 * u} y={4.4 * u} width={2 * u} height={2.6 * u} {...verticalGradient(4.4, 7, u, [0, '#e2e8f0', 1, '#94a3b8'])} stroke="#64748b" strokeWidth={0.5} />
+      {[3.8, 4.2, 4.6, 5, 5.3].map((x) => (
+        <Line key={x} points={[x * u, 4.5 * u, x * u, 6.9 * u]} stroke="#64748b" strokeWidth={0.12 * u} />
+      ))}
+      <Label cx={4.5} cy={8} text="A4988" size={0.42} u={u} fill="#fee2e2" bold />
+      <Circle x={4.5 * u} y={2 * u} radius={0.35 * u} fill={active ? '#4ade80' : '#14532d'} stroke="#052e16" strokeWidth={0.4} {...(active ? { shadowColor: '#4ade80', shadowBlur: 0.8 * u, shadowOpacity: 0.9 } : {})} />
+      {['#111827', '#16a34a', '#2563eb', '#dc2626'].map((c, i) => (
+        <Line key={c} points={[5.6 * u, (9.6 + i * 0.5) * u, 6.6 * u, (9.6 + i * 0.5) * u, 7.4 * u, (9.2 + i * 0.4) * u]} stroke={c} strokeWidth={0.22 * u} lineCap="round" />
+      ))}
+      <Rect x={(mx - 4) * u} y={(my - 4) * u} width={8 * u} height={8 * u} cornerRadius={0.9 * u} {...verticalGradient(my - 4, my + 4, u, [0, '#3f3f46', 1, '#18181b'])} stroke="#09090b" strokeWidth={0.8} />
+      <Rect x={(mx - 3.5) * u} y={(my - 3.5) * u} width={7 * u} height={7 * u} cornerRadius={0.8 * u} {...metal(my - 3.5, my + 3.5, u)} opacity={0.85} />
+      {[-2.8, 2.8].flatMap((dx) => [-2.8, 2.8].map((dy) => <Circle key={`${dx}:${dy}`} x={(mx + dx) * u} y={(my + dy) * u} radius={0.35 * u} fill="#27272a" stroke="#71717a" strokeWidth={0.4} />))}
+      <Circle x={mx * u} y={my * u} radius={2 * u} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.6} />
+      <Group x={mx * u} y={my * u} rotation={angle}>
+        <Circle radius={0.75 * u} fill="#f8fafc" stroke="#475569" strokeWidth={0.5} />
+        {/* Cara plana del eje y una marca para ver el giro. */}
+        <Line points={[-0.5 * u, -0.5 * u, 0.5 * u, -0.5 * u]} stroke="#475569" strokeWidth={0.14 * u} />
+        <Line points={[0, -0.8 * u, 0, -1.8 * u]} stroke="#dc2626" strokeWidth={0.25 * u} lineCap="round" />
+      </Group>
+      <Label cx={mx} cy={my + 2.6} text="NEMA 17" size={0.42} u={u} fill="#1e293b" bold />
+    </Group>
+  );
+};
+
 // ───────────────────────── Sensores ─────────────────────────
 
 /** Transductor de ultrasonidos: cilindro plateado con malla oscura. */
@@ -131,21 +177,24 @@ const SonarArt: Art = ({ inst, def, u, live }) => {
   );
 };
 
+/** DHT11 (azul) y DHT22 (blanco): la misma caja con rejilla. */
 const DhtArt: Art = ({ def, u, live }) => {
   const d = live?.device;
+  const white = def.typeId === 'sensor.dht22';
+  const ink = white ? '#334155' : '#e0f2fe';
   return (
     <Group listening={false}>
       {def.pins.map((p) => (
         <Lead key={p.id} points={[p.position.x, 4.4, p.position.x, p.position.y]} u={u} />
       ))}
-      <Rect x={-0.8 * u} y={-1.2 * u} width={5.6 * u} height={5.8 * u} cornerRadius={0.3 * u} {...verticalGradient(-1.2, 4.6, u, [0, '#38bdf8', 1, '#0369a1'])} stroke="#075985" strokeWidth={0.8} />
+      <Rect x={-0.8 * u} y={-1.2 * u} width={5.6 * u} height={5.8 * u} cornerRadius={0.3 * u} {...verticalGradient(-1.2, 4.6, u, white ? [0, '#ffffff', 1, '#cbd5e1'] : [0, '#38bdf8', 1, '#0369a1'])} stroke={white ? '#64748b' : '#075985'} strokeWidth={0.8} />
       {[0, 1, 2, 3, 4].flatMap((row) =>
         [0, 1, 2, 3].map((col) => (
-          <Rect key={`${row}:${col}`} x={(-0.2 + col * 1.15) * u} y={(-0.7 + row * 0.75) * u} width={0.7 * u} height={0.45 * u} cornerRadius={0.08 * u} fill="#0c4a6e" />
+          <Rect key={`${row}:${col}`} x={(-0.2 + col * 1.15) * u} y={(-0.7 + row * 0.75) * u} width={0.7 * u} height={0.45 * u} cornerRadius={0.08 * u} fill={white ? '#64748b' : '#0c4a6e'} />
         )),
       )}
-      <Label cx={2} cy={3.3} text="DHT11" size={0.4} u={u} fill="#e0f2fe" bold />
-      {d?.value === undefined ? null : <Label cx={2} cy={4} text={`${d.value} °C`} size={0.3} u={u} fill="#e0f2fe" />}
+      <Label cx={2} cy={3.3} text={white ? 'DHT22' : 'DHT11'} size={0.4} u={u} fill={ink} bold />
+      {d?.value === undefined ? null : <Label cx={2} cy={4} text={`${d.value} °C`} size={0.3} u={u} fill={ink} />}
     </Group>
   );
 };
@@ -196,6 +245,50 @@ const LcdArt: Art = ({ def, u, live }) => {
   );
 };
 
+/** Imagen de la OLED, un píxel por punto; Konva la amplía sin suavizar. */
+function screenImage({ width, height, bits, brightness }: PixelScreen): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const image = ctx.createImageData(width, height);
+  for (let i = 0; i < width * height; i++) {
+    if (((bits[i >> 3] ?? 0) & (0x80 >> (i & 7))) === 0) continue;
+    image.data.set([186, 230, 253, Math.round(255 * brightness)], i * 4);
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function OledScreen({ screen, x, y, width, height }: { readonly screen: PixelScreen; readonly x: number; readonly y: number; readonly width: number; readonly height: number }) {
+  const image = useMemo(() => screenImage(screen), [screen]);
+  return image ? <Image image={image} x={x} y={y} width={width} height={height} imageSmoothingEnabled={false} listening={false} /> : null;
+}
+
+/** OLED de 0,96" en placa azul: cristal negro con los puntos que ha dibujado el programa. */
+const OledArt: Art = ({ def, u, live }) => {
+  const screen = live?.device?.screen;
+  return (
+    <Group listening={false}>
+      {def.pins.map((p) => (
+        <Lead key={p.id} points={[0, p.position.y, 1.2, p.position.y]} u={u} />
+      ))}
+      <Rect x={0.8 * u} y={-1.2 * u} width={13.2 * u} height={8.4 * u} cornerRadius={0.4 * u} {...verticalGradient(-1.2, 7.2, u, [0, '#1d4ed8', 1, '#1e3a8a'])} stroke="#172554" strokeWidth={0.8} />
+      {def.pins.map((p) => (
+        <Group key={p.id}>
+          <HeaderPin x={1.3} y={p.position.y} u={u} />
+          <Label cx={2.3} cy={p.position.y} text={p.id} size={0.32} u={u} fill="#dbeafe" />
+        </Group>
+      ))}
+      <Rect x={3.1 * u} y={-0.4 * u} width={10.5 * u} height={6.6 * u} cornerRadius={0.15 * u} fill="#0a0a0a" stroke="#27272a" strokeWidth={0.6} />
+      <Rect x={3.55 * u} y={0.3 * u} width={9.6 * u} height={4.8 * u} fill="#020617" />
+      {screen ? <OledScreen screen={screen} x={3.55 * u} y={0.3 * u} width={9.6 * u} height={4.8 * u} /> : null}
+      <Label cx={8.3} cy={6.65} text="OLED 128×64 SSD1306" size={0.36} u={u} fill="#bfdbfe" />
+    </Group>
+  );
+};
+
 /** Tira negra de LED 5050 encendidos con el color que les mandó el Arduino. */
 const StripArt: Art = ({ inst, def, u, live }) => {
   const count = Math.max(1, Math.min(64, Math.round(Number(prop(inst, def, 'count')) || 8)));
@@ -230,17 +323,23 @@ const StripArt: Art = ({ inst, def, u, live }) => {
 export const PERIPHERAL_ARTS: Readonly<Record<string, Art>> = {
   'actuator.servo': ServoArt,
   'actuator.stepper': StepperArt,
+  'actuator.stepper-a4988': Nema17Art,
   'sensor.ultrasonic': SonarArt,
   'sensor.dht11': DhtArt,
+  'sensor.dht22': DhtArt,
   'display.lcd-i2c': LcdArt,
+  'display.oled-ssd1306': OledArt,
   'display.ws2812-strip': StripArt,
 };
 
 export const PERIPHERAL_BOUNDS: Readonly<Record<string, Bounds>> = {
   'actuator.servo': [0, -1.3, 9.4, 6.6],
   'actuator.stepper': [0, -1.2, 12.4, 12.4],
+  'actuator.stepper-a4988': [0, -1.2, 15.1, 18.4],
   'sensor.ultrasonic': [-1.3, -2.7, 8.6, 6.8],
   'sensor.dht11': [-0.9, -1.3, 5.8, 7.4],
+  'sensor.dht22': [-0.9, -1.3, 5.8, 7.4],
   'display.lcd-i2c': [0, -1.3, 20.2, 8.6],
+  'display.oled-ssd1306': [0, -1.3, 14.1, 8.6],
   'display.ws2812-strip': [0, -0.7, 18.1, 5.4],
 };

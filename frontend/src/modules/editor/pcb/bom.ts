@@ -48,6 +48,7 @@ const QUERIES: Readonly<Record<string, string>> = {
   'display.seven-segment': '7 segment display 0.56',
   'display.led-matrix': '8x8 LED matrix',
   'display.lcd-i2c': 'LCD 1602 I2C',
+  'display.oled-ssd1306': 'OLED SSD1306 I2C 0.96',
   'display.ws2812-strip': 'WS2812B strip',
   'sensor.ldr': 'GL5528',
   'sensor.ntc': 'NTC thermistor 10K',
@@ -56,10 +57,12 @@ const QUERIES: Readonly<Record<string, string>> = {
   'sensor.joystick': 'joystick module',
   'sensor.ultrasonic': 'HC-SR04',
   'sensor.dht11': 'DHT11',
+  'sensor.dht22': 'DHT22',
   'actuator.buzzer': 'active buzzer 5V',
   'actuator.dc-motor': 'DC motor',
   'actuator.servo': 'SG90',
   'actuator.stepper': '28BYJ-48 ULN2003',
+  'actuator.stepper-a4988': 'NEMA 17 stepper + A4988',
   'actuator.earphone': 'crystal earphone',
   'board.arduino-uno': 'Arduino Uno',
   'board.arduino-nano': 'Arduino Nano',
@@ -81,7 +84,7 @@ function variantOf(inst: ComponentInstance, def: ComponentDefinition): string {
 }
 
 /** Propiedades que son la medida o el ajuste del momento, no la pieza que se compra. */
-const SETTING = new Set(['sensor.ldr', 'sensor.ntc', 'sensor.ultrasonic', 'sensor.lm75', 'display.lcd-i2c']);
+const SETTING = new Set(['sensor.ldr', 'sensor.ntc', 'sensor.ultrasonic', 'sensor.lm75', 'display.lcd-i2c', 'display.oled-ssd1306']);
 
 function queryOf(typeId: string, name: string, variant: string, value: string): string {
   if (typeId === 'semiconductor.led') return `LED 5mm ${LED_EN[variant] ?? variant}`;
