@@ -10,6 +10,7 @@ name: Escritorio
 #   máquina libre, se añade después. Si su trabajo falla: Re-run failed jobs.
 # - En los PR que tocan la parte de escritorio, y a mano si no hay nada que publicar, los
 #   instaladores quedan solo como artefactos del run, firmados con una clave de usar y tirar.
+#   En los PR, macOS solo se construye si cambia la parte nativa (ver NATIVE).
 on:
   workflow_dispatch:
   push:
@@ -42,10 +43,14 @@ jobs:
       tag: ${{ steps.decide.outputs.tag }}
       publish: ${{ steps.decide.outputs.publish }}
       build: ${{ steps.decide.outputs.build }}
+      macos: ${{ steps.decide.outputs.macos }}
       test-key: ${{ steps.test-key.outputs.key }}
       test-pub: ${{ steps.test-key.outputs.pub }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # El commit de prueba del PR y su base, para saber qué archivos cambia.
+          fetch-depth: 2
       - name: ¿Hay una versión por publicar?
         id: decide
         env:
@@ -53,6 +58,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && vars.TAURI_UPDATER_PUBKEY != '' }}
+          # Lo que puede funcionar en Windows y Linux y fallar en macOS. El número de versión
+          # (desktop/package.json) no cuenta: lo cambian casi todos los PR.
+          NATIVE: '^(desktop/src-tauri/|engines-build/ngspice/|scripts/desktop-|\.github/workflows/desktop\.yml$)'
         run: |
           tag="v$(jq -r '.[0].version' frontend/src/app/releases.json)"
           publish=false
@@ -69,7 +77,15 @@ jobs:
           # Un push a main solo construye si va a publicar.
           build=true
           if [ "$EVENT" = push ] && [ "$publish" = false ]; then build=false; fi
-          { echo "tag=$tag"; echo "publish=$publish"; echo "build=$build"; } | tee -a "$GITHUB_OUTPUT"
+          macos=$build
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if ! grep -qE "$NATIVE" <<<"$changed"; then
+              macos=false
+              echo "::notice::macOS no se construye: este PR no cambia la parte nativa."
+            fi
+          fi
+          { echo "tag=$tag"; echo "publish=$publish"; echo "build=$build"; echo "macos=$macos"; } | tee -a "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
         if: steps.decide.outputs.publish != 'true' && steps.decide.outputs.build == 'true'
       # No protege nada: solo sirve para que los PR recorran el mismo camino que una
@@ -159,7 +175,7 @@ jobs:
   # Aparte, para que Windows y Linux no esperen por él.
   bundle-macos:
     needs: version
-    if: needs.version.outputs.build == 'true'
+    if: needs.version.outputs.macos == 'true'
     strategy:
       matrix:
         include:
