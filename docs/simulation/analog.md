@@ -51,11 +51,12 @@ La versión de escritorio lleva la misma versión de ngspice como ejecutable apa
 
 - Transitorio de paso fijo con un máximo de 200 000 puntos. En la versión de escritorio con el motor ngspice, 4 000 000 (y 40 millones de valores guardados en total).
 - AC solo con ngspice (de 1 a 1000 puntos por década).
-- Sin ruptura inversa ni capacidad de unión en los diodos.
+- Sin ruptura inversa en los diodos, y sin capacidad de unión salvo en los conectados a un transformador: en ngspice llevan 15 pF (`WINDING_DIODE_CAPACITANCE`), porque sin ella el paso de tiempo se reduce sin fin cuando el rectificador se corta.
 
 ## Pruebas
 
 - `packages/analog/src/analog.test.ts`: solver MNA frente a soluciones analíticas, traducción del esquema y netlist SPICE exacta.
+- `frontend/src/simulation/analog/practice-ngspice.test.ts`: todas las prácticas, retos y tutoriales analógicos, con sus variaciones y ejercicios, en ngspice WASM.
 - `frontend/src/simulation/analog/cross-engine.test.ts`: ngspice WASM real frente a MNA y frente a la solución analítica (RC, RLC, diodos, rectificador, filtro AC).
 - `frontend/src/simulation/analog/radio.test.ts`: radios de AM y FM, cuatro emisoras con ruido y, si está compilado el ngspice nativo, FM a 92, 98 y 104 MHz.
 - `e2e/advanced-simulation.spec.ts`: Monte Carlo, barrido, temperatura y emisoras en el navegador.

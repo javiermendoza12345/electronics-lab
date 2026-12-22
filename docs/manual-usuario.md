@@ -437,7 +437,7 @@ el simulador y qué resultado esperar, y propone cambios para experimentar. **Ab
 simulador** crea tu copia en Mis proyectos (**Empezar de nuevo** crea otra limpia), y
 **Comprobar mi copia** la verifica con los mismos criterios que el original, por ejemplo después
 de montarla tú mismo. Todos los resultados esperados se comprueban en CI con los motores de
-simulación; los osciladores y la fuente conmutada, con ngspice.
+simulación; los circuitos analógicos, siempre con ngspice, el motor por defecto del editor.
 
 ### Tareas y exámenes para el profesor
 
