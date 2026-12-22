@@ -5,7 +5,7 @@ import { t } from '../../../app/i18n';
 import { pinPosition, type Point, type Resolver } from '../../../stores/circuit/geometry';
 import { genericPart } from './generic';
 import { matchPart, supplyOf, supplyPin, type KicadPart } from './mapping';
-import { TYPE_FIELD } from './parts';
+import { TYPE_FIELD, withoutNumber } from './parts';
 import { KicadError, readSheet, type Mm, type Sheet, type SheetSymbol } from './reader';
 import { SexprError } from './sexpr';
 
@@ -158,7 +158,7 @@ class Builder {
 
   add(def: ComponentDefinition, ref: string, props: ComponentInstance['props'], pose: Pick<ComponentInstance, 'position' | 'rotation' | 'flipped'>): ComponentInstance {
     let unique = ref.slice(0, 28) || def.refPrefix;
-    const base = unique.replace(/[\d?]*$/, '') || def.refPrefix;
+    const base = withoutNumber(unique) || def.refPrefix;
     if (this.refs.has(unique) || unique.endsWith('?')) for (let n = 1; this.refs.has(unique) || unique.endsWith('?'); n++) unique = `${base}${n}`;
     this.refs.add(unique);
     const inst: ComponentInstance = { id: this.id('c'), typeId: def.typeId, typeVersion: def.version, ref: unique, ...pose, props };
@@ -328,7 +328,7 @@ export function importKicad(files: ReadonlyMap<string, string>, resolve: Resolve
         continue;
       }
       const reference = s.refs.get(path) ?? instances[0]?.sheet.rootRefs.get(`${oldPath}/${s.uuid}`) ?? s.fields['Reference'] ?? 'U1';
-      const unitRef = s.lib.units > 1 ? `${reference}${String.fromCharCode(64 + s.unit)}` : reference;
+      const unitRef = s.lib.units > 1 ? `${reference}${String.fromCodePoint(64 + s.unit)}` : reference;
       const [library = '', symbol = s.lib.id] = s.lib.id.includes(':') ? [s.lib.id.slice(0, s.lib.id.indexOf(':')), s.lib.id.slice(s.lib.id.indexOf(':') + 1)] : [];
       const part: KicadPart = { symbol, library, value: s.fields['Value'] ?? '', description: s.lib.description, pins: s.pins, fields: s.fields };
       const match = matchPart(part, resolve);

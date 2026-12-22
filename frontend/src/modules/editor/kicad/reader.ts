@@ -76,7 +76,20 @@ export class KicadError extends Error {
 }
 
 const at = (n: Sexpr[] | undefined): Mm => ({ x: number(n, 1), y: number(n, 2) });
-const unescape = (s: string): string => s.replace(/\{slash\}/g, '/').replace(/\{brace\}/g, '{').replace(/\{(quote|dblquote)\}/g, '"').replace(/\{(space|return)\}/g, ' ').replace(/\{backslash\}/g, '\\').replace(/\{colon\}/g, ':').replace(/\{lt\}/g, '<').replace(/\{gt\}/g, '>');
+/** Caracteres que KiCad escribe con su nombre entre llaves. */
+const ESCAPES: readonly (readonly [string, string])[] = [
+  ['{slash}', '/'],
+  ['{quote}', "'"],
+  ['{dblquote}', '"'],
+  ['{space}', ' '],
+  ['{return}', ' '],
+  ['{backslash}', '\\'],
+  ['{colon}', ':'],
+  ['{lt}', '<'],
+  ['{gt}', '>'],
+  ['{brace}', '{'],
+];
+const unescape = (s: string): string => ESCAPES.reduce((text, [code, char]) => text.replaceAll(code, char), s);
 /** `hide` suelto (hasta KiCad 7) o `(hide yes)` (desde la 8). */
 const hidden = (n: Sexpr[] | undefined): boolean => n !== undefined && (n.includes('hide') || atom(child(n, 'hide')) === 'yes');
 

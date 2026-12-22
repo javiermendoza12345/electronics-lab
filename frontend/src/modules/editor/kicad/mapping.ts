@@ -38,7 +38,7 @@ export interface PartMatch {
 /** «4k7», «100nF», «4R7», «10uF/25V», «DC 5»: el número que representan, o null. */
 export function parseValue(text: string): number | null {
   const clean = text.trim().replace(/^(dc|ac)\s*/i, '').split(/[\s/|;]+(?=\D|\d+\s*[vVwW%]|$)/)[0] ?? '';
-  const s = clean.replace(/[Ωω]|ohms?$/gi, '').replace(/^(\d+)[rR](\d*)$/, (_, a: string, b: string) => `${a}.${b || '0'}`).replace(/meg/i, 'M');
+  const s = clean.replace(/[Ωω]/g, '').replace(/ohms?$/i, '').replace(/^(\d+)[rR](\d*)$/, (_, a: string, b: string) => `${a}.${b || '0'}`).replace(/meg/i, 'M');
   if (!/^[+-]?[\d.,]/.test(s)) return null;
   return parseEngineering(s) ?? parseEngineering(s.replace(/(hz|[fhvaw])$/i, ''));
 }
@@ -86,7 +86,7 @@ const OPAMP = [[/^-$/, 'IN-'], [/^\+$/, 'IN+'], [/^V(\+|CC|DD|S\+)$/i, 'V+'], [/
 /** Parámetros del simulador de KiCad: «dc=5 ampl=1 f=1k», o el antiguo «SIN(0 1 1k)». */
 function simParams(p: KicadPart): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const m of (p.fields['Sim.Params'] ?? '').matchAll(/(\w+)="?([^\s"]+)"?/g)) {
+  for (const m of (p.fields['Sim.Params'] ?? '').matchAll(/\b(\w{1,32})="?([^\s"]{1,64})/g)) {
     const v = parseValue(m[2] as string);
     if (v !== null) out[m[1] as string] = v;
   }
@@ -188,7 +188,7 @@ const ledColor = (value: string): ComponentInstance['props'] => {
 
 /** Tensión de un Zener: «5V1», «BZX55C5V1», «5.1V» o el campo del valor. */
 function zenerVoltage(p: KicadPart): ComponentInstance['props'] {
-  const m = /(\d+)V(\d*)/i.exec(p.value) ?? /(\d+)V(\d*)/i.exec(p.symbol);
+  const m = /(\d{1,4})V(\d{0,3})/i.exec(p.value) ?? /(\d{1,4})V(\d{0,3})/i.exec(p.symbol);
   const v = m ? Number(`${m[1]}.${m[2] || '0'}`) : parseValue(p.value);
   return v !== null && v > 0 ? { voltage: v } : {};
 }
@@ -291,7 +291,7 @@ export function matchPart(part: KicadPart, resolve: Resolver): PartMatch | null 
   const key = rule.model ?? rule.number;
   const own = rule.props?.(part) ?? {};
   // El valor puede ser el nombre del símbolo o estar vacío: entonces no dice nada.
-  const silent = part.value === '' || part.value === '~' || part.value === part.symbol.replace(/_.*$/, '') || part.value === part.symbol;
+  const silent = part.value === '' || part.value === '~' || part.value === part.symbol.split('_')[0] || part.value === part.symbol;
   const text = rule.model && silent && /\d/.test(part.symbol) ? part.symbol : part.value;
   const note = key === undefined || key in own || (silent && text !== part.symbol) ? undefined : applyValue(def, key, text, props);
   return { typeId: def.typeId, pins, props, ...(note ? { note } : {}) };

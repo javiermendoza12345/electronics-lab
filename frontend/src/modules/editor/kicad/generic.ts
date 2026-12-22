@@ -112,7 +112,7 @@ export function genericPart(lib: LibSymbol, unit: number, style: number, scale: 
   const prefix = /^[A-Z]{1,4}/.exec(reference.toUpperCase())?.[0] ?? 'U';
   const base: Omit<LibraryPart, 'typeId'> = {
     version: 1,
-    name: `${symbolName}${lib.units > 1 ? ` (${String.fromCharCode(64 + unit)})` : ''}`.slice(0, 64) || 'KiCad',
+    name: `${symbolName}${lib.units > 1 ? ` (${String.fromCodePoint(64 + unit)})` : ''}`.slice(0, 64) || 'KiCad',
     refPrefix: prefix,
     description: `${lib.description ? `${lib.description}. ` : ''}${t('Importada de KiCad, sin modelo de simulación.')}`.slice(0, 2000),
     pins: shown.map(({ p, id }) => ({ id, label: (p.name === '~' || p.name === '' ? p.number : p.name).slice(0, 32), position: position(p) })),

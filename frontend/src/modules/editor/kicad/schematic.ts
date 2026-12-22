@@ -2,7 +2,7 @@ import type { ComponentDefinition, SymbolShape } from '@elab/component-sdk';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, WireEnd } from '@elab/schema';
 import { boundsOf, componentBounds, endPosition, pinPosition, wirePath, type Point, type Rect, type Resolver } from '../../../stores/circuit/geometry';
-import { EXPORT_MM, LIB, hiddenFields, kicadValue, pinNumbers, stableUuid } from './parts';
+import { EXPORT_MM, LIB, hiddenFields, kicadValue, pinNumbers, stableUuid, withoutNumber } from './parts';
 import { q, writeSexpr, type Out } from './sexpr';
 
 /**
@@ -80,7 +80,7 @@ export function kicadRefs(circuit: Circuit): Map<string, string> {
   for (const c of circuit.components) {
     const clean = c.ref.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z]+/, '') || 'U';
     let ref = /\d$/.test(clean) ? clean : `${clean}1`;
-    const base = ref.replace(/\d+$/, '');
+    const base = withoutNumber(ref);
     for (let n = 1; used.has(ref); n++) ref = `${base}${n}`;
     used.add(ref);
     out.set(c.id, ref);
@@ -378,7 +378,7 @@ function libSymbol(s: LibSymbol, prefix: string): Out {
 }
 
 /** Nombre corto del pin; si su identificador es solo un número, el nombre está en la etiqueta. */
-const pinLabel = (p: { readonly id: string; readonly label: string }): string => (p.id.length <= 4 && !/^\d+$/.test(p.id) ? p.id : p.label).replace(/−/g, '-');
+const pinLabel = (p: { readonly id: string; readonly label: string }): string => (p.id.length <= 4 && !/^\d+$/.test(p.id) ? p.id : p.label).replaceAll('−', '-');
 
 /** Aviso a la revisión eléctrica de KiCad de que la tierra está alimentada. */
 const POWER_FLAG: Out = [
@@ -428,7 +428,7 @@ function autoNetName(pins: readonly { readonly ref: string; readonly name: strin
 }
 
 /** Texto de una etiqueta: KiCad reserva la barra (hojas) y las llaves. */
-const labelText = (s: string): string => s.replace(/(^|[^~])\{/g, '$1{brace}').replace(/\//g, '{slash}').replace(/\s+/g, '_');
+const labelText = (s: string): string => s.replace(/(^|[^~])\{/g, '$1{brace}').replaceAll('/', '{slash}').replace(/\s+/g, '_');
 
 export function buildSchematic({ circuit, name, title, resolve, footprints }: SchematicInput): SchematicOutput {
   const netlist = buildNetlist(circuit, { resolve });

@@ -17,7 +17,7 @@ export type Out = string | number | Quoted | readonly Out[];
 /** Texto entre comillas. */
 export const q = (text: string): Out => new Quoted(text);
 
-const escapeText = (s: string): string => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '');
+const escapeText = (s: string): string => s.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n').replaceAll('\r', '');
 
 /** Número sin notación exponencial ni ceros sobrantes, con precisión de 0,1 µm. */
 export const num = (v: number): string => String(Number(v.toFixed(4)) + 0);

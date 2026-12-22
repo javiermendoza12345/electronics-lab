@@ -77,7 +77,7 @@ function normalized(part: PcbPart, fp: PlacedFootprint): { shape: Shape; origin:
   const base = placeFootprint({ ...part.inst, position: { x: 0, y: 0 }, rotation: 0, flipped: false }, part.def);
   const flat = shapeOf(base, numbers).shape;
   for (const angle of [0, 90, 180, 270] as const) {
-    const pads = flat.holes.every((h, i) => near(turn(h.at, angle), real.shape.holes[i]?.at ?? { x: NaN, y: NaN }));
+    const pads = flat.holes.every((h, i) => near(turn(h.at, angle), real.shape.holes[i]?.at ?? { x: Infinity, y: Infinity }));
     const mark = !base.mark || !fp.mark || near(turn(base.mark, angle), fp.mark);
     if (pads && mark) return { shape: flat, origin: real.origin, angle };
   }
@@ -89,9 +89,9 @@ const fileSafe = (s: string): string =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/Ø/g, 'D')
-    .replace(/"/g, 'in')
-    .replace(/×/g, 'x')
+    .replaceAll('Ø', 'D')
+    .replaceAll('"', 'in')
+    .replaceAll('×', 'x')
     .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/[^A-Za-z0-9.]+/g, '_')
     .replace(/^_|_$/g, '');

@@ -75,11 +75,18 @@ export function kicadValue(def: ComponentDefinition, inst: ComponentInstance): s
 export function stableUuid(text: string): string {
   const words = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b].map((seed) => {
     let h = seed;
-    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) ^ (h >>> 13);
+    for (const c of text) h = Math.imul(h ^ (c.codePointAt(0) ?? 0), 0x01000193) ^ (h >>> 13);
     h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
     h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
     return ((h ^ (h >>> 16)) >>> 0).toString(16).padStart(8, '0');
   });
   const hex = words.join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/** «R12» → «R», «U?» → «U». */
+export function withoutNumber(ref: string): string {
+  let end = ref.length;
+  while (end > 0 && '0123456789?'.includes(ref.charAt(end - 1))) end--;
+  return ref.slice(0, end);
 }
