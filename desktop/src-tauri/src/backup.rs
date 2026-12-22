@@ -70,21 +70,43 @@ pub fn backup_folder(app: AppHandle) -> Result<Option<String>, String> {
     Ok(chosen(&app)?.map(|p| p.display().to_string()))
 }
 
-/// Abre el selector de carpetas; None si se cancela.
+/// Abre el selector de carpetas y recuerda la elegida; None si se cancela.
+fn choose(app: &AppHandle, window: &Window, title: String) -> Result<Option<String>, String> {
+    let Some(picked) = app.dialog().file().set_parent(window).set_title(title).blocking_pick_folder() else { return Ok(None) };
+    let path = picked.into_path().map_err(err)?;
+    let path = path.to_str().ok_or("La ruta de la carpeta tiene caracteres no válidos.")?.to_string();
+    let memory = memory(app)?;
+    if let Some(parent) = memory.parent() {
+        fs::create_dir_all(parent).map_err(err)?;
+    }
+    fs::write(memory, &path).map_err(err)?;
+    Ok(Some(path))
+}
+
+fn list(app: &AppHandle) -> Result<Vec<String>, String> {
+    let folder = chosen(app)?.ok_or("No hay ninguna carpeta elegida.")?;
+    let entries = fs::read_dir(folder).map_err(err)?;
+    Ok(entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| is_backup_name(n)).collect())
+}
+
+fn read(app: &AppHandle, name: &str) -> Result<Response, String> {
+    fs::read(target(app, name)?).map(Response::new).map_err(err)
+}
+
+fn remove(app: &AppHandle, name: &str) -> Result<(), String> {
+    fs::remove_file(target(app, name)?).map_err(err)
+}
+
+/// «Guardar como…»; false si se cancela.
+fn save_as(app: &AppHandle, window: &Window, name: String, bytes: &[u8]) -> Result<bool, String> {
+    let Some(picked) = app.dialog().file().set_parent(window).set_file_name(name).blocking_save_file() else { return Ok(false) };
+    write_whole(&picked.into_path().map_err(err)?, bytes)?;
+    Ok(true)
+}
+
 #[tauri::command]
 pub async fn backup_choose(app: AppHandle, window: Window, title: String) -> Result<Option<String>, String> {
-    blocking(move || {
-        let Some(picked) = app.dialog().file().set_parent(&window).set_title(title).blocking_pick_folder() else { return Ok(None) };
-        let path = picked.into_path().map_err(err)?;
-        let path = path.to_str().ok_or("La ruta de la carpeta tiene caracteres no válidos.")?.to_string();
-        let memory = memory(&app)?;
-        if let Some(parent) = memory.parent() {
-            fs::create_dir_all(parent).map_err(err)?;
-        }
-        fs::write(memory, &path).map_err(err)?;
-        Ok(Some(path))
-    })
-    .await
+    blocking(move || choose(&app, &window, title)).await
 }
 
 #[tauri::command]
@@ -97,12 +119,7 @@ pub fn backup_forget(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn backup_list(app: AppHandle) -> Result<Vec<String>, String> {
-    blocking(move || {
-        let folder = chosen(&app)?.ok_or("No hay ninguna carpeta elegida.")?;
-        let entries = fs::read_dir(folder).map_err(err)?;
-        Ok(entries.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| is_backup_name(n)).collect())
-    })
-    .await
+    blocking(move || list(&app)).await
 }
 
 #[tauri::command]
@@ -113,24 +130,18 @@ pub async fn backup_write(app: AppHandle, request: Request<'_>) -> Result<(), St
 
 #[tauri::command]
 pub async fn backup_read(app: AppHandle, name: String) -> Result<Response, String> {
-    blocking(move || fs::read(target(&app, &name)?).map(Response::new).map_err(err)).await
+    blocking(move || read(&app, &name)).await
 }
 
 #[tauri::command]
 pub async fn backup_remove(app: AppHandle, name: String) -> Result<(), String> {
-    blocking(move || fs::remove_file(target(&app, &name)?).map_err(err)).await
+    blocking(move || remove(&app, &name)).await
 }
 
-/// «Guardar como…» para una copia suelta; false si se cancela.
 #[tauri::command]
 pub async fn backup_save_as(app: AppHandle, window: Window, request: Request<'_>) -> Result<bool, String> {
     let (name, bytes) = name_and_bytes(&request)?;
-    blocking(move || {
-        let Some(picked) = app.dialog().file().set_parent(&window).set_file_name(name).blocking_save_file() else { return Ok(false) };
-        write_whole(&picked.into_path().map_err(err)?, &bytes)?;
-        Ok(true)
-    })
-    .await
+    blocking(move || save_as(&app, &window, name, &bytes)).await
 }
 
 #[cfg(test)]

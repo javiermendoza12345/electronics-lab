@@ -72,7 +72,7 @@ export class BackupRepository {
     this.#onChange = options.onChange;
   }
 
-  async settings(): Promise<BackupSettings> {
+  settings(): Promise<BackupSettings> {
     return this.#db.transaction('rw', this.#db.backup, async () => {
       const known = await this.#db.backup.get('settings');
       if (known) return known;
@@ -94,7 +94,7 @@ export class BackupRepository {
   }
 
   /** Huella de lo guardado: cambia cuando hay algo nuevo que copiar. Null si no hay proyectos. */
-  async signature(): Promise<string | null> {
+  signature(): Promise<string | null> {
     const { projects, parts, academy, versions } = this.#db;
     return this.#db.transaction('r', [projects, parts, academy, versions], async () => {
       const byDate = projects.orderBy('updatedAt');
@@ -139,9 +139,7 @@ export class BackupRepository {
     return backup.projects
       .map((p, i): BackupItem => {
         const row = rows[i];
-        let state: BackupItemState = 'new';
-        if (row) state = sameProject(row.project, p) ? 'same' : isNewer(p, row.project) ? 'newer' : 'older';
-        return { id: p.id, name: p.name, updatedAt: p.updatedAt, componentCount: p.circuit.components.length, kind: p.kind, state };
+        return { id: p.id, name: p.name, updatedAt: p.updatedAt, componentCount: p.circuit.components.length, kind: p.kind, state: row ? stateOf(p, row.project) : 'new' };
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
@@ -207,7 +205,7 @@ export class BackupRepository {
     };
     const quiz = [known?.quiz, p.quiz].filter((q) => q !== undefined).sort((a, b) => b.correct / b.total - a.correct / a.total)[0];
     if (quiz) merged.quiz = quiz;
-    const completedAt = [known?.completedAt, p.completedAt].filter((d) => d !== undefined).sort()[0];
+    const completedAt = [known?.completedAt, p.completedAt].filter((d) => d !== undefined).sort((a, b) => a.localeCompare(b))[0];
     if (completedAt) merged.completedAt = completedAt;
     // La copia de trabajo que siga existiendo; primero la de este equipo.
     delete merged.projectId;
@@ -220,8 +218,11 @@ export class BackupRepository {
 
 const sameProject = (a: Project, b: Project): boolean => a.name === b.name && contentKey(a) === contentKey(b);
 
-/** Un proyecto dañado en este equipo siempre pierde frente a la copia. */
-const isNewer = (backup: Project, current: Project): boolean => backup.updatedAt > current.updatedAt || !ProjectSchema.safeParse(current).success;
+function stateOf(backup: Project, current: Project): BackupItemState {
+  if (sameProject(current, backup)) return 'same';
+  // Un proyecto dañado en este equipo siempre pierde frente a la copia.
+  return backup.updatedAt > current.updatedAt || !ProjectSchema.safeParse(current).success ? 'newer' : 'older';
+}
 
 async function compress(lines: Generator<unknown>): Promise<Blob> {
   const encoder = new TextEncoder();
@@ -267,59 +268,83 @@ const fields = (v: unknown): Fields => (typeof v === 'object' && v !== null ? (v
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '' && v.length <= 300;
 const isDate = (v: unknown): v is string => isText(v) && Number.isFinite(Date.parse(v));
 
+const notBackup = () => new Error(t('El archivo no es una copia de seguridad de Electronics Lab.'));
+const cut = () => new Error(t('La copia de seguridad está dañada o incompleta. Prueba con otra copia.'));
+
 /** Lee y comprueba una copia. Lanza un error legible si no lo es o está cortada. */
 export async function readBackup(blob: Blob): Promise<Backup> {
-  const notBackup = () => new Error(t('El archivo no es una copia de seguridad de Electronics Lab.'));
-  const cut = () => new Error(t('La copia de seguridad está dañada o incompleta. Prueba con otra copia.'));
-  let header: Fields | null = null;
-  let projectFormat = CURRENT_FORMAT_VERSION;
-  let read = 0;
-  let damaged = 0;
-  let end: unknown;
-  const projects: Project[] = [];
-  const versions: StoredVersion[] = [];
-  const parts: StoredPart[] = [];
-  const progress: TutorialProgress[] = [];
-
-  const project = (value: unknown): Project => ProjectSchema.parse(migrate({ project: value }, projectFormat, CURRENT_FORMAT_VERSION)['project']);
-  const take = (row: Fields): void => {
-    if ('project' in row) projects.push(project(row['project']));
-    else if ('version' in row) versions.push(asVersion(fields(row['version']), project));
-    else if ('part' in row) parts.push(asPart(fields(row['part'])));
-    else if ('progress' in row) progress.push(asProgress(fields(row['progress'])));
-    else throw new Error('registro desconocido');
-  };
-
+  const lines = readLines(blob);
   try {
-    for await (const line of readLines(blob)) {
-      const row = fields(JSON.parse(line));
-      if (header === null) {
-        header = row;
-        if (row['format'] !== FORMAT) break;
-        const [version, inner] = [row['formatVersion'], row['projectFormat']];
-        if (typeof version !== 'number' || typeof inner !== 'number' || version > FORMAT_VERSION || inner > CURRENT_FORMAT_VERSION) break;
-        projectFormat = inner;
-      } else if ('end' in row) {
-        end = row['end'];
-      } else {
-        read++;
-        try {
-          take(row);
-        } catch {
-          damaged++;
-        }
-      }
+    const { createdAt, projectFormat } = await readHeader(lines);
+    const records = new Records(projectFormat);
+    try {
+      for await (const line of lines) records.take(fields(JSON.parse(line)));
+    } catch {
+      throw cut();
     }
-  } catch {
-    // Ni gzip ni JSON, o cortada a la mitad.
-    throw header === null ? notBackup() : cut();
+    if (!records.complete) throw cut();
+    const { projects, versions, parts, progress, damaged } = records;
+    return { createdAt, projects, versions, parts, progress, damaged };
+  } finally {
+    await lines.return(undefined);
   }
-  if (header?.['format'] !== FORMAT) throw notBackup();
-  if (typeof header['formatVersion'] !== 'number' || header['formatVersion'] > FORMAT_VERSION || Number(header['projectFormat']) > CURRENT_FORMAT_VERSION) {
+}
+
+async function readHeader(lines: AsyncGenerator<string>): Promise<{ readonly createdAt: string; readonly projectFormat: number }> {
+  let header: Fields;
+  try {
+    const first = await lines.next();
+    header = fields(JSON.parse(first.done ? '' : first.value));
+  } catch {
+    // Ni gzip ni JSON.
+    throw notBackup();
+  }
+  const { format, formatVersion, projectFormat, createdAt } = header;
+  if (format !== FORMAT || typeof formatVersion !== 'number' || typeof projectFormat !== 'number' || !isDate(createdAt)) throw notBackup();
+  if (formatVersion > FORMAT_VERSION || projectFormat > CURRENT_FORMAT_VERSION) {
     throw new Error(t('La copia se hizo con una versión más nueva de Electronics Lab. Actualiza la aplicación para restaurarla.'));
   }
-  if (end !== read || !isDate(header['createdAt'])) throw cut();
-  return { createdAt: header['createdAt'], projects, versions, parts, progress, damaged };
+  return { createdAt, projectFormat };
+}
+
+/** Los registros de una copia según se leen; los ilegibles solo se cuentan. */
+class Records {
+  readonly projects: Project[] = [];
+  readonly versions: StoredVersion[] = [];
+  readonly parts: StoredPart[] = [];
+  readonly progress: TutorialProgress[] = [];
+  damaged = 0;
+  #read = 0;
+  #end: unknown;
+
+  constructor(private readonly projectFormat: number) {}
+
+  /** Llegó la línea final y su recuento cuadra. */
+  get complete(): boolean {
+    return this.#end === this.#read;
+  }
+
+  take(row: Fields): void {
+    if ('end' in row) {
+      this.#end = row['end'];
+      return;
+    }
+    this.#read++;
+    try {
+      this.#add(row);
+    } catch {
+      this.damaged++;
+    }
+  }
+
+  #add(row: Fields): void {
+    const project = (value: unknown): Project => ProjectSchema.parse(migrate({ project: value }, this.projectFormat, CURRENT_FORMAT_VERSION)['project']);
+    if ('project' in row) this.projects.push(project(row['project']));
+    else if ('version' in row) this.versions.push(asVersion(fields(row['version']), project));
+    else if ('part' in row) this.parts.push(asPart(fields(row['part'])));
+    else if ('progress' in row) this.progress.push(asProgress(fields(row['progress'])));
+    else throw new Error('registro desconocido');
+  }
 }
 
 function asVersion(v: Fields, project: (value: unknown) => Project): StoredVersion {

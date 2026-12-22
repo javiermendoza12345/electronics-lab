@@ -75,7 +75,7 @@ export class AutoBackup {
 
   private async refreshLast(): Promise<void> {
     const { lastFile, lastFolder } = await this.repository().settings();
-    this.set({ last: [lastFile, lastFolder?.at].filter((d) => d !== undefined).sort().at(-1) ?? null });
+    this.set({ last: [lastFile, lastFolder?.at].filter((d) => d !== undefined).sort((a, b) => a.localeCompare(b)).at(-1) ?? null });
   }
 
   /** Copia si toca: ha pasado un rato desde la última y hay cambios. */

@@ -160,12 +160,10 @@ function RestoreSection({ busy, onOpen }: { readonly busy: boolean; readonly onO
   // Se vuelve a leer al cambiar de carpeta y después de cada copia.
   useEffect(() => {
     let cancelled = false;
-    autoBackup
-      .list()
-      .catch(() => [])
-      .then((l) => {
-        if (!cancelled) setCopies(l);
-      });
+    const show = (l: readonly BackupName[]) => {
+      if (!cancelled) setCopies(l);
+    };
+    autoBackup.list().then(show, () => show([]));
     return () => {
       cancelled = true;
     };
