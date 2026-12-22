@@ -65,8 +65,8 @@ export function simplify(cells: readonly Cell[], target: 0 | 1 = 1): Group[] {
       return;
     }
     // La celda con menos opciones primero: poda antes.
-    const options = missing.map((row) => coverers.get(row) ?? []).reduce((a, b) => (b.length < a.length ? b : a));
-    for (const g of options) search([...chosen, g]);
+    const [options] = missing.map((row) => coverers.get(row) ?? []).sort((a, b) => a.length - b.length);
+    for (const g of options ?? []) search([...chosen, g]);
   };
   search([...essential]);
   return primes.filter((g) => best.includes(g)).map((g) => ({ ...g, essential: essential.has(g) }));

@@ -12,6 +12,12 @@ const leadOf = ({ position: { x, y } }: PinDef, width: number, bottom: number): 
   return x === width ? [width, y, width - 1, y] : [x, bottom + 1, x, bottom + 0.3];
 };
 
+/** Centro del nombre de una patilla, por dentro del encapsulado. */
+const labelAt = ({ position: { x, y } }: PinDef, width: number, bottom: number): { cx: number; cy: number } => {
+  if (x === 0) return { cx: 1.75, cy: y };
+  return x === width ? { cx: width - 1.75, cy: y } : { cx: x, cy: bottom - 0.55 };
+};
+
 function chip(label: string, width: number, height: number, partOf: (active: string) => string): Art {
   return function CombinationalChip({ inst, def, u }) {
     const bottom = height - 1;
@@ -19,9 +25,7 @@ function chip(label: string, width: number, height: number, partOf: (active: str
       <Group listening={false}>
         <Chip u={u} spec={{ x: 1, y: -1, w: width - 2, h: height, label, part: partOf(String(prop(inst, def, 'active'))), leads: def.pins.map((p) => leadOf(p, width, bottom)) }} />
         {def.pins.map((p) => {
-          const { x, y } = p.position;
-          const side = x === 0 ? { cx: 1.75, cy: y } : x === width ? { cx: width - 1.75, cy: y } : { cx: x, cy: bottom - 0.55 };
-          return <Label key={p.id} {...side} text={p.label.split(' ')[0] ?? p.id} size={PIN_TEXT.size} u={u} fill={PIN_TEXT.fill} />;
+          return <Label key={p.id} {...labelAt(p, width, bottom)} text={p.label.split(' ')[0] ?? p.id} size={PIN_TEXT.size} u={u} fill={PIN_TEXT.fill} />;
         })}
       </Group>
     );
