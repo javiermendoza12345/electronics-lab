@@ -85,7 +85,7 @@ El editor tiene cinco zonas:
    el tema, **Guardar imagen** y **Exportar**.
 2. **Componentes** (izquierda). La biblioteca, con buscador y categorías plegables: pasivos,
    semiconductores, fuentes, instrumentos, sensores, actuadores, visualizadores,
-   electromecánicos, lógica digital y placas. Hay 65 piezas.
+   electromecánicos, lógica digital y placas.
 3. **Lienzo** (centro). Donde se monta el circuito. Abajo a la izquierda están el zoom,
    **Encuadrar todo** y **Modo foco**, con la posición del puntero en la rejilla.
 4. **Simulación** (abajo). Elige el análisis, ajusta sus parámetros y pulsa **Simular**, o

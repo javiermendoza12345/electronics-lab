@@ -29,8 +29,9 @@ hay que instalar la 0.2.0 a mano. Las compiladas en local tampoco.
 
 ### Publicar una versión
 
-1. Añade la versión y sus novedades (en español e inglés) al principio de
-   `frontend/src/app/releases.json` y pon el mismo número en `desktop/package.json`.
+1. Añade las novedades (en español e inglés) en un archivo propio, `frontend/src/app/releases/<tema>.json`.
+   El número de versión sale solo del orden de fusión: ver el
+   [README de esa carpeta](../frontend/src/app/releases/README.md).
 2. Al llegar a `main`, el flujo **Escritorio** construye y firma los tres sistemas. La Release
    `vX.Y.Z` sale con Windows y Linux en cuanto terminan los dos, y macOS se añade después. Si
    GitHub no tiene un macOS libre, ese trabajo falla sin afectar a los demás: en el run, **Re-run
@@ -38,7 +39,9 @@ hay que instalar la 0.2.0 a mano. Las compiladas en local tampoco.
 
 En los PR el flujo hace lo mismo con una clave de usar y tirar y sin publicar. macOS solo se
 construye si el PR cambia la parte nativa (`desktop/src-tauri`, `engines-build/ngspice`,
-`scripts/desktop-*` o el propio flujo); al publicar desde `main` se construye siempre.
+`scripts/desktop-*` o el propio flujo); al publicar desde `main` se construye siempre. La
+comprobación `escritorio` resume el resultado de Windows y Linux, y pasa al momento si el PR no
+toca nada de escritorio.
 
 ### Clave de firma (una sola vez)
 
@@ -68,7 +71,7 @@ Requisitos: Node 22 y pnpm, [Rust estable](https://rustup.rs/) y, en Linux,
 pnpm install
 engines-build/ngspice/native.sh     # ngspice nativo (opcional; compilador de C, make, bison y flex)
 pnpm --filter @elab/desktop dev     # ventana con recarga en caliente (usa el servidor de Vite)
-pnpm --filter @elab/desktop build   # instaladores en desktop/src-tauri/target/release/bundle/
+pnpm --filter @elab/desktop build   # instaladores (con versión 0.0.0) en desktop/src-tauri/target/release/bundle/
 ```
 
 `build` compila primero el frontend con `vite build --mode desktop`: sin service worker y con
