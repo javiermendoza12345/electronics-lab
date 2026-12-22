@@ -10,6 +10,7 @@
 // Deja los archivos que se suben en <salida>/archivos y las notas en <salida>/notas.md.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { readReleases } from '../frontend/build/releases.ts';
 
 const REPO = process.env.GITHUB_REPOSITORY ?? 'javiermendoza12345/electronics-lab';
 const [input, root, ...systems] = process.argv.slice(2);
@@ -17,7 +18,7 @@ if (!input || !root || systems.length === 0) fail('Uso: desktop-release.mjs <car
 const publicKey = process.env.TAURI_UPDATER_PUBKEY?.trim();
 if (!publicKey) fail('Falta TAURI_UPDATER_PUBKEY.');
 
-const releases = JSON.parse(readFileSync(new URL('../frontend/src/app/releases.json', import.meta.url), 'utf8'));
+const releases = readReleases();
 const { version, date, changes } = releases[0];
 const tag = `v${version}`;
 

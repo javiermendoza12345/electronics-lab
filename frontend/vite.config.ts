@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readReleases } from './build/releases.ts';
 import { thirdPartyLicenses } from './build/third-party-licenses.ts';
 
 /**
@@ -96,6 +97,7 @@ if (!/^\/([\w.-]+\/)*$/.test(base)) throw new Error(`ELAB_BASE debe empezar y te
 export default defineConfig(({ mode }) => ({
   base: mode === 'desktop' ? '/' : base,
   plugins: [react(), tailwindcss(), ...(mode === 'desktop' ? [] : [contentSecurityPolicy()]), thirdPartyLicenses(), pwa],
+  define: { __RELEASES__: JSON.stringify(readReleases()) },
   worker: { format: 'es' },
   build: { target: 'es2022', sourcemap: mode !== 'desktop' },
 }));

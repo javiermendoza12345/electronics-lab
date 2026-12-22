@@ -1,11 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION, compareVersions, parseReleases, RELEASES, releasesAfter } from './releases';
+import old from './releases.json';
 
 describe('versión y novedades', () => {
-  it('la versión de escritorio es la primera de releases.json', () => {
-    const pkg = JSON.parse(readFileSync(new URL('../../../desktop/package.json', import.meta.url), 'utf8')) as { version: string };
-    expect(pkg.version).toBe(APP_VERSION);
+  it('releases.json no crece: las novedades nuevas van en releases/<tema>.json', () => {
+    expect(old[0]?.version).toBe('0.13.0');
+    expect(RELEASES.slice(-old.length)).toEqual(old);
+    expect(APP_VERSION).toBe(RELEASES[0]?.version);
   });
 
   it('las versiones van de la más nueva a la más antigua, con fecha y cambios en los dos idiomas', () => {
