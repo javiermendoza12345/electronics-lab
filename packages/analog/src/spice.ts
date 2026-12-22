@@ -81,11 +81,43 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
   return { text: lines.join('\n'), nodeOf, branchOf };
 }
 
+const JUNCTION_CAPACITANCE = ` CJO=${num(WINDING_DIODE_CAPACITANCE)} M=0`;
 const diodeModel = (m: DiodeModel, capacitance: boolean): string =>
-  `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)}${capacitance ? ` CJO=${num(WINDING_DIODE_CAPACITANCE)} M=0` : ''})`;
+  `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)}${capacitance ? JUNCTION_CAPACITANCE : ''})`;
 const bjtModel = (m: BjtModel): string => `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)})`;
 const mosModel = (m: MosModel): string =>
   `.model ${m.name} ${m.polarity.toUpperCase()}(LEVEL=1 VTO=${num(m.vto)} KP=${num(m.kp)} LAMBDA=${num(m.lambda)} IS=${num(m.is)})`;
+
+/** Lo que hay en un nodo, visto desde la corriente de un devanado. */
+interface NodeLinks {
+  /** Nodos al otro lado de resistencias, bobinas, contactos y amperímetros. */
+  readonly series: string[];
+  readonly diodes: Element[];
+  /** Hay un condensador. */
+  capacitor: boolean;
+}
+
+function linksByNode(elements: readonly Element[]): ReadonlyMap<string, NodeLinks> {
+  const links = new Map<string, NodeLinks>();
+  const at = (id: string): NodeLinks => {
+    const known = links.get(id);
+    if (known) return known;
+    const created: NodeLinks = { series: [], diodes: [], capacitor: false };
+    links.set(id, created);
+    return created;
+  };
+  const join = (a: string, b: string): void => {
+    at(a).series.push(b);
+    at(b).series.push(a);
+  };
+  for (const e of elements) {
+    if (e.kind === 'R' || e.kind === 'L' || e.kind === 'G') join(e.a, e.b);
+    else if (e.kind === 'V') join(e.p, e.n);
+    else if (e.kind === 'D') [e.a, e.k].forEach((id) => at(id).diodes.push(e));
+    else if (e.kind === 'C') [e.a, e.b].forEach((id) => (at(id).capacitor = true));
+  }
+  return links;
+}
 
 /**
  * Diodos conectados a un devanado de un transformador, directamente o a través de
@@ -96,32 +128,14 @@ function diodesOnWindings(elements: readonly Element[]): ReadonlySet<Element> {
   const found = new Set<Element>();
   const pending = elements.flatMap((e) => (e.kind === 'XF' ? [e.p1, e.n1, e.p2, e.n2] : []));
   if (pending.length === 0) return found;
-
-  const series = new Map<string, string[]>();
-  const diodes = new Map<string, Element[]>();
-  const stops = new Set<string>([GROUND]);
-  const push = <T>(map: Map<string, T[]>, key: string, value: T): void => void (map.get(key)?.push(value) ?? map.set(key, [value]));
-  for (const e of elements) {
-    if (e.kind === 'R' || e.kind === 'L' || e.kind === 'G' || e.kind === 'V') {
-      const [a, b] = e.kind === 'V' ? [e.p, e.n] : [e.a, e.b];
-      push(series, a, b);
-      push(series, b, a);
-    } else if (e.kind === 'D') {
-      for (const id of [e.a, e.k]) {
-        push(diodes, id, e);
-        stops.add(id);
-      }
-    } else if (e.kind === 'C') {
-      stops.add(e.a);
-      stops.add(e.b);
-    }
-  }
+  const links = linksByNode(elements);
   const seen = new Set<string>([GROUND]);
   for (let id = pending.pop(); id !== undefined; id = pending.pop()) {
-    if (seen.has(id)) continue;
+    const node = links.get(id);
+    if (!node || seen.has(id)) continue;
     seen.add(id);
-    for (const d of diodes.get(id) ?? []) found.add(d);
-    if (!stops.has(id)) pending.push(...(series.get(id) ?? []));
+    node.diodes.forEach((d) => found.add(d));
+    if (node.diodes.length === 0 && !node.capacitor) pending.push(...node.series);
   }
   return found;
 }
