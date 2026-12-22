@@ -2,8 +2,8 @@ import type { BjtModel, DiodeModel, Indicator, MosModel, SensorModel } from './i
 
 /**
  * Modelos de diodo. Solo usan IS, N y RS para que ngspice y el solver MNA resuelvan
- * exactamente la misma ecuación (Shockley con resistencia serie); la capacidad de
- * unión no se modela todavía.
+ * exactamente la misma ecuación (Shockley con resistencia serie); la capacidad de unión
+ * solo se añade en ngspice a los diodos de un transformador (WINDING_DIODE_CAPACITANCE).
  *
  * 1N4148 y 1N4007: parámetros habituales de los modelos SPICE de fabricante.
  * 1N34A: diodo de germanio de punta de contacto (detector de las radios de galena),

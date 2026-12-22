@@ -1,12 +1,20 @@
 [
   {
-    "version": "0.4.0",
+    "version": "0.5.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "Pantalla OLED 128×64 (SSD1306): dibuja texto y gráficos con Adafruit_SSD1306 y Adafruit_GFX, que el compilador ya incluye.", "en": "128×64 OLED display (SSD1306): draw text and graphics with Adafruit_SSD1306 and Adafruit_GFX, now included in the compiler." },
       { "es": "Motor NEMA 17 con driver A4988: STEP, DIR, EN y micropasos, con la fuente del motor aparte.", "en": "NEMA 17 motor with A4988 driver: STEP, DIR, EN and microstepping, with a separate motor supply." },
       { "es": "Sensor DHT22, con decimales y temperaturas bajo cero.", "en": "DHT22 sensor, with decimals and below-zero temperatures." },
       { "es": "Ejemplos de las tres piezas para Arduino, Raspberry Pi Pico y ESP32.", "en": "Examples of the three parts for Arduino, Raspberry Pi Pico and ESP32." }
+    ]
+  },
+  {
+    "version": "0.4.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Los rectificadores con transformador ya terminan de simular con ngspice.", "en": "Rectifiers with a transformer now finish simulating with ngspice." },
+      { "es": "Todas las prácticas, los retos y los tutoriales analógicos se comprueban con ngspice antes de publicar cada versión.", "en": "All analog practice projects, challenges and tutorials are checked with ngspice before each version is published." }
     ]
   },
   {
