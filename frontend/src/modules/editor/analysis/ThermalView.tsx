@@ -45,14 +45,14 @@ export function ThermalView({ rows, heat }: { readonly rows: readonly ThermalRow
           <tr className="text-left text-slate-500">
             <th className="font-normal">{t('Pieza')}</th>
             <th className="pr-3 font-normal">{t('Encapsulado')}</th>
-            <th className="text-right font-normal">{t('Potencia')}</th>
-            <th className="text-right font-normal">{t('Unión')}</th>
+            <th className="pl-3 text-right font-normal">{t('Potencia')}</th>
+            <th className="pl-3 text-right font-normal">{t('Unión')}</th>
             {heat ? (
-              <th className="text-right font-normal" title={t('Temperatura que daría el cálculo si el calor no cambiara la pieza')}>
+              <th className="pl-3 text-right font-normal" title={t('Temperatura que daría el cálculo si el calor no cambiara la pieza')}>
                 {t('Sin el efecto')}
               </th>
             ) : null}
-            <th className="text-right font-normal">{t('Límite')}</th>
+            <th className="pl-3 text-right font-normal">{t('Límite')}</th>
             <th className="pl-4 font-normal">{t('Estado')}</th>
             <th className="font-normal">{t('Disipador')}</th>
           </tr>
@@ -70,9 +70,9 @@ export function ThermalView({ rows, heat }: { readonly rows: readonly ThermalRow
                 </td>
                 <td>{r.package.name}</td>
                 <td className="text-right font-mono">{r.runaway ? '—' : formatEngineering(r.watts, 'W', 3)}</td>
-                <td className="whitespace-nowrap text-right font-mono" data-junction>{formatJunction(r.junction)}</td>
-                {heat ? <td className="whitespace-nowrap text-right font-mono text-slate-500" data-cold>{r.cold === null ? '—' : `${Math.round(r.cold)} °C`}</td> : null}
-                <td className="whitespace-nowrap text-right font-mono">{r.package.maxJunction} °C</td>
+                <td className="whitespace-nowrap pl-3 text-right font-mono" data-junction>{formatJunction(r.junction)}</td>
+                {heat ? <td className="whitespace-nowrap pl-3 text-right font-mono text-slate-500" data-cold>{r.cold === null ? '—' : `${Math.round(r.cold)} °C`}</td> : null}
+                <td className="whitespace-nowrap pl-3 text-right font-mono">{r.package.maxJunction} °C</td>
                 <td className={`pl-4 ${className}`}>
                   <span className="inline-flex items-center gap-1">
                     <Icon size={13} /> {r.runaway ? t('Se embala') : r.level === null ? label : t('Se protege: da el {0} % de su tensión', { 0: Math.round(r.level * 100) })}
