@@ -91,7 +91,15 @@ const rectificador: PracticeProject = {
       apply: (p) => withProps(p, 'c1', { capacitance: 100e-6 }),
       checks: [{ kind: 'reading', label: 'Con 100 µF la tensión baja entre picos', component: 'vm1', at: 0.0925, range: between(13, 15.2) }],
     },
-    { text: 'Quita el condensador: verás la onda rectificada pura, de 0 a 15,5 V.' },
+    {
+      text: 'Quita el condensador: verás la onda rectificada pura, de 0 a 15,5 V.',
+      // 1 nF equivale a no tenerlo y conserva los cables que pasan por sus terminales.
+      apply: (p) => withProps(p, 'c1', { capacitance: 1e-9 }),
+      checks: [
+        { kind: 'reading', label: 'Sin condensador el pico sigue en unos 15,5 V', component: 'vm1', at: 0.0875, range: between(14.8, 16.2) },
+        { kind: 'reading', label: 'Sin condensador la tensión cae casi a 0 entre picos', component: 'vm1', at: 0.09167, range: between(-0.1, 1) },
+      ],
+    },
   ],
   project: practiceProject('rectificador-onda-completa', 'Rectificador', {
     kind: 'analog',

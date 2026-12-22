@@ -117,7 +117,7 @@ export class MqttBroker {
   }
 
   serve(end: TcpEnd): void {
-    new Connection(this, end);
+    new Connection(this, end).start();
   }
 
   /** Abre (o recupera) la sesión de un cliente. Devuelve si ya existía. */
@@ -177,8 +177,11 @@ class Connection {
   constructor(broker: MqttBroker, end: TcpEnd) {
     this.#broker = broker;
     this.#end = end;
-    end.onData = (bytes) => this.#receive(bytes);
-    end.onClose = () => this.#finish();
+  }
+
+  start(): void {
+    this.#end.onData = (bytes) => this.#receive(bytes);
+    this.#end.onClose = () => this.#finish();
   }
 
   get #seconds(): number {

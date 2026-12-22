@@ -1,6 +1,6 @@
 import { decodeText, encodeText } from './bytes.js';
 import type { TcpEnd } from './tcp.js';
-import { AP_IP, type Listener, type Radio, type WifiNetwork } from './wifi.js';
+import { AP_IP, type Listener, type Radio, type WifiNetwork, ROUTER_IP } from './wifi.js';
 
 /** Primera operación de red: por debajo están las de lib/machine.py. */
 export const FIRST_WIFI_OP = 40;
@@ -190,7 +190,7 @@ export class WifiPort {
     const radio = this.#radio;
     switch (which) {
       case 0: {
-        const gateway = radio.joined === 'lab' ? '192.168.1.1' : AP_IP;
+        const gateway = radio.joined === 'lab' ? ROUTER_IP : AP_IP;
         return write(r, radio.ip === null ? '0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0' : `${radio.ip},255.255.255.0,${gateway},${gateway}`);
       }
       case 1:

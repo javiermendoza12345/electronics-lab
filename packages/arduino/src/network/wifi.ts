@@ -70,7 +70,7 @@ export interface AccessPoint {
   readonly secure: boolean;
 }
 
-const ROUTER_IP = '192.168.1.1';
+export const ROUTER_IP = '192.168.1.1';
 const PC_IP = '192.168.1.2';
 const API_IP = '192.168.1.20';
 const BROKER_IP = '192.168.1.30';
