@@ -84,7 +84,10 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
 const JUNCTION_CAPACITANCE = ` CJO=${num(WINDING_DIODE_CAPACITANCE)} M=0`;
 const diodeModel = (m: DiodeModel, capacitance: boolean): string =>
   `.model ${m.name} D(IS=${num(m.is)} N=${num(m.n)} RS=${num(m.rs)}${capacitance ? JUNCTION_CAPACITANCE : ''})`;
-const bjtModel = (m: BjtModel): string => `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)})`;
+const bjtModel = (m: BjtModel): string => {
+  const emission = m.nf === undefined ? '' : ` NF=${num(m.nf)} NR=${num(m.nf)}`;
+  return `.model ${m.name} ${m.polarity.toUpperCase()}(IS=${num(m.is)} BF=${num(m.bf)} BR=${num(m.br)}${emission})`;
+};
 const mosModel = (m: MosModel): string =>
   `.model ${m.name} ${m.polarity.toUpperCase()}(LEVEL=1 VTO=${num(m.vto)} KP=${num(m.kp)} LAMBDA=${num(m.lambda)} IS=${num(m.is)})`;
 

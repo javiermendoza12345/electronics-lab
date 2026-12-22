@@ -1,7 +1,7 @@
 import { GROUND, noiseTones, waveValue, type AmStation, type AnalogCircuit, type FmStation, type NoiseTone, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
-import { bjtEval, bjtVcrit, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
+import { bjtEval, bjtVcrit, bjtVt, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
 import { DenseSystem, SingularMatrixError } from './linear.js';
 
 /**
@@ -395,8 +395,9 @@ export class Solver {
     const [vbeNew, vbcNew] = this.#controls(x, e);
     const [vbeOld, vbcOld] = this.#lim.get(e.name) ?? [0, 0];
     const vcrit = bjtVcrit(e.model);
-    const vbe = pnjlim(vbeNew, vbeOld, VT, vcrit);
-    const vbc = pnjlim(vbcNew, vbcOld, VT, vcrit);
+    const vt = bjtVt(e.model);
+    const vbe = pnjlim(vbeNew, vbeOld, vt, vcrit);
+    const vbc = pnjlim(vbcNew, vbcOld, vt, vcrit);
     this.#lim.set(e.name, [vbe, vbc]);
     const q = bjtEval(e.model, vbe, vbc);
     const [c, b, em] = [node(e.c), node(e.b), node(e.e)];

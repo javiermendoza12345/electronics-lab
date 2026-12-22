@@ -22,10 +22,15 @@ const inner = (c: LowerContext, part: string): string => `${c.inst.id}~${part}`;
 // ───────────────────────── Zener y puente ─────────────────────────
 
 /** Unión de ruptura del Zener: abrupta y con unos ohmios de resistencia dinámica. */
-const ZENER_BREAKDOWN: DiodeModel = { name: 'DZ_RUPTURA', is: 1e-12, n: 1, rs: 2 };
+const ZENER_BREAKDOWN: DiodeModel = { name: 'DZ_RUPTURA', is: 1e-12, n: 1, rs: 2, tempStable: true };
 const ZENER_FORWARD: DiodeModel = { name: 'DZ_DIRECTA', is: 2.5e-9, n: 1.7, rs: 0.5 };
 /** Corriente a la que se especifica la tensión Zener. */
 const ZENER_TEST_CURRENT = 5e-3;
+/**
+ * Deriva de la tensión Zener (V/°C): negativa en los de menos de 5 V (efecto Zener) y
+ * positiva en los demás (avalancha). Recta ajustada a los valores típicos de la serie BZX79.
+ */
+const zenerDrift = (vz: number): number => 1.1e-3 * (vz - 5.1);
 
 /**
  * Zener: diodo directo de A a K y, en paralelo, una rama inversa con otro diodo y una
@@ -39,7 +44,7 @@ function lowerZener(c: LowerContext): void {
   const z = inner(c, 'zener');
   add(c, 'D', '', { kind: 'D', a: c.net('A'), k: c.net('K'), model: ZENER_FORWARD });
   add(c, 'D', 'z', { kind: 'D', a: c.net('K'), k: z, model: m });
-  add(c, 'V', 'z', { kind: 'V', p: z, n: c.net('A'), dc: vz - vd });
+  add(c, 'V', 'z', { kind: 'V', p: z, n: c.net('A'), dc: vz - vd, tempco: zenerDrift(vz) });
 }
 
 function lowerBridge(c: LowerContext): void {
@@ -76,7 +81,7 @@ function lowerRegulator(c: LowerContext): void {
   const drive = inner(c, 'error');
   const base = inner(c, 'base');
   const mid = inner(c, 'darlington');
-  add(c, 'V', 'ref', { kind: 'V', p: ref, n: low, dc: lm317 ? 1.25 : 5 });
+  add(c, 'V', 'ref', { kind: 'V', p: ref, n: low, dc: lm317 ? 1.25 : 5, reference: true });
   add(c, 'B', 'error', { kind: 'OA', p: ref, n: vout, out: drive, vcc: vin, vee: low, gain: REG_GAIN });
   add(c, 'R', 'base', { kind: 'R', a: drive, b: base, value: 1_000 });
   add(c, 'Q', 'driver', { kind: 'Q', c: vin, b: base, e: mid, model: q });
