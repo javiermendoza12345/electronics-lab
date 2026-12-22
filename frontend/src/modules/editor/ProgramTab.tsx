@@ -97,7 +97,7 @@ function ProgramTools(props: ToolsProps) {
           </button>
         </div>
         <p className="text-slate-500">
-          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, lcd_i2c y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado, y no hay WiFi ni Bluetooth.')}
+          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, lcd_i2c, ssd1306 y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado, y no hay WiFi ni Bluetooth.')}
         </p>
       </>
     );
@@ -221,7 +221,7 @@ function ExamplePicker({ boardId, boardRef, board, onLoad }: Pick<TabProps, 'boa
 }
 
 const COMPILER_DOWNLOAD_MB = 6;
-const AVAILABLE_LIBRARIES = t('Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT y Adafruit_NeoPixel');
+const AVAILABLE_LIBRARIES = t('Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT, Adafruit_NeoPixel, Adafruit_GFX y Adafruit_SSD1306');
 const NO_DIAGNOSTICS: readonly CodeDiagnostic[] = [];
 
 function editorDiagnostics(compile: BoardCompile | undefined): readonly CodeDiagnostic[] {

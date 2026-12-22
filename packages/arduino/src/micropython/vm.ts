@@ -14,6 +14,7 @@ import lcdI2c from './lib/lcd_i2c.py?raw';
 import machine from './lib/machine.py?raw';
 import neopixel from './lib/neopixel.py?raw';
 import network from './lib/network.py?raw';
+import ssd1306 from './lib/ssd1306.py?raw';
 
 /**
  * Módulos de Python de la placa: el hardware (`machine`), los periféricos del catálogo y
@@ -24,6 +25,7 @@ const MODULES: Readonly<Record<string, string>> = {
   neopixel,
   dht,
   lcd_i2c: lcdI2c,
+  ssd1306,
   network,
   'asyncio/__init__': asyncioInit,
   'asyncio/core': asyncioCore,

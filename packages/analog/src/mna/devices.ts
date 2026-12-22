@@ -13,12 +13,12 @@ export const DEVICE_GMIN = 1e-12;
 const MAX_EXP_ARG = 709;
 
 /** Corriente y conductancia de una unión PN ideal (Shockley con la cola inversa de SPICE). */
-function junction(is: number, v: number): { readonly i: number; readonly g: number } {
-  if (v >= -3 * VT) {
-    const ev = Math.exp(Math.min(v / VT, MAX_EXP_ARG));
-    return { i: is * (ev - 1), g: (is * ev) / VT };
+function junction(is: number, vt: number, v: number): { readonly i: number; readonly g: number } {
+  if (v >= -3 * vt) {
+    const ev = Math.exp(Math.min(v / vt, MAX_EXP_ARG));
+    return { i: is * (ev - 1), g: (is * ev) / vt };
   }
-  const arg = (3 * VT) / (v * Math.E);
+  const arg = (3 * vt) / (v * Math.E);
   const arg3 = arg * arg * arg;
   return { i: -is * (1 + arg3), g: (is * 3 * arg3) / v };
 }
@@ -32,8 +32,9 @@ export interface BjtPoint {
 }
 
 export function bjtEval(m: BjtModel, vbe: number, vbc: number): BjtPoint {
-  const be = junction(m.is, vbe);
-  const bc = junction(m.is, vbc);
+  const vt = bjtVt(m);
+  const be = junction(m.is, vt, vbe);
+  const bc = junction(m.is, vt, vbc);
   const ic = be.i - bc.i - bc.i / m.br - DEVICE_GMIN * vbc;
   const ib = be.i / m.bf + DEVICE_GMIN * vbe + bc.i / m.br + DEVICE_GMIN * vbc;
   return {
@@ -44,8 +45,11 @@ export function bjtEval(m: BjtModel, vbe: number, vbc: number): BjtPoint {
   };
 }
 
+/** Tensión térmica de las uniones: NF·kT/q. */
+export const bjtVt = (m: BjtModel): number => (m.nf ?? 1) * VT;
+
 /** Tensión crítica de una unión (para la limitación pnjlim). */
-export const bjtVcrit = (m: BjtModel): number => VT * Math.log(VT / (Math.SQRT2 * m.is));
+export const bjtVcrit = (m: BjtModel): number => bjtVt(m) * Math.log(bjtVt(m) / (Math.SQRT2 * m.is));
 
 /** Corriente de drenador del canal en modo directo (vds ≥ 0) y sus derivadas. */
 /** Umbral ajustado a la polaridad (positivo en un MOSFET de acumulación de cualquier canal). */

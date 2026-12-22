@@ -70,3 +70,25 @@ test('con cuatro emisoras y ruido se oye la sintonizada', async ({ page }) => {
   await expect(stations.locator('[data-tuned]')).toContainText('1.2 MHz');
   expect(problems).toEqual([]);
 });
+
+test('el calor cambia lo que hacen las piezas', async ({ page }) => {
+  const problems = watchConsole(page);
+  await openProject(page, 'efecto-calor', 'Efecto del calor');
+  await panel(page).getByRole('checkbox', { name: 'Daños reales' }).uncheck();
+  await simulate(page);
+  await panel(page).getByRole('tab', { name: 'Temperatura', exact: true }).click();
+  const row = (ref: string) => panel(page).locator(`[data-thermal="${ref}"]`);
+  await expect(row('U1')).toContainText(/Se protege: da el \d+ % de su tensión/);
+  await expect(row('U1').locator('[data-junction]')).toHaveText(/^1(49|50|51) °C$/);
+  await expect(row('Q1')).toContainText('Se embala');
+  await expect(row('Q1').locator('[data-junction]')).toHaveText('> 250 °C');
+  await expect(panel(page)).toContainText('embalamiento térmico');
+
+  // A 27 °C el transistor parece ir bien: es justo lo que el efecto del calor descubre.
+  await panel(page).getByRole('checkbox', { name: 'Efecto del calor' }).uncheck();
+  await simulate(page);
+  await panel(page).getByRole('tab', { name: 'Temperatura', exact: true }).click();
+  await expect(row('Q1')).toContainText('Bien');
+  await expect(row('U1')).toContainText('Se pasa del límite');
+  expect(problems).toEqual([]);
+});
