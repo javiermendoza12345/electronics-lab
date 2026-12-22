@@ -1,11 +1,19 @@
 [
   {
-    "version": "0.5.0",
+    "version": "0.9.0",
     "date": "2026-12-22",
     "changes": [
       { "es": "WiFi simulado en el ESP32: se conecta a una red, sirve páginas web y pide datos con requests.", "en": "Simulated WiFi on the ESP32: it joins a network, serves web pages and requests data with requests." },
       { "es": "Pestaña WiFi con un navegador para abrir la página de tu placa y un panel MQTT para ver y publicar mensajes.", "en": "WiFi tab with a browser to open your board's page and an MQTT panel to see and publish messages." },
       { "es": "Tres ejemplos nuevos para el ESP32: página web, MQTT y pedir datos.", "en": "Three new ESP32 examples: web page, MQTT and requesting data." }
+    ]
+  },
+  {
+    "version": "0.5.0",
+    "date": "2026-12-22",
+    "changes": [
+      { "es": "Asistente que arma un circuito desde una descripción: copias las instrucciones en tu chat de IA, pegas su respuesta y el circuito aparece colocado y cableado.", "en": "Assistant that builds a circuit from a description: copy the instructions into your AI chat, paste its reply and the circuit appears placed and wired." },
+      { "es": "La respuesta se comprueba antes de añadirla: piezas, terminales, valores y fallos típicos, con una corrección lista para copiar.", "en": "The reply is checked before it is added: parts, pins, values and common mistakes, with a correction ready to copy." }
     ]
   },
   {
