@@ -34,8 +34,25 @@ para seguir los pasos.
 - **Tus datos se quedan en tu equipo.** Los proyectos se guardan en el almacenamiento del
   navegador (IndexedDB). No se envían a ningún servidor. Si cambias de equipo o de navegador,
   exporta el proyecto a un archivo (ver [sección 11](#11-guardar-exportar-e-importar)).
-- **La forma más rápida de aprender** es ir a la **Academia**, abrir un tutorial y pulsar
+- **Si es tu primera vez**, pulsa **Empezar el recorrido** en la pantalla de inicio (ver
+  [Recorrido guiado](#recorrido-guiado)).
+- **Para seguir aprendiendo**, ve a la **Academia**, abre un tutorial y pulsa
   **Abrir en el simulador**: tendrás un circuito ya montado para experimentar.
+
+### Recorrido guiado
+
+![Recorrido guiado: marcas 1 y 2 sobre los puntos que hay que unir](img/recorrido-guiado.png)
+
+En unos tres minutos enciendes tu primer LED: colocas la pieza, la conectas, simulas y cambias
+una resistencia para ver qué pasa. Cada paso señala dónde hacer clic y avanza solo cuando el
+circuito está como debe, lo hagas como lo hagas.
+
+- **Hacerlo por mí** completa el paso si te atascas.
+- Si deshaces o borras algo, el recorrido vuelve al paso que falta.
+- Puedes salir con la **X**. Si solo cambias de pantalla, el inicio te ofrece seguir donde lo dejaste.
+- Para repetirlo: **Recorrido guiado** en la pantalla de inicio o en la paleta (**Ctrl+K**).
+
+El circuito, «Mi primer circuito», queda guardado en tus proyectos como cualquier otro.
 
 ## 2. Panel de proyectos
 
@@ -296,8 +313,23 @@ LED «L» de la placa parpadea y los instrumentos se actualizan en vivo.
 ![Monitor serie con el ejemplo «Eco serie»](img/arduino-monitor-serie.png)
 
 **Ejemplos incluidos:** Parpadeo, Pulsador y LED, Eco serie, Lectura analógica, Servo SG90,
-Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C y Tira
-WS2812.
+Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C, Temperatura
+y humedad DHT22, Pantalla OLED 128×64, NEMA 17 con A4988 y Tira WS2812.
+
+### Pantalla OLED, DHT22 y motor NEMA 17
+
+- **Pantalla OLED 128×64:** SDA a A4 y SCL a A5 (21 y 22 en el ESP32, GP4 y GP5 en la Pico). Se
+  programa con `Adafruit_SSD1306` y `Adafruit_GFX`, y en MicroPython con `ssd1306`. Lo dibujado
+  aparece al llamar a `display()` (o a `show()`). Si queda en negro, revisa la dirección (0x3C o
+  0x3D). Con ella vienen siete fuentes de GFX, como `Fonts/FreeSans9pt7b.h`. El desplazamiento
+  automático (`startscroll…`) no se simula.
+- **DHT22:** se conecta como el DHT11 y mide con un decimal, de −40 a 80 °C. Cambia la temperatura y
+  la humedad en **Mandos**.
+- **NEMA 17 con A4988:** cada pulso de STEP avanza un paso (200 por vuelta) hacia donde diga DIR;
+  MS1, MS2 y MS3 eligen el micropaso. VMOT necesita una fuente aparte de 8 a 35 V con el negativo
+  unido a GND; si no se mueve, **Lecturas** dice por qué. No se simula la pérdida de pasos: un motor
+  real necesita acelerar poco a poco, como hace el ejemplo. En la Pico y el ESP32, genera los pulsos
+  con el pin y no con un PWM de más de 5 kHz, del que el circuito solo ve el valor medio.
 
 ### Usar tu propio código
 
@@ -312,8 +344,8 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
   punto y coma»), y se marcan en el editor; pasa el ratón por la marca para leer el mensaje.
 - Tras compilar se ve cuánta memoria flash y RAM usa el programa.
 - **Bibliotecas disponibles:** Servo, LiquidCrystal_I2C, LiquidCrystal, Wire (I2C), SPI,
-  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22) y Adafruit_NeoPixel (WS2812). Basta con su
-  `#include`, como en el IDE.
+  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22), Adafruit_NeoPixel (WS2812), Adafruit_GFX y
+  Adafruit_SSD1306 (OLED). Basta con su `#include`, como en el IDE.
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
@@ -327,8 +359,8 @@ Están también en la categoría Placas y se usan igual, con estas diferencias:
   enviar texto usa `SoftwareSerial`. Bibliotecas: SoftwareSerial y EEPROM.
 - **Raspberry Pi Pico y ESP32:** se programan en **MicroPython**. Tu programa es `main.py` y se
   ejecuta al pulsar **Ejecutar**, sin compilar. Los errores y lo que escribas con `print` salen en
-  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c` y `asyncio`. Sus
-  pines trabajan a 3,3 V.
+  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y
+  `asyncio`. Sus pines trabajan a 3,3 V.
 
 En la Pico y el ESP32 el intérprete de MicroPython es el real, pero el procesador no se emula: el
 tiempo que tarda cada instrucción es aproximado. No hay WiFi ni Bluetooth, y no se pueden cargar

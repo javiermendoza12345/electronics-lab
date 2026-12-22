@@ -3,6 +3,9 @@
 # ATmega328P a 16 MHz (Arduino Uno y Nano), con el mismo compilador y las mismas
 # opciones que el IDE de Arduino 1.8.x: avr-gcc 7.3.0 y ArduinoCore-avr 1.8.6.
 #
+# Los que usan bibliotecas de Adafruit se enlazan con las del compilador del navegador
+# (frontend/public/engines/avr-gcc/sysroot.tar.gzip, hecho por engines-build/avr-gcc/assets.sh).
+#
 # Requisitos (Ubuntu 24.04): sudo apt-get install gcc-avr avr-libc binutils-avr git
 # Uso: engines-build/arduino-examples/build.sh
 set -euo pipefail
@@ -40,6 +43,11 @@ mkdir -p "$WORK/wire"
 avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" -I"$WIRE" "$WIRE/Wire.cpp" -o "$WORK/wire/Wire.cpp.o"
 avr-gcc "${CFLAGS[@]}" "${DEFS[@]}" -I"$WIRE" "$WIRE/utility/twi.c" -o "$WORK/wire/twi.c.o"
 
+# Bibliotecas ya compiladas del sysroot del navegador.
+mkdir -p "$WORK/sysroot"
+tar -xzf "$ROOT/frontend/public/engines/avr-gcc/sysroot.tar.gzip" -C "$WORK/sysroot" ./arduino/libraries
+LIBS="$WORK/sysroot/arduino/libraries"
+
 for dir in "$EXAMPLES"/*/; do
   name="$(basename "$dir")"
   ino="$dir/$name.ino"
@@ -49,7 +57,12 @@ for dir in "$EXAMPLES"/*/; do
   { echo '#include <Arduino.h>'; echo "#line 1 \"$name.ino\""; cat "$ino"; } > "$WORK/$name.cpp"
   libs=()
   inc=()
-  if grep -q '#include <Wire.h>' "$ino"; then libs=("$WORK"/wire/*.o); inc=(-I"$WIRE"); fi
+  if grep -qE '#include <(DHT|Adafruit_SSD1306)\.h>' "$ino"; then
+    for lib in DHT Adafruit_SSD1306 Adafruit_GFX Adafruit_BusIO Wire SPI; do
+      inc+=(-I"$LIBS/$lib")
+      libs+=("$LIBS/$lib/lib$lib.a")
+    done
+  elif grep -q '#include <Wire.h>' "$ino"; then libs=("$WORK"/wire/*.o); inc=(-I"$WIRE"); fi
   avr-g++ "${CXXFLAGS[@]}" "${DEFS[@]}" "${inc[@]}" "$WORK/$name.cpp" -o "$WORK/$name.o"
   avr-gcc -w -Os -flto -fuse-linker-plugin -Wl,--gc-sections -mmcu=atmega328p -o "$WORK/$name.elf" "$WORK/$name.o" "${libs[@]}" "$WORK/core.a" -lm
   avr-objcopy -O ihex -R .eeprom "$WORK/$name.elf" "$dir/$name.hex"

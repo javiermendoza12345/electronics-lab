@@ -40,6 +40,8 @@ test('trabajar con varios proyectos en pestañas', async ({ page }) => {
   await page.getByTestId('circuit-canvas').click({ position: { x: 40, y: 40 } });
   await page.keyboard.press('Control+z');
   await expect(counts(page)).toContainText('1 comp.');
+  // Los dos guardados antes de recargar: el estado que se ve es solo el de la pestaña activa.
+  await waitSaved(page);
   await tab(page, 'Primero').click();
   await expect(counts(page)).toContainText('0 comp.');
   await waitSaved(page);

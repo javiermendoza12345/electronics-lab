@@ -1,9 +1,9 @@
-# Sensor DHT11: misma API que el módulo dht de MicroPython.
+# Sensores DHT11 y DHT22: misma API que el módulo dht de MicroPython.
 import _elab
 from machine import Pin
 
 
-class DHT11:
+class DHTBase:
     def __init__(self, pin):
         self.pin = pin
         self.buf = bytearray(5)
@@ -22,8 +22,19 @@ class DHT11:
         if (b[0] + b[1] + b[2] + b[3]) & 255 != b[4]:
             raise Exception("checksum error")
 
+
+class DHT11(DHTBase):
     def humidity(self):
         return self.buf[0]
 
     def temperature(self):
         return self.buf[2]
+
+
+class DHT22(DHTBase):
+    def humidity(self):
+        return (self.buf[0] << 8 | self.buf[1]) * 0.1
+
+    def temperature(self):
+        t = ((self.buf[2] & 0x7F) << 8 | self.buf[3]) * 0.1
+        return -t if self.buf[2] & 0x80 else t

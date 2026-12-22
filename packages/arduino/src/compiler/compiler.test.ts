@@ -123,6 +123,7 @@ void loop() {}
       Stepper: '#include <Stepper.h>\nStepper m(2048, 8, 10, 9, 11);\nvoid setup() { m.setSpeed(10); }\nvoid loop() { m.step(100); }\n',
       DHT: '#include <DHT.h>\nDHT dht(2, DHT11);\nvoid setup() { Serial.begin(9600); dht.begin(); }\nvoid loop() { Serial.println(dht.readTemperature()); delay(2000); }\n',
       Adafruit_NeoPixel: '#include <Adafruit_NeoPixel.h>\nAdafruit_NeoPixel tira(8, 6, NEO_GRB + NEO_KHZ800);\nvoid setup() { tira.begin(); tira.setPixelColor(0, tira.Color(255, 0, 0)); tira.show(); }\nvoid loop() {}\n',
+      Adafruit_SSD1306: '#include <Adafruit_SSD1306.h>\n#include <Fonts/FreeSans9pt7b.h>\nAdafruit_SSD1306 d(128, 64, &Wire, -1);\nvoid setup() { d.begin(SSD1306_SWITCHCAPVCC, 0x3C); d.setFont(&FreeSans9pt7b); d.print("hola"); d.display(); }\nvoid loop() {}\n',
       LiquidCrystal: '#include <LiquidCrystal.h>\nLiquidCrystal lcd(12, 11, 5, 4, 3, 2);\nvoid setup() { lcd.begin(16, 2); lcd.print("hola"); }\nvoid loop() {}\n',
       SoftwareSerial: '#include <SoftwareSerial.h>\nSoftwareSerial bt(10, 11);\nvoid setup() { bt.begin(9600); bt.println("hola"); }\nvoid loop() {}\n',
       EEPROM: '#include <EEPROM.h>\nvoid setup() { EEPROM.write(0, EEPROM.read(0) + 1); }\nvoid loop() {}\n',

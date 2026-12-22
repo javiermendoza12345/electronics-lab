@@ -111,3 +111,6 @@ export function indicatorValue(ind: Indicator, volts: number): number {
   if (ind.kind === 'relay') return volts / ind.ohms;
   return volts;
 }
+
+/** Consumo de un NEMA 17 activado con su A4988: unos 0,4 A de VMOT a 12 V. */
+export const A4988_MOTOR_OHMS = 30;
