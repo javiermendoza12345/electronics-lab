@@ -103,7 +103,8 @@ function queryOf(typeId: string, name: string, variant: string, value: string): 
   return v ? `${v} ${base}` : base;
 }
 
-export function buildBom(circuit: Circuit, resolve: Resolver): BomLine[] {
+/** `footprints`: las huellas de verdad de una placa importada («Biblioteca:Huella»). */
+export function buildBom(circuit: Circuit, resolve: Resolver, footprints?: ReadonlyMap<string, string>): BomLine[] {
   const lines = new Map<string, Omit<BomLine, 'refs'> & { refs: string[] }>();
   for (const inst of circuit.components) {
     const def = resolve(inst.typeId);
@@ -112,16 +113,19 @@ export function buildBom(circuit: Circuit, resolve: Resolver): BomLine[] {
     if (inst.typeId.startsWith('power.') && isExternal(inst.typeId)) continue;
     const variant = variantOf(inst, def);
     const value = def.valueProperty === undefined || SETTING.has(inst.typeId) ? variant : (displayValue(def, inst) ?? '');
-    const footprint = isExternal(inst.typeId) ? t('fuera de la placa') : placeFootprint(inst, def).name;
+    const real = footprints?.get(inst.id)?.split(':').pop();
+    const footprint = real ?? (isExternal(inst.typeId) ? t('fuera de la placa') : placeFootprint(inst, def).name);
     const key = [inst.typeId, variant, value].join('|');
-    const line = lines.get(key);
+    // Con dos encapsulados del mismo valor hay que pedir los dos.
+    const group = real === undefined ? key : `${key}|${real}`;
+    const line = lines.get(group);
     if (line) {
       line.refs.push(inst.ref);
       continue;
     }
     const raw = def.valueProperty === undefined ? undefined : prop(inst, def, def.valueProperty);
     const price = refPrice(inst.typeId, variant, typeof raw === 'number' ? raw : 0);
-    lines.set(key, { key, refs: [inst.ref], name: def.name, value, footprint, query: queryOf(inst.typeId, def.name, variant, value), ...(price ? { price } : {}) });
+    lines.set(group, { key: group, refs: [inst.ref], name: def.name, value, footprint, query: queryOf(inst.typeId, def.name, variant, value), ...(price ? { price } : {}) });
   }
   const byRef = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
   return [...lines.values()].map((l) => ({ ...l, refs: l.refs.sort(byRef) })).sort((a, b) => byRef(a.refs[0] ?? '', b.refs[0] ?? ''));

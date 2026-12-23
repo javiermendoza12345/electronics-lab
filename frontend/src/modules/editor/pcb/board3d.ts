@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Point } from '../../../stores/circuit/geometry';
 import type { PlacedFootprint } from './footprints';
-import { PITCH_MM, type PcbLayout } from './layout';
+import { Region } from './copper';
+import { PITCH_MM, type ImportedArt, type PcbLayout, type PcbSegment, type PcbVia } from './layout';
 import { PLANE_BRUSH_MM } from './plane';
 import { TRACE_MM } from './sheets';
 import { layoutSilk } from './silk';
@@ -308,15 +309,108 @@ function addPart(c: Ctx, fp: PlacedFootprint, value: number | undefined): void {
       break;
     }
     default: {
-      const box = mesh(new THREE.BoxGeometry(Math.max(L - 1, 2), H, Math.max(W - 1, 2)), mat(fp.color, { opacity: 0.9 }));
-      place(box, 0, H / 2 + 0.5);
+      // Las de superficie apoyan en la placa y su contorno ya es el del cuerpo.
+      const smd = fp.pads.size === 0;
+      const box = mesh(new THREE.BoxGeometry(smd ? L : Math.max(L - 1, 2), H, smd ? W : Math.max(W - 1, 2)), mat(fp.color, { opacity: smd ? 1 : 0.9 }));
+      place(box, 0, H / 2 + (smd ? 0.05 : 0.5));
       standingLeads(c, fp, 0.5);
     }
   }
 }
 
+/** Placa importada: sus contornos, sus recortes y sus agujeros, también los alargados. */
+function importedMesh(layout: PcbLayout, art: ImportedArt, at: (p: Point) => THREE.Vector3): THREE.Mesh {
+  const flat = (p: Point): THREE.Vector2 => {
+    const v = at(p);
+    return new THREE.Vector2(v.x, -v.z);
+  };
+  const outer = art.outline.filter((o) => !o.hole).map((o) => ({ shape: new THREE.Shape(o.pts.map(flat)), region: new Region(o.pts) }));
+  const owner = (p: Point) => outer.find((o) => o.region.has(p))?.shape;
+  for (const o of art.outline) if (o.hole) owner(o.pts[0] as Point)?.holes.push(new THREE.Path(o.pts.map(flat)));
+  for (const p of [...layout.pads, ...layout.vias.map((v): PcbVia & { readonly slot?: Point } => v)]) {
+    if (p.drill === 0) continue;
+    const c = flat(p);
+    const hole = new THREE.Path();
+    const r = p.drill / 2;
+    if (p.slot) {
+      const [dx, dy] = [p.slot.x * PITCH_MM, -p.slot.y * PITCH_MM];
+      const a = Math.atan2(dy, dx);
+      hole.absarc(c.x + dx, c.y + dy, r, a - Math.PI / 2, a + Math.PI / 2, false);
+      hole.absarc(c.x - dx, c.y - dy, r, a + Math.PI / 2, a + (3 * Math.PI) / 2, false);
+    } else hole.absarc(c.x, c.y, r, 0, Math.PI * 2, true);
+    owner(p)?.holes.push(hole);
+  }
+  const geo = new THREE.ExtrudeGeometry(outer.map((o) => o.shape), { depth: BOARD_MM, bevelEnabled: false, curveSegments: 6 });
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(0, -BOARD_MM, 0);
+  const m = mesh(geo, mat(MASK));
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Cobre de una cara importada en una sola malla: miles de pistas sueltas irían a tirones. */
+function importedCopper(layout: PcbLayout, art: ImportedArt, side: 'top' | 'bottom', at: (p: Point) => THREE.Vector3): THREE.Object3D[] {
+  const up = side === 'top';
+  const surface = (level: number) => {
+    const pos: number[] = [];
+    const y = up ? level : -BOARD_MM - level;
+    const add = (pts: readonly THREE.Vector3[], faces: readonly number[][]) => {
+      for (const [a = 0, b = 0, c = 0] of faces) for (const i of [a, b, c]) pos.push(pts[i]?.x ?? 0, y, pts[i]?.z ?? 0);
+    };
+    return {
+      polygon: (poly: readonly Point[]) => {
+        const pts = poly.map(at);
+        add(pts, THREE.ShapeUtils.triangulateShape(pts.map((v) => new THREE.Vector2(v.x, v.z)), []));
+      },
+      disc: (p: Point, r: number) => {
+        const c = at(p);
+        const n = 12;
+        const pts = Array.from({ length: n }, (_, i) => new THREE.Vector3(c.x + r * Math.cos((i / n) * 2 * Math.PI), 0, c.z + r * Math.sin((i / n) * 2 * Math.PI)));
+        add(pts, Array.from({ length: n - 2 }, (_, i) => [0, i + 1, i + 2]));
+      },
+      track: (s: PcbSegment) => {
+        const [a, b] = [at(s.a), at(s.b)];
+        const w = (s.width ?? TRACE_MM) / 2;
+        const d = new THREE.Vector3().subVectors(b, a).normalize().multiplyScalar(w);
+        const v = new THREE.Vector3(-d.z, 0, d.x);
+        const [p, q] = [a.clone().sub(d), b.clone().add(d)];
+        add([p.clone().add(v), q.clone().add(v), q.clone().sub(v), p.clone().sub(v)], [[0, 1, 2], [0, 2, 3]]);
+      },
+      build: (m: THREE.Material): THREE.Mesh => {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? (up ? 1 : -1) : 0)), 3));
+        return new THREE.Mesh(geo, m);
+      },
+    };
+  };
+  const buried = surface(0.01);
+  for (const f of art.fills) if (f.layer === side) buried.polygon(f.pts);
+  for (const s of layout.traces) if ((s.layer === 'top') === up) buried.track(s);
+  for (const v of layout.vias) if (!v.layers || v.layers.includes(side)) buried.disc(v, v.diameter / 2);
+  const bare = surface(0.03);
+  for (const p of layout.pads) if (!p.layers || p.layers.includes(side)) for (const poly of p.shape ?? []) bare.polygon(poly);
+  const drilled = surface(0.04);
+  // Los agujeros, oscuros sobre el cobre: el estaño no los tapa.
+  for (const p of layout.pads) if (p.drill > 0 && !p.slot) drilled.disc(p, p.drill / 2);
+  for (const v of layout.vias) if (!v.layers || v.layers.includes(side)) drilled.disc(v, v.drill / 2);
+  // El cobre bajo la máscara se ve verde claro; los pads, estañados. Por los dos lados: el triangulador no fija el sentido.
+  return [buried.build(flatMat('#1f7a43')), bare.build(flatMat(TIN)), drilled.build(flatMat('#0b1220'))];
+}
+
+const flatMats = new Map<string, THREE.Material>();
+function flatMat(color: string): THREE.Material {
+  let m = flatMats.get(color);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide });
+    flatMats.set(color, m);
+  }
+  return m;
+}
+
 /** Placa con el contorno (esquina recortada) y los agujeros taladrados. */
 function boardMesh(layout: PcbLayout, at: (p: Point) => THREE.Vector3): THREE.Mesh {
+  if (layout.imported) return importedMesh(layout, layout.imported, at);
   const { x, y, width, height } = layout.board;
   const ch = 3 / PITCH_MM;
   const corner = [
@@ -371,10 +465,13 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
   const c: Ctx = { at, group };
   group.add(boardMesh(layout, at));
 
+  const { imported } = layout;
+  if (imported) for (const side of ['top', 'bottom'] as const) group.add(...importedCopper(layout, imported, side, at));
+
   // Cobre estañado en la cara de abajo (y en la de arriba, si la placa es de dos caras).
   const tin = mat(COPPER, { metal: true });
   const yCu = -BOARD_MM - 0.02;
-  for (const t of layout.traces) {
+  for (const t of imported ? [] : layout.traces) {
     const a = at(t.a);
     const b = at(t.b);
     const len = a.distanceTo(b);
@@ -393,7 +490,7 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
     });
     group.add(new THREE.Mesh(flatRects(rects, yCu), tin));
   }
-  for (const v of layout.vias) {
+  for (const v of imported ? [] : layout.vias) {
     const c0 = at(v);
     const barrel = mesh(new THREE.CylinderGeometry(v.diameter / 2, v.diameter / 2, BOARD_MM + 0.08, 20, 1, true), tin);
     barrel.position.set(c0.x, -BOARD_MM / 2, c0.z);
@@ -405,7 +502,7 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
       group.add(ring);
     }
   }
-  for (const p of layout.pads) {
+  for (const p of imported ? [] : layout.pads) {
     if (layout.sides === 2) {
       const upper = mesh(new THREE.RingGeometry(p.drill / 2, p.diameter / 2, 24), mat(TIN, { metal: true }));
       upper.rotateX(-Math.PI / 2);
@@ -426,13 +523,12 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
 
   // Serigrafía: contornos y referencias en blanco sobre la cara de las piezas.
   const silkPts: THREE.Vector3[] = [];
-  const ySilk = 0.02;
-  const seg = (a: THREE.Vector3, b: THREE.Vector3) => silkPts.push(new THREE.Vector3(a.x, ySilk, a.z), new THREE.Vector3(b.x, ySilk, b.z));
+  const seg = (a: THREE.Vector3, b: THREE.Vector3, y = imported ? 0.05 : 0.02) => silkPts.push(new THREE.Vector3(a.x, y, a.z), new THREE.Vector3(b.x, y, b.z));
   for (const part of layoutSilk(layout))
     for (const s of part.shapes) {
       if (s.t === 'poly') {
         const pts = s.close ? [...s.pts, s.pts[0] as Point] : s.pts;
-        for (let i = 0; i + 1 < pts.length; i++) seg(at(pts[i] as Point), at(pts[i + 1] as Point));
+        for (let i = 0; i + 1 < pts.length; i++) seg(at(pts[i] as Point), at(pts[i + 1] as Point), s.side ? -BOARD_MM - 0.05 : undefined);
       } else if (s.t === 'text') {
         const o = at(s.at);
         for (const stroke of strokeText(s.text, o.x, -o.z, s.size, s.anchor))
@@ -450,7 +546,17 @@ export function buildBoard3D(layout: PcbLayout): Board3D {
     if (!part.footprint) continue;
     const prop = part.def.valueProperty;
     const raw = prop ? part.inst.props[prop] ?? part.def.properties.find((p) => p.key === prop)?.default : undefined;
-    addPart(c, part.footprint, typeof raw === 'number' ? raw : undefined);
+    const value = typeof raw === 'number' ? raw : undefined;
+    if (!imported?.under.has(part.inst.ref)) {
+      addPart(c, part.footprint, value);
+      continue;
+    }
+    // Montada por abajo: la misma pieza, reflejada respecto al plano medio de la placa.
+    const below = new THREE.Group();
+    addPart({ at, group: below }, part.footprint, value);
+    below.scale.y = -1;
+    below.position.y = -BOARD_MM;
+    group.add(below);
   }
 
   // Puentes de cable estañado por encima de la placa.

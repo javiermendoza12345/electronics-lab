@@ -274,6 +274,7 @@ export function cloneWithNewIds(project: Project, newId: () => string = defaultI
     const sweep = { ...variation.sweep, componentId: remap(`c:${variation.sweep.componentId}`) };
     copy.simulation = { ...project.simulation, variation: { ...variation, sweep } };
   }
+  if (project.board) copy.board = { ...project.board, links: project.board.links.map((l) => ({ ...l, componentId: remap(`c:${l.componentId}`) })) };
   if (project.code) {
     copy.code = project.code.map((u) => ({ ...u, id: remap(`k:${u.id}`), boardComponentId: remap(`c:${u.boardComponentId}`) }));
   }

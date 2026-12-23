@@ -1,6 +1,7 @@
 import {
   CodeUnit as CodeUnitSchema,
   ComponentInstance as ComponentSchema,
+  ImportedBoard as BoardSchema,
   Junction as JunctionSchema,
   LibraryPart as LibraryPartSchema,
   NetLabel as LabelSchema,
@@ -10,6 +11,7 @@ import {
   Wire as WireSchema,
   type Circuit,
   type CodeUnit,
+  type ImportedBoard,
   type LibraryPart,
   type PlcProgram,
   type Project,
@@ -123,6 +125,7 @@ export function writeProject(doc: Y.Doc, before: Project | null, after: Project,
     if (!before) r.set('kind', after.kind);
     if (before?.name !== after.name) r.set('name', after.name);
     if (!before || (before.simulation !== after.simulation && stableJson(before.simulation) !== stableJson(after.simulation))) r.set('simulation', after.simulation);
+    if ((before?.board ?? null) !== (after.board ?? null)) r.set('board', after.board ?? null);
     for (const c of COLLECTIONS) writeList(collection(doc, c), before?.circuit[c] ?? [], after.circuit[c]);
     // La biblioteca solo crece: borrar una definición dejaría sin símbolo a quien aún la usa.
     for (const part of after.library ?? []) {
@@ -184,6 +187,9 @@ function readPlc(doc: Y.Doc, local: PlcProgram | undefined): PlcProgram | undefi
   return (Object.keys(next) as (keyof PlcProgram)[]).every((k) => next[k] === local[k]) ? local : next;
 }
 
+/** La placa pesa: si es la misma se conserva el objeto y no se vuelve a leer. */
+const sameBoard = (mine: ImportedBoard | undefined, theirs: ImportedBoard): ImportedBoard => (mine && mine.data === theirs.data && stableJson(mine) === stableJson(theirs) ? mine : theirs);
+
 /** Proyecto local actualizado con el documento. Devuelve el mismo objeto si no hay cambios. */
 export function readProject(doc: Y.Doc, local: Project, resolve: Resolver): Project {
   const r = root(doc);
@@ -213,7 +219,11 @@ export function readProject(doc: Y.Doc, local: Project, resolve: Resolver): Proj
   if (nextCode) out.code = [...nextCode];
   if (nextCode === local.code && local.code) out.code = local.code;
   if (plc) out.plc = plc;
-  const keys = ['name', 'kind', 'circuit', 'simulation', 'code', 'plc'] as const;
+  // `null` es que la han quitado; lo que no es válido se ignora.
+  const board = r.get('board');
+  if (board === null) delete out.board;
+  else if (valid(BoardSchema, board)) out.board = sameBoard(local.board, board as ImportedBoard);
+  const keys = ['name', 'kind', 'circuit', 'simulation', 'code', 'plc', 'board'] as const;
   return keys.every((k) => out[k] === local[k]) ? local : out;
 }
 

@@ -240,6 +240,19 @@ export const LibraryPart = z.strictObject({
   model: z.discriminatedUnion('kind', [SpicePartModel, BlockPartModel]),
 });
 
+/**
+ * Placa hecha en KiCad y traída al proyecto. Se guarda su archivo entero (sin identificadores,
+ * comprimido con deflate y en base64url) para poder devolverla a KiCad sin perder nada; al
+ * abrirla se vuelve a leer.
+ */
+export const ImportedBoard = z.strictObject({
+  format: z.literal('kicad_pcb'),
+  name: z.string().min(1).max(200),
+  data: z.string().max(4_000_000).regex(/^[A-Za-z0-9_-]+$/, 'datos de placa inválidos'),
+  /** A qué pin del circuito corresponde cada patilla de la placa («U1.8»). */
+  links: z.array(z.strictObject({ componentId: Id, pinId: z.string().min(1).max(64), pad: z.string().min(1).max(80) })).max(20_000),
+});
+
 export const ProjectKind = z.enum(['analog', 'digital', 'arduino', 'plc', 'mixed']);
 
 /** Textos del informe de práctica. Quién lo firma no se guarda aquí: el proyecto se comparte. */
@@ -258,6 +271,8 @@ export const Project = z.strictObject({
   plc: PlcProgram.optional(),
   /** Piezas propias y bloques que usa el circuito: viajan con el proyecto. */
   library: z.array(LibraryPart).max(200).optional(),
+  /** Placa importada: manda sobre la que se traza a partir del circuito. */
+  board: ImportedBoard.optional(),
   simulation: SimulationConfig,
   report: PracticeReport.optional(),
   createdAt: z.iso.datetime(),
@@ -292,6 +307,7 @@ export type Circuit = z.infer<typeof Circuit>;
 export type CodeUnit = z.infer<typeof CodeUnit>;
 export type Variation = z.infer<typeof Variation>;
 export type SimulationConfig = z.infer<typeof SimulationConfig>;
+export type ImportedBoard = z.infer<typeof ImportedBoard>;
 export type ProjectKind = z.infer<typeof ProjectKind>;
 export type PlcVariableDecl = z.infer<typeof PlcVariableDecl>;
 export type LadderCell = z.infer<typeof LadderCell>;

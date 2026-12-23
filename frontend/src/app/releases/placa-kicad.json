@@ -1,0 +1,5 @@
+[
+  { "es": "Importar de KiCad trae también la placa: se ve con sus pistas, zonas y capas, en 3D, en el PDF y en los Gerber.", "en": "Importing from KiCad also brings the board: you see its tracks, zones and layers, in 3D, in the PDF and in the Gerber files." },
+  { "es": "La ventana de diseño compara la placa de KiCad con el circuito y dice qué piezas o conexiones no coinciden.", "en": "The board window compares the KiCad board with the circuit and tells you which parts or connections do not match." },
+  { "es": "Una placa .kicad_pcb sin esquema se abre como circuito, y al exportar a KiCad vuelve la placa original.", "en": "A .kicad_pcb board without a schematic opens as a circuit, and exporting to KiCad returns the original board." }
+]

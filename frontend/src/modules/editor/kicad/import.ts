@@ -21,6 +21,8 @@ import { SexprError } from './sexpr';
 
 export interface KicadImport {
   readonly name: string;
+  /** Nombre de los archivos del proyecto, sin extensión. */
+  readonly root: string;
   readonly circuit: Circuit;
   readonly library: readonly LibraryPart[];
   readonly warnings: readonly string[];
@@ -406,7 +408,7 @@ export function importKicad(files: ReadonlyMap<string, string>, resolve: Resolve
   }
 
   if (out.components.length === 0) throw new KicadError('EMPTY');
-  return { name: instances[0]?.sheet.title || root.replace(/\.kicad_sch$/, ''), circuit: { components: out.components, wires: out.wires, junctions: out.junctions, labels: out.labels }, library: [...out.library.values()], warnings: [...warnings, ...summary()], origins };
+  return { name: instances[0]?.sheet.title || root.replace(/\.kicad_sch$/, ''), root: root.replace(/\.kicad_sch$/, ''), circuit: { components: out.components, wires: out.wires, junctions: out.junctions, labels: out.labels }, library: [...out.library.values()], warnings: [...warnings, ...summary()], origins };
 
   function summary(): string[] {
     const lines: string[] = [];
@@ -432,9 +434,12 @@ export function kicadErrorText(e: unknown): string {
   if (e instanceof SexprError) return t('El archivo de KiCad está dañado: {0}', { 0: e.message });
   const code = e instanceof KicadError ? e.message : '';
   const known: Readonly<Record<string, string>> = {
-    PCB: t('Es una placa (.kicad_pcb): lo que se importa es el esquema, el archivo .kicad_sch.'),
+    PCB: t('El archivo .kicad_sch contiene una placa, no un esquema.'),
+    NOT_PCB: t('No es una placa de KiCad (.kicad_pcb).'),
+    EMPTY_PCB: t('La placa está vacía.'),
+    BIG_PCB: t('La placa es demasiado grande para guardarla en el proyecto.'),
     NOT_SCH: t('No es un esquema de KiCad 6 o posterior. Si es de KiCad 5 (.sch), ábrelo con una versión actual y guárdalo.'),
-    NO_SCH: t('No hay ningún esquema de KiCad (.kicad_sch).'),
+    NO_SCH: t('No hay ningún esquema ni placa de KiCad (.kicad_sch o .kicad_pcb).'),
     EMPTY: t('El esquema está vacío.'),
     TOO_MANY_SHEETS: t('El esquema tiene demasiadas hojas.'),
   };

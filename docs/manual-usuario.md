@@ -64,7 +64,7 @@ Es la pantalla de inicio. Desde aquí puedes:
 | --- | --- |
 | **Nuevo proyecto** | Escribe un nombre, elige el tipo y pulsa **Nuevo proyecto**. *Circuito* sirve para analógica, Arduino y digital; *Programa de PLC* abre el editor de Ladder, FBD y ST. |
 | **Importar archivo .elab.json** | Abre un proyecto que exportaste antes o que te pasó otra persona. |
-| **Importar de KiCad** | Abre el esquema de un proyecto de KiCad. Ver [KiCad](#kicad). |
+| **Importar de KiCad** | Abre un proyecto de KiCad, con su placa. Ver [KiCad](#kicad). |
 | **Academia** | Lleva a los tutoriales. |
 | **Mis proyectos** | Tarjetas con tus proyectos. Los iconos de cada tarjeta son, en orden: abrir, renombrar, duplicar, exportar y eliminar. |
 | **Copia de seguridad** | Guarda todos los proyectos en un archivo o en una carpeta, y los recupera. Ver [sección 11](#copia-de-seguridad). |
@@ -767,18 +767,33 @@ KiCad 7 o posterior. Dentro van el esquema, la placa con sus pistas, y los símb
 - Los puentes de cable salen como huellas **JP**. KiCad marca sus extremos como sin conectar, porque
   los une un cable soldado y no una pista.
 
-**Traer un esquema de KiCad.** En el panel de proyectos pulsa **Importar de KiCad** y elige el ZIP de
+**Traer un proyecto de KiCad.** En el panel de proyectos pulsa **Importar de KiCad** y elige el ZIP de
 la carpeta del proyecto. Si el esquema tiene una sola hoja, basta el `.kicad_sch`; si tiene varias,
-selecciónalas todas a la vez. Sirven los archivos de KiCad 6 en adelante.
+selecciónalas todas a la vez. Añade el `.kicad_pcb` para traer también la placa. Sirven los archivos de KiCad 6 en adelante.
 
 - Las piezas conocidas (resistencias, condensadores, diodos, transistores, operacionales, puertas
   74xx y 40xx, 555, reguladores, Arduino…) se pueden simular. Las demás conservan su dibujo y sus
   conexiones, pero no se simulan. Al importar se te dice cuáles son.
 - Un transistor o un diodo que no esté en el catálogo usa otro modelo, y también se avisa.
 - KiCad suele dibujar la alimentación solo como un nombre (`+5V`): para simular, conecta ahí una fuente.
-- Se importa el esquema, no la placa (`.kicad_pcb`). Las señales que pasan de una hoja a otra por un
-  bus quedan sin unir.
+- Las señales que pasan de una hoja a otra por un bus quedan sin unir.
 - El código de Arduino y los ajustes de simulación no viajan a KiCad ni vuelven de él.
+
+**La placa de KiCad.** Si el ZIP trae la placa, se guarda con el proyecto. **Diseñar la placa** la
+enseña tal como la hiciste, con sus pistas, zonas y capas interiores, y de ella salen la vista 3D, el
+PDF para calcar, los Gerber y el proyecto de KiCad.
+
+- **Reglas** revisa si se puede fabricar y la compara con el circuito: dice qué piezas faltan en uno
+  de los dos y qué conexiones no coinciden.
+- **Actualizar desde KiCad** cambia la placa por otra versión del archivo. En un proyecto sin placa el
+  botón es **Traer placa de KiCad**: une cada pieza por su referencia (`R1`, `U2`…).
+- En **Placa** puedes elegir **Trazado automático** para ver la que hace la aplicación.
+- Una placa sin esquema (`.kicad_pcb` solo) también se abre: el circuito se dibuja a partir de sus
+  conexiones. Con muchas patillas se ponen etiquetas en vez de cables.
+- La placa se ve, pero no se edita aquí: mueve las piezas y las pistas en KiCad.
+- Si tiene zonas sin rellenar, pulsa **B** en KiCad y guárdala antes de traerla.
+- Al volver a KiCad, ábrela con la misma versión con la que se hizo o con una posterior.
+- Los enlaces para compartir no llevan la placa, porque ocupa demasiado. El archivo exportado sí.
 
 ### Copia de seguridad
 

@@ -2,7 +2,7 @@ import type { ComponentDefinition, SymbolShape } from '@elab/component-sdk';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance, WireEnd } from '@elab/schema';
 import { boundsOf, componentBounds, endPosition, pinPosition, wirePath, type Point, type Rect, type Resolver } from '../../../stores/circuit/geometry';
-import { EXPORT_MM, LIB, hiddenFields, kicadValue, pinNumbers, stableUuid, withoutNumber } from './parts';
+import { EXPORT_MM, LIB, PINS_FIELD, hiddenFields, kicadValue, pinNumbers, stableUuid, withoutNumber } from './parts';
 import { q, writeSexpr, type Out } from './sexpr';
 
 /**
@@ -35,8 +35,18 @@ export interface SchematicInput {
   readonly name: string;
   readonly title: string;
   readonly resolve: Resolver;
-  /** Huella de cada pieza (id → nombre en la biblioteca); las que no están no van en la placa. */
+  /** Huella de cada pieza, con su biblioteca (id → «Biblioteca:Huella»); las que no están no van en la placa. */
   readonly footprints: ReadonlyMap<string, string>;
+  /** Piezas que ya están en una placa de KiCad: conservan su referencia y sus números de patilla. */
+  readonly fixed?: ReadonlyMap<string, FixedPart>;
+}
+
+export interface FixedPart {
+  readonly ref: string;
+  /** Número de patilla de cada pin. */
+  readonly numbers: ReadonlyMap<string, string>;
+  /** Valor escrito en la placa, si dice lo mismo que el del circuito («10uF» y «10µ»). */
+  readonly value?: string;
 }
 
 export interface SchematicOutput {
@@ -74,10 +84,15 @@ const inside = (p: Point, s: Segment): boolean => onSegment(p, s) && !same(p, s.
 const touches = (s: Segment, t: Segment): boolean => onSegment(s.a, t) || onSegment(s.b, t) || onSegment(t.a, s) || onSegment(t.b, s);
 
 /** Referencias como las admite KiCad: sin repetir y acabadas en número. */
-export function kicadRefs(circuit: Circuit): Map<string, string> {
-  const used = new Set<string>();
+export function kicadRefs(circuit: Circuit, fixed: ReadonlyMap<string, FixedPart> = new Map()): Map<string, string> {
+  const used = new Set([...fixed.values()].map((f) => f.ref));
   const out = new Map<string, string>();
   for (const c of circuit.components) {
+    const own = fixed.get(c.id);
+    if (own) {
+      out.set(c.id, own.ref);
+      continue;
+    }
     const clean = c.ref.replace(/[^A-Za-z0-9_.-]/g, '_').replace(/^[^A-Za-z]+/, '') || 'U';
     let ref = /\d$/.test(clean) ? clean : `${clean}1`;
     const base = withoutNumber(ref);
@@ -315,11 +330,17 @@ function shapeOut(s: SymbolShape): Out {
   }
 }
 
+interface SymbolUnit {
+  readonly def: ComponentDefinition;
+  /** Número de patilla de cada pin. */
+  readonly numbers: ReadonlyMap<string, string>;
+}
+
 interface LibSymbol {
   readonly name: string;
   readonly pinType: string;
-  readonly def: ComponentDefinition;
-  readonly numbers: ReadonlyMap<string, string>;
+  /** Más de una en los integrados con varias puertas u operacionales. */
+  readonly units: readonly SymbolUnit[];
   readonly onBoard: boolean;
 }
 
@@ -341,12 +362,26 @@ function lead(def: ComponentDefinition, pin: Point): readonly [angle: number, le
 }
 
 function libSymbol(s: LibSymbol, prefix: string): Out {
-  const { def, name } = s;
-  const leads = new Map(def.pins.map((p) => [p.id, lead(def, p.position)] as const));
+  const { name, units } = s;
+  const { def } = units[0] as SymbolUnit;
   // El nombre de los pines solo se enseña si el dibujo no lo lleva ya escrito.
-  const showNames = [...leads.values()].some(([, length]) => length > 0);
+  const showNames = units.some((u) => u.def.pins.some((p) => lead(u.def, p.position)[1] > 0));
   const ground = def.typeId === GROUND_TYPE;
   const field = (k: string, v: string, at: readonly [number, number], hide: boolean): Out => ['property', q(k), q(v), ['at', at[0], at[1], 0], hide ? effects('hide') : effects()];
+  const pinsOut = (u: SymbolUnit): Out[] =>
+    u.def.pins.map((p): Out => {
+      const [angle, length] = lead(u.def, p.position);
+      return [
+        'pin',
+        ground ? 'power_in' : s.pinType,
+        'line',
+        ['at', mm(p.position.x), mm(-p.position.y), angle],
+        ['length', mm(length)],
+        ['name', q(ground ? 'GND' : pinLabel(p)), effects()],
+        ['number', q(u.numbers.get(p.id) ?? p.id), effects()],
+      ];
+    });
+  const [only] = units.length === 1 ? units : [];
   return [
     'symbol',
     q(`${prefix}${name}`),
@@ -360,20 +395,12 @@ function libSymbol(s: LibSymbol, prefix: string): Out {
     field('Footprint', '', [0, 0], true),
     field('Datasheet', '~', [0, 0], true),
     field('ki_description', def.name, [0, 0], true),
-    ['symbol', q(`${name}_0_1`), ...def.symbol.shapes.map(shapeOut)],
-    [
-      'symbol',
-      q(`${name}_1_1`),
-      ...def.pins.map((p): Out => [
-        'pin',
-        ground ? 'power_in' : s.pinType,
-        'line',
-        ['at', mm(p.position.x), mm(-p.position.y), leads.get(p.id)?.[0] ?? 0],
-        ['length', mm(leads.get(p.id)?.[1] ?? 0)],
-        ['name', q(ground ? 'GND' : pinLabel(p)), effects()],
-        ['number', q(s.numbers.get(p.id) ?? p.id), effects()],
-      ]),
-    ],
+    ...(only
+      ? [
+          ['symbol', q(`${name}_0_1`), ...only.def.symbol.shapes.map(shapeOut)],
+          ['symbol', q(`${name}_1_1`), ...pinsOut(only)],
+        ]
+      : units.map((u, i): Out => ['symbol', q(`${name}_${i + 1}_1`), ...u.def.symbol.shapes.map(shapeOut), ...pinsOut(u)])),
   ];
 }
 
@@ -430,40 +457,61 @@ function autoNetName(pins: readonly { readonly ref: string; readonly name: strin
 /** Texto de una etiqueta: KiCad reserva la barra (hojas) y las llaves. */
 const labelText = (s: string): string => s.replace(/(^|[^~])\{/g, '$1{brace}').replaceAll('/', '{slash}').replace(/\s+/g, '_');
 
-export function buildSchematic({ circuit, name, title, resolve, footprints }: SchematicInput): SchematicOutput {
+export function buildSchematic({ circuit, name, title, resolve, footprints, fixed = new Map() }: SchematicInput): SchematicOutput {
   const netlist = buildNetlist(circuit, { resolve });
   const parts = placeParts(circuit, resolve, netlist.netOfPin);
   const movedIds = new Set(parts.filter((p) => p.moved).map((p) => p.inst.id));
   const pins = parts.flatMap(({ inst, def }) =>
     def.pins.map((p): PlacedPin => ({ inst, def, pinId: p.id, at: pinPosition(inst, def, p.id) as Point, net: netlist.netOfPin.get(pinKey(inst.id, p.id)) ?? `?${inst.id}:${p.id}` })),
   );
-  const drawing = draw(circuit, resolve, pins, movedIds, endNets(circuit, netlist.netOfPin));
+  const netOfEnd = endNets(circuit, netlist.netOfPin);
+  const drawing = draw(circuit, resolve, pins, movedIds, netOfEnd);
 
   const boxes = parts.map((p) => componentBounds(p.inst, p.def));
   const { paper, offset } = sheetFor(boundsOf([...boxes.flatMap((b) => [b, { x: b.x + b.width, y: b.y + b.height }]), ...drawing.segments.flatMap((s) => [s.a, s.b])]));
   const at = (p: Point): [number, number] => [mm(p.x + offset.x), mm(p.y + offset.y)];
   const root = stableUuid(`${name}|hoja`);
   const uuid = (id: string): Out => ['uuid', stableUuid(`${name}|${id}`)];
-  const refs = kicadRefs(circuit);
+  const refs = kicadRefs(circuit, fixed);
+  // Varias piezas con la misma referencia son las unidades de un integrado (U1A, U1B…).
+  const unitsOf = new Map<string, string[]>();
+  for (const { inst } of parts) {
+    const own = fixed.get(inst.id);
+    if (own) unitsOf.set(own.ref, [...(unitsOf.get(own.ref) ?? []), inst.id]);
+  }
+  const unitOf = (id: string): { readonly ids: readonly string[]; readonly number: number } => {
+    const ids = unitsOf.get(fixed.get(id)?.ref ?? '') ?? [id];
+    return { ids, number: ids.indexOf(id) + 1 };
+  };
+  const partOf = new Map(parts.map((p) => [p.inst.id, p]));
+  const numbersOf = (inst: ComponentInstance, def: ComponentDefinition): ReadonlyMap<string, string> => {
+    const own = fixed.get(inst.id)?.numbers;
+    if (!own) return pinNumbers(def, inst.props);
+    const taken = new Set(own.values());
+    return new Map([...pinNumbers(def, inst.props)].map(([id, number]) => [id, own.get(id) ?? (taken.has(number) ? `${id}_` : number)]));
+  };
 
   // Biblioteca: un símbolo por tipo (y otro si el encapsulado cambia el orden de las patillas).
   const library = new Map<string, LibSymbol>();
   const symbolOf = (inst: ComponentInstance, def: ComponentDefinition): LibSymbol => {
-    const numbers = pinNumbers(def, inst.props);
-    const id = `${def.typeId}|${[...numbers.values()].join(',')}`;
+    const units = unitOf(inst.id).ids.map((id) => {
+      const p = partOf.get(id) ?? { inst, def };
+      return { def: p.def, numbers: numbersOf(p.inst, p.def) };
+    });
+    const id = units.map((u) => `${u.def.typeId}|${[...u.numbers.values()].join(',')}`).join('&');
     let s = library.get(id);
     if (!s) {
       const base = slug(def.typeId);
       const names = new Set([...library.values()].map((l) => l.name));
       let unique = base;
       for (let n = 2; names.has(unique); n++) unique = `${base}_${n}`;
-      s = { name: unique, pinType: 'passive', def, numbers, onBoard: footprints.has(inst.id) };
+      s = { name: unique, pinType: 'passive', units, onBoard: footprints.has(inst.id) };
       library.set(id, s);
     }
     return s;
   };
 
-  const instances = (ref: string): Out => ['instances', ['project', q(name), ['path', q(`/${root}`), ['reference', q(ref)], ['unit', 1]]]];
+  const instances = (ref: string, unit = 1): Out => ['instances', ['project', q(name), ['path', q(`/${root}`), ['reference', q(ref)], ['unit', unit]]]];
   const placed: Out[] = [];
   let power = 0;
   const powerSymbol = (lib: string, value: string, prefix: string, p: Point, id: string, hideValue = false): Out => {
@@ -489,6 +537,9 @@ export function buildSchematic({ circuit, name, title, resolve, footprints }: Sc
 
   for (const { inst, def } of parts) {
     const lib = symbolOf(inst, def);
+    const unit = unitOf(inst.id);
+    const numbers = lib.units[unit.number - 1]?.numbers;
+    const main = partOf.get(unit.ids[0] ?? inst.id) ?? { inst, def };
     const [x, y] = at(inst.position);
     // El giro de la aplicación va con el reloj y el de KiCad al revés; el espejo invierte el sentido.
     const angle = inst.flipped ? inst.rotation : (360 - inst.rotation) % 360;
@@ -496,7 +547,7 @@ export function buildSchematic({ circuit, name, title, resolve, footprints }: Sc
     const upright = inst.rotation === 90 || inst.rotation === 270;
     const ground = def.typeId === GROUND_TYPE;
     const ref = ground ? `#PWR${String(++power).padStart(2, '0')}` : (refs.get(inst.id) ?? inst.ref);
-    const value = ground ? 'GND' : kicadValue(def, inst);
+    const value = ground ? 'GND' : (fixed.get(main.inst.id)?.value ?? kicadValue(main.def, main.inst));
     // El texto gira con el símbolo: con 90° en una pieza girada se lee en horizontal.
     const textAngle = upright ? 90 : 0;
     const side = (text: string): number => box.x + box.width + 0.6 + (text.length * 0.55) / 2;
@@ -510,26 +561,27 @@ export function buildSchematic({ circuit, name, title, resolve, footprints }: Sc
       ['lib_id', q(`${LIB}:${lib.name}`)],
       ['at', x, y, angle],
       ...(inst.flipped ? [['mirror', 'y']] : []),
-      ['unit', 1],
+      ['unit', unit.number],
       ['in_bom', footprint ? 'yes' : 'no'],
       ['on_board', footprint || ground ? 'yes' : 'no'],
       ['dnp', 'no'],
       ['uuid', symbolUuid(name, inst.id)],
       field('Reference', ref, refAt, ground),
       field('Value', value, valueAt, false),
-      field('Footprint', footprint ? `${LIB}:${footprint}` : '', inst.position, true),
+      field('Footprint', footprint ?? '', inst.position, true),
       field('Datasheet', '~', inst.position, true),
       ...(ground ? [] : Object.entries(hiddenFields(inst)).map(([k, v]) => field(k, v, inst.position, true))),
-      ...def.pins.map((p): Out => ['pin', q(lib.numbers.get(p.id) ?? p.id), uuid(`${inst.id}|${p.id}`)]),
-      instances(ref),
+      ...(fixed.has(inst.id) ? [field(PINS_FIELD, JSON.stringify(Object.fromEntries(numbers ?? [])), inst.position, true)] : []),
+      ...def.pins.map((p): Out => ['pin', q(numbers?.get(p.id) ?? p.id), uuid(`${inst.id}|${p.id}`)]),
+      instances(ref, unit.number),
     ]);
   }
 
   // Tierras que faltan y la marca de alimentación, sobre una cualquiera.
-  let ground = [...library.values()].find((l) => l.def.typeId === GROUND_TYPE);
+  let ground = [...library.values()].find((l) => l.units[0]?.def.typeId === GROUND_TYPE);
   const groundDef = resolve(GROUND_TYPE);
   if (!ground && drawing.grounds.length > 0 && groundDef) {
-    ground = { name: slug(GROUND_TYPE), pinType: 'passive', def: groundDef, numbers: new Map([['G', '1']]), onBoard: true };
+    ground = { name: slug(GROUND_TYPE), pinType: 'passive', units: [{ def: groundDef, numbers: new Map([['G', '1']]) }], onBoard: true };
     library.set(GROUND_TYPE, ground);
   }
   for (const p of drawing.grounds) placed.push(powerSymbol(ground?.name ?? '', 'GND', '#PWR', p, `tierra|${key(p)}`));
@@ -569,6 +621,11 @@ export function buildSchematic({ circuit, name, title, resolve, footprints }: Sc
   ];
 
   // Nombres de red de KiCad, para la placa.
+  const labelsOf = new Map<string, string[]>();
+  for (const l of circuit.labels) {
+    const net = netOfEnd(l.attachedTo);
+    if (net !== undefined) labelsOf.set(net, [...(labelsOf.get(net) ?? []), labelText(l.name)]);
+  }
   const netNames = new Map<string, string>([[GROUND_NET, 'GND']]);
   for (const net of netlist.nets) {
     if (net.id === GROUND_NET) continue;
@@ -578,10 +635,15 @@ export function buildSchematic({ circuit, name, title, resolve, footprints }: Sc
     const onBoard = own.filter((p) => footprints.has(p.inst.id));
     const info = (onBoard.length > 0 ? onBoard : own).map((p) => {
       const pin = p.def.pins.find((d) => d.id === p.pinId);
-      return { ref: refs.get(p.inst.id) ?? '', name: pin ? pinLabel(pin) : p.pinId, number: symbolOf(p.inst, p.def).numbers.get(p.pinId) ?? p.pinId };
+      const unit = unitOf(p.inst.id);
+      // En un integrado de varias unidades KiCad nombra la unidad: «Net-(U4A-Y)».
+      const letter = unit.ids.length > 1 ? String.fromCodePoint(64 + unit.number) : '';
+      return { ref: `${refs.get(p.inst.id) ?? ''}${letter}`, name: (pin ? pinLabel(pin) : p.pinId).replaceAll('/', '{slash}').replaceAll(' ', '_'), number: numbersOf(p.inst, p.def).get(p.pinId) ?? p.pinId };
     });
     const [first] = info;
-    if (drawing.named.has(net.id)) netNames.set(net.id, `/${labelText(net.id)}`);
+    // Con varias etiquetas en la misma red, KiCad se queda con la primera por orden de letra.
+    const [label = labelText(net.id)] = (labelsOf.get(net.id) ?? []).sort((a, b) => (a < b ? -1 : 1));
+    if (drawing.named.has(net.id)) netNames.set(net.id, `/${label}`);
     else if (free && first) netNames.set(net.id, `unconnected-(${first.ref}-${first.name === first.number ? '' : `${first.name}-`}Pad${first.number})`);
     else netNames.set(net.id, autoNetName(info));
   }

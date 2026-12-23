@@ -1,6 +1,7 @@
 import type { LibraryPart, SymbolShapeData } from '@elab/schema';
 import { t } from '../../../app/i18n';
 import { PORT_TYPE } from '../../../app/blocks';
+import { boxSymbol } from '../../../app/user-parts';
 import type { LibPin, LibSymbol, Mm } from './reader';
 import { stableUuid } from './parts';
 import { atom, child, children, number, type Sexpr } from './sexpr';
@@ -109,25 +110,39 @@ export function genericPart(lib: LibSymbol, unit: number, style: number, scale: 
   const xs = shown.map(({ p }) => position(p).x);
   const ys = shown.map(({ p }) => position(p).y);
   const span = (v: readonly number[]): number => Math.min(400, Math.max(2, Math.max(...v) - Math.min(...v)));
-  const prefix = /^[A-Z]{1,4}/.exec(reference.toUpperCase())?.[0] ?? 'U';
   const base: Omit<LibraryPart, 'typeId'> = {
-    version: 1,
-    name: `${symbolName}${lib.units > 1 ? ` (${String.fromCodePoint(64 + unit)})` : ''}`.slice(0, 64) || 'KiCad',
-    refPrefix: prefix,
-    description: `${lib.description ? `${lib.description}. ` : ''}${t('Importada de KiCad, sin modelo de simulación.')}`.slice(0, 2000),
+    ...common(`${symbolName}${lib.units > 1 ? ` (${String.fromCodePoint(64 + unit)})` : ''}`, lib.description, reference, shown.map(({ id }) => id)),
     pins: shown.map(({ p, id }) => ({ id, label: (p.name === '~' || p.name === '' ? p.number : p.name).slice(0, 32), position: position(p) })),
     symbol: { width: span(xs), height: span(ys), shapes: drawn },
-    params: [],
-    model: {
-      kind: 'block',
-      circuit: {
-        components: shown.map(({ id }, i) => ({ id: `p${i + 1}`, typeId: PORT_TYPE, typeVersion: 1, ref: `P${i + 1}`, position: { x: 0, y: i * 2 }, rotation: 0, flipped: false, props: { name: id } })),
-        wires: [],
-        junctions: [],
-        labels: [],
-      },
-    },
   };
-  // El mismo símbolo da siempre el mismo tipo: importar dos veces no llena «Mis piezas».
-  return { part: { typeId: `user.kicad-${slug(symbolName)}-${stableUuid(JSON.stringify(base)).slice(0, 8)}`, ...base }, pinIds };
+  return { part: typed(symbolName, base), pinIds };
+}
+
+/** Lo que no depende del dibujo: nombre, descripción y el bloque vacío que hace de modelo. */
+const common = (name: string, description: string, reference: string, ids: readonly string[]): Omit<LibraryPart, 'typeId' | 'pins' | 'symbol'> => ({
+  version: 1,
+  name: name.slice(0, 64) || 'KiCad',
+  refPrefix: /^[A-Z]{1,4}/.exec(reference.toUpperCase())?.[0] ?? 'U',
+  description: `${description ? `${description}. ` : ''}${t('Importada de KiCad, sin modelo de simulación.')}`.slice(0, 2000),
+  params: [],
+  model: {
+    kind: 'block',
+    circuit: {
+      components: ids.map((id, i) => ({ id: `p${i + 1}`, typeId: PORT_TYPE, typeVersion: 1, ref: `P${i + 1}`, position: { x: 0, y: i * 2 }, rotation: 0, flipped: false, props: { name: id } })),
+      wires: [],
+      junctions: [],
+      labels: [],
+    },
+  },
+});
+
+/** El mismo símbolo da siempre el mismo tipo: importar dos veces no llena «Mis piezas». */
+const typed = (name: string, base: Omit<LibraryPart, 'typeId'>): LibraryPart => ({ typeId: `user.kicad-${slug(name)}-${stableUuid(JSON.stringify(base)).slice(0, 8)}`, ...base });
+
+/** Pieza propia para una huella sin símbolo: una caja con sus patillas a los dos lados. */
+export function genericBox(name: string, pins: readonly { readonly number: string; readonly name: string }[], description: string, reference: string): GenericPart {
+  const kept = pins.slice(0, MAX_PINS);
+  const box = boxSymbol(name, kept.map((p) => (p.name === '' || p.name === '~' || p.name === p.number ? p.number : `${p.number} ${p.name}`).slice(0, 32)));
+  const ids = box.pins.map((p) => p.id);
+  return { part: typed(name, { ...common(name, description, reference, ids), ...box }), pinIds: pins.map((_, i) => ids[i]) };
 }

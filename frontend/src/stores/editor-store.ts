@@ -4,7 +4,7 @@ import type { AnalogCircuit, AnalogResult, HeatOutcome } from '@elab/analog';
 import type { DebugPause, DeviceState, SupplySample } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
-import type { Circuit, CodeUnit, GridPoint, PracticeReport, Project, SimulationConfig, WireEnd } from '@elab/schema';
+import type { Circuit, CodeUnit, GridPoint, ImportedBoard, PracticeReport, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { registerParts, withLibrary } from '../app/user-parts';
 import { endPosition, orthogonalPath } from './circuit/geometry';
@@ -211,6 +211,8 @@ export interface EditorActions {
   /** Añade un circuito ya montado (con el programa de sus placas) en un solo paso del historial. */
   assemble(added: { readonly circuit: Circuit; readonly code: readonly CodeUnit[]; readonly simulation: SimulationConfig }): void;
   /** Vuelve al contenido de otra versión del proyecto (el circuito se puede deshacer). */
+  /** Pone o quita la placa importada de KiCad. */
+  setBoard(board: ImportedBoard | null): void;
   restore(version: Project): void;
   /** Lleva el proyecto al estado compartido con otra persona, sin tocar lo que se puede deshacer. */
   applyRemote(target: Project): void;
@@ -527,8 +529,10 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         const rebase = (h: History<Circuit>) => rebaseHistory(h, s.history.present, target.circuit, ctx.resolve);
         const history = rebase(s.history);
         const project: Project = { ...s.project, name: target.name, simulation: target.simulation, ...(target.code ? { code: target.code } : {}) };
+        if (target.board) project.board = target.board;
+        else delete project.board;
         const edited = history !== s.history;
-        const same = project.name === s.project.name && project.simulation === s.project.simulation && project.code === s.project.code;
+        const same = project.name === s.project.name && project.simulation === s.project.simulation && project.code === s.project.code && project.board === s.project.board;
         if (!edited && same) return;
         // Un cable a medio trazar se cancela si la otra persona borró la pieza de la que sale.
         const draft = s.draft && endPosition(history.present, s.draft.from, ctx.resolve) ? { ...s.draft, restore: s.draft.restore && rebase(s.draft.restore) } : null;
@@ -541,11 +545,19 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
           circuitRevision: edited ? s.circuitRevision + 1 : s.circuitRevision,
         });
       },
+      setBoard: (board) => {
+        const project = { ...get().project };
+        if (board) project.board = board;
+        else delete project.board;
+        set({ project, revision: get().revision + 1 });
+      },
       restore: (version) => {
         registerParts(version.library ?? []);
         get().cancelDraft();
         const s = get();
         const project: Project = { ...s.project, simulation: version.simulation, code: version.code ?? [], ...(version.report ? { report: version.report } : {}) };
+        if (version.board) project.board = version.board;
+        else delete project.board;
         set({
           project,
           history: push(s.history, version.circuit),

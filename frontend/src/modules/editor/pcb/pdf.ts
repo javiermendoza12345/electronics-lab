@@ -30,7 +30,8 @@ function primOps(p: Prim, h: number): string[] {
       const [first, ...rest] = p.pts as Point[];
       if (!first) return [];
       ops.push(`${X(first.x)} ${Y(first.y)} m`, ...rest.map((q) => `${X(q.x)} ${Y(q.y)} l`));
-      if (p.fill) ops.push(`${rgb(p.fill)} rg`, 'h B');
+      // Sin borde (grosor 0), solo el interior: en PDF un trazo de 0 es la línea más fina posible.
+      if (p.fill) ops.push(`${rgb(p.fill)} rg`, p.w > 0 ? 'h B' : 'h f');
       else ops.push(p.close ? 'h S' : 'S');
       return ops;
     }

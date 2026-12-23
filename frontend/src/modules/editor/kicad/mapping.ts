@@ -2,7 +2,7 @@ import { checkPropertyValue, parseEngineering, type ComponentDefinition, type Pr
 import type { ComponentInstance } from '@elab/schema';
 import { t } from '../../../app/i18n';
 import type { Resolver } from '../../../stores/circuit/geometry';
-import { PROPS_FIELD, TYPE_FIELD, kicadValue, pinNumbers } from './parts';
+import { PINS_FIELD, PROPS_FIELD, TYPE_FIELD, kicadValue, pinNumbers } from './parts';
 
 /**
  * Qué pieza del simulador corresponde a cada símbolo de KiCad. Se reconoce por el nombre en
@@ -37,7 +37,7 @@ export interface PartMatch {
 
 /** «4k7», «100nF», «4R7», «10uF/25V», «DC 5»: el número que representan, o null. */
 export function parseValue(text: string): number | null {
-  const clean = text.trim().replace(/^(dc|ac)\s*/i, '').split(/[\s/|;]+(?=\D|\d+\s*[vVwW%]|$)/)[0] ?? '';
+  const clean = text.trim().replace(/^(dc|ac)\s*/i, '').split(/[\s/|;]+(?=\D|\d[\d.,]*\s*[vVwW%]|$)/)[0] ?? '';
   const s = clean.replace(/[Ωω]/g, '').replace(/ohms?$/i, '').replace(/^(\d+)[rR](\d*)$/, (_, a: string, b: string) => `${a}.${b || '0'}`).replace(/meg/i, 'M');
   if (!/^[+-]?[\d.,]/.test(s)) return null;
   return parseEngineering(s) ?? parseEngineering(s.replace(/(hz|[fhvaw])$/i, ''));
@@ -230,20 +230,27 @@ function applyValue(def: ComponentDefinition, key: string, value: string, props:
   return undefined;
 }
 
+/** Campo oculto con un objeto JSON; vacío si falta o está mal. */
+function jsonField(part: KicadPart, name: string): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(part.fields[name] ?? '{}');
+    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Pieza que salió de Electronics Lab: vuelve tal cual, con lo que se haya cambiado en su valor. */
 function matchOwn(part: KicadPart, resolve: Resolver): PartMatch | null {
   const def = resolve(part.fields[TYPE_FIELD] ?? '');
   if (!def) return null;
-  let saved: unknown = {};
-  try {
-    saved = JSON.parse(part.fields[PROPS_FIELD] ?? '{}');
-  } catch {
-    // Campo tocado a mano: se queda con los valores por defecto y el del símbolo.
-  }
-  const props = { ...defaults(def), ...validProps(def, (saved ?? {}) as Record<string, unknown>) };
+  // Campo tocado a mano: se queda con los valores por defecto y el del símbolo.
+  const saved = jsonField(part, PROPS_FIELD);
+  const props = { ...defaults(def), ...validProps(def, saved) };
   const before = kicadValue(def, { props } as ComponentInstance);
   const note = def.valueProperty !== undefined && part.value !== before ? applyValue(def, def.valueProperty, part.value, props) : undefined;
-  const pins = new Map([...pinNumbers(def, props)].map(([id, number]) => [number, id] as const));
+  const fixed = jsonField(part, PINS_FIELD);
+  const pins = new Map([...pinNumbers(def, props)].map(([id, number]) => [typeof fixed[id] === 'string' ? fixed[id] : number, id] as const));
   return { typeId: def.typeId, pins, props, ...(note ? { note } : {}) };
 }
 

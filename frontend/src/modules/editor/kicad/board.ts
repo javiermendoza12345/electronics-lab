@@ -19,7 +19,9 @@ import { q, writeSexpr, type Out } from './sexpr';
  */
 
 const PCB_VERSION = '20221018';
+/** KiCad pone aquí su nombre al guardar: así se sabe si alguien ha tocado la placa. */
 const GENERATOR = 'electronics_lab';
+export const isUntouched = (text: string): boolean => new RegExp(String.raw`\(generator "?${GENERATOR}\b`).test(text.slice(0, 500));
 /** Sitio de la esquina de la placa en la hoja, en mm (múltiplo de la rejilla). */
 const ORIGIN_MM = 50.8;
 

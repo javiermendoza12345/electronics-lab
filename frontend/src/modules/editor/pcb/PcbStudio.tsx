@@ -1,14 +1,20 @@
-import { AlertTriangle, CheckCircle2, CircleX, Download, ExternalLink, Undo2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import type { Circuit } from '@elab/schema';
+import { AlertTriangle, CheckCircle2, CircleX, Download, ExternalLink, Trash2, Undo2, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Circuit, ImportedBoard } from '@elab/schema';
 import { resolveType } from '../../../app/catalog';
 import { t } from '../../../app/i18n';
 import { downloadText } from '../../../storage';
+import { checkBoard } from '../kicad/board-check';
+import { joinBoard, openBoard, type OpenBoard } from '../kicad/board-file';
+import { boardLayout } from '../kicad/board-layout';
+import { boardFootprints } from '../kicad/board-return';
+import { kicadErrorText } from '../kicad/import';
+import { readBoardFile } from '../kicad/open';
 import { Modal } from '../parts/Modal';
 import { bomCsv, bomTotal, buildBom, loadUserPrices, saveUserPrices, unitPrice, type BomLine, type UserPrices } from './bom';
 import { fmtMm, runDrc, type DrcIssue, type DrcReport } from './drc';
 import { safeName } from './gerber';
-import { pcbLayout, type PcbLayout } from './layout';
+import { PITCH_MM, pcbLayout, type PcbLayout } from './layout';
 import { SUPPLIERS, type SupplierId } from './prices';
 import { PCB_RULES, processLabel, type PcbProcess, type PcbRules } from './rules';
 import { PcbPreview, type PreviewLayers } from './PcbPreview';
@@ -153,19 +159,136 @@ function BomTable({ lines, name }: { readonly lines: readonly BomLine[]; readonl
   );
 }
 
-/** Ventana de diseño de placa: una o dos caras, revisión de reglas y lista de materiales. */
-export default function PcbStudio({ circuit, name, onClose, onOutput }: { readonly circuit: Circuit; readonly name: string; readonly onClose: () => void; readonly onOutput: (kind: PcbOutput, layout: PcbLayout, rules: PcbRules) => void }) {
+/** Los fallos de fabricación y, si la placa es importada, lo que no coincide con el circuito. */
+function withCircuit(report: DrcReport, imported: { readonly open: OpenBoard; readonly layout: PcbLayout } | null, circuit: Circuit): DrcReport {
+  if (!imported) return report;
+  const { board } = imported.layout;
+  const issues = [...checkBoard(imported.open, circuit, resolveType, { x: board.x + board.width / 2, y: board.y + board.height / 2 }), ...report.issues];
+  issues.sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'));
+  return { ...report, issues };
+}
+
+type Source = 'kicad' | 'auto';
+
+/** Placa importada ya leída; `error` si el proyecto trae una que no se puede abrir. */
+function useOpenBoard(board: ImportedBoard | undefined): { readonly open: OpenBoard | null; readonly error: string | null } {
+  const [state, setState] = useState<{ readonly of?: ImportedBoard; readonly open: OpenBoard | null; readonly error: string | null }>({ open: null, error: null });
+  useEffect(() => {
+    if (!board) return;
+    let live = true;
+    openBoard(board)
+      .then((open) => live && setState({ of: board, open, error: null }))
+      .catch((e: unknown) => live && setState({ of: board, open: null, error: kicadErrorText(e) }));
+    return () => {
+      live = false;
+    };
+  }, [board]);
+  return board && state.of === board ? state : { open: null, error: null };
+}
+
+/** Traer, cambiar o quitar la placa hecha en KiCad. */
+function BoardFile({ circuit, board, onBoard }: { readonly circuit: Circuit; readonly board: ImportedBoard | undefined; readonly onBoard: (b: ImportedBoard | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<ImportedBoard | null>(null);
+  const read = async (files: readonly File[]) => {
+    const file = await readBoardFile(files);
+    if (!file.ok) {
+      setError(file.message);
+      return;
+    }
+    try {
+      onBoard(await joinBoard(file.text, file.name, circuit, resolveType, board));
+      setError(null);
+      setRemoved(null);
+    } catch (e) {
+      setError(kicadErrorText(e));
+    }
+  };
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept=".kicad_pcb,.zip,application/zip"
+        className="hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        data-testid="import-board-input"
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = '';
+          if (files.length > 0) void read(files);
+        }}
+      />
+      <button type="button" className="btn-secondary flex items-center gap-1 px-2 py-0.5" title={t('Un archivo .kicad_pcb o el ZIP de la carpeta del proyecto')} onClick={() => input.current?.click()}>
+        <Upload size={13} /> {board ? t('Actualizar desde KiCad') : t('Traer placa de KiCad')}
+      </button>
+      {board ? (
+        <button
+          type="button"
+          className="btn-secondary flex items-center gap-1 px-2 py-0.5"
+          onClick={() => {
+            setRemoved(board);
+            onBoard(null);
+          }}
+        >
+          <Trash2 size={13} /> {t('Quitar la placa')}
+        </button>
+      ) : null}
+      {removed && !board ? (
+        <output className="flex items-center gap-1 text-slate-600">
+          {t('Placa quitada del proyecto.')}
+          <button type="button" className="flex items-center gap-1 text-blue-700 underline" onClick={() => onBoard(removed)}>
+            <Undo2 size={12} /> {t('Deshacer')}
+          </button>
+        </output>
+      ) : null}
+      {error === null ? null : (
+        <p role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export interface PcbStudioProps {
+  readonly circuit: Circuit;
+  readonly name: string;
+  /** Placa hecha en KiCad, si el proyecto la tiene. */
+  readonly board: ImportedBoard | undefined;
+  readonly onBoard: (board: ImportedBoard | null) => void;
+  readonly onClose: () => void;
+  readonly onOutput: (kind: PcbOutput, layout: PcbLayout, rules: PcbRules, board?: OpenBoard) => void;
+}
+
+/** Ventana de diseño de placa: una o dos caras (o la que viene de KiCad), revisión de reglas y lista de materiales. */
+export default function PcbStudio({ circuit, name, board, onBoard, onClose, onOutput }: PcbStudioProps) {
   const [sides, setSides] = useState<1 | 2>(2);
   const [plane, setPlane] = useState(true);
   const [process, setProcess] = useState<PcbProcess>('fab');
   const [tab, setTab] = useState<'drc' | 'bom'>('drc');
   const [selected, setSelected] = useState<DrcIssue | null>(null);
-  const [layers, setLayers] = useState<PreviewLayers>({ top: true, bottom: true, silk: true });
+  const [layers, setLayers] = useState<PreviewLayers>({ top: true, bottom: true, silk: true, inner: true });
+  const [source, setSource] = useState<Source>('kicad');
+  const { open, error } = useOpenBoard(board);
   const rules = PCB_RULES[process];
-  const layout = useMemo(() => pcbLayout(circuit, resolveType, { sides, plane, rules }), [circuit, sides, plane, rules]);
-  const report = useMemo(() => runDrc(layout, rules), [layout, rules]);
-  const bom = useMemo(() => buildBom(circuit, resolveType), [circuit]);
+  const imported = useMemo(() => (open && source === 'kicad' ? { open, layout: boardLayout(open, circuit, resolveType) } : null), [open, source, circuit]);
+  /** Mientras se lee la placa importada no se traza otra. */
+  const loading = board !== undefined && source === 'kicad' && !open && error === null;
+  const layout = useMemo(() => imported?.layout ?? (loading ? null : pcbLayout(circuit, resolveType, { sides, plane, rules })), [imported, loading, circuit, sides, plane, rules]);
+  const report = useMemo(() => (layout ? withCircuit(runDrc(layout, rules), imported, circuit) : null), [layout, imported, circuit, rules]);
+  const bom = useMemo(() => buildBom(circuit, resolveType, imported ? boardFootprints(imported.open) : undefined), [circuit, imported]);
+  if (!layout || !report)
+    return (
+      <Modal wide title={t('Diseño de placa')} onClose={onClose}>
+        <output className="text-sm text-slate-600">{t('Leyendo la placa de KiCad…')}</output>
+      </Modal>
+    );
   const grounded = layout.pads.some((p) => p.net === '0');
+  const inner = layout.imported?.inner.length ?? 0;
+  const output = (kind: PcbOutput) => onOutput(kind, layout, rules, imported?.open);
 
   const layerBox = (key: keyof PreviewLayers, label: string, color: string) => (
     <label className="flex items-center gap-1">
@@ -190,23 +313,39 @@ export default function PcbStudio({ circuit, name, onClose, onOutput }: { readon
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('3d', layout, rules)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => output('3d')}>
             {t('Ver en 3D')}
           </button>
-          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('pdf', layout, rules)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => output('pdf')}>
             {t('PDF para calcar')}
           </button>
-          <button type="button" className="btn-secondary px-3 py-1" onClick={() => onOutput('kicad', layout, rules)}>
+          <button type="button" className="btn-secondary px-3 py-1" onClick={() => output('kicad')}>
             {t('Proyecto de KiCad')}
           </button>
-          <button type="button" className="btn-primary px-3 py-1" onClick={() => onOutput('gerber', layout, rules)}>
+          <button type="button" className="btn-primary px-3 py-1" onClick={() => output('gerber')}>
             {t('Gerber para fabricar')}
           </button>
         </>
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <label className="flex items-center gap-1">
+        {board ? (
+          <label className="flex items-center gap-1">
+            {t('Placa')}
+            <select
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value as Source);
+                setSelected(null);
+              }}
+              className="max-w-52 rounded border border-slate-300 bg-transparent px-1 py-0.5"
+            >
+              <option value="kicad">{t('De KiCad: {0}', { 0: board.name })}</option>
+              <option value="auto">{t('Trazado automático')}</option>
+            </select>
+          </label>
+        ) : null}
+        {imported ? null : <label className="flex items-center gap-1">
           {t('Caras')}
           <select
             value={sides}
@@ -219,7 +358,7 @@ export default function PcbStudio({ circuit, name, onClose, onOutput }: { readon
             <option value={1}>{t('Una cara')}</option>
             <option value={2}>{t('Dos caras')}</option>
           </select>
-        </label>
+        </label>}
         <label className="flex items-center gap-1">
           {t('Fabricación')}
           <select
@@ -237,7 +376,7 @@ export default function PcbStudio({ circuit, name, onClose, onOutput }: { readon
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-1" title={grounded ? undefined : t('El circuito no tiene ninguna tierra')}>
+        {imported ? null : <label className="flex items-center gap-1" title={grounded ? undefined : t('El circuito no tiene ninguna tierra')}>
           <input
             type="checkbox"
             checked={plane && sides === 2 && grounded}
@@ -248,17 +387,34 @@ export default function PcbStudio({ circuit, name, onClose, onOutput }: { readon
             }}
           />
           {t('Plano de tierra')}
-        </label>
+        </label>}
         <span className="text-slate-500">
-          {t('{0} × {1} mm · {2} vías · {3} puentes', { 0: fmtMm(layout.board.width * 2.54), 1: fmtMm(layout.board.height * 2.54), 2: layout.vias.length, 3: layout.jumpers.length })}
+          {imported
+            ? t('{0} × {1} mm · {2} capas · {3} vías', { 0: fmtMm(layout.board.width * PITCH_MM), 1: fmtMm(layout.board.height * PITCH_MM), 2: inner + 2, 3: layout.vias.length })
+            : t('{0} × {1} mm · {2} vías · {3} puentes', { 0: fmtMm(layout.board.width * PITCH_MM), 1: fmtMm(layout.board.height * PITCH_MM), 2: layout.vias.length, 3: layout.jumpers.length })}
         </span>
+        <BoardFile
+          circuit={circuit}
+          board={board}
+          onBoard={(b) => {
+            onBoard(b);
+            setSource('kicad');
+            setSelected(null);
+          }}
+        />
+        {error === null ? null : (
+          <p role="alert" className="text-red-700">
+            {t('No se ha podido abrir la placa guardada: {0}', { 0: error })}
+          </p>
+        )}
       </div>
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
         <div>
           <PcbPreview layout={layout} name={name} layers={layers} issues={report.issues} selected={selected} />
           <div className="mt-2 flex flex-wrap gap-3 text-xs">
-            {sides === 2 ? layerBox('top', t('Cobre de arriba'), '#dc2626') : null}
+            {layout.sides === 2 ? layerBox('top', t('Cobre de arriba'), '#dc2626') : null}
             {layerBox('bottom', t('Cobre de abajo'), '#2563eb')}
+            {inner > 0 ? layerBox('inner', t('Capas interiores'), '#a16207') : null}
             {layerBox('silk', t('Piezas'), '#e2e8f0')}
           </div>
         </div>

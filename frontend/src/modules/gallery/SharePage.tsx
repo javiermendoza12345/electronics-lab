@@ -2,7 +2,7 @@ import type { Project } from '@elab/schema';
 import { ExternalLink, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { collectionHref } from '../../app/router';
-import { appUrl, encodeShare, shareUrl } from '../../app/share';
+import { appUrl, encodeShare, shareUrl, withoutBoard } from '../../app/share';
 import { t } from '../../app/i18n';
 import { AppHeader } from '../../components/AppHeader';
 import { savedName, saveName } from '../../collab/registry';
@@ -81,7 +81,7 @@ export function SharePage({ projectId }: { readonly projectId: string | null }) 
     run(async () => {
       const [project] = await load(ids);
       if (!project) return;
-      const file = await projects().exportText(project);
+      const file = await projects().exportText(withoutBoard(project));
       const proposal = proposalUrl({ title: title.trim() || project.name, author: author.trim(), description: description.trim() }, shareUrl(await encodeShare(file)));
       if (proposal.attach) {
         downloadText(exportFileName(project.name), file);

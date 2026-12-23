@@ -1534,6 +1534,61 @@
             "additionalProperties": false
           }
         },
+        "board": {
+          "type": "object",
+          "properties": {
+            "format": {
+              "type": "string",
+              "const": "kicad_pcb"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 4000000,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "links": {
+              "maxItems": 20000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "componentId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  },
+                  "pinId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "pad": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "componentId",
+                  "pinId",
+                  "pad"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "format",
+            "name",
+            "data",
+            "links"
+          ],
+          "additionalProperties": false
+        },
         "simulation": {
           "type": "object",
           "properties": {

@@ -1,5 +1,5 @@
 import type { Point } from '../../../stores/circuit/geometry';
-import { PITCH_MM, type PcbLayout } from './layout';
+import { PITCH_MM, type PcbInnerLayer, type PcbLayout, type PcbVia } from './layout';
 import { PLANE_BRUSH_MM } from './plane';
 import { TRACE_MM, drillGroups, sideOf } from './sheets';
 import { layoutSilk } from './silk';
@@ -71,6 +71,17 @@ class Layer {
     for (const [x, y] of rest) this.body.push(`X${f6(x)}Y${f6(y)}D01*`);
   }
 
+  /** Superficie llena de cobre (una región), con su contorno repasado si se pide engordarla. */
+  region(polygon: readonly [number, number][], grow = 0): void {
+    const [first] = polygon;
+    if (!first || polygon.length < 3) return;
+    const closed = [...polygon, first];
+    if (grow > 0) this.line(2 * grow, closed);
+    // La apertura elegida no influye en una región, pero algunos visores exigen que haya una.
+    if (this.current < 0) this.aperture(0.1);
+    this.body.push('G36*', `X${f6(first[0])}Y${f6(first[1])}D02*`, ...closed.slice(1).map(([x, y]) => `X${f6(x)}Y${f6(y)}D01*`), 'G37*');
+  }
+
   text(): string {
     const head = [
       '%TF.GenerationSoftware,Electronics Lab,Electronics Lab,1*%',
@@ -124,8 +135,27 @@ export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
   const at = mapper(layout);
   const base = safeName(name);
 
+  const { imported } = layout;
+  const pads = (l: Layer, side?: 'top' | 'bottom') => {
+    for (const p of layout.pads) {
+      if (side && p.layers && !p.layers.includes(side)) continue;
+      // En las capas interiores solo aparecen los que atraviesan la placa.
+      if (!side && p.drill === 0) continue;
+      if (p.shape) for (const poly of p.shape) l.region(poly.map(at));
+      else l.flash(p.diameter, at(p));
+    }
+  };
+  const inner = (layer: PcbInnerLayer, i: number) => {
+    const l = new Layer(`Copper,L${i + 2},Inr`);
+    for (const f of layer.fills) l.region(f.pts.map(at));
+    for (const s of layer.traces) l.line(s.width ?? TRACE_MM, [at(s.a), at(s.b)]);
+    pads(l);
+    for (const v of layer.vias) l.flash(v.diameter, at(v));
+    return l;
+  };
   const copper = (side: 'top' | 'bottom', fileFunction: string) => {
     const l = new Layer(fileFunction);
+    for (const f of imported?.fills ?? []) if (f.layer === side) l.region(f.pts.map(at));
     const { plane, traces } = sideOf(layout, side);
     for (const s of [...(plane?.runs ?? []), ...(plane?.spokes ?? [])]) {
       // Una pasada de una sola celda es un punto, no un trazo.
@@ -133,23 +163,36 @@ export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
       else l.line(PLANE_BRUSH_MM, [at(s.a), at(s.b)]);
     }
     for (const s of traces) l.line(s.width ?? TRACE_MM, [at(s.a), at(s.b)]);
-    for (const p of [...layout.pads, ...layout.vias]) l.flash(p.diameter, at(p));
+    pads(l, side);
+    for (const v of layout.vias) if (!v.layers || v.layers.includes(side)) l.flash(v.diameter, at(v));
     return l;
   };
 
   const mask = (side: 'Bot' | 'Top') => {
     const l = new Layer(`Soldermask,${side}`, 'Negative');
-    for (const p of layout.pads) l.flash(p.diameter + 2 * MASK_MARGIN_MM, at(p));
+    const face = side === 'Bot' ? 'bottom' : 'top';
+    for (const p of layout.pads) {
+      if (p.mask && !p.mask.includes(face)) continue;
+      const margin = p.margin ?? MASK_MARGIN_MM;
+      if (p.shape && p.shape.length > 0) for (const poly of p.shape) l.region(poly.map(at), margin);
+      else l.flash((p.diameter || p.drill) + 2 * margin, at(p));
+    }
+    for (const o of imported?.openings ?? []) if (o.side === face) l.region(o.pts.map(at));
     return l;
   };
 
   const silk = new Layer('Legend,Top');
+  const silkBottom = new Layer('Legend,Bot');
   const texts = (t: string, x: number, y: number, size: number, anchor: 'start' | 'middle') => {
     for (const s of strokeText(t, x, y, size, anchor)) silk.line(SILK_MM, s);
   };
   for (const part of layoutSilk(layout)) {
     for (const s of part.shapes) {
-      if (s.t === 'poly') silk.line(SILK_MM, s.close ? [...s.pts, s.pts[0] as Point].map(at) : s.pts.map(at));
+      if (s.t === 'poly') {
+        const l = s.side === 'bottom' ? silkBottom : silk;
+        if (s.fill) l.region(s.pts.map(at));
+        if (s.width !== 0) l.line(s.width ?? SILK_MM, s.close ? [...s.pts, s.pts[0] as Point].map(at) : s.pts.map(at));
+      }
       else if (s.t === 'circle') {
         const pts: [number, number][] = [];
         for (let i = 0; i <= 32; i++) pts.push(at({ x: s.c.x + Math.cos((i / 32) * 2 * Math.PI) * s.r, y: s.c.y + Math.sin((i / 32) * 2 * Math.PI) * s.r }));
@@ -184,14 +227,17 @@ export function gerberFiles(layout: PcbLayout, name: string): GerberFile[] {
   }
 
   const edge = new Layer('Profile,NP');
-  edge.line(EDGE_MM, outlinePts(layout, at));
+  if (imported) for (const o of imported.outline) edge.line(EDGE_MM, [...o.pts, o.pts[0] as Point].map(at));
+  else edge.line(EDGE_MM, outlinePts(layout, at));
 
   return [
     ...(layout.sides === 2 ? [{ name: `${base}-F_Cu.gtl`, text: copper('top', 'Copper,L1,Top').text() }] : []),
-    { name: `${base}-B_Cu.gbl`, text: copper('bottom', layout.sides === 2 ? 'Copper,L2,Bot' : 'Copper,L1,Bot').text() },
+    { name: `${base}-B_Cu.gbl`, text: copper('bottom', layout.sides === 2 ? `Copper,L${(imported?.inner.length ?? 0) + 2},Bot` : 'Copper,L1,Bot').text() },
+    ...(imported?.inner ?? []).map((l, i) => ({ name: `${base}-${l.name.replace('.', '_')}.g${i + 1}`, text: inner(l, i).text() })),
     { name: `${base}-B_Mask.gbs`, text: mask('Bot').text() },
     { name: `${base}-F_Mask.gts`, text: mask('Top').text() },
     { name: `${base}-F_Silkscreen.gto`, text: silk.text() },
+    ...(imported ? [{ name: `${base}-B_Silkscreen.gbo`, text: silkBottom.text() }] : []),
     { name: `${base}-Edge_Cuts.gm1`, text: edge.text() },
     { name: `${base}.drl`, text: excellon(layout, at) },
     { name: 'LEEME.txt', text: readme(layout, name, base) },
@@ -206,10 +252,11 @@ function excellon(layout: PcbLayout, at: (p: Point) => [number, number]): string
   out.push('%', 'G90', 'G05');
   groups.forEach((g, i) => {
     out.push(`T${i + 1}`);
-    for (const p of [...layout.pads, ...layout.vias])
+    for (const p of [...layout.pads, ...layout.vias.map((v): PcbVia & { readonly slot?: Point } => v)])
       if (p.drill === g.drill) {
-        const [x, y] = at(p);
-        out.push(`X${mm3(x)}Y${mm3(y)}`);
+        const { slot } = p;
+        const xy = (q: Point): string => at(q).map((v, i) => `${'XY'[i]}${mm3(v)}`).join('');
+        out.push(slot ? `${xy({ x: p.x - slot.x, y: p.y - slot.y })}G85${xy({ x: p.x + slot.x, y: p.y + slot.y })}` : xy(p));
       }
   });
   out.push('T0', 'M30', '');
@@ -221,19 +268,22 @@ const dec = (v: number): string => (Math.round(v * 10) / 10).toString().replace(
 function readme(layout: PcbLayout, name: string, base: string): string {
   const w = layout.board.width * PITCH_MM;
   const h = layout.board.height * PITCH_MM;
+  const layers = 2 + (layout.imported?.inner.length ?? 0);
   return [
     `${name}: archivos para fabricar la placa`,
     '',
     layout.sides === 2
-      ? `Placa de dos caras de ${dec(w)} x ${dec(h)} mm. Al pedirla: 2 capas, espesor 1,6 mm, cobre 1 oz.`
+      ? `Placa de ${layers > 2 ? `${layers} capas` : 'dos caras'} de ${dec(w)} x ${dec(h)} mm. Al pedirla: ${layers} capas, espesor 1,6 mm, cobre 1 oz.`
       : `Placa de una cara de ${dec(w)} x ${dec(h)} mm. Al pedirla: 1 capa, espesor 1,6 mm, cobre 1 oz.`,
     'Sube este ZIP tal cual; el fabricante reconoce cada capa por su extensión.',
     '',
     ...(layout.sides === 2 ? [`${base}-F_Cu.gtl          cobre (cara de arriba)`] : []),
     `${base}-B_Cu.gbl          cobre (cara de abajo${layout.plane ? ', con plano de tierra' : ''})`,
+    ...(layout.imported?.inner ?? []).map((l, i) => `${base}-${l.name.replace('.', '_')}.g${i + 1}         cobre interior ${i + 1}`),
     `${base}-B_Mask.gbs        máscara de soldadura de abajo`,
     `${base}-F_Mask.gts        máscara de soldadura de arriba`,
     `${base}-F_Silkscreen.gto  serigrafía (cara de las piezas)`,
+    ...(layout.imported ? [`${base}-B_Silkscreen.gbo  serigrafía de abajo`] : []),
     `${base}-Edge_Cuts.gm1     contorno de la placa`,
     `${base}.drl               taladros (Excellon, mm): ${drillGroups(layout)
       .map((g) => `${g.count} de ${dec(g.drill)} mm`)

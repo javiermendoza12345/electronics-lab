@@ -24,7 +24,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - Exportar a imagen PNG o a SVG.
 - **Montaje en protoboard paso a paso**: coloca el circuito en una protoboard real y guía el montaje cable por cable, con el agujero de cada patilla.
 - Informe de práctica en PDF con esquema, materiales, mediciones, gráficas y conclusiones.
-- Exportar a KiCad (esquema y placa) e importar esquemas de KiCad 6 o posterior.
+- Exportar a KiCad (esquema y placa) e importar proyectos de KiCad 6 o posterior, con su placa.
 
 <table>
   <tr>

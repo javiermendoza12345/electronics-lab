@@ -6,6 +6,7 @@ import { routeDouble } from './double';
 import { DRILL_WIRE_MM, PAD_MM, placeFootprint, type PlacedFootprint } from './footprints';
 import type { GroundPlane } from './plane';
 import { PCB_RULES, type PcbRules } from './rules';
+import type { PartSilk } from './silk';
 
 /**
  * Diseño de placa de una cara (cobre abajo, piezas arriba) a partir del esquema.
@@ -52,7 +53,18 @@ export interface PcbPad {
   readonly pins: readonly string[];
   /** Diámetro del pad y del agujero, en mm. */
   readonly diameter: number;
+  /** 0 en los pads de superficie, que no llevan agujero. */
   readonly drill: number;
+  /** Solo en placas importadas. Cobre, si no es un círculo: uno o varios polígonos en la placa. */
+  readonly shape?: readonly (readonly Point[])[];
+  /** Caras con cobre (sin indicar, todas las de la placa). */
+  readonly layers?: readonly ('top' | 'bottom')[];
+  /** Caras con la máscara abierta (sin indicar, las dos). */
+  readonly mask?: readonly ('top' | 'bottom')[];
+  /** Lo que la máscara se separa del cobre, en mm (sin indicar, el de la aplicación). */
+  readonly margin?: number;
+  /** Agujero alargado: del centro a su extremo. */
+  readonly slot?: Point;
 }
 
 export interface PcbSegment {
@@ -72,6 +84,34 @@ export interface PcbVia {
   readonly net: string;
   readonly diameter: number;
   readonly drill: number;
+  /** Vía ciega o enterrada (placas importadas): caras a las que llega. */
+  readonly layers?: readonly ('top' | 'bottom')[];
+}
+
+/** Relleno de cobre de una zona. */
+export interface PcbFill {
+  readonly net: string;
+  readonly pts: readonly Point[];
+}
+
+export interface PcbInnerLayer {
+  readonly name: string;
+  readonly traces: readonly PcbSegment[];
+  readonly fills: readonly PcbFill[];
+  /** Vías que llegan a esta capa. */
+  readonly vias: readonly PcbVia[];
+}
+
+/** Lo que una placa importada trae hecho y la aplicación no traza. */
+export interface ImportedArt {
+  readonly outline: readonly { readonly pts: readonly Point[]; readonly hole: boolean }[];
+  readonly fills: readonly (PcbFill & { readonly layer: 'top' | 'bottom' })[];
+  readonly inner: readonly PcbInnerLayer[];
+  /** Ventanas de la máscara de soldadura que no son de un pad. */
+  readonly openings: readonly { readonly side: 'top' | 'bottom'; readonly pts: readonly Point[] }[];
+  readonly silk: readonly PartSilk[];
+  /** Referencias de las piezas soldadas por la cara de abajo. */
+  readonly under: ReadonlySet<string>;
 }
 
 export interface PcbJumper {
@@ -97,6 +137,8 @@ export interface PcbLayout {
   /** Contorno de la placa, en unidades de rejilla (con margen). */
   readonly board: Rect;
   readonly sides: 1 | 2;
+  /** Contorno, zonas y serigrafía de una placa hecha en KiCad. */
+  readonly imported?: ImportedArt;
   readonly vias: readonly PcbVia[];
   /** Relleno de tierra de la cara de abajo. */
   readonly plane?: GroundPlane;

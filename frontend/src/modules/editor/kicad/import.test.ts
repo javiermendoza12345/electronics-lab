@@ -87,7 +87,7 @@ describe('importar esquemas de KiCad', () => {
         return kicadErrorText(e);
       }
     };
-    expect(why('(kicad_pcb (version 20221018))')).toContain('Es una placa');
+    expect(why('(kicad_pcb (version 20221018))')).toContain('contiene una placa');
     expect(why('EESchema Schematic File Version 4')).toContain('dañado');
     expect(why('(otra_cosa)')).toContain('KiCad 6 o posterior');
     expect(why(DIVIDER.slice(0, -40))).toContain('cortado');
@@ -109,7 +109,7 @@ describe('abrir los archivos elegidos', () => {
       const r = await openKicad([f], resolve);
       return r.ok ? '' : r.message;
     };
-    expect(await message(file('a.kicad_pcb', '(kicad_pcb)'))).toContain('Es una placa');
+    expect(await message(file('a.kicad_pcb', '(kicad_pcb)'))).toContain('está vacía');
     expect(await message(file('a.sch', 'EESchema'))).toContain('KiCad 5');
     expect(await message(file('a.zip', zip([{ name: 'a.txt', data: enc.encode('x') }])))).toContain('ningún esquema');
     expect(await message(file('a.zip', zip([{ name: 'a.kicad_sch', data: enc.encode(DIVIDER) }]).slice(0, 900)))).toContain('ZIP');
