@@ -75,7 +75,10 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
           <Play size={14} /> {t('Ejecutar')}
         </button>
       )}
-      <output className="font-mono text-xs text-slate-500">{liveStatus(live)}</output>
+      {/* Se recorta en vez de saltar de línea: si la barra cambiara de alto, los mandos se moverían bajo el puntero. */}
+      <output className="min-w-0 flex-1 basis-60 truncate font-mono text-xs text-slate-500" title={liveStatus(live) ?? undefined}>
+        {liveStatus(live)}
+      </output>
     </>
   );
 }
@@ -310,7 +313,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   type="button"
                   disabled={!running}
                   aria-pressed={down}
-                  onPointerDown={() => controls.press(c.id, true)}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    controls.press(c.id, true);
+                  }}
                   onPointerUp={release}
                   onPointerLeave={release}
                   onKeyDown={(e) => {
@@ -361,7 +367,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   type="button"
                   disabled={!running}
                   aria-pressed={down}
-                  onPointerDown={() => controls.press(swKey, true)}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    controls.press(swKey, true);
+                  }}
                   onPointerUp={() => down && controls.press(swKey, false)}
                   onPointerLeave={() => down && controls.press(swKey, false)}
                   className={`rounded border px-2 py-1 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}

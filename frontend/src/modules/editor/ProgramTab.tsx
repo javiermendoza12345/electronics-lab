@@ -97,7 +97,7 @@ function ProgramTools(props: ToolsProps) {
           </button>
         </div>
         <p className="text-slate-500">
-          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, lcd_i2c, ssd1306 y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado.')}{' '}
+          {t('MicroPython 1.26.1 real, dentro del navegador. Módulos de la placa: machine, neopixel, dht, onewire, ds18x20, lcd_i2c, ssd1306, mpu6050, ds3231, mfrc522 y asyncio. El procesador no se emula: el tiempo de cada instrucción es aproximado.')}{' '}
           {board.wifi
             ? t('El WiFi es una red simulada, sin salida a Internet: con network, socket, requests y umqtt. Mírala en la pestaña WiFi. No hay Bluetooth.')
             : t('Esta placa no tiene WiFi ni Bluetooth.')}
@@ -224,7 +224,7 @@ function ExamplePicker({ boardId, boardRef, board, onLoad }: Pick<TabProps, 'boa
 }
 
 const COMPILER_DOWNLOAD_MB = 6;
-const AVAILABLE_LIBRARIES = t('Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT, Adafruit_NeoPixel, Adafruit_GFX y Adafruit_SSD1306');
+const AVAILABLE_LIBRARIES = t('Servo, LiquidCrystal_I2C, LiquidCrystal, Wire, SPI, SoftwareSerial, EEPROM, Stepper, DHT, OneWire, DallasTemperature, Keypad, MFRC522, Adafruit_MPU6050, RTClib, Adafruit_NeoPixel, Adafruit_GFX y Adafruit_SSD1306');
 const NO_DIAGNOSTICS: readonly CodeDiagnostic[] = [];
 
 function editorDiagnostics(compile: BoardCompile | undefined): readonly CodeDiagnostic[] {

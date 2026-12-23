@@ -201,6 +201,10 @@ export class MicroPythonChip implements Chip {
     return this.#byName.get(pin)?.analog;
   }
 
+  get exchanging(): boolean {
+    return this.#spiLevels.size > 0;
+  }
+
   outputLevel(pin: string): boolean | undefined {
     const spi = this.#spiLevels.get(pin);
     if (spi !== undefined) return spi;

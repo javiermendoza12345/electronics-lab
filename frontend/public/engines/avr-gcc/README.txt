@@ -10,10 +10,13 @@ Licencias (textos en licenses/):
   sujetos a la GPL (GCC-RUNTIME-LIBRARY-EXCEPTION-3.1.txt).
 - GMP, MPFR, MPC (dentro de cc1plus): GNU LGPL 3.0 (LGPL-3.0.txt).
 - avr-libc: licencia BSD (avr-libc.txt).
-- Núcleo de Arduino, Wire, SPI, SoftwareSerial, EEPROM, Servo, LiquidCrystal, Stepper:
+- Núcleo de Arduino, Wire, SPI, SoftwareSerial, EEPROM, Servo, LiquidCrystal, Stepper, Keypad:
   GNU LGPL 2.1 (LGPL-2.1.txt). Adafruit_NeoPixel: GNU LGPL 3.0. DHT sensor library: MIT
   (DHT-sensor-library-MIT.txt). Adafruit_BusIO: MIT (Adafruit-BusIO-MIT.txt). Adafruit_GFX y
   Adafruit_SSD1306: BSD (Adafruit-GFX-BSD.txt, Adafruit-SSD1306-BSD.txt). LiquidCrystal_I2C: MIT (Electronics Lab).
+  OneWire, DallasTemperature y RTClib: MIT (OneWire-MIT.txt, DallasTemperature-MIT.txt,
+  RTClib-MIT.txt). Adafruit_MPU6050: BSD (Adafruit-MPU6050-BSD.txt). Adafruit_Sensor:
+  Apache 2.0 (Adafruit-Sensor-Apache-2.0.txt). MFRC522: Unlicense (MFRC522-Unlicense.txt).
 
 Código fuente correspondiente
 -----------------------------

@@ -108,6 +108,7 @@ export class ArduinoSimulation {
   #accIndicator: number[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
+  readonly #links = new Map<string, PinLink | undefined>();
   readonly #signals = new SignalNets(
     (net) => this.#linkOf(net),
     (link, level) => this.#setInput(link, level),
@@ -167,8 +168,13 @@ export class ArduinoSimulation {
     return new MicroPythonChip(board, program, host, vm, debug !== undefined);
   }
 
-  /** Pin de placa que está en una red, si lo hay. */
+  /** Pin de placa que está en una red, si lo hay. No cambia durante la ejecución y se pregunta en cada flanco. */
   #linkOf(net: string): PinLink | undefined {
+    if (!this.#links.has(net)) this.#links.set(net, this.#findLink(net));
+    return this.#links.get(net);
+  }
+
+  #findLink(net: string): PinLink | undefined {
     for (const m of this.#mcus) {
       const pin = Object.entries(m.binding.nets).find(([, n]) => n === net)?.[0];
       if (pin !== undefined && m.chip.pinMode(pin) !== undefined) return { chip: m.chip, pin };

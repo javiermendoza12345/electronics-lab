@@ -1,0 +1,1099 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.13.0"
+  },
+  "exportedAt": "2026-12-23T00:00:00.000Z",
+  "project": {
+    "id": "estacion",
+    "name": "Estación con encoder, 74HC595 y tres sensores",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "u1",
+          "typeId": "board.arduino-uno",
+          "typeVersion": 1,
+          "ref": "U1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "sr",
+          "typeId": "digital.shift-register-74hc595",
+          "typeVersion": 1,
+          "ref": "U2",
+          "position": {
+            "x": 34,
+            "y": -30
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "enc",
+          "typeId": "sensor.rotary-encoder",
+          "typeVersion": 1,
+          "ref": "ENC1",
+          "position": {
+            "x": 38,
+            "y": -6
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "ds",
+          "typeId": "sensor.ds18b20",
+          "typeVersion": 1,
+          "ref": "U3",
+          "position": {
+            "x": 16,
+            "y": -14
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "temperature": 21.5
+          }
+        },
+        {
+          "id": "r8",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R1",
+          "position": {
+            "x": 8,
+            "y": -4
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 4700
+          }
+        },
+        {
+          "id": "mpu",
+          "typeId": "sensor.mpu6050",
+          "typeVersion": 1,
+          "ref": "U4",
+          "position": {
+            "x": 24,
+            "y": 22
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "roll": 15,
+            "pitch": 0
+          }
+        },
+        {
+          "id": "rtc",
+          "typeId": "sensor.rtc-ds3231",
+          "typeVersion": 1,
+          "ref": "U5",
+          "position": {
+            "x": 44,
+            "y": 22
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "start": "la del ordenador",
+            "temperature": 25
+          }
+        },
+        {
+          "id": "d",
+          "typeId": "display.seven-segment",
+          "typeVersion": 1,
+          "ref": "DS1",
+          "position": {
+            "x": 62,
+            "y": -14
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "common": "cátodo",
+            "color": "rojo"
+          }
+        },
+        {
+          "id": "g1",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND1",
+          "position": {
+            "x": 30,
+            "y": -18
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g2",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND2",
+          "position": {
+            "x": 49,
+            "y": -12
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g3",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND3",
+          "position": {
+            "x": 66,
+            "y": 2
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g4",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND4",
+          "position": {
+            "x": 44,
+            "y": 36
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g5",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND5",
+          "position": {
+            "x": 34,
+            "y": 6
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g6",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND6",
+          "position": {
+            "x": 4,
+            "y": 18
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g7",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND7",
+          "position": {
+            "x": 13,
+            "y": -7
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "r1",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R2",
+          "position": {
+            "x": 50,
+            "y": -30
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r2",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R3",
+          "position": {
+            "x": 50,
+            "y": -28
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r3",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R4",
+          "position": {
+            "x": 50,
+            "y": -26
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r4",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R5",
+          "position": {
+            "x": 50,
+            "y": -24
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r5",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R6",
+          "position": {
+            "x": 50,
+            "y": -22
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r6",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R7",
+          "position": {
+            "x": 50,
+            "y": -20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        },
+        {
+          "id": "r7",
+          "typeId": "passive.resistor",
+          "typeVersion": 1,
+          "ref": "R8",
+          "position": {
+            "x": 50,
+            "y": -18
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 330
+          }
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D11"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "SER"
+          },
+          "points": [
+            {
+              "x": 6,
+              "y": -30
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D13"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "SRCLK"
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": -26
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D10"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "RCLK"
+          },
+          "points": [
+            {
+              "x": 8,
+              "y": -22
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "sr",
+            "pinId": "OE"
+          },
+          "to": {
+            "componentId": "g1",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "sr",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g2",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "sr",
+            "pinId": "SRCLR"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 32,
+              "y": -14
+            },
+            {
+              "x": 32,
+              "y": -34
+            },
+            {
+              "x": 40,
+              "y": -34
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "from": {
+            "componentId": "u1",
+            "pinId": "5V"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": 18
+            },
+            {
+              "x": -6,
+              "y": 18
+            },
+            {
+              "x": -6,
+              "y": -34
+            },
+            {
+              "x": 40,
+              "y": -34
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D2"
+          },
+          "to": {
+            "componentId": "enc",
+            "pinId": "CLK"
+          },
+          "points": [
+            {
+              "x": 24,
+              "y": -6
+            }
+          ]
+        },
+        {
+          "id": "w9",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D3"
+          },
+          "to": {
+            "componentId": "enc",
+            "pinId": "DT"
+          },
+          "points": [
+            {
+              "x": 22,
+              "y": -4
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "from": {
+            "componentId": "u1",
+            "pinId": "D4"
+          },
+          "to": {
+            "componentId": "enc",
+            "pinId": "SW"
+          },
+          "points": [
+            {
+              "x": 20,
+              "y": -2
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "from": {
+            "componentId": "enc",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "sr",
+            "pinId": "SRCLR"
+          },
+          "points": [
+            {
+              "x": 32,
+              "y": 0
+            },
+            {
+              "x": 32,
+              "y": -14
+            }
+          ]
+        },
+        {
+          "id": "w12",
+          "from": {
+            "componentId": "enc",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g5",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 34,
+              "y": 2
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "from": {
+            "componentId": "ds",
+            "pinId": "DATA"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D5"
+          },
+          "points": []
+        },
+        {
+          "id": "w14",
+          "from": {
+            "componentId": "r8",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "ds",
+            "pinId": "DATA"
+          },
+          "points": [
+            {
+              "x": 18,
+              "y": -4
+            }
+          ]
+        },
+        {
+          "id": "w15",
+          "from": {
+            "componentId": "ds",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "enc",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 20,
+              "y": -10
+            },
+            {
+              "x": 28,
+              "y": -10
+            },
+            {
+              "x": 28,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w16",
+          "from": {
+            "componentId": "r8",
+            "pinId": "1"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "5V"
+          },
+          "points": [
+            {
+              "x": -3,
+              "y": -4
+            },
+            {
+              "x": -3,
+              "y": 16
+            },
+            {
+              "x": 2,
+              "y": 16
+            }
+          ]
+        },
+        {
+          "id": "w17",
+          "from": {
+            "componentId": "ds",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g7",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 13,
+              "y": -8
+            }
+          ]
+        },
+        {
+          "id": "w18",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A5"
+          },
+          "to": {
+            "componentId": "mpu",
+            "pinId": "SCL"
+          },
+          "points": [
+            {
+              "x": 18,
+              "y": 26
+            }
+          ]
+        },
+        {
+          "id": "w19",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A4"
+          },
+          "to": {
+            "componentId": "mpu",
+            "pinId": "SDA"
+          },
+          "points": [
+            {
+              "x": 16,
+              "y": 28
+            }
+          ]
+        },
+        {
+          "id": "w20",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A5"
+          },
+          "to": {
+            "componentId": "rtc",
+            "pinId": "SCL"
+          },
+          "points": [
+            {
+              "x": 18,
+              "y": 18
+            },
+            {
+              "x": 40,
+              "y": 18
+            },
+            {
+              "x": 40,
+              "y": 26
+            }
+          ]
+        },
+        {
+          "id": "w21",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A4"
+          },
+          "to": {
+            "componentId": "rtc",
+            "pinId": "SDA"
+          },
+          "points": [
+            {
+              "x": 16,
+              "y": 16
+            },
+            {
+              "x": 39,
+              "y": 16
+            },
+            {
+              "x": 39,
+              "y": 28
+            }
+          ]
+        },
+        {
+          "id": "w22",
+          "from": {
+            "componentId": "u1",
+            "pinId": "5V"
+          },
+          "to": {
+            "componentId": "mpu",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": 22
+            }
+          ]
+        },
+        {
+          "id": "w23",
+          "from": {
+            "componentId": "mpu",
+            "pinId": "AD0"
+          },
+          "to": {
+            "componentId": "mpu",
+            "pinId": "VCC"
+          },
+          "points": [
+            {
+              "x": 22,
+              "y": 34
+            },
+            {
+              "x": 22,
+              "y": 22
+            }
+          ]
+        },
+        {
+          "id": "w24",
+          "from": {
+            "componentId": "rtc",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "mpu",
+            "pinId": "AD0"
+          },
+          "points": [
+            {
+              "x": 38,
+              "y": 30
+            },
+            {
+              "x": 38,
+              "y": 39
+            },
+            {
+              "x": 22,
+              "y": 39
+            },
+            {
+              "x": 22,
+              "y": 34
+            }
+          ]
+        },
+        {
+          "id": "w25",
+          "from": {
+            "componentId": "mpu",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g6",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 4,
+              "y": 24
+            }
+          ]
+        },
+        {
+          "id": "w26",
+          "from": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g6",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w27",
+          "from": {
+            "componentId": "rtc",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g4",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w28",
+          "from": {
+            "componentId": "d",
+            "pinId": "COM2"
+          },
+          "to": {
+            "componentId": "g3",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w29",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QA"
+          },
+          "to": {
+            "componentId": "r1",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w30",
+          "from": {
+            "componentId": "r1",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "a"
+          },
+          "points": [
+            {
+              "x": 68,
+              "y": -30
+            }
+          ]
+        },
+        {
+          "id": "w31",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QB"
+          },
+          "to": {
+            "componentId": "r2",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w32",
+          "from": {
+            "componentId": "r2",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "b"
+          },
+          "points": [
+            {
+              "x": 70,
+              "y": -28
+            }
+          ]
+        },
+        {
+          "id": "w33",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QC"
+          },
+          "to": {
+            "componentId": "r3",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w34",
+          "from": {
+            "componentId": "r3",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "c"
+          },
+          "points": [
+            {
+              "x": 58,
+              "y": -26
+            },
+            {
+              "x": 58,
+              "y": 0
+            },
+            {
+              "x": 68,
+              "y": 0
+            }
+          ]
+        },
+        {
+          "id": "w35",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QD"
+          },
+          "to": {
+            "componentId": "r4",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w36",
+          "from": {
+            "componentId": "r4",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "d"
+          },
+          "points": [
+            {
+              "x": 59,
+              "y": -24
+            },
+            {
+              "x": 59,
+              "y": -1
+            },
+            {
+              "x": 64,
+              "y": -1
+            }
+          ]
+        },
+        {
+          "id": "w37",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QE"
+          },
+          "to": {
+            "componentId": "r5",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w38",
+          "from": {
+            "componentId": "r5",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "e"
+          },
+          "points": [
+            {
+              "x": 60,
+              "y": -22
+            },
+            {
+              "x": 60,
+              "y": -2
+            },
+            {
+              "x": 62,
+              "y": -2
+            }
+          ]
+        },
+        {
+          "id": "w39",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QF"
+          },
+          "to": {
+            "componentId": "r6",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w40",
+          "from": {
+            "componentId": "r6",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "f"
+          },
+          "points": [
+            {
+              "x": 64,
+              "y": -20
+            }
+          ]
+        },
+        {
+          "id": "w41",
+          "from": {
+            "componentId": "sr",
+            "pinId": "QG"
+          },
+          "to": {
+            "componentId": "r7",
+            "pinId": "1"
+          },
+          "points": []
+        },
+        {
+          "id": "w42",
+          "from": {
+            "componentId": "r7",
+            "pinId": "2"
+          },
+          "to": {
+            "componentId": "d",
+            "pinId": "g"
+          },
+          "points": [
+            {
+              "x": 62,
+              "y": -18
+            }
+          ]
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "code": [
+      {
+        "id": "k1",
+        "boardComponentId": "u1",
+        "language": "arduino-cpp",
+        "files": {
+          "sketch.ino": "// Estación: el encoder cuenta de 0 a 9 en el display, a través del 74HC595, y cada segundo se\n// escriben la hora (DS3231), la temperatura (DS18B20) y la inclinación (MPU6050).\n#include <Wire.h>\n#include <OneWire.h>\n#include <DallasTemperature.h>\n#include <RTClib.h>\n#include <Adafruit_MPU6050.h>\n#include <Adafruit_Sensor.h>\n\nconst int CLK = 2, DT = 3, SW = 4;\nconst int SER_ = 11, SRCLK = 13, RCLK = 10;\nconst byte CIFRAS[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};\n\nOneWire bus(5);\nDallasTemperature termometro(&bus);\nRTC_DS3231 reloj;\nAdafruit_MPU6050 mpu;\nvolatile int cuenta = 0;\nint segundo = -1;\n\nvoid girar() {\n  cuenta = (cuenta + (digitalRead(DT) == HIGH ? 1 : 9)) % 10;\n}\n\nvoid setup() {\n  pinMode(SW, INPUT_PULLUP);\n  pinMode(SER_, OUTPUT);\n  pinMode(SRCLK, OUTPUT);\n  pinMode(RCLK, OUTPUT);\n  Serial.begin(9600);\n  termometro.begin();\n  termometro.requestTemperatures();  // La primera medida se espera; las demás, no.\n  termometro.setWaitForConversion(false);\n  termometro.requestTemperatures();\n  if (!reloj.begin()) Serial.println(\"Falta el DS3231\");\n  if (!mpu.begin(0x69)) Serial.println(\"Falta el MPU6050\");\n  attachInterrupt(digitalPinToInterrupt(CLK), girar, FALLING);\n}\n\nvoid loop() {\n  if (digitalRead(SW) == LOW) cuenta = 0;\n  digitalWrite(RCLK, LOW);\n  shiftOut(SER_, SRCLK, MSBFIRST, CIFRAS[cuenta]);\n  digitalWrite(RCLK, HIGH);\n\n  DateTime t = reloj.now();\n  if (t.second() == segundo) return;\n  segundo = t.second();\n  sensors_event_t a, g, temp;\n  mpu.getEvent(&a, &g, &temp);\n  char hora[] = \"hh:mm:ss\";\n  Serial.print(t.toString(hora));\n  Serial.print(\"  \");\n  Serial.print(termometro.getTempCByIndex(0), 1);\n  Serial.print(\" C  X \");\n  Serial.println(atan2(a.acceleration.y, a.acceleration.z) * RAD_TO_DEG, 0);\n  termometro.requestTemperatures();\n}\n"
+        }
+      }
+    ],
+    "simulation": {
+      "analysis": "interactive"
+    },
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "c588775aef8aeeb699a1d079a35b08f2157950363eca8977487d11969ef4187e"
+  }
+}

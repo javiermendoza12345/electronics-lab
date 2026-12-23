@@ -64,7 +64,7 @@ Reglas:
 - Las piezas logic. no se pueden mezclar con las demás.
 - Todo LED lleva su resistencia en serie, y toda bobina de relé o motor que conmute un transistor, su diodo en antiparalelo.
 - Une la alimentación y la masa de cada sensor, módulo o integrado. No dejes entradas al aire.
-- Las placas Arduino y el ATtiny85 se programan en C++ de Arduino (bibliotecas: Wire, SPI, SoftwareSerial, EEPROM, Servo, LiquidCrystal, LiquidCrystal_I2C, Stepper, DHT, Adafruit_NeoPixel). La Raspberry Pi Pico y el ESP32, en MicroPython (módulos: machine, time, neopixel, dht, asyncio y lcd_i2c, con LCD(i2c, dirección), move_to(columna, fila) y putstr(texto)).
+- Las placas Arduino y el ATtiny85 se programan en C++ de Arduino (bibliotecas: Wire, SPI, SoftwareSerial, EEPROM, Servo, LiquidCrystal, LiquidCrystal_I2C, Stepper, DHT, OneWire, DallasTemperature, Keypad, MFRC522, Adafruit_MPU6050, RTClib, Adafruit_NeoPixel). La Raspberry Pi Pico y el ESP32, en MicroPython (módulos: machine, time, neopixel, dht, onewire, ds18x20, asyncio y lcd_i2c, con LCD(i2c, dirección), move_to(columna, fila) y putstr(texto)).
 - Escribe los textos en el idioma de la descripción.
 - Si no se puede hacer con estas piezas, responde {"cannot": "motivo y alternativa"}.
 

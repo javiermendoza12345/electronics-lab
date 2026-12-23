@@ -149,3 +149,63 @@ test('DHT22, OLED y NEMA 17: el sketch con bibliotecas de Adafruit compila y mue
   await panel(page).getByRole('button', { name: 'Detener' }).click();
   expect(problems).toEqual([]);
 });
+
+test('puerta con RFID, teclado y L298N: la tarjeta o la clave mueven el motor en los dos sentidos', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await page.getByTestId('import-input').setInputFiles(fileURLToPath(new URL('./fixtures/puerta-rfid-teclado-l298n.elab.json', import.meta.url)));
+  await page.getByRole('link', { name: /Puerta con tarjeta RFID/ }).click();
+  await panel(page).getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel(page).getByRole('status')).toContainText(/En marcha · t = \d/, { timeout: 60_000 });
+  const tab = (name: string) => panel(page).getByRole('tab', { name }).click();
+  const driver = panel(page).locator('[data-device="U3"]');
+
+  await tab('Mandos');
+  await panel(page).getByRole('button', { name: 'Tarjeta', exact: true }).click();
+  await tab('Lecturas');
+  await expect(driver).toContainText('A: adelante', { timeout: 20_000 });
+  await expect(driver).toContainText('A: atrás', { timeout: 30_000 });
+  await expect(driver).toContainText('A: freno', { timeout: 30_000 });
+
+  await tab('Mandos');
+  await panel(page).getByRole('button', { name: 'Nada', exact: true }).click();
+  // Cada tecla se mantiene y se suelta un rato de tiempo simulado, que en CI va más despacio que el reloj.
+  const seconds = async () => Number(/t = ([\d.]+)/.exec(await panel(page).getByRole('status').innerText())?.[1]);
+  const advance = async (dt: number) => {
+    const from = await seconds();
+    await expect.poll(seconds, { timeout: 20_000, intervals: [50] }).toBeGreaterThan(from + dt);
+  };
+  for (const key of ['1', '2', '3', '4', '#']) {
+    await panel(page).getByRole('button', { name: `Tecla ${key} de KP1` }).hover();
+    await page.mouse.down();
+    await advance(0.15);
+    await page.mouse.up();
+    await advance(0.15);
+  }
+  await tab('Lecturas');
+  await expect(driver).toContainText('A: adelante', { timeout: 20_000 });
+  await panel(page).getByRole('button', { name: 'Detener' }).click();
+  expect(problems).toEqual([]);
+});
+
+test('estación: el encoder cambia la cifra del 74HC595 y los tres sensores responden', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watchConsole(page);
+  await page.goto('/');
+  await page.getByTestId('import-input').setInputFiles(fileURLToPath(new URL('./fixtures/estacion-encoder-74hc595.elab.json', import.meta.url)));
+  await page.getByRole('link', { name: /Estación con encoder/ }).click();
+  await panel(page).getByRole('button', { name: 'Ejecutar' }).click();
+  await expect(panel(page).getByRole('status')).toContainText(/En marcha · t = \d/, { timeout: 60_000 });
+  // El programa ya está contando pasos cuando escribe la primera línea.
+  await panel(page).getByRole('tab', { name: 'Monitor serie U1' }).click();
+  await expect(panel(page).getByText(/21\.5 C {2}X 15/)).toBeVisible({ timeout: 20_000 });
+  await panel(page).getByRole('tab', { name: 'Mandos' }).click();
+  for (let i = 0; i < 2; i++) await panel(page).getByRole('button', { name: 'Girar ENC1 un paso a la derecha' }).click();
+  await panel(page).getByRole('tab', { name: 'Lecturas' }).click();
+  await expect(panel(page).locator('[data-device="ENC1"]')).toContainText('posición 2', { timeout: 20_000 });
+  // Un 2 en el display: segmentos a, b, d, e y g.
+  await expect(panel(page).locator('[data-device="U2"]')).toContainText('11011010', { timeout: 20_000 });
+  await panel(page).getByRole('button', { name: 'Detener' }).click();
+  expect(problems).toEqual([]);
+});

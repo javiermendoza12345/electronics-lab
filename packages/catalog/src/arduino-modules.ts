@@ -180,7 +180,7 @@ export const ds18b20 = defineComponent({
   models: analog('DS18B20'),
   docs: {
     description:
-      'Termómetro digital de un solo hilo (1-Wire), de −55 a 125 °C con 12 bits. Necesita una resistencia de 4,7 kΩ entre DQ y VDD: sin ella no responde. Usa las bibliotecas OneWire y DallasTemperature. Cada sensor lleva un número de serie único, así que varios comparten el mismo pin. Una medida de 12 bits tarda 750 ms; antes de la primera, marca 85 °C. No se simula la alimentación parásita: conecta VDD.',
+      'Termómetro digital de un solo hilo (1-Wire), de −55 a 125 °C con 12 bits. Necesita una resistencia de 4,7 kΩ entre DQ y VDD: sin ella no responde. Usa las bibliotecas OneWire y DallasTemperature. Cada sensor lleva un número de serie único, así que varios comparten el mismo pin. Una medida de 12 bits tarda 750 ms; antes de la primera, el sensor guarda 85 °C, que DallasTemperature muestra como −127. No se simula la alimentación parásita: conecta VDD.',
   },
 });
 

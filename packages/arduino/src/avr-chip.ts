@@ -258,6 +258,10 @@ export class AvrChip implements Chip {
     return undefined;
   }
 
+  get exchanging(): boolean {
+    return this.#spiLevels.size > 0;
+  }
+
   outputLevel(pin: string): boolean | undefined {
     const spi = this.#spiLevels.get(pin);
     if (spi !== undefined) return spi;

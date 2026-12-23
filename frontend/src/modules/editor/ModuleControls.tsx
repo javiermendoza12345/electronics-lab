@@ -32,9 +32,13 @@ function HoldButton({ id, controls, running, label, children }: { readonly id: s
       disabled={!running}
       aria-pressed={down}
       aria-label={label}
-      onPointerDown={() => controls.press(id, true)}
+      onPointerDown={(e) => {
+        // Sigue pulsado hasta soltar, aunque el puntero se salga del botón.
+        e.currentTarget.setPointerCapture(e.pointerId);
+        controls.press(id, true);
+      }}
       onPointerUp={release}
-      onPointerLeave={release}
+      onPointerCancel={release}
       onBlur={release}
       onKeyDown={(e) => {
         if (isKey(e.key) && !down) controls.press(id, true);

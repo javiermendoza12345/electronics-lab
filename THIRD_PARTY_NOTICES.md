@@ -31,6 +31,13 @@ aplicación, la primera vez que se compila.
 | Servo 1.3.0, LiquidCrystal 1.0.7, Stepper 1.1.3 (arduino-libraries) | LGPL-2.1-or-later |
 | Adafruit_NeoPixel 1.15.6 | LGPL-3.0-or-later |
 | DHT sensor library 1.4.7 (Adafruit) | MIT, Copyright (c) 2020 Adafruit Industries |
+| OneWire 2.3.8 (Paul Stoffregen) | MIT, Copyright (c) 2007 Jim Studt; CRC de Dallas Semiconductor Corporation, Copyright (c) 2000 |
+| DallasTemperature 4.1.0 | MIT, Copyright (c) 2024 Miles Burton |
+| Keypad 3.1.1 (Mark Stanley, Alexander Brevig) | LGPL-2.1-only |
+| MFRC522 1.4.12 (miguelbalboa/rfid) | Unlicense (dominio público) |
+| Adafruit_Sensor 1.2.0 | Apache-2.0 |
+| Adafruit_MPU6050 2.2.9 | BSD-3-Clause, Copyright (c) 2019 Bryan Siepert para Adafruit Industries |
+| RTClib 2.1.4 (JeeLabs, Adafruit) | MIT, Copyright (c) 2019 Adafruit Industries |
 | Adafruit_BusIO 1.17.4 | MIT, Copyright (c) 2017 Adafruit Industries |
 | Adafruit_GFX 2.0.1 | BSD-2-Clause, Copyright (c) 2012 Adafruit Industries |
 | Adafruit_SSD1306 2.5.18 | BSD-3-Clause, Copyright (c) 2012 Adafruit Industries |
