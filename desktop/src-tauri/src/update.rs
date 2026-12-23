@@ -30,7 +30,7 @@ impl UpdateState {
 #[derive(Serialize)]
 pub struct UpdateInfo {
     version: String,
-    /// Novedades de cada versión, con el formato de `frontend/src/app/releases.json`.
+    /// Novedades de cada versión, con el formato de `frontend/src/app/releases.ts`.
     releases: serde_json::Value,
 }
 
