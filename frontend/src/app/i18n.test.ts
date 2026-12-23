@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CATEGORY_LABELS, createCatalog } from '@elab/catalog';
 import { translateDefinition } from './catalog';
 import { parseLang, t, useDictionaryForTests } from './i18n';
-import en from './locales/en.json';
+import { en } from './locales';
 
 const SRC = join(__dirname, '..');
 
@@ -44,17 +44,15 @@ describe('idioma de la interfaz', () => {
   });
 
   it('todos los textos marcados en el código tienen su traducción al inglés', () => {
-    const dict: Record<string, string> = en;
-    const missing = [...usedKeys()].filter((k) => !(k in dict));
+    const missing = [...usedKeys()].filter((k) => !(k in en));
     expect(missing).toEqual([]);
   });
 
   it('las piezas del catálogo están traducidas y conservan sus valores', () => {
-    const dict: Record<string, string> = en;
     const missing = new Set<string>();
     const need = (s: string | undefined) => {
       // Valores sin palabras (0x27, 1…) se muestran igual en todos los idiomas.
-      if (s !== undefined && /[A-Za-zÁ-úñ]{2,}/.test(s) && !(s in dict)) missing.add(s);
+      if (s !== undefined && /[A-Za-zÁ-úñ]{2,}/.test(s) && !(s in en)) missing.add(s);
     };
     Object.values(CATEGORY_LABELS).forEach(need);
     for (const d of createCatalog().list()) {
@@ -78,7 +76,7 @@ describe('idioma de la interfaz', () => {
   });
 
   it('cada traducción conserva los mismos marcadores {n} que el original', () => {
-    const wrong = Object.entries(en as Record<string, string>).filter(([es, tr]) => placeholders(es).join() !== placeholders(tr).join());
+    const wrong = Object.entries(en).filter(([es, tr]) => placeholders(es).join() !== placeholders(tr).join());
     expect(wrong).toEqual([]);
   });
 });
