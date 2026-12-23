@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Construye MicroPython 1.26.1 en WebAssembly con Docker (unos 2 min con 4 núcleos) y lo
 # publica en frontend/public/engines/micropython. Requisitos: Docker, curl y python3.
+# Con --stats hace en build-stats/ la versión que cuenta lo que se cobra (calibration/README.md).
 set -euo pipefail
+ARGS=(BUILD=/w/build)
+if [[ "${1:-}" == --stats ]]; then
+  shift
+  ARGS=(BUILD=/w/build-stats CFLAGS_EXTRA=-DELAB_STATS)
+fi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [[ -f "$HERE/src/py/vm.c" ]] || "$HERE/fetch.sh"
 docker run --rm -u "$(id -u):$(id -g)" -e EM_CACHE=/tmp/emcache -v "$HERE:/w" -w /w/port emscripten/emsdk:4.0.10 bash -euc '
@@ -14,7 +20,8 @@ docker run --rm -u "$(id -u):$(id -g)" -e EM_CACHE=/tmp/emcache -v "$HERE:/w" -w
   rm /tmp/binaryen/bin/wasm-opt
   printf "%s\n" "#!/bin/bash" "args=(); for a; do [[ \$a == --asyncify ]] && args+=(--spill-pointers); args+=(\"\$a\"); done" "exec /emsdk/upstream/bin/wasm-opt \"\${args[@]}\"" > /tmp/binaryen/bin/wasm-opt
   chmod +x /tmp/binaryen/bin/wasm-opt
-  make -j"$(nproc)" TOP=/w/src BUILD=/w/build PYTHON=python3 "$@"' _ "$@"
+  make -j"$(nproc)" TOP=/w/src PYTHON=python3 "$@"' _ "${ARGS[@]}" "$@"
+[[ "${ARGS[0]}" == BUILD=/w/build ]] || exit 0
 # asyncio está escrito en Python: se carga como un archivo más de la placa.
 LIB="$HERE/../../packages/arduino/src/micropython/lib/asyncio"
 mkdir -p "$LIB"

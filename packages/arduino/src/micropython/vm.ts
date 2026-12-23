@@ -2,6 +2,7 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference
 /// <reference path="./raw.d.ts" />
 import type { DebugCommand, DebugPause } from '../chip.js';
+import { BOARD_TIMINGS, costTable, type BoardTiming } from './costs.js';
 import asyncioInit from './lib/asyncio/__init__.py?raw';
 import asyncioCore from './lib/asyncio/core.py?raw';
 import asyncioEvent from './lib/asyncio/event.py?raw';
@@ -89,15 +90,17 @@ interface EmscriptenBridge {
 export interface MicroPythonExports {
   readonly HEAPU8: Uint8Array;
   _malloc(bytes: number): number;
-  _elab_init(heapBytes: number, usPerOp: number, platform: number): void;
+  _elab_init(heapBytes: number, platform: number, consoleCharUs: number, consoleBuffer: number, sleepOverheadUs: number): void;
+  /** Dirección de la tabla de costes (costs.ts), de enteros de 32 bits. */
+  _elab_cost_table(): number;
   _elab_run(): void;
   _elab_file(name: number, data: number, length: number): void;
   _elab_now(): number;
   _elab_wake(): number;
   _elab_is_halted(): number;
   _elab_set_target(us: number): void;
-  _elab_event(id: number): void;
-  _elab_stdin(char: number): void;
+  _elab_event(id: number, at: number): void;
+  _elab_stdin(char: number, at: number): void;
   _elab_debug_mode(mode: number): void;
   _elab_breakpoint(line: number): void;
   _elab_breakpoints_clear(): void;
@@ -111,15 +114,14 @@ interface VmBoard {
   /** Módulo `_board`: los pines que ofrece `machine`. */
   readonly module: string;
   readonly heapBytes: number;
-  /** Tiempo simulado que cuesta cada instrucción del intérprete, en microsegundos. */
-  readonly usPerOp: number;
+  readonly timing: BoardTiming;
   readonly wifi: boolean;
 }
 
-/** Memoria libre y velocidad aproximadas de MicroPython en cada placa. */
+/** Memoria libre (la de la placa más lo que ocupa aquí `machine`) y tiempos de cada placa. */
 const VM_BOARDS: Readonly<Record<string, VmBoard>> = {
-  pico: { platform: 'rp2', module: boardPico, heapBytes: 192 * 1024, usPerOp: 0.5, wifi: false },
-  esp32: { platform: 'esp32', module: boardEsp32, heapBytes: 160 * 1024, usPerOp: 0.3, wifi: true },
+  pico: { platform: 'rp2', module: boardPico, heapBytes: 265_600, timing: BOARD_TIMINGS.pico, wifi: false },
+  esp32: { platform: 'esp32', module: boardEsp32, heapBytes: 181_600, timing: BOARD_TIMINGS.esp32, wifi: true },
 };
 
 const DEBUG_MODES: Readonly<Record<DebugCommand, number>> = { continue: 0, into: 1, over: 2, out: 3, pause: 4 };
@@ -164,7 +166,10 @@ export class MicroPythonVm {
       },
     });
     const vm = new MicroPythonVm(module, bridge);
-    module._elab_init(options.heapBytes, options.usPerOp, vm.#text(options.platform));
+    const { timing } = options;
+    module._elab_init(options.heapBytes, vm.#text(options.platform), timing.console.charUs, timing.console.buffer, timing.sleepOverheadUs);
+    const costs = costTable(timing);
+    module.HEAPU8.set(new Uint8Array(costs.buffer), module._elab_cost_table());
     for (const [name, source] of Object.entries({ ...MODULES, ...(options.wifi ? WIFI_MODULES : {}) })) vm.addFile(`${name}.py`, source);
     vm.addFile('_board.py', options.module);
     return vm;
@@ -242,15 +247,15 @@ export class MicroPythonVm {
     this.#module._elab_set_target(target);
   }
 
-  /** Avisa de un evento del hardware (interrupción de pin, temporizador): despierta al programa. */
-  event(id: number): void {
-    this.#module._elab_event(id);
+  /** Avisa de un evento del hardware (interrupción de pin, temporizador) a la hora `at`: despierta al programa. */
+  event(id: number, at: number): void {
+    this.#module._elab_event(id, at);
     this.#signalled = true;
   }
 
   /** Un carácter llega por la consola. */
-  stdin(char: number): void {
-    this.#module._elab_stdin(char);
+  stdin(char: number, at: number): void {
+    this.#module._elab_stdin(char, at);
     this.#signalled = true;
   }
 

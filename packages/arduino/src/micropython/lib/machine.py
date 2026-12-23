@@ -23,9 +23,14 @@ _PULSE = const(15)
 _PULSE_RESULT = const(16)
 _BITSTREAM = const(17)
 
+# Lo que tarda en empezar la función de una interrupción (costs.ts).
+_IRQ_SOFT = const(60)
+_IRQ_HARD = const(61)
+
 _EV_TIMER = const(100)
 
 _host = _elab.host
+_charge = _elab.charge
 _irqs = {}
 _timers = {}
 
@@ -34,10 +39,12 @@ def _event(ev):
     if ev < _EV_TIMER:
         h = _irqs.get(ev)
         if h:
+            _charge(_IRQ_HARD if h[2] else _IRQ_SOFT)
             h[1](h[0])
     else:
         t = _timers.get(ev)
         if t:
+            _charge(_IRQ_SOFT)
             t._fire()
 
 
@@ -97,7 +104,7 @@ class Pin:
         _host(_PIN_SET, self._n, 2)
 
     def irq(self, handler=None, trigger=3, hard=False, **_):
-        _irqs[self._n] = (self, handler) if handler else None
+        _irqs[self._n] = (self, handler, hard) if handler else None
         _host(_PIN_IRQ, self._n, trigger if handler else 0)
         return self
 
