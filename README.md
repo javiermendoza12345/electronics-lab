@@ -50,6 +50,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - ATmega328P emulado con **avr8js** y co-simulado en tiempo real con el circuito.
 - **Compilación en el navegador**: escribe el `.ino` y pulsa Ejecutar. avr-gcc 7.3.0 en WebAssembly (sin servidor, sin conexión tras la primera vez) con las bibliotecas Servo, LiquidCrystal_I2C, Wire, SPI, Stepper, DHT, NeoPixel, Adafruit_SSD1306 y más; errores explicados en español.
+- **Programación con bloques** al estilo Scratch, con el código Arduino que generan a la vista; se compila y corre igual que un sketch escrito a mano.
 - También carga programas **.hex** del Arduino IDE; 13 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, HC-SR04, DHT11 y DHT22, LCD y OLED I2C, WS2812…) y editor CodeMirror.
 - **Monitor serie**, mandos (pulsadores, potenciómetros, sensores) y lecturas de pines y LED.
 
@@ -207,7 +208,7 @@ Cualquier otro hosting estático sirve igual: basta con subir el contenido de `f
 
 - [Manual de usuario](docs/manual-usuario.md)
 - [Visión general de la arquitectura](docs/architecture/overview.md) y [decisiones (ADR)](docs/architecture/adr)
-- Motores: [contrato](docs/simulation/engine-contract.md), [analógico](docs/simulation/analog.md), [ngspice WASM](docs/simulation/ngspice-wasm.md), [Arduino](docs/simulation/arduino.md), [MicroPython](docs/simulation/micropython.md), [depurador y analizador lógico](docs/simulation/depurador-analizador.md), [digital](docs/simulation/digital.md), [PLC](docs/simulation/plc.md)
+- Motores: [contrato](docs/simulation/engine-contract.md), [analógico](docs/simulation/analog.md), [ngspice WASM](docs/simulation/ngspice-wasm.md), [Arduino](docs/simulation/arduino.md), [bloques](docs/simulation/bloques.md), [MicroPython](docs/simulation/micropython.md), [depurador y analizador lógico](docs/simulation/depurador-analizador.md), [digital](docs/simulation/digital.md), [PLC](docs/simulation/plc.md)
 - [Academia](docs/tutorials/academia.md) y [esquema del formato de proyecto](docs/schema/project-1.schema.json)
 
 ## Licencia
