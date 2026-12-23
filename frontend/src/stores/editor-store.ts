@@ -4,7 +4,7 @@ import type { AnalogCircuit, AnalogResult, HeatOutcome } from '@elab/analog';
 import type { DebugPause, DeviceState, SupplySample } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
-import type { Circuit, CodeUnit, GridPoint, Project, SimulationConfig, WireEnd } from '@elab/schema';
+import type { Circuit, CodeUnit, GridPoint, PracticeReport, Project, SimulationConfig, WireEnd } from '@elab/schema';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import { registerParts, withLibrary } from '../app/user-parts';
 import { endPosition, orthogonalPath } from './circuit/geometry';
@@ -189,6 +189,8 @@ export interface EditorActions {
   setHighlightNet(net: string | null): void;
   clearError(): void;
   setSimulationConfig(config: SimulationConfig): void;
+  /** Cambia los textos del informe de práctica; los vacíos no se guardan. */
+  setReport(texts: PracticeReport): void;
   setEngine(engine: SimEngine): void;
   setSimulation(state: SimulationState): void;
   setOutput(output: SimulationOutput): void;
@@ -457,6 +459,11 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
       setHighlightNet: (highlightNet) => set({ highlightNet }),
       clearError: () => set({ error: null }),
       setSimulationConfig: (config) => set({ project: { ...get().project, simulation: config }, revision: get().revision + 1 }),
+      setReport: (texts) => {
+        const { report: before, ...project } = get().project;
+        const report = Object.fromEntries(Object.entries({ ...before, ...texts }).filter(([, text]) => text !== '')) as PracticeReport;
+        set({ project: Object.keys(report).length > 0 ? { ...project, report } : project, revision: get().revision + 1 });
+      },
       setEngine: (engine) => set({ engine }),
       setSimulation: (simulation) => set({ simulation }),
       setOutput: (output) => set({ output, variationOutput: null, simulation: { status: 'idle' } }),
@@ -538,7 +545,7 @@ export function createEditorStore(project: Project, ctx: EditContext): EditorSto
         registerParts(version.library ?? []);
         get().cancelDraft();
         const s = get();
-        const project: Project = { ...s.project, simulation: version.simulation, code: version.code ?? [] };
+        const project: Project = { ...s.project, simulation: version.simulation, code: version.code ?? [], ...(version.report ? { report: version.report } : {}) };
         set({
           project,
           history: push(s.history, version.circuit),

@@ -3,7 +3,7 @@ export type { DebugCommand, DebugFrame, DebugPause, DebugVariable, PinMode } fro
 export { ArduinoSimulation, CosimError, type CosimOptions, type CosimSnapshot, type SupplySample } from './cosim.js';
 export type { DebugInfo } from './debug-info.js';
 export { HexError, parseIntelHex } from './hex.js';
-export { HEX_FILE, META_FILE, PYTHON_FILE, SKETCH_FILE, sourceFile, textHash } from './program-files.js';
+export { BLOCKS_FILE, HEX_FILE, META_FILE, PYTHON_FILE, SKETCH_FILE, sourceFile, textHash } from './program-files.js';
 export { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
 export { Ssd1306 } from './ssd1306.js';
 export type { LogicEdges, PinEdges } from './logic/capture.js';

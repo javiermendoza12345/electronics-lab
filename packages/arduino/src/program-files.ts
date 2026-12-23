@@ -5,6 +5,8 @@ export const SKETCH_FILE = 'sketch.ino';
 export const PYTHON_FILE = 'main.py';
 export const HEX_FILE = 'programa.hex';
 export const META_FILE = 'programa.json';
+/** Programa hecho con bloques del que sale el sketch, si se programa así. */
+export const BLOCKS_FILE = 'bloques.json';
 
 /** Archivo con el programa que escribe el usuario, según el lenguaje de la placa. */
 export function sourceFile(board: Pick<BoardSpec, 'language'>): string {

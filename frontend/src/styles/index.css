@@ -144,3 +144,40 @@
     padding-block: 0.5rem;
   }
 }
+
+/* Cajón de bloques (Blockly): el tamaño de letra y los espacios del resto de la aplicación. */
+.blocks-editor .blocklyToolbox {
+  padding-block: 0.25rem;
+}
+.blocks-editor .blocklyToolboxCategory {
+  height: auto;
+  margin-bottom: 1px;
+  padding-block: 0.25rem;
+  line-height: 1.25rem;
+}
+.blocks-editor .blocklyToolboxCategoryLabel {
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+/* En el panel sin ampliar no caben los botones de zoom y la papelera: el zoom va con Ctrl y la rueda. */
+.blocks-editor {
+  container-type: size;
+}
+@container (max-height: 300px) {
+  .blocks-editor .blocklyZoom,
+  .blocks-editor .blocklyTrash {
+    display: none;
+  }
+}
+
+/* Ventana en la que Blockly pide el nombre de una variable. Va fuera del editor de bloques. */
+.blocklyDialog {
+  @apply m-auto w-80 rounded-lg border border-slate-200 bg-surface p-4 text-sm text-slate-900 shadow-pop backdrop:bg-slate-900/40;
+}
+.blocklyDialog input {
+  @apply w-full rounded-md border border-slate-300 px-2 py-1;
+}
+.blocklyDialog button {
+  @apply btn-secondary py-1;
+}

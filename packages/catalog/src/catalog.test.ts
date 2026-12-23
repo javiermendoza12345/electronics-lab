@@ -26,7 +26,7 @@ describe('catálogo', () => {
 
   it('los componentes digitales solo tienen modelo lógico y sus salidas no admiten otra salida', () => {
     const digital = ALL_COMPONENTS.filter((d) => d.models.digital !== undefined);
-    expect(digital).toHaveLength(16);
+    expect(digital).toHaveLength(21);
     for (const def of digital) {
       expect(def.models.ngspice, def.typeId).toBeUndefined();
       expect(def.models.mna, def.typeId).toBeUndefined();

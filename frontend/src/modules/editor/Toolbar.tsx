@@ -4,6 +4,7 @@ import {
   CircuitBoard,
   Download,
   FlipHorizontal2,
+  Grid2x2Check,
   MousePointer2,
   Redo2,
   RotateCw,
@@ -28,7 +29,7 @@ import { ArrangeMenu, ClipboardButtons, HistoryMenu, ImageMenu, type PcbExport }
 import type { SaveStatus } from './useAutosave';
 import { t } from '../../app/i18n';
 
-export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, onPalette, onAssistant, onVersions, onCollaborate, onPublish }: { /** Asistente; null durante un examen sin ayudas. */ readonly onAssistant: (() => void) | null; readonly onVersions: () => void; readonly onCollaborate: () => void; readonly onPublish: () => void; readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
+export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onReport, onPcb, onPalette, onAssistant, onTruthTable, onVersions, onCollaborate, onPublish }: { /** Asistente; null durante un examen sin ayudas. */ readonly onAssistant: (() => void) | null; /** Circuito desde una tabla de verdad; null durante un examen sin ayudas. */ readonly onTruthTable: (() => void) | null; readonly onVersions: () => void; readonly onCollaborate: () => void; readonly onPublish: () => void; readonly onPalette: () => void; readonly status: SaveStatus; readonly onExport: () => void; readonly onShareLink: () => Promise<string>; readonly onPng: () => void; readonly onSvg: () => void; readonly onReport: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   const store = useEditorStore();
   const tool = useEditor((s) => s.tool);
   const hasSelection = useEditor((s) => s.selection.size > 0);
@@ -92,13 +93,16 @@ export function Toolbar({ status, onExport, onShareLink, onPng, onSvg, onPcb, on
       <ToolButton label={onAssistant ? t('Armar un circuito desde una descripción') : t('El asistente está desactivado durante el examen')} disabled={onAssistant === null} onClick={() => onAssistant?.()}>
         <WandSparkles size={18} />
       </ToolButton>
+      <ToolButton label={onTruthTable ? t('Crear un circuito desde una tabla de verdad') : t('La tabla de verdad está desactivada durante el examen')} disabled={onTruthTable === null} onClick={() => onTruthTable?.()}>
+        <Grid2x2Check size={18} />
+      </ToolButton>
       <ViewToggle />
       {/* Un solo bloque a la derecha: si no cabe en la fila, baja entero y sigue alineado a la derecha. */}
       <div className="ml-auto flex shrink-0 items-center gap-1">
       <SaveIndicator status={status} />
       <LanguageToggle />
       <ThemeToggle />
-      <ImageMenu onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      <ImageMenu onPng={onPng} onSvg={onSvg} onReport={onReport} onPcb={onPcb} />
       <ShareButton makeLink={onShareLink} onCollaborate={onCollaborate} onPublish={onPublish} />
       <button type="button" onClick={onExport} title={t('Exportar')} className="btn-secondary ml-1 shrink-0 whitespace-nowrap px-2.5 py-1">
         <Download size={16} /> <span className="sr-only xl:not-sr-only">{t('Exportar')}</span>

@@ -4,14 +4,14 @@ import { toggleFocusMode, togglePanelLayout } from '../../app/panel-layout';
 import type { EditorStore } from '../../stores/editor-store';
 import { isTyping } from './CircuitCanvas';
 
-/** Atajos de teclado del editor. No actúan mientras se escribe en un campo. */
+/** Atajos de teclado del editor. No actúan mientras se escribe en un campo ni con una ventana encima. */
 export function useShortcuts(store: EditorStore, onSave: () => void): void {
   // Solo el editor de la pestaña visible escucha el teclado.
   const active = useIsActiveTab();
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
+      if (isTyping(e.target) || document.querySelector('dialog[aria-modal="true"]')) return;
       const s = store.getState();
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
