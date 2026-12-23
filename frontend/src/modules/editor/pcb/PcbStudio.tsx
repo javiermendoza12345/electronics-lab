@@ -164,7 +164,8 @@ function withCircuit(report: DrcReport, imported: { readonly open: OpenBoard; re
   if (!imported) return report;
   const { board } = imported.layout;
   const issues = [...checkBoard(imported.open, circuit, resolveType, { x: board.x + board.width / 2, y: board.y + board.height / 2 }), ...report.issues];
-  return { ...report, issues: issues.sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning')) };
+  issues.sort((a, b) => Number(a.severity === 'warning') - Number(b.severity === 'warning'));
+  return { ...report, issues };
 }
 
 type Source = 'kicad' | 'auto';

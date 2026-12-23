@@ -160,7 +160,7 @@ describe('placa sola', () => {
     const parts = Array.from({ length: 70 }, (_, i) => footprint('Resistor_THT:R_Axial', `R${i + 1}`, '1k', [101, 101 + i], 0, [{ n: '1', at: [0, 0], net: `A${i % 9}` }, { n: '2', at: [10, 0], net: 'GND' }]));
     const { project, open } = await opened(file('d.kicad_pcb', board(parts)));
     expect(project.circuit.wires).toHaveLength(0);
-    expect(project.circuit.labels.length).toBe(140);
+    expect(project.circuit.labels).toHaveLength(140);
     expect(check(open, project.circuit)).toEqual([]);
   });
 

@@ -30,7 +30,7 @@ const GROUND_NAMES = ['GND', 'GNDREF', 'GNDD', 'GNDA', 'Earth', 'GNDPWR', 'VSS',
 /** Símbolo de las bibliotecas de KiCad que suele llevar cada huella. */
 const FOOTPRINTS: readonly (readonly [RegExp, string, string])[] = [
   [/^R_|^Resistors?_/i, 'R', 'Device'],
-  [/^CP_|Tantalum/i, 'C_Polarized', 'Device'],
+  [/(^CP_)|Tantalum/i, 'C_Polarized', 'Device'],
   [/^C_|^Capacitors?_/i, 'C', 'Device'],
   [/^L_|^Inductors?_/i, 'L', 'Device'],
   [/^LED_|^LEDs?[:_]/i, 'LED', 'Device'],
