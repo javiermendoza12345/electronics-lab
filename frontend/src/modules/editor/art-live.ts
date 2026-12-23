@@ -2,6 +2,7 @@ import type { DeviceState } from '@elab/arduino';
 import { indicatorValue, supplyReadings, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { useState } from 'react';
 import type { LiveFrame } from '../../stores/editor-store';
+import { transientMains } from '../../stores/installation';
 import { ledBrightness } from '../../stores/simulation';
 import type { LiveOverlayState } from './CircuitCanvas';
 import type { ArtLive } from './realistic/art-kit';
@@ -22,6 +23,8 @@ export function buildArtLive(input: {
   readonly devices?: Readonly<Record<string, DeviceState>> | undefined;
   /** Carga de cada batería (0 a 1). */
   readonly charges?: ReadonlyMap<string, number> | undefined;
+  /** Segundos simulados: de ellos sale el giro de los motores. */
+  readonly time?: number | undefined;
 }): Map<string, ArtLive> {
   const parts = new Map<string, Map<string, number>>();
   for (const [key, amps] of input.overlay?.ledCurrents ?? []) {
@@ -35,6 +38,9 @@ export function buildArtLive(input: {
   const ids = new Set([...parts.keys(), ...(input.readings?.keys() ?? []), ...input.traces.keys(), ...Object.keys(input.devices ?? {}), ...(input.charges?.keys() ?? [])]);
   const relays = (input.circuit?.indicators ?? []).filter((i) => i.kind === 'relay');
   for (const r of relays) ids.add(r.componentId);
+  const mains = new Map((input.circuit?.indicators ?? []).filter((i) => i.kind === 'load' || i.kind === 'motor3' || i.kind === 'contactor').map((i) => [i.componentId, i.kind]));
+  for (const id of mains.keys()) ids.add(id);
+  for (const id of input.overlay?.pressed ?? []) if (!id.includes(':')) ids.add(id);
   const out = new Map<string, ArtLive>();
   for (const id of ids) {
     const relay = relays.find((r) => r.componentId === id);
@@ -44,6 +50,8 @@ export function buildArtLive(input: {
     const p = parts.get(id);
     const device = input.devices?.[id];
     const charge = input.charges?.get(id);
+    const kind = mains.get(id);
+    const level = kind ? input.indicators(id) : undefined;
     out.set(id, {
       ...(p ? { parts: p } : {}),
       ...(reading === undefined ? {} : { reading }),
@@ -51,10 +59,18 @@ export function buildArtLive(input: {
       ...(traces ? { traces } : {}),
       ...(device ? { device } : {}),
       ...(charge === undefined ? {} : { charge }),
+      ...(level === undefined ? {} : kind === 'contactor' ? { active: level > 0.5 } : { level, angle: spin(level, input.time ?? 0) }),
+      ...(input.overlay?.pressed.has(id) ? { pressed: true } : {}),
     });
   }
   return out;
 }
+
+/** Grados por segundo a los que se dibuja girar un motor: a su velocidad real parecería quieto. */
+const VISIBLE_SPIN = 400;
+
+/** Ángulo de las aspas en ese instante, en el sentido de giro; quietas si no hay velocidad. */
+const spin = (level: number, time: number): number => (Math.abs(level) < 0.05 ? 0 : (Math.sign(level) * VISIBLE_SPIN * time) % 360);
 
 /** Carga de cada batería: la del fotograma en tiempo real o la del final de la simulación. */
 export function batteryCharges(source: { readonly frame: LiveFrame } | { readonly circuit: AnalogCircuit; readonly result: AnalogResult }): Map<string, number> {
@@ -64,6 +80,7 @@ export function batteryCharges(source: { readonly frame: LiveFrame } | { readonl
 
 /** Corriente de cada actuador en un punto de operación (para saber si un relé está activado). */
 export function opIndicator(circuit: AnalogCircuit, result: AnalogResult, componentId: string): number | undefined {
+  if (result.analysis === 'tran') return transientMains(circuit, result).get(componentId);
   if (result.analysis !== 'op') return undefined;
   const ind = circuit.indicators?.find((i) => i.componentId === componentId);
   if (!ind) return undefined;

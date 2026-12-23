@@ -1,4 +1,4 @@
-import { measure, type AnalogCircuit, type AnalogResult } from '@elab/analog';
+import { measure, protectionTrips, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import type { Advice } from './advice';
@@ -12,7 +12,7 @@ import { t } from '../app/i18n';
  * abierto hasta que el usuario las cambia.
  */
 
-export type DamageKind = 'burnt' | 'blown' | 'burst';
+export type DamageKind = 'burnt' | 'blown' | 'burst' | 'tripped';
 
 export interface Damage {
   readonly componentId: string;
@@ -31,9 +31,10 @@ const BREAKING: Readonly<Record<string, DamageKind>> = {
   'resistor-power': 'burnt',
   'cap-reverse': 'burst',
   overheat: 'burnt',
+  overvoltage: 'burnt',
 };
 
-const VERB: Readonly<Record<DamageKind, string>> = { burnt: t('se quemó'), blown: t('se fundió'), burst: t('reventó') };
+const VERB: Readonly<Record<DamageKind, string>> = { burnt: t('se quemó'), blown: t('se fundió'), burst: t('reventó'), tripped: t('se disparó') };
 
 export function detectDamage(components: readonly ComponentInstance[], circuit: AnalogCircuit, result: AnalogResult, advice: readonly Advice[]): Damage[] {
   if (result.analysis === 'ac') return [];
@@ -41,6 +42,8 @@ export function detectDamage(components: readonly ComponentInstance[], circuit: 
   const out = new Map<string, Damage>();
   // Un fusible rápido se abre antes de que lo demás se caliente: si alguno se funde, en esta
   // vuelta solo se rompen los fusibles (la siguiente simulación ya va sin ellos).
+  const trips = protectionDamage(byId, circuit, result);
+  if (trips.length > 0) return trips;
   const fuses = fuseDamage(byId, circuit, result);
   if (fuses.length > 0) return fuses;
   for (const a of advice) {
@@ -51,6 +54,19 @@ export function detectDamage(components: readonly ComponentInstance[], circuit: 
     out.set(a.componentId, { componentId: a.componentId, kind, title: `${ref} ${VERB[kind]}`, detail: a.detail });
   }
   return [...out.values()];
+}
+
+/** Protecciones que actúan durante el transitorio: no se rompen, se rearman. */
+function protectionDamage(byId: ReadonlyMap<string, ComponentInstance>, circuit: AnalogCircuit, result: AnalogResult): Damage[] {
+  return protectionTrips(circuit, result).map(({ componentId, cause, at, amps }) => {
+    const values = { 0: formatEngineering(at, 's', 2), 1: formatEngineering(amps, 'A', 3) };
+    const detail = {
+      short: t('Actuó a los {0} por un cortocircuito ({1}). Búscalo antes de rearmar.', values),
+      overload: t('Actuó a los {0} por una sobrecarga ({1}). Quita cargas o repártelas en otro circuito.', values),
+      leak: t('Actuó a los {0}: {1} se iban por tierra en vez de volver por el neutro.', values),
+    }[cause];
+    return { componentId, kind: 'tripped', title: `${byId.get(componentId)?.ref ?? componentId} ${VERB.tripped}`, detail };
+  });
 }
 
 /** Fusibles cuya corriente eficaz supera la nominal o cuyo pico la multiplica por diez. */

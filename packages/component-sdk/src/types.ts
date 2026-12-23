@@ -70,6 +70,7 @@ export type ComponentCategory =
   | 'semiconductor'
   | 'power'
   | 'electromechanical'
+  | 'installation'
   | 'instrument'
   | 'digital'
   | 'board'

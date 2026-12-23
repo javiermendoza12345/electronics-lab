@@ -1,6 +1,7 @@
 import type { Netlist } from '@elab/netlist';
 import type { Circuit } from '@elab/schema';
 import { t } from '../../app/i18n';
+import { CONDUCTOR_COLOR, conductors } from '../installation';
 
 /** Colores de cable que se pueden elegir, como los de un juego de cables de protoboard. */
 export const WIRE_COLORS: readonly { readonly name: string; readonly value: string }[] = [
@@ -19,23 +20,31 @@ const BLACK = '#1f2937';
 /** Colores para las señales: ni rojo ni negro, que se reservan para alimentación y tierra. */
 const SIGNAL = ['#2563eb', '#16a34a', '#eab308', '#f97316', '#9333ea', '#0891b2', '#db2777'] as const;
 
+/** Retornos de apagador y cables de control: ninguno de los colores de fase, neutro o tierra. */
+const RETURNS = ['#f97316', '#9333ea', '#eab308', '#0891b2', '#db2777'] as const;
+
 /** Pines que llevan la tensión de alimentación positiva. */
 const SUPPLY_PINS = /^(VCC|VDD|VIN|5V|3V3|\+5V)$/i;
 
 /**
  * Color automático de cada red en la vista realista, como se cablea en la práctica: negro
- * para tierra, rojo para la alimentación y un color distinto para cada señal.
+ * para tierra, rojo para la alimentación y un color distinto para cada señal. En una instalación
+ * eléctrica, los de sus conductores: fases negra, roja y azul, neutro gris y tierra verde.
  */
 export function autoNetColors(circuit: Circuit, netlist: Netlist): Map<string, string> {
   const typeOf = new Map(circuit.components.map((c) => [c.id, c.typeId]));
   const out = new Map<string, string>();
+  const mains = conductors(circuit.components, netlist);
+  const signals = mains.size > 0 ? RETURNS : SIGNAL;
   let signal = 0;
   for (const net of netlist.nets) {
     const supply = net.pins.some((p) => SUPPLY_PINS.test(p.pinId) || (p.pinId === '+' && typeOf.get(p.componentId)?.startsWith('power.') === true));
     const ground = net.isGround || net.pins.some((p) => p.pinId === 'GND' || (p.pinId === '-' && typeOf.get(p.componentId)?.startsWith('power.') === true));
-    if (ground) out.set(net.id, BLACK);
+    const conductor = mains.get(net.id);
+    if (conductor) out.set(net.id, CONDUCTOR_COLOR[conductor]);
+    else if (ground) out.set(net.id, BLACK);
     else if (supply) out.set(net.id, RED);
-    else out.set(net.id, SIGNAL[signal++ % SIGNAL.length] ?? SIGNAL[0]);
+    else out.set(net.id, signals[signal++ % signals.length] ?? SIGNAL[0]);
   }
   return out;
 }
