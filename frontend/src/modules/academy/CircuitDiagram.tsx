@@ -21,7 +21,7 @@ export function CircuitDiagram({ circuit, title }: { readonly circuit: Circuit; 
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <CircuitLayers circuit={circuit} />
+      <CircuitLayers circuit={circuit} nets />
     </svg>
   );
 }

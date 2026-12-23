@@ -11,6 +11,7 @@ import { radioAm } from '../tutorials/avanzado/11-radio-am';
 import { between } from '../tutorials/shared';
 import { DOWN, UP, plcProgram, practiceProject } from './helpers';
 import { inversorGiro } from './instalaciones';
+import { MAQUINAS } from './maquinas';
 import type { PracticeProject } from './model';
 import { BOTTOM, RIGHT_X, UNO_ID, addUno, lcdBelow, potOnAnalog, rowOf } from './uno-layout';
 
@@ -780,4 +781,4 @@ const ascensor: PracticeProject = {
   checks: [{ kind: 'plc', label: 'Sube al piso 2 y baja al 1 sin fallos', steps: ELEVATOR_STEPS }],
 };
 
-export const EXPERTO: readonly PracticeProject[] = [radio, amplificadorAb, buck, cruce, estacion, pid, inversor, eq, alu, ascensor, inversorGiro];
+export const EXPERTO: readonly PracticeProject[] = [radio, amplificadorAb, buck, cruce, estacion, pid, inversor, eq, alu, ascensor, inversorGiro, ...MAQUINAS];
