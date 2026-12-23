@@ -17,7 +17,7 @@ import { lang, t } from './i18n';
  * que el de la interfaz, así que solo se descarga en inglés y al entrar en la Academia, las
  * prácticas o el modo profesor. Las páginas importan el contenido de aquí, no de `@elab/content`.
  */
-const english: Translate | null = lang === 'en' ? translator((await import('@elab/content/locales/en.json')).default) : null;
+const english: Translate | null = lang === 'en' ? translator((await import('@elab/content/locales/en')).en) : null;
 
 const localized = <T>(items: readonly T[], translate: (item: T, tr: Translate) => T): readonly T[] => (english ? items.map((i) => translate(i, english)) : items);
 

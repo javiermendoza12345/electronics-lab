@@ -1,8 +1,8 @@
-import en from './locales/en.json';
+import { en } from './locales';
 
 /**
  * Idioma de la interfaz. El español es el idioma de origen: los textos del código son la
- * clave y su traducción vive en `locales/<idioma>.json`. Un texto sin traducir se muestra en
+ * clave y su traducción vive en `locales/`. Un texto sin traducir se muestra en
  * español, así que añadir una pantalla nueva nunca la deja en blanco.
  *
  * Igual que el tema, es una preferencia de este navegador. Cambiarlo recarga la página: así

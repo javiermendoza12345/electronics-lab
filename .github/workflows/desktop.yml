@@ -2,10 +2,10 @@ name: Escritorio
 
 # Instaladores de la versión de escritorio (Tauri) para Windows, macOS y Linux.
 #
-# - En main, si la primera versión de frontend/src/app/releases.json todavía no está
-#   publicada, se construye, se firma y se publica como Release; las aplicaciones instaladas
-#   se actualizan desde ahí. Ocurre al cambiar ese archivo o este flujo, o a mano (Actions →
-#   Escritorio → Run workflow). Necesita la clave de firma: ver desktop/README.md.
+# - En main, si la última versión (frontend/src/app/releases/) todavía no está publicada, se
+#   construye, se firma y se publica como Release; las aplicaciones instaladas se actualizan
+#   desde ahí. Ocurre al añadir novedades o cambiar este flujo, o a mano (Actions → Escritorio →
+#   Run workflow). Necesita la clave de firma: ver desktop/README.md.
 # - La Release sale en cuanto terminan Windows y Linux; macOS, que a veces espera mucho por una
 #   máquina libre, se añade después. Si su trabajo falla: Re-run failed jobs.
 # - En los PR que tocan la parte de escritorio, y a mano si no hay nada que publicar, los
@@ -16,17 +16,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'frontend/src/app/releases.json'
+      - 'frontend/src/app/releases/*.json'
       - '.github/workflows/desktop.yml'
+  # Sin filtro de rutas: «escritorio» es obligatoria para fusionar y un flujo que no arranca la
+  # dejaría pendiente para siempre. Lo que se construye lo decide el trabajo `version` (DESKTOP).
   pull_request:
-    paths:
-      - 'desktop/**'
-      - 'scripts/desktop-*.mjs'
-      - 'frontend/src/app/releases.json'
-      - 'frontend/src/hardware/**'
-      - 'frontend/src/simulation/engines/ngspice/**'
-      - 'engines-build/ngspice/**'
-      - '.github/workflows/desktop.yml'
 
 permissions:
   contents: read
@@ -49,8 +43,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # El commit de prueba del PR y su base, para saber qué archivos cambia.
-          fetch-depth: 2
+          # El número de versión sale del historial (frontend/build/releases.ts).
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
       - name: ¿Hay una versión por publicar?
         id: decide
         env:
@@ -58,11 +55,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' && vars.TAURI_UPDATER_PUBKEY != '' }}
-          # Lo que puede funcionar en Windows y Linux y fallar en macOS. El número de versión
-          # (desktop/package.json) no cuenta: lo cambian casi todos los PR.
+          # Lo que afecta a los instaladores: si un PR no lo toca, no se construyen.
+          DESKTOP: '^(desktop/|scripts/(desktop-|app-version)|frontend/build/releases\.ts$|frontend/src/app/releases/.*\.json$|frontend/src/hardware/|frontend/src/simulation/engines/ngspice/|engines-build/ngspice/|\.github/workflows/desktop\.yml$)'
+          # Lo que puede funcionar en Windows y Linux y fallar en macOS.
           NATIVE: '^(desktop/src-tauri/|engines-build/ngspice/|scripts/desktop-|\.github/workflows/desktop\.yml$)'
         run: |
-          tag="v$(jq -r '.[0].version' frontend/src/app/releases.json)"
+          tag="v$(node scripts/app-version.mjs)"
           publish=false
           if [ "$EVENT" != pull_request ] && [ "$REF" = refs/heads/main ]; then
             published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
@@ -80,7 +78,11 @@ jobs:
           macos=$build
           if [ "$EVENT" = pull_request ]; then
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE "$NATIVE" <<<"$changed"; then
+            if ! grep -qE "$DESKTOP" <<<"$changed"; then
+              build=false
+              macos=false
+              echo "::notice::No se construye nada: este PR no cambia la parte de escritorio."
+            elif ! grep -qE "$NATIVE" <<<"$changed"; then
               macos=false
               echo "::notice::macOS no se construye: este PR no cambia la parte nativa."
             fi
@@ -113,6 +115,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps: &bundle-steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # El número de versión sale del historial (frontend/build/releases.ts).
+          fetch-depth: 0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -194,6 +199,9 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # El número de versión sale del historial (frontend/build/releases.ts).
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -210,6 +218,23 @@ jobs:
           name: release
           path: release
           if-no-files-found: error
+
+  # La comprobación obligatoria de los PR (reglas de main): un único resultado, también cuando no
+  # hay nada que construir. Sin macOS, que a veces se queda sin máquina en GitHub.
+  escritorio:
+    needs: [version, bundle, prepare]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Windows y Linux se construyen
+        env:
+          VERSION: ${{ needs.version.result }}
+          BUILD: ${{ needs.version.outputs.build }}
+          PREPARE: ${{ needs.prepare.result }}
+        run: |
+          echo "version: $VERSION, construir: $BUILD, prepare: $PREPARE"
+          [ "$VERSION" = success ]
+          [ "$BUILD" = false ] || [ "$PREPARE" = success ]
 
   publish:
     needs: [version, prepare]
@@ -239,6 +264,9 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # El número de versión sale del historial (frontend/build/releases.ts).
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
