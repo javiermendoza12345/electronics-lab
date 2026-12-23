@@ -15,12 +15,14 @@ interna (`ELAB_CHARGE`, en `port/mpconfigport.h` y `patch.sh`). Esos costes sale
    `packages/arduino/src/micropython/engine-costs.ts`. Los del hardware (pines, buses, consola) se
    miden igual y están a mano en `costs.ts`.
 
+Todo se guarda en `engines-build/micropython/medidas/`, que no va al repositorio:
+
 ```bash
-python3 programs.py /tmp/placa board && python3 programs.py /tmp/simulador stats
-node run-pico.mjs firmware.bin bootrom.mjs /tmp/placa/00.py > /tmp/medidas/pico_00.txt   # y las demás
-python3 run-esp32.py flash.bin /tmp/placa/00.py > /tmp/medidas/esp_00.txt                # en espressif/idf:v5.4.2
-node stats.mjs /tmp/simulador /tmp/stats.json
-python3 fit.py /tmp/stats.json /tmp/medidas ../../../packages/arduino/src/micropython/engine-costs.ts
+python3 programs.py
+node run-pico.mjs firmware.bin bootrom.mjs ../medidas/placa/00.py > ../medidas/pico_00.txt   # y las demás
+python3 run-esp32.py < ../medidas/placa/00.py > ../medidas/esp_00.txt   # en espressif/idf:v5.4.2, con medidas/flash.bin
+node stats.mjs
+python3 fit.py
 ```
 
 ## Contraste con placas de verdad

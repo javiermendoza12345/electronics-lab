@@ -24,8 +24,8 @@ let stall = 0;
 function touch(address) {
   const line = address >>> 3;
   const set = line & 1023;
-  const way = tags[2 * set] === line ? 0 : tags[2 * set + 1] === line ? 1 : -1;
-  if (way >= 0) {
+  for (const way of [0, 1]) {
+    if (tags[2 * set + way] !== line) continue;
     oldest[set] = 1 - way;
     return;
   }
@@ -49,15 +49,16 @@ let output = '';
 let state = 'boot';
 cdc.onDeviceConnected = () => queue.push(3, 1);
 cdc.onSerialData = (bytes) => {
-  for (const b of bytes) output += String.fromCharCode(b);
+  for (const b of bytes) output += String.fromCodePoint(b);
   if (state === 'boot' && output.includes('raw REPL; CTRL-B to exit\r\n>')) {
     state = 'run';
     output = '';
     queue.push(...readFileSync(script), 4);
   } else if (state === 'run' && output.split('\x04').length > 2) state = 'done';
 };
-for (let n = 0; state !== 'done'; n++) {
-  if ((n & 0x1ffff) === 0) for (const b of queue.splice(0, 48)) cdc.sendSerialByte(b);
+let steps = 0;
+while (state !== 'done') {
+  if ((steps++ & 0x1ffff) === 0) for (const b of queue.splice(0, 48)) cdc.sendSerialByte(b);
   if (mcu.core.waiting) mcu.clock.tick(Math.min(mcu.clock.nanosToNextAlarm, 1e6));
   else {
     const cycles = mcu.core.executeInstruction() + stall;

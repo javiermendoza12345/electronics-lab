@@ -1,9 +1,10 @@
 // Ejecuta los programas en el intérprete del simulador (build-stats) y escribe en JSON cuántas
-// veces se cobra cada coste. Uso: node stats.mjs <carpeta de programas> <salida.json>
+// veces se cobra cada coste: de medidas/simulador a medidas/stats.json.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../build-stats/', import.meta.url);
-const [dir, out] = process.argv.slice(2);
+const work = new URL('../medidas/', import.meta.url);
+const dir = new URL('simulador/', work);
 const { default: factory } = await import(new URL('micropython.mjs', root).href);
 const wasm = readFileSync(new URL('micropython.wasm', root));
 const COSTS = 256 + 37 + 64 + 2; // ELAB_COSTS
@@ -32,7 +33,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.py')).sort()) {
     return p;
   };
   m._elab_init(192 * 1024, str('rp2'), 0, 0, 0);
-  const source = readFileSync(`${dir}/${file}`, 'utf8');
+  const source = readFileSync(new URL(file, dir), 'utf8');
   m._elab_file(str('main.py'), str(source), new TextEncoder().encode(source).length);
   let target = 1e6;
   m._elab_set_target(target);
@@ -40,12 +41,13 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.py')).sort()) {
   while (resume && !text.includes('>>>')) {
     const wake = resume;
     resume = null;
-    m._elab_set_target((target += 1e6));
+    target += 1e6;
+    m._elab_set_target(target);
     wake();
   }
   if (text.includes('Traceback')) throw new Error(`${file}: ${text}`);
   const names = [...text.matchAll(/^@(\S+)/gm)].map((x) => x[1]);
   names.forEach((name, i) => (result[name] = marks[2 * i + 1].map((v, k) => v - marks[2 * i][k])));
 }
-writeFileSync(out, JSON.stringify(result));
+writeFileSync(new URL('stats.json', work), JSON.stringify(result));
 console.log(`${Object.keys(result).length} programas`);

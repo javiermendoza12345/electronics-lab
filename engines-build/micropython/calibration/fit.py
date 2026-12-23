@@ -1,12 +1,11 @@
 """Ajusta el coste de cada bytecode y de cada operación interna a los tiempos medidos.
 
-Uso: fit.py <stats.json> <carpeta con pico_*.txt y esp_*.txt> [salida.ts]
+Lee medidas/stats.json y medidas/pico_*.txt y esp_*.txt, y escribe engine-costs.ts.
 Mínimos cuadrados del error relativo con costes positivos. Un coste que casi no aparece en el corpus
 queda cerca del valor medio de su clase en vez de tomar uno sin sentido.
 """
 import json
 import re
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +15,8 @@ from corpus import CHECK, FIT
 EVENTS = """NATIVE_CALL PYTHON_CALL RESUME ITER LOOKUP NEW_OBJECT MAP PROBE ALLOC ALLOC_BLOCK ALLOC_SCAN GC_NODE GC_MARK
 GC_SWEEP FLOAT_ADD FLOAT_MUL FLOAT_DIV FLOAT_COMPARE FLOAT_POW FLOAT_FUNCTION FLOAT_FORMAT FLOAT_FORMAT_DIGIT LONG_OP LONG_DIGIT LONG_MUL
 OBJECT_OP SUBSCRIPT EQUAL TEXT TEXT_CHAR NAME NAME_CHAR PARSE_NUMBER FLOAT_INT INT_FORMAT RAISE""".split()
+WORK = Path(__file__).resolve().parent.parent / "medidas"
+OUTPUT = WORK.parents[2] / "packages/arduino/src/micropython/engine-costs.ts"
 N = 256 + len(EVENTS)
 # Valores de partida, en instrucciones del procesador aproximadas.
 PRIOR = dict(NATIVE_CALL=80, PYTHON_CALL=400, RESUME=150, ITER=60, LOOKUP=80, NEW_OBJECT=400, MAP=60, PROBE=15, ALLOC=150, ALLOC_BLOCK=15,
@@ -27,8 +28,8 @@ OPCODE_PRIOR = 80
 BOARDS = {"pico": ("pico", 1.05, 8.0), "esp32": ("esp", 1.2, 9.6)}
 
 
-def measured(folder, prefix):
-    text = "".join(p.read_text() for p in sorted(Path(folder).glob(f"{prefix}_*.txt")))
+def measured(prefix):
+    text = "".join(p.read_text() for p in sorted(WORK.glob(f"{prefix}_*.txt")))
     return {name: float(us) * 1000 for name, us in re.findall(r"@(\S+) ([\d.]+)", text)}
 
 
@@ -48,11 +49,11 @@ def fit(rows, target, prior, strength):
     return w
 
 
-stats = json.loads(Path(sys.argv[1]).read_text())
+stats = json.loads((WORK / "stats.json").read_text())
 reps = {name: n for name, _, _, n in FIT + CHECK}
 lines = []
 for board, (prefix, scale, ns) in BOARDS.items():
-    real = measured(sys.argv[2], prefix)
+    real = measured(prefix)
     counts = {name: np.array(stats[name][:N]) / reps[name] for name in stats}
     names = [name for name, *_ in FIT if name in real]
     rows = np.array([counts[n] for n in names])
@@ -78,8 +79,7 @@ for board, (prefix, scale, ns) in BOARDS.items():
     print("   por bytecode:", int(np.median(cost[used])), "ns")
     cells = [str(round(c)) for c in cost]
     lines.append(f"  {board}: [\n" + "".join("    " + ", ".join(cells[i:i + 16]) + ",\n" for i in range(0, N, 16)) + "  ],\n")
-if len(sys.argv) > 3:
-    Path(sys.argv[3]).write_text(
-        "// Generado por engines-build/micropython/calibration/fit.py: no editar a mano.\n\n"
-        "/** Nanosegundos de cada bytecode (0-255) y de cada operación interna, en el orden de port/mpconfigport.h. */\n"
-        "export const ENGINE_COSTS = {\n" + "".join(lines) + "} as const satisfies Readonly<Record<string, readonly number[]>>;\n")
+OUTPUT.write_text(
+    "// Generado por engines-build/micropython/calibration/fit.py: no editar a mano.\n\n"
+    "/** Nanosegundos de cada bytecode (0-255) y de cada operación interna, en el orden de port/mpconfigport.h. */\n"
+    "export const ENGINE_COSTS = {\n" + "".join(lines) + "} as const satisfies Readonly<Record<string, readonly number[]>>;\n")
