@@ -7,6 +7,7 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalSpaceAround,
+  Cable,
   CircuitBoard,
   Box,
   Clipboard,
@@ -210,8 +211,8 @@ export function HistoryMenu({ onVersions }: { readonly onVersions: () => void })
   );
 }
 
-/** Salidas del diseño de placa: hojas para calcar, Gerber para fabricar, vista 3D, proyecto de KiCad o la ventana de diseño. */
-export type PcbExport = 'pdf' | 'gerber' | '3d' | 'kicad' | 'studio';
+/** Llevar el circuito a la mesa: guía de montaje en protoboard, hojas para calcar, Gerber para fabricar, vista 3D, proyecto de KiCad o la ventana de diseño. */
+export type PcbExport = 'pdf' | 'gerber' | '3d' | 'kicad' | 'studio' | 'breadboard';
 
 /**
  * Guardar el esquema como imagen o como diseño de placa para fabricarla.
@@ -233,6 +234,14 @@ export function ImageMenu({ onPng, onSvg, onReport, onPcb }: { readonly onPng: (
             label={t('Dibujo SVG (esquema)')}
             onClick={() => {
               onSvg();
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Montar en protoboard, cable por cable')}
+            icon={<Cable size={16} />}
+            onClick={() => {
+              onPcb('breadboard');
               close();
             }}
           />

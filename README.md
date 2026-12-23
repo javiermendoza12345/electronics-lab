@@ -22,6 +22,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
 - Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
 - Exportar a imagen PNG o a SVG.
+- **Montaje en protoboard paso a paso**: coloca el circuito en una protoboard real y guía el montaje cable por cable, con el agujero de cada patilla.
 - Informe de práctica en PDF con esquema, materiales, mediciones, gráficas y conclusiones.
 - Exportar a KiCad (esquema y placa) e importar esquemas de KiCad 6 o posterior.
 

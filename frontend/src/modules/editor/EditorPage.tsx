@@ -75,6 +75,7 @@ const ReportDialog = lazy(() => import('../report/ReportDialog').then((m) => ({ 
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 /** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
 const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
+const BreadboardGuide = lazy(() => import('./breadboard/BreadboardGuide'));
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 /**
@@ -288,9 +289,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const closeBoard3d = useCallback(() => setBoard3d(null), []);
   const [studio, setStudio] = useState<{ circuit: Circuit; name: string } | null>(null);
   const closeStudio = useCallback(() => setStudio(null), []);
+  const [guide, setGuide] = useState<{ circuit: Circuit; name: string; projectId: string } | null>(null);
+  const closeGuide = useCallback(() => setGuide(null), []);
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
     if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else if (kind === 'breadboard') setGuide({ circuit: history.present, name: project.name, projectId: project.id });
     else if (kind === 'kicad') void outputKicad();
     else outputPcb(kind, pcbLayout(history.present, resolveType));
   };
@@ -305,7 +309,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     const { kicadZip } = await import('./kicad/export');
     downloadBytes(kicadZip(history.present, project.name, resolveType, board), 'application/zip', '-kicad.zip');
   };
-  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad'>, layout: PcbLayout) => {
+  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad' | 'breadboard'>, layout: PcbLayout) => {
     const { project } = store.getState();
     if (kind === '3d') {
       setBoard3d({ layout, name: project.name });
@@ -360,6 +364,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
         <Suspense fallback={null}>
           {/* Con la vista 3D encima, Esc cierra primero la vista. */}
           <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={(kind, layout, rules) => (kind === 'kicad' ? void outputKicad({ layout, rules }) : outputPcb(kind, layout))} />
+        </Suspense>
+      ) : null}
+      {guide ? (
+        <Suspense fallback={null}>
+          <BreadboardGuide circuit={guide.circuit} name={guide.name} projectId={guide.projectId} onClose={closeGuide} />
         </Suspense>
       ) : null}
       {board3d ? (
