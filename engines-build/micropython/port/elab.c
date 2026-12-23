@@ -21,12 +21,18 @@
 
 // ───────────────────────── Tiempo ─────────────────────────
 
-// Bytecodes que quedan por ejecutar antes de alcanzar el objetivo (lo descuenta vm.c).
-int elab_budget;
-static int budget_start;
+// Nanosegundos que quedan antes de alcanzar el objetivo: los descuenta ELAB_CHARGE.
+long long elab_budget;
+static long long budget_start;
+int elab_costs[ELAB_COSTS];
+// Se está ejecutando un módulo que en la placa es de C (machine, network…): no cuesta por bytecode.
+int elab_free = 1;
+#ifdef ELAB_STATS
+long long elab_counts[ELAB_COSTS];
+EMSCRIPTEN_KEEPALIVE long long *elab_stats(void) { return elab_counts; }
+#endif
 static double base_us;       // hora al fijar el último presupuesto
 static double target_us;     // hasta dónde puede avanzar
-static double us_per_op = 0.5;
 static double wake_us;       // hora a la que quiere despertar (INFINITY: solo con un evento)
 static bool woken;           // llegó un evento o un carácter durante la espera
 static bool inspecting;      // el depurador está leyendo variables: el tiempo no corre
@@ -43,18 +49,18 @@ static bool stdin_cr;
 bool elab_reset_requested;
 
 EMSCRIPTEN_KEEPALIVE double elab_now(void) {
-    return base_us + (budget_start - elab_budget) * us_per_op;
+    return base_us + (budget_start - elab_budget) * 1e-3;
 }
 
 static void set_now(double now) {
     base_us = now;
-    double ops = ceil((target_us - now) / us_per_op);
-    elab_budget = budget_start = ops < 0 ? 0 : ops > 1e9 ? 1000000000 : (int)ops;
+    double ns = ceil((target_us - now) * 1e3);
+    elab_budget = budget_start = ns < 0 ? 0 : ns > 1e12 ? 1000000000000LL : (long long)ns;
 }
 
-void elab_time_init(double cost) {
-    us_per_op = cost;
-    set_now(elab_now());
+// Tabla de costes de la placa, en ns: ELAB_COSTS enteros que rellena el anfitrión.
+EMSCRIPTEN_KEEPALIVE int *elab_cost_table(void) {
+    return elab_costs;
 }
 
 EMSCRIPTEN_KEEPALIVE void elab_set_target(double target) {
@@ -104,7 +110,7 @@ static void drain_events(void) {
 // Lo llama la máquina virtual cuando se acaba el presupuesto.
 void elab_tick(void) {
     if (inspecting) {
-        elab_budget = budget_start = 1000000;
+        elab_budget = budget_start = 1000000000;
         return;
     }
     double now = elab_now();
@@ -215,6 +221,20 @@ static qstr main_file;           // «main.py»: solo se depura el programa del 
 static mp_code_state_t *frames[MAX_FRAMES];
 static struct { const byte *ip; size_t line; } last[MAX_FRAMES + 1];   // última posición de cada marco
 static int depth;
+static bool free_frames[MAX_FRAMES];
+
+// Módulos escritos en Python aquí pero en C en la placa: su bytecode no cuesta tiempo.
+static const char *const c_modules[] = { "machine.py", "network.py", "socket.py", "tls.py", "ssl.py", "_board.py" };
+static qstr c_files[MP_ARRAY_SIZE(c_modules)];
+
+static bool is_c_module(qstr file) {
+    for (size_t i = 0; i < MP_ARRAY_SIZE(c_files); i++) {
+        if (c_files[i] == file) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Nombres de las variables locales de cada función compilada, por dirección de su bytecode.
 typedef struct { const byte *code; int n; struct { uint16_t num; uint8_t cell; qstr name; } *vars; } scope_names_t;
@@ -244,9 +264,24 @@ void elab_scope(const byte *code, scope_t *s) {
     }
 }
 
+static qstr source_file(const mp_code_state_t *cs) {
+    #if MICROPY_EMIT_BYTECODE_USES_QSTR_TABLE
+    return cs->fun_bc->context->constants.qstr_table[0];
+    #else
+    return cs->fun_bc->context->constants.source_file;
+    #endif
+}
+
 void elab_frame_enter(mp_code_state_t *cs) {
+    bool was_free = elab_free;
+    elab_free = is_c_module(source_file(cs));
+    if (elab_free && !was_free) {
+        elab_budget -= elab_costs[ELAB_LIBRARY_CALL];
+        ELAB_COUNT(ELAB_LIBRARY_CALL, 1);
+    }
     if (depth < MAX_FRAMES) {
         frames[depth] = cs;
+        free_frames[depth] = was_free;
     }
     depth++;
     last[depth < MAX_FRAMES ? depth : MAX_FRAMES].line = 0;
@@ -254,11 +289,19 @@ void elab_frame_enter(mp_code_state_t *cs) {
 
 void elab_frame_leave(mp_code_state_t *cs) {
     depth--;
+    if (depth < MAX_FRAMES) {
+        elab_free = free_frames[depth];
+    }
 }
 
 void elab_debug_reset(void) {
     main_file = qstr_from_str("main.py");
+    for (size_t i = 0; i < MP_ARRAY_SIZE(c_files); i++) {
+        c_files[i] = qstr_from_str(c_modules[i]);
+    }
     depth = 0;
+    // Lo que pasa fuera de cualquier función de Python (compilar, la consola) no cuesta tiempo.
+    elab_free = 1;
     for (int i = 0; i < n_scopes; i++) {
         free(scopes[i].vars);
     }
@@ -299,11 +342,10 @@ static size_t frame_line(const mp_code_state_t *cs, qstr *file, qstr *name) {
     }
     #if MICROPY_EMIT_BYTECODE_USES_QSTR_TABLE
     *name = cs->fun_bc->context->constants.qstr_table[block];
-    *file = cs->fun_bc->context->constants.qstr_table[0];
     #else
     *name = block;
-    *file = cs->fun_bc->context->constants.source_file;
     #endif
+    *file = source_file(cs);
     return mp_bytecode_get_source_line(ip, top, bc);
 }
 
@@ -490,6 +532,21 @@ EMSCRIPTEN_KEEPALIVE int elab_is_halted(void) {
 
 // ───────────────────────── Módulo _elab ─────────────────────────
 
+static void elab_charge(int kind, int n) {
+    elab_budget -= (long long)elab_costs[kind] * n;
+    ELAB_COUNT(kind, n);
+    if (elab_budget < 0) {
+        elab_tick();
+    }
+}
+
+// Coste de una operación de hardware que no pasa por _elab.host (atender una interrupción).
+static mp_obj_t mod_charge(mp_obj_t op) {
+    elab_charge(ELAB_HOST + (mp_obj_get_int(op) & 63), 1);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(mod_charge_obj, mod_charge);
+
 static mp_obj_t mod_host(size_t n_args, const mp_obj_t *args) {
     double v[4] = { 0 };
     for (size_t i = 0; i < 4 && i + 1 < n_args; i++) {
@@ -502,7 +559,12 @@ static mp_obj_t mod_host(size_t n_args, const mp_obj_t *args) {
     if (n_args > 6 && args[6] != mp_const_none) {
         mp_get_buffer_raise(args[6], &r, MP_BUFFER_WRITE);
     }
-    double result = elab_host(mp_obj_get_int(args[0]), v[0], v[1], v[2], v[3], w.buf, w.len, r.buf, r.len);
+    int op = mp_obj_get_int(args[0]);
+    // La operación ocurre al final de su tiempo; si eso queda más allá del intervalo en curso, el
+    // circuito se pone al día antes de que el pin cambie o se lea.
+    elab_charge(ELAB_HOST + (op & 63), 1);
+    elab_charge(ELAB_HOST_BYTE, w.len + r.len);
+    double result = elab_host(op, v[0], v[1], v[2], v[3], w.buf, w.len, r.buf, r.len);
     return mp_obj_new_int_from_ll((long long)result);
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mod_host_obj, 1, 7, mod_host);
@@ -540,6 +602,7 @@ static MP_DEFINE_CONST_FUN_OBJ_0(mod_reset_obj, mod_reset);
 static const mp_rom_map_elem_t elab_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__elab) },
     { MP_ROM_QSTR(MP_QSTR_host), MP_ROM_PTR(&mod_host_obj) },
+    { MP_ROM_QSTR(MP_QSTR_charge), MP_ROM_PTR(&mod_charge_obj) },
     { MP_ROM_QSTR(MP_QSTR_on_event), MP_ROM_PTR(&mod_on_event_obj) },
     { MP_ROM_QSTR(MP_QSTR_sleep_us), MP_ROM_PTR(&mod_sleep_us_obj) },
     { MP_ROM_QSTR(MP_QSTR_wait), MP_ROM_PTR(&mod_wait_obj) },

@@ -49,10 +49,66 @@ typedef long mp_off_t;
 #define MICROPY_HW_MCU_NAME "simulador"
 #define MP_STATE_PORT MP_STATE_VM
 
-// Enganches de patches/vm.c: reloj simulado (cada bytecode cuesta un tiempo) y depurador.
+// Enganches de patch.sh: reloj simulado y depurador. Cada bytecode y cada operación interna del
+// intérprete (memoria, decimales, enteros largos…) descuenta su coste, en ns, del presupuesto. Los
+// costes de cada placa los pone el anfitrión (packages/arduino/src/micropython/costs.ts).
 struct _mp_code_state_t;
-extern int elab_budget;
+enum {
+    // Un coste por cada valor posible del primer byte de un bytecode, y detrás los sucesos. El
+    // orden es el de EVENTS en costs.ts.
+    ELAB_EVENTS = 256,
+    ELAB_NATIVE_CALL = ELAB_EVENTS, // llamada a una función de C
+    ELAB_PYTHON_CALL,   // llamada a una función de Python
+    ELAB_RESUME,        // reanudar un generador o una corrutina
+    ELAB_ITER,          // siguiente elemento de un iterador que no es range
+    ELAB_LOOKUP,        // búsqueda de un nombre en una clase
+    ELAB_NEW_OBJECT,    // crear un objeto de una clase de Python
+    ELAB_MAP,           // búsqueda en un diccionario que no está en la caché
+    ELAB_PROBE,         // cada casilla que mira
+    ELAB_ALLOC,         // reservar memoria
+    ELAB_ALLOC_BLOCK,   // cada bloque de 16 bytes reservado
+    ELAB_ALLOC_SCAN,    // cada byte de la tabla de bloques que mira buscando un hueco
+    ELAB_GC_NODE,       // recolector: cada objeto vivo
+    ELAB_GC_MARK,       // recolector: cada bloque vivo
+    ELAB_GC_SWEEP,      // recolector: cada bloque del montón
+    ELAB_FLOAT_ADD,
+    ELAB_FLOAT_MUL,
+    ELAB_FLOAT_DIV,
+    ELAB_FLOAT_COMPARE,
+    ELAB_FLOAT_POW,
+    ELAB_FLOAT_FUNCTION, // seno, raíz, logaritmo…
+    ELAB_FLOAT_FORMAT,  // pasar un decimal a texto
+    ELAB_LONG_OP,       // operación con enteros largos
+    ELAB_LONG_DIGIT,    // cada cifra de 16 bits que recorre
+    ELAB_LONG_MUL,      // cada producto de dos cifras
+    ELAB_OBJECT_OP,     // operación entre objetos que no son enteros cortos
+    ELAB_SUBSCRIPT,     // leer o escribir con [] en algo que no es una lista o una tupla
+    ELAB_EQUAL,         // comparar dos objetos
+    ELAB_TEXT,          // cada trozo de texto que se escribe
+    ELAB_TEXT_CHAR,     // cada carácter
+    ELAB_NAME,          // buscar un texto entre los nombres que ya conoce el intérprete
+    ELAB_NAME_CHAR,     // cada carácter
+    ELAB_PARSE_NUMBER,  // pasar un texto a número
+    ELAB_FLOAT_INT,     // pasar un decimal a entero
+    ELAB_INT_FORMAT,    // pasar un entero a texto
+    ELAB_RAISE,         // lanzar una excepción
+    ELAB_LIBRARY_CALL,  // función de machine, network o socket: en la placa es de C
+    ELAB_HOST,          // operaciones de hardware (64): una por cada número de _elab.host
+    ELAB_HOST_BYTE = ELAB_HOST + 64, // cada byte que transmiten
+    ELAB_COSTS
+};
+extern long long elab_budget;
+extern int elab_costs[ELAB_COSTS];
+extern int elab_free;
 extern int elab_debugging;
+#ifdef ELAB_STATS
+extern long long elab_counts[ELAB_COSTS];
+#define ELAB_COUNT(kind, n) (elab_counts[kind] += (n))
+#else
+#define ELAB_COUNT(kind, n) (void)0
+#endif
+// Dentro de los módulos que en la placa son de C (elab_free) no se cobra el trabajo del intérprete.
+#define ELAB_CHARGE(kind, n) do { if (!elab_free) { elab_budget -= (long long)elab_costs[kind] * (n); ELAB_COUNT(kind, n); } } while (0)
 void elab_tick(void);
 void elab_trace(struct _mp_code_state_t *code_state);
 void elab_frame_enter(struct _mp_code_state_t *code_state);

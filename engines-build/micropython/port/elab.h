@@ -10,7 +10,6 @@ extern void elab_paused(const char *json, size_t len);
 
 enum { ELAB_OP_RESET = 0 };
 
-void elab_time_init(double us_per_op);
 double elab_now(void);
 void elab_sleep_us(double us);
 void elab_debug_reset(void);

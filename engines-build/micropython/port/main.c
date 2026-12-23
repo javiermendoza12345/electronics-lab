@@ -75,15 +75,14 @@ void gc_collect(void) {
     gc_collect_end();
 }
 
-// platform: texto de sys.platform. cost: microsegundos por bytecode.
-EMSCRIPTEN_KEEPALIVE void elab_init(size_t heap_bytes, double cost, char *platform) {
+// platform: texto de sys.platform.
+EMSCRIPTEN_KEEPALIVE void elab_init(size_t heap_bytes, char *platform) {
     heap_size = heap_bytes;
     heap = malloc(heap_bytes);
     size_t len = strlen(platform);
     mp_sys_platform_obj.data = (const byte *)platform;
     mp_sys_platform_obj.len = len;
     mp_sys_platform_obj.hash = qstr_compute_hash((const byte *)platform, len);
-    elab_time_init(cost);
 }
 
 // Bucle de la placa: main.py y, cuando termina, la consola interactiva (REPL). No vuelve.
