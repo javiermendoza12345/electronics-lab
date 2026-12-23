@@ -6,11 +6,17 @@ instrucciones del RP2040 ni del ESP32.
 
 ## Tiempo
 
-- Cada operación del intérprete cuesta 0,5 µs simulados en la Pico y 0,3 µs en el ESP32. Es una
-  media: el tiempo de un bucle concreto es aproximado.
+- Cada bytecode y cada operación interna (llamadas, memoria, recolector, decimales, textos, enteros
+  largos) tiene su coste en cada placa, medido con el firmware oficial. Con 15 programas que no
+  intervienen en el ajuste, el error típico es del 10 % y el mayor, del 50 %. Método, fuentes y
+  límites: `engines-build/micropython/calibration/README.md`.
+- `machine`, `network` y `socket` están en Python aquí y en C en la placa: su bytecode no cuesta
+  tiempo y cada función cobra lo medido (`packages/arduino/src/micropython/costs.ts`).
+- Compilar `main.py` y las bibliotecas no cuesta tiempo: el reloj empieza con el programa.
+- El circuito ve los pines cada 20 µs; el analizador lógico, cada flanco a su hora.
 - `sleep`, los temporizadores y los buses usan el tiempo simulado, que comparten con el circuito.
 - El intérprete se suspende (Asyncify) cuando gasta su intervalo de co-simulación y sigue en el
-  siguiente. La consola va a 115200 baudios.
+  siguiente. La consola del ESP32 va a 115200 baudios con un búfer de 128 bytes; la de la Pico, por USB.
 
 ## Hardware
 
@@ -25,5 +31,6 @@ instrucciones del RP2040 ni del ESP32.
 
 `engines-build/micropython/build.sh` (Docker). El recolector de basura busca punteros en la pila, así
 que `--spill-pointers` se aplica **antes** de `--asyncify`; al revés, la memoria se corrompe al
-reanudar. Tras regenerar, actualiza `MICROPYTHON_VERSION` en
+reanudar. Tras cambiar la lista de costes de `port/mpconfigport.h` hay que repetir la calibración.
+Tras regenerar, actualiza `MICROPYTHON_VERSION` en
 `frontend/src/simulation/engines/micropython/protocol.ts` (una prueba lo comprueba).

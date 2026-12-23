@@ -75,8 +75,9 @@ void gc_collect(void) {
     gc_collect_end();
 }
 
-// platform: texto de sys.platform.
-EMSCRIPTEN_KEEPALIVE void elab_init(size_t heap_bytes, char *platform) {
+// platform: texto de sys.platform. El resto, en elab_time_init.
+EMSCRIPTEN_KEEPALIVE void elab_init(size_t heap_bytes, char *platform, double char_us, int buffer, double sleep_overhead) {
+    elab_time_init(char_us, buffer, sleep_overhead);
     heap_size = heap_bytes;
     heap = malloc(heap_bytes);
     size_t len = strlen(platform);

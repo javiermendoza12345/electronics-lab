@@ -17,3 +17,4 @@ desktop/updater*.conf.json
 desktop/src-tauri/ngspice/*
 !desktop/src-tauri/ngspice/README.md
 engines-build/ngspice/*.tar.gz
+__pycache__/

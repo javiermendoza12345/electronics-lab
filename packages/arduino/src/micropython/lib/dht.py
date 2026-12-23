@@ -10,7 +10,10 @@ class DHTBase:
 
     def measure(self):
         p = self.pin
-        p.init(Pin.OUT, value=0)
+        # Como en la placa: la línea descansa 250 ms antes de pedir la lectura.
+        p.init(Pin.OUT, value=1)
+        _elab.sleep_us(250000)
+        p.off()
         _elab.sleep_us(18000)
         _elab.host(18, p._n)
         p.init(Pin.IN, Pin.PULL_UP)

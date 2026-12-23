@@ -6,7 +6,7 @@ const root = new URL('../build-stats/', import.meta.url);
 const [dir, out] = process.argv.slice(2);
 const { default: factory } = await import(new URL('micropython.mjs', root).href);
 const wasm = readFileSync(new URL('micropython.wasm', root));
-const COSTS = 256 + 36 + 64 + 1;
+const COSTS = 256 + 37 + 64 + 2; // ELAB_COSTS
 const result = {};
 for (const file of readdirSync(dir).filter((f) => f.endsWith('.py')).sort()) {
   let resume = null;
@@ -31,7 +31,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.py')).sort()) {
     m.HEAPU8[p + data.length] = 0;
     return p;
   };
-  m._elab_init(192 * 1024, str('rp2'));
+  m._elab_init(192 * 1024, str('rp2'), 0, 0, 0);
   const source = readFileSync(`${dir}/${file}`, 'utf8');
   m._elab_file(str('main.py'), str(source), new TextEncoder().encode(source).length);
   let target = 1e6;

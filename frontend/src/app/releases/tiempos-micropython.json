@@ -1,0 +1,14 @@
+[
+  {
+    "es": "Tiempos más exactos en la Raspberry Pi Pico y el ESP32: cada instrucción, función, decimal o texto tarda casi lo mismo que en la placa real.",
+    "en": "More accurate timing on the Raspberry Pi Pico and the ESP32: each instruction, function, decimal or string takes almost as long as on the real board."
+  },
+  {
+    "es": "También se simulan las pausas del recolector de memoria, lo que tarda en atenderse una interrupción y la espera de 250 ms de los sensores DHT.",
+    "en": "Memory collector pauses, interrupt latency and the 250 ms wait of DHT sensors are simulated too."
+  },
+  {
+    "es": "Una interrupción que llega justo antes de un sleep se atiende enseguida, no al terminar la espera.",
+    "en": "An interrupt that arrives just before a sleep is handled right away, not when the wait ends."
+  }
+]

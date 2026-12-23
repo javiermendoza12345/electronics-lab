@@ -28,6 +28,7 @@ def enter(path, *functions):
 
 patch('py/vm.c',
     ('#define TRACE(ip)\n', '#define TRACE(ip) do { code_state->ip = ip; ELAB_CHARGE(*ip, 1); if (elab_budget < 0) { code_state->sp = sp; elab_tick(); } if (elab_debugging) { code_state->sp = sp; elab_trace(code_state); } } while (0)\n'),
+    ('exception_handler:\n', 'exception_handler:\n            elab_frame_catch(code_state);\n'),
     ('#define FRAME_ENTER()\n', '#define FRAME_ENTER() elab_frame_enter(code_state)\n'),
     ('#define FRAME_LEAVE()\n', '#define FRAME_LEAVE() elab_frame_leave(code_state)\n'))
 patch('py/modsys.c', ('static const MP_DEFINE_STR_OBJ(mp_sys_platform_obj', 'MP_DEFINE_STR_OBJ(mp_sys_platform_obj'))
@@ -37,10 +38,14 @@ patch('py/emitbc.c', ('        // Bytecode is finalised, assign it to the raw co
     '        elab_scope(emit->code_base, emit->scope);\n\n'
     '        // Bytecode is finalised, assign it to the raw code object.\n'))
 
+# Las bibliotecas vienen compiladas en el firmware: importarlas no cuesta el tiempo de compilar.
+patch('py/builtinimport.c', ('    mp_parse_compile_execute(lex, MP_PARSE_FILE_INPUT, mod_globals, mod_globals);\n',
+    '    int free = elab_free;\n    elab_free = 1;\n    mp_parse_compile_execute(lex, MP_PARSE_FILE_INPUT, mod_globals, mod_globals);\n    elab_free = free;\n'))
+
 # Llamadas
 enter('py/objfun.c',
     *((f'static mp_obj_t fun_builtin_{n}_call(', 'ELAB_CHARGE(ELAB_NATIVE_CALL, 1);') for n in ('0', '1', '2', '3', 'var')),
-    ('static mp_obj_t fun_bc_call(', 'ELAB_CHARGE(ELAB_PYTHON_CALL, 1);'))
+    ('static mp_obj_t fun_bc_call(', 'if (!elab_is_library(self_in)) {\n        ELAB_CHARGE(ELAB_PYTHON_CALL, 1);\n    }'))
 enter('py/objgenerator.c', ('mp_vm_return_kind_t mp_obj_gen_resume(', 'ELAB_CHARGE(ELAB_RESUME, 1);'))
 enter('py/runtime.c', ('mp_obj_t mp_iternext(mp_obj_t', 'ELAB_CHARGE(ELAB_ITER, 1);'))
 patch('py/runtime.c', ('generic_binary_op:\n', 'generic_binary_op:\n    ELAB_CHARGE(ELAB_OBJECT_OP, 1);\n'))
@@ -50,6 +55,27 @@ enter('py/obj.c',
 patch('py/objtype.c', ('        DEBUG_printf("mp_obj_class_lookup: Looking up %s in %s\\n"', '        ELAB_CHARGE(ELAB_LOOKUP, 1);\n        DEBUG_printf("mp_obj_class_lookup: Looking up %s in %s\\n"'))
 enter('py/objtype.c', ('static mp_obj_t mp_obj_instance_make_new(', 'ELAB_CHARGE(ELAB_NEW_OBJECT, 1);'))
 enter('py/nlrsetjmp.c', ('void nlr_jump(', 'ELAB_CHARGE(ELAB_RAISE, 1);'))
+
+# Las clases de los módulos que en la placa son de C se marcan al crearlas: buscar en ellas no
+# cuesta como en una clase de Python (la llamada ya cobra ELAB_LIBRARY_CALL).
+patch('py/objtype.c',
+    ('static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_type_t *type) {\n',
+     '#define ELAB_TYPE_FLAG_LIBRARY (0x8000)\n'
+     'static void class_lookup(struct class_lookup_data *lookup, const mp_obj_type_t *type);\n\n'
+     'static void mp_obj_class_lookup(struct class_lookup_data *lookup, const mp_obj_type_t *type) {\n'
+     '    int free = elab_free;\n'
+     '    elab_free = free || (type->flags & ELAB_TYPE_FLAG_LIBRARY);\n'
+     '    class_lookup(lookup, type);\n'
+     '    elab_free = free;\n'
+     '}\n\n'
+     'static void class_lookup(struct class_lookup_data *lookup, const mp_obj_type_t *type) {\n'),
+    ('    o->flags = base_flags;\n', '    o->flags = base_flags | (elab_free ? ELAB_TYPE_FLAG_LIBRARY : 0);\n'),
+    ('    // Note: This is fast-path\'ed in the VM for the MP_BC_LOAD_ATTR operation.\n    mp_map_elem_t *elem = mp_map_lookup(&self->members, MP_OBJ_NEW_QSTR(attr), MP_MAP_LOOKUP);\n',
+     '    // Note: This is fast-path\'ed in the VM for the MP_BC_LOAD_ATTR operation.\n'
+     '    int free = elab_free;\n'
+     '    elab_free = free || (self->base.type->flags & ELAB_TYPE_FLAG_LIBRARY);\n'
+     '    mp_map_elem_t *elem = mp_map_lookup(&self->members, MP_OBJ_NEW_QSTR(attr), MP_MAP_LOOKUP);\n'
+     '    elab_free = free;\n'))
 
 # Diccionarios
 patch('py/map.c',
@@ -73,7 +99,9 @@ head, body = s[:at], s[at:]
 for case, kind in (('ADD', 'ADD'), ('SUBTRACT', 'ADD'), ('MULTIPLY', 'MUL'), ('FLOOR_DIVIDE', 'DIV'), ('TRUE_DIVIDE', 'DIV'), ('MODULO', 'DIV'), ('POWER', 'POW')):
     old = f'        case MP_BINARY_OP_INPLACE_{case}:\n'
     assert body.count(old) == 1, old
-    body = body.replace(old, old + f'            ELAB_CHARGE(ELAB_FLOAT_{kind}, 1);\n')
+    # Elevar al cuadrado es una multiplicación.
+    kind = 'rhs_val == 2 ? ELAB_FLOAT_MUL : ELAB_FLOAT_POW' if kind == 'POW' else f'ELAB_FLOAT_{kind}'
+    body = body.replace(old, old + f'            ELAB_CHARGE({kind}, 1);\n')
 for case in ('LESS', 'MORE', 'EQUAL', 'LESS_EQUAL', 'MORE_EQUAL'):
     old = f'        case MP_BINARY_OP_{case}:\n'
     assert body.count(old) == 1, old
@@ -82,7 +110,7 @@ open('py/objfloat.c', 'w').write(head + body)
 enter('py/modmath.c',
     ('static mp_obj_t math_generic_1(', 'ELAB_CHARGE(ELAB_FLOAT_FUNCTION, 1);'),
     ('static mp_obj_t math_generic_2(', 'ELAB_CHARGE(ELAB_FLOAT_FUNCTION, 1);'))
-enter('py/formatfloat.c', ('int mp_format_float(', 'ELAB_CHARGE(ELAB_FLOAT_FORMAT, 1);'))
+enter('py/formatfloat.c', ('int mp_format_float(', 'ELAB_CHARGE(ELAB_FLOAT_FORMAT, 1);\n    // Las placas usan decimales de 32 bits: no pasan de 7 cifras.\n    ELAB_CHARGE(ELAB_FLOAT_FORMAT_DIGIT, prec < 0 || prec > 7 ? 7 : prec);'))
 
 # Enteros largos
 enter('py/objint_mpz.c', ('mp_obj_t mp_obj_int_binary_op(', 'ELAB_CHARGE(ELAB_LONG_OP, 1);'))

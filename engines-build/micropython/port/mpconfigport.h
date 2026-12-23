@@ -78,6 +78,7 @@ enum {
     ELAB_FLOAT_POW,
     ELAB_FLOAT_FUNCTION, // seno, raíz, logaritmo…
     ELAB_FLOAT_FORMAT,  // pasar un decimal a texto
+    ELAB_FLOAT_FORMAT_DIGIT, // cada cifra
     ELAB_LONG_OP,       // operación con enteros largos
     ELAB_LONG_DIGIT,    // cada cifra de 16 bits que recorre
     ELAB_LONG_MUL,      // cada producto de dos cifras
@@ -94,7 +95,8 @@ enum {
     ELAB_RAISE,         // lanzar una excepción
     ELAB_LIBRARY_CALL,  // función de machine, network o socket: en la placa es de C
     ELAB_HOST,          // operaciones de hardware (64): una por cada número de _elab.host
-    ELAB_HOST_BYTE = ELAB_HOST + 64, // cada byte que transmiten
+    ELAB_CONSOLE = ELAB_HOST + 64, // cada escritura en la consola
+    ELAB_CONSOLE_CHAR,  // cada carácter
     ELAB_COSTS
 };
 extern long long elab_budget;
@@ -110,6 +112,8 @@ extern long long elab_counts[ELAB_COSTS];
 // Dentro de los módulos que en la placa son de C (elab_free) no se cobra el trabajo del intérprete.
 #define ELAB_CHARGE(kind, n) do { if (!elab_free) { elab_budget -= (long long)elab_costs[kind] * (n); ELAB_COUNT(kind, n); } } while (0)
 void elab_tick(void);
+int elab_is_library(void *function);
 void elab_trace(struct _mp_code_state_t *code_state);
 void elab_frame_enter(struct _mp_code_state_t *code_state);
+void elab_frame_catch(struct _mp_code_state_t *code_state);
 void elab_frame_leave(struct _mp_code_state_t *code_state);
