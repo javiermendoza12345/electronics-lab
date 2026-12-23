@@ -18,10 +18,10 @@ export async function encodeShare(text: string): Promise<string> {
   return toBase64Url(bytes);
 }
 
-/** Inversa de `encodeShare`. Lanza un error si el enlace está dañado o incompleto. */
-export async function decodeShare(payload: string): Promise<string> {
+/** Inversa de `encodeShare`. Lanza un error si el enlace está dañado o incompleto, o si al abrirlo pasa de `limit` bytes. */
+export async function decodeShare(payload: string, limit = Infinity): Promise<string> {
   const bytes = fromBase64Url(payload);
-  return new TextDecoder('utf-8', { fatal: true }).decode(await pipe(bytes, new DecompressionStream('deflate-raw')));
+  return new TextDecoder('utf-8', { fatal: true }).decode(await pipe(bytes, new DecompressionStream('deflate-raw'), limit));
 }
 
 /** Enlace absoluto que abre el proyecto en esta misma instalación de la aplicación. */
@@ -34,8 +34,16 @@ export function appUrl(hash: string, location: Pick<Location, 'origin' | 'pathna
   return `${location.origin}${location.pathname}${location.search}${hash}`;
 }
 
-async function pipe(input: Uint8Array, transform: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const stream = new Blob([input as BlobPart]).stream().pipeThrough(transform);
+async function pipe(input: Uint8Array, transform: CompressionStream | DecompressionStream, limit = Infinity): Promise<Uint8Array> {
+  let left = limit;
+  const guard = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      left -= chunk.length;
+      if (left < 0) controller.error(new Error(t('Los archivos son demasiado grandes.')));
+      else controller.enqueue(chunk);
+    },
+  });
+  const stream = new Blob([input as BlobPart]).stream().pipeThrough(transform).pipeThrough(guard);
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 

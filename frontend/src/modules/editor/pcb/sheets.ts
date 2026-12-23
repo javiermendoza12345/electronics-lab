@@ -59,7 +59,8 @@ function mapper(layout: PcbLayout, f: Frame, mirror: boolean): (p: Point) => Poi
   });
 }
 
-function outline(layout: PcbLayout, at: (p: Point) => Point): Prim {
+function outline(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
+  if (layout.imported) return layout.imported.outline.map((o) => ({ t: 'poly', pts: o.pts.map(at), w: 0.3, color: INK, close: true }));
   const { x, y, width, height } = layout.board;
   const c = CHAMFER_MM / PITCH_MM;
   const pts = [
@@ -69,7 +70,7 @@ function outline(layout: PcbLayout, at: (p: Point) => Point): Prim {
     { x, y: y + height },
     { x, y: y + c },
   ].map(at);
-  return { t: 'poly', pts, w: 0.3, color: INK, close: true };
+  return [{ t: 'poly', pts, w: 0.3, color: INK, close: true }];
 }
 
 function header(name: string, title: string, lines: readonly string[]): Prim[] {
@@ -96,25 +97,51 @@ function scaleBar(f: Frame, layout: PcbLayout): Prim[] {
 export function sideOf(layout: PcbLayout, side: 'top' | 'bottom'): PcbLayout {
   const { plane, ...rest } = layout;
   const traces = layout.traces.filter((s) => (s.layer === 'top') === (side === 'top'));
-  return { ...rest, traces, ...(plane && side === 'bottom' ? { plane } : {}) };
+  const { imported } = layout;
+  if (!imported) return { ...rest, traces, ...(plane && side === 'bottom' ? { plane } : {}) };
+  // En una placa importada, cada cara tiene además sus pads de superficie y sus zonas.
+  return {
+    ...rest,
+    traces,
+    pads: layout.pads.filter((p) => p.drill > 0 || !p.layers || p.layers.includes(side)),
+    vias: layout.vias.filter((v) => !v.layers || v.layers.includes(side)),
+    imported: { ...imported, fills: imported.fills.filter((f) => f.layer === side) },
+  };
 }
 
 function copperPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   const out: Prim[] = [];
   for (const s of [...(layout.plane?.runs ?? []), ...(layout.plane?.spokes ?? [])]) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: PLANE_BRUSH_MM, color: INK });
+  for (const f of layout.imported?.fills ?? []) out.push({ t: 'poly', pts: f.pts.map(at), w: 0, color: INK, close: true, fill: INK });
   for (const s of layout.traces) out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: s.width ?? TRACE_MM, color: INK });
   for (const v of layout.vias) {
     out.push({ t: 'circle', ...at(v), r: v.diameter / 2, fill: INK });
     out.push({ t: 'circle', ...at(v), r: v.drill / 2, fill: '#ffffff' });
   }
-  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.diameter / 2, fill: INK });
+  for (const p of layout.pads) out.push(...padPrims(p, at, { fill: INK }));
   // El agujero en blanco sirve de guía para el punzón y la broca.
-  for (const p of layout.pads) out.push({ t: 'circle', ...at(p), r: p.drill / 2, fill: '#ffffff' });
+  for (const p of layout.pads) out.push(...holePrims(p, at, '#ffffff'));
   return out;
+}
+
+type Pad = PcbLayout['pads'][number];
+
+/** Cobre de un pad: un círculo o, en las placas importadas, la forma que tenga. */
+function padPrims(p: Pad, at: (p: Point) => Point, style: { readonly fill: string; readonly stroke?: string; readonly w?: number }): Prim[] {
+  if (!p.shape) return [{ t: 'circle', ...at(p), r: p.diameter / 2, ...style }];
+  return p.shape.map((poly) => ({ t: 'poly', pts: poly.map(at), w: style.w ?? 0, color: style.stroke ?? style.fill, close: true, fill: style.fill }));
+}
+
+function holePrims(p: Pad, at: (p: Point) => Point, color: string): Prim[] {
+  if (p.drill === 0) return [];
+  const { slot } = p;
+  if (!slot) return [{ t: 'circle', ...at(p), r: p.drill / 2, fill: color }];
+  return [{ t: 'poly', pts: [at({ x: p.x - slot.x, y: p.y - slot.y }), at({ x: p.x + slot.x, y: p.y + slot.y })], w: p.drill, color }];
 }
 
 const LABEL_INK = '#1d4ed8';
 const LABEL_MM = 1.9;
+const MAX_LABELS = 400;
 
 interface Box {
   readonly x0: number;
@@ -157,6 +184,8 @@ function padNames(layout: PcbLayout): Map<PcbLayout['pads'][number], string> {
  * pistas, pads ni otros rótulos y cae dentro de la placa.
  */
 function padLabels(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
+  // Los rótulos son para soldar a mano: en una placa muy poblada no caben.
+  if (layout.pads.length > MAX_LABELS) return [];
   const half = TRACE_MM / 2 + 0.15;
   const busy: Box[] = [];
   for (const t of layout.traces) {
@@ -240,7 +269,7 @@ function symbolPrims(shape: SymbolShape, world: (p: Point) => Point): Prim | und
 function silkPrim(s: SilkShape, at: (p: Point) => Point, color: string): Prim {
   switch (s.t) {
     case 'poly':
-      return { t: 'poly', pts: s.pts.map(at), w: 0.25, color, ...(s.close ? { close: true } : {}) };
+      return { t: 'poly', pts: s.pts.map(at), w: s.width ?? 0.25, ...(s.fill ? { fill: color } : {}), color, ...(s.close ? { close: true } : {}) };
     case 'circle':
       return { t: 'circle', ...at(s.c), r: s.r * PITCH_MM, stroke: color, w: 0.25 };
     case 'text':
@@ -253,8 +282,10 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
   // El cobre de abajo en gris y el de arriba en azul claro, para orientarse.
   for (const s of [...layout.traces].sort((a, b) => Number(a.layer === 'top') - Number(b.layer === 'top')))
     out.push({ t: 'poly', pts: [at(s.a), at(s.b)], w: s.width ?? TRACE_MM, color: s.layer === 'top' ? TOP_HINT : COPPER_HINT });
+  // En una placa importada la serigrafía ya trae el contorno y la referencia de cada pieza.
+  if (layout.imported) for (const part of layoutSilk(layout)) for (const s of part.shapes) if (s.t !== 'poly' || !s.side) out.push(silkPrim(s, at, PART_INK));
   const silk = new Map(layoutSilk(layout).map((s) => [s.ref, s]));
-  for (const { inst, def, footprint } of layout.parts) {
+  for (const { inst, def, footprint } of layout.imported ? [] : layout.parts) {
     if (!footprint) continue;
     if (footprint.generic) {
       // Sin huella propia: el símbolo del esquema indica dónde va.
@@ -268,9 +299,7 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     for (const s of silk.get(inst.ref)?.shapes ?? []) if (s.t !== 'text') out.push(silkPrim(s, at, PART_INK));
   }
   for (const p of layout.pads) {
-    const c = at(p);
-    out.push({ t: 'circle', ...c, r: p.diameter / 2, fill: '#ffffff', stroke: INK, w: 0.25 });
-    out.push({ t: 'circle', ...c, r: p.drill / 2, fill: INK });
+    out.push(...padPrims(p, at, { fill: '#ffffff', stroke: INK, w: 0.25 }), ...holePrims(p, at, INK));
   }
   for (const v of layout.vias) {
     out.push({ t: 'circle', ...at(v), r: v.diameter / 2, fill: '#ffffff', stroke: MUTED, w: 0.25 });
@@ -282,7 +311,7 @@ function partsPrims(layout: PcbLayout, at: (p: Point) => Point): Prim[] {
     out.push({ t: 'poly', pts: [a, b], w: 0.6, color: JUMPER_INK, dash: [1.2, 0.9] });
     out.push({ t: 'text', x: (a.x + b.x) / 2 + 1.2, y: (a.y + b.y) / 2 - 1.2, text: `P${i + 1}`, size: 2.2, color: JUMPER_INK, bold: true });
   });
-  for (const { inst, def, external, footprint } of layout.parts) {
+  for (const { inst, def, external, footprint } of layout.imported ? [] : layout.parts) {
     if (external) {
       for (const pin of def.pins) {
         const pad = layout.pads.find((p) => p.pins.includes(pinName(inst.ref, pin)));
@@ -316,7 +345,8 @@ const dec = (v: number): string => (Math.round(v * 10) / 10).toString().replace(
 /** Agujeros agrupados por broca: «Agujeros: 18 de 0,8 mm y 6 de 1 mm.» */
 export function drillGroups(layout: PcbLayout): { readonly drill: number; readonly count: number }[] {
   const by = new Map<number, number>();
-  for (const p of [...layout.pads, ...layout.vias]) by.set(p.drill, (by.get(p.drill) ?? 0) + 1);
+  // Los pads de superficie no llevan agujero.
+  for (const p of [...layout.pads, ...layout.vias]) if (p.drill > 0) by.set(p.drill, (by.get(p.drill) ?? 0) + 1);
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([drill, count]) => ({ drill, count }));
 }
 
@@ -351,7 +381,7 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
           t('Pon la hoja sobre la cara de cobre, calca pistas y pads (papel carbón o punzón) y repásalos con rotulador indeleble.'),
           t('En azul, la pieza y la patilla que se sueldan en cada pad. La esquina recortada es la misma en todas las hojas.'),
         ]),
-        outline(layout, copperSide),
+        ...outline(layout, copperSide),
         ...copperPrims(layout, copperSide),
         ...padLabels(layout, copperSide),
         ...scaleBar(f, layout),
@@ -367,7 +397,7 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
           t('{0} Perfora en el centro de cada pad.', { 0: countHoles(layout) }),
           layout.jumpers.length > 0 ? t('Los {0} puentes (P1, P2…) son trozos de cable por este lado: salvan cruces entre pistas.', { 0: layout.jumpers.length }) : t('Las pistas en gris están debajo, en la cara de cobre.'),
         ]),
-        outline(layout, top),
+        ...outline(layout, top),
         ...partsPrims(layout, top),
         ...scaleBar(f, layout),
       ],
@@ -382,7 +412,7 @@ export function pcbSheets(layout: PcbLayout, name: string): Sheet[] {
           t('Imprime con láser en papel satinado, apoya la hoja boca abajo sobre el cobre y plancha: queda en el sentido correcto.'),
           t('Para calcar a mano usa la primera hoja, no esta.'),
         ]),
-        outline(layout, top),
+        ...outline(layout, top),
         ...copperPrims(layout, top),
         ...scaleBar(f, layout),
       ],
@@ -402,9 +432,11 @@ function doubleSheets(layout: PcbLayout, name: string, f: Frame, size: string): 
     title,
     width: f.width,
     height: f.height,
-    prims: [...header(name, title, [size, ...lines]), outline(layout, at), ...prims, ...scaleBar(f, layout)],
+    prims: [...header(name, title, [size, ...lines]), ...outline(layout, at), ...prims, ...scaleBar(f, layout)],
   });
-  const align = t('Alinea las dos caras con los agujeros: perfora primero y usa tres pads alejados como guía. La esquina recortada es la misma en todas.');
+  const align = layout.imported
+    ? t('Alinea las dos caras con los agujeros: perfora primero y usa tres pads alejados como guía.')
+    : t('Alinea las dos caras con los agujeros: perfora primero y usa tres pads alejados como guía. La esquina recortada es la misma en todas.');
   return [
     page(t('Cobre de abajo para calcar (visto desde abajo)'), [t('Es la cara donde se sueldan las patillas.'), align], mirrored, [...copperPrims(bottom, mirrored), ...(layout.plane ? [] : padLabels(bottom, mirrored))]),
     page(t('Cobre de arriba para calcar (visto desde arriba)'), [t('Es la cara de las piezas.'), align], straight, [...copperPrims(top, straight), ...padLabels(top, straight)]),

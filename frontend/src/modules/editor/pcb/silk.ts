@@ -9,7 +9,7 @@ import { PITCH_MM, type PcbLayout } from './layout';
  */
 
 export type SilkShape =
-  | { readonly t: 'poly'; readonly pts: readonly Point[]; readonly close?: boolean }
+  | { readonly t: 'poly'; readonly pts: readonly Point[]; readonly close?: boolean; readonly fill?: boolean; /** Grosor en mm (por defecto, SILK_MM). */ readonly width?: number; /** Cara (por defecto, la de las piezas). */ readonly side?: 'bottom' }
   | { readonly t: 'circle'; readonly c: Point; readonly r: number }
   | { readonly t: 'text'; readonly at: Point; readonly text: string; readonly size: number; readonly anchor: 'start' | 'middle' };
 
@@ -165,7 +165,8 @@ function boxOf(shapes: readonly SilkShape[], fp: PlacedFootprint) {
 }
 
 /** Serigrafía de todas las piezas de la placa, con su referencia (R1, Q2…). */
-export function layoutSilk(layout: PcbLayout): PartSilk[] {
+export function layoutSilk(layout: PcbLayout): readonly PartSilk[] {
+  if (layout.imported) return layout.imported.silk;
   const out: PartSilk[] = [];
   for (const part of layout.parts) {
     const fp = part.footprint;

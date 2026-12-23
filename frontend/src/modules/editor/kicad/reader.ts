@@ -89,7 +89,7 @@ const ESCAPES: readonly (readonly [string, string])[] = [
   ['{gt}', '>'],
   ['{brace}', '{'],
 ];
-const unescape = (s: string): string => ESCAPES.reduce((text, [code, char]) => text.replaceAll(code, char), s);
+export const unescape = (s: string): string => ESCAPES.reduce((text, [code, char]) => text.replaceAll(code, char), s);
 /** `hide` suelto (hasta KiCad 7) o `(hide yes)` (desde la 8). */
 const hidden = (n: Sexpr[] | undefined): boolean => n !== undefined && (n.includes('hide') || atom(child(n, 'hide')) === 'yes');
 
