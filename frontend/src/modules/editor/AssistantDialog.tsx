@@ -1,14 +1,12 @@
 import { AlertTriangle, Check, CircleX, Copy, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { allTypes, editContext, resolveType } from '../../app/catalog';
+import { allTypes, editContext } from '../../app/catalog';
 import { t } from '../../app/i18n';
 import { draftFrom, type Draft } from '../../assistant/draft';
 import { recipePrompt, repairPrompt } from '../../assistant/prompt';
-import { CircuitLayers } from '../../components/CircuitLayers';
-import { circuitBounds } from '../../stores/circuit/geometry';
-import { fitViewport } from '../../stores/editor-store';
-import { GRID_PX } from './CircuitCanvas';
+import { CircuitPreview } from '../../components/CircuitPreview';
 import { useEditorStore } from './editor-context';
+import { insertBuilt } from './insert-built';
 import { Modal } from './parts/Modal';
 import { withArtBounds } from './realistic/RealisticArt';
 
@@ -29,9 +27,7 @@ export default function AssistantDialog({ onClose }: { readonly onClose: () => v
 
   const add = () => {
     if (draft?.kind !== 'ready') return;
-    store.getState().assemble(draft.built);
-    const s = store.getState();
-    s.setViewport(fitViewport(s.history.present, s.viewSize, GRID_PX, (c) => circuitBounds(c, resolveType)));
+    insertBuilt(store, draft.built);
     onClose();
   };
 
@@ -107,26 +103,10 @@ function Outcome({ draft }: { readonly draft: Draft }) {
     );
   }
   const { recipe, built, findings } = draft;
-  const bounds = circuitBounds(built.circuit, resolveType);
-  const pad = 3;
   return (
     <>
       {recipe.title === '' ? null : <h3 className="font-semibold text-slate-800">{recipe.title}</h3>}
-      {bounds ? (
-        <svg
-          viewBox={`${bounds.x - pad} ${bounds.y - pad} ${bounds.width + 2 * pad} ${bounds.height + 2 * pad}`}
-          role="img"
-          aria-label={t('Vista previa del circuito')}
-          className="paper h-auto max-h-96 w-full rounded border border-slate-200 bg-surface text-slate-800"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={0.15}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <CircuitLayers circuit={built.circuit} nets />
-        </svg>
-      ) : null}
+      <CircuitPreview circuit={built.circuit} />
       {recipe.explanation === '' ? null : <p className="whitespace-pre-line text-slate-700">{recipe.explanation}</p>}
       {recipe.programs.length > 0 ? <p className="text-slate-600">{t('Incluye el programa de {0}. Revísalo en la pestaña Programa.', { 0: recipe.programs.map((p) => p.ref).join(', ') })}</p> : null}
       {findings.length > 0 ? (

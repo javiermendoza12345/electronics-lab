@@ -2,6 +2,7 @@ import { ComponentRegistry, type ComponentCategory, type ComponentDefinition } f
 import { ANALOG_COMPONENTS } from './analog.js';
 import { BOARDS } from './boards.js';
 import { breadboard } from './breadboard.js';
+import { COMBINATIONAL_COMPONENTS } from './combinational.js';
 import { DIGITAL_COMPONENTS } from './digital.js';
 import { ARDUINO_MODULES } from './arduino-modules.js';
 import { ARDUINO_PARTS } from './arduino-parts.js';
@@ -15,6 +16,7 @@ export * from './analog.js';
 export * from './boards.js';
 export * from './breadboard.js';
 export * from './digital.js';
+export * from './combinational.js';
 export * from './extra.js';
 export * from './arduino-modules.js';
 export * from './arduino-parts.js';
@@ -24,7 +26,7 @@ export * from './radio.js';
 export * from './user-parts.js';
 
 /** Catálogo completo disponible en esta versión. */
-export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...ARDUINO_MODULES, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...BOARDS, breadboard, blockPort];
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...ARDUINO_MODULES, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...COMBINATIONAL_COMPONENTS, ...BOARDS, breadboard, blockPort];
 
 /** Crea un registro con todo el catálogo. */
 export function createCatalog(): ComponentRegistry {
