@@ -146,8 +146,8 @@ class Table {
     return n;
   }
 
-  /** Coste de pinchar así la pieza, o null si no cabe. */
-  private cost(fit: Fit, board: number, x: number, row: string, y: number): { readonly cost: number; readonly legs: PlacedLeg[] } | null {
+  /** Coste de pinchar así la pieza, o null si no cabe o no baja de `limit`. */
+  private cost(fit: Fit, board: number, x: number, row: string, y: number, limit: number): { readonly cost: number; readonly legs: PlacedLeg[] } | null {
     if (fit.straddle && row !== 'e') return null;
     const legs: PlacedLeg[] = [];
     const mine = new Map<string, string>();
@@ -163,14 +163,6 @@ class Table {
     const origin = holePoint({ board, row, col: x });
     const box = boxOf(fit.body, origin);
     if (box.x0 < 0 || box.x1 > this.model.columns + 1 || this.boxes.some((b) => overlap(b, box, 0))) return null;
-    const covered = this.covered(fit, legs, box, board);
-    if (covered.some((h) => this.isTaken(h))) return null;
-    // Cada tira con conexiones conserva un agujero libre para su cable.
-    const gone = new Set([...covered, ...legs.map((l) => l.hole)].map(holeKey));
-    for (const strip of new Set([...covered, ...legs.map((l) => l.hole)].map(stripOf))) {
-      const net = this.nets.get(strip) ?? mine.get(strip);
-      if (net !== undefined && !isFree(net) && !stripHoles(this.model, strip).some((h) => !this.isTaken(h) && !gone.has(holeKey(h)))) return null;
-    }
     let cost = ROW_COST[row] ?? 0;
     if (this.boxes.some((b) => overlap(b, box, 1.5))) cost += this.spacing.crowd;
     const right = Math.max(...legs.map((l) => l.hole.col)) + board * (this.model.columns + 20);
@@ -185,6 +177,16 @@ class Table {
       let near = Infinity;
       for (const [other, n] of this.nets) if (n === net) near = Math.min(near, distance(here, holePoint(stripHoles(this.model, other)[2] ?? { board, row, col: x })));
       cost += near === Infinity ? 0.5 : 3 + 0.2 * near;
+    }
+    // Lo más lento, solo si mejora lo que ya hay.
+    if (cost >= limit) return null;
+    const covered = this.covered(fit, legs, box, board);
+    if (covered.some((h) => this.isTaken(h))) return null;
+    // Cada tira con conexiones conserva un agujero libre para su cable.
+    const gone = new Set([...covered, ...legs.map((l) => l.hole)].map(holeKey));
+    for (const strip of new Set([...covered, ...legs.map((l) => l.hole)].map(stripOf))) {
+      const net = this.nets.get(strip) ?? mine.get(strip);
+      if (net !== undefined && !isFree(net) && !stripHoles(this.model, strip).some((h) => !this.isTaken(h) && !gone.has(holeKey(h)))) return null;
     }
     return { cost, legs };
   }
@@ -226,8 +228,8 @@ class Table {
       const last = Math.min(this.model.columns, Math.max(0, this.frontier - board * span) + 12);
       for (const fit of part.fits) for (const row of LETTERS) for (let x = 2; x <= last; x++) {
         const y = holePoint({ board: 0, row, col: x }).y;
-        const c = this.cost(fit, board, x, row, y);
-        if (c && (best === null || c.cost < best.cost - 1e-9)) best = { ...c, fit, origin: holePoint({ board, row, col: x }), board };
+        const c = this.cost(fit, board, x, row, y, best === null ? Infinity : best.cost - 1e-9);
+        if (c) best = { ...c, fit, origin: holePoint({ board, row, col: x }), board };
       }
       if (best) break;
     }

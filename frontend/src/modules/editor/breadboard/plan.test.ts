@@ -34,9 +34,14 @@ function circuit(items: readonly Item[], wires: readonly (readonly [string, stri
   return c;
 }
 
+const plans = new Map<Circuit, BreadboardPlan>();
+/** Cada circuito se planifica una vez: varias pruebas recorren todas las prácticas. */
 const planOf = (c: Circuit, size?: 400 | 830): BreadboardPlan => {
+  const known = size === undefined ? plans.get(c) : undefined;
+  if (known) return known;
   const plan = breadboardPlan(c, resolve, size);
   if (!plan) throw new Error('no cabe');
+  if (size === undefined) plans.set(c, plan);
   return plan;
 };
 const partOf = (plan: BreadboardPlan, ref: string) => {
