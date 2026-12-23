@@ -61,7 +61,7 @@ test('Compuerta XOR: tabla de verdad y entradas que se cambian desde el esquema'
 test('Contador de 4 bits con reloj: cuenta los flancos de subida y lo muestra en hexadecimal', async ({ page }) => {
   const problems = watchConsole(page);
   const { click, place } = await newProject(page, 'Contador');
-  await place('Reloj', -14, 0); // Y (-9,0), 1 kHz
+  await place('Reloj$', -14, 0); // Y (-9,0), 1 kHz
   await place('Contador binario', 0, 0); // CLK (0,0), Q0..Q3 (10,0..6)
   await place('Visualizador hexadecimal', 20, 0); // D0..D3 (20,0..6)
   await page.keyboard.press('Escape');
