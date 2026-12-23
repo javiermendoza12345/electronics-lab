@@ -151,22 +151,31 @@ function to92(def: ComponentDefinition, order: readonly [string, string, string]
   return { name: 'TO-92', pads, padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'to92', length: 4.8, width: 3.8, height: 4.8, color: '#1f2937', mark: { kind: 'front', order } };
 }
 
+/** TO-92 de un tiristor o un triac: las tres patillas en fila en x = 3 local. */
+function smallThyristor(order: readonly [string, string, string]): FootprintSpec {
+  return { ...to220(order), name: 'TO-92', padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'to92', length: 4.8, width: 3.8, height: 4.8, color: '#1f2937' };
+}
+
 /** TO-220 vertical de un transistor, en x = 3 local: patillas 1, 2 y 3 mirando la cara con el rótulo. */
 function to220(order: readonly [string, string, string]): FootprintSpec {
   const pads: Record<string, Point> = Object.fromEntries(order.map((id, i) => [id, { x: 3, y: i - 1 }]));
   return { name: 'TO-220', pads, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order } };
 }
 
-function dip8(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
+/** Largo del encapsulado DIP según sus patillas (mm). */
+const DIP_LENGTH: Readonly<Record<number, number>> = { 4: 4.6, 6: 7.1, 8: 9.8 };
+
+function dip(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
+  const rows = map.length / 2;
   const pads: Record<string, Point> = {};
   const free: { label: string; at: Point }[] = [];
   map.forEach((id, i) => {
-    const at = i < 4 ? { x: cols[0], y: rowY + i } : { x: cols[1], y: rowY + 7 - i };
+    const at = i < rows ? { x: cols[0], y: rowY + i } : { x: cols[1], y: rowY + map.length - 1 - i };
     if (id) pads[id] = at;
     else free.push({ label: String(i + 1), at });
   });
   const pin1 = map[0] ?? '1';
-  return { name: 'DIP-8', pads, free, padMm: 1.6, drillMm: DRILL_MM, style: 'dip', length: 9.8, width: 6.4, height: 3.6, color: '#111827', axis: { x: 0, y: 1 }, rigid: true, mark: { kind: 'notch', pin: pin1 } };
+  return { name: `DIP-${map.length}`, pads, free, padMm: 1.6, drillMm: DRILL_MM, style: 'dip', length: DIP_LENGTH[map.length] ?? map.length * 1.27, width: 6.4, height: 3.6, color: '#111827', axis: { x: 0, y: 1 }, rigid: true, mark: { kind: 'notch', pin: pin1 } };
 }
 
 function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec | undefined {
@@ -218,15 +227,23 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return to92(def, ['S', 'G', 'D']); // 2N7000
     case 'semiconductor.pmos':
       return to92(def, ['D', 'G', 'S']); // BS250
+    case 'semiconductor.thyristor':
+      return str(inst, def, 'model') === '2N5064' ? smallThyristor(['K', 'G', 'A']) : to220(['K', 'A', 'G']);
+    case 'semiconductor.triac':
+      return str(inst, def, 'model') === 'MAC97A8' ? smallThyristor(['MT1', 'G', 'MT2']) : to220(['MT1', 'MT2', 'G']);
+    case 'semiconductor.optocoupler':
+      return dip(['A', 'K', 'E', 'C'], [2, 5], 1);
+    case 'semiconductor.optotriac':
+      return dip(['A', 'K', undefined, 'T1', undefined, 'T2'], [2, 5], 1);
     case 'power.regulator-7805':
       return { name: 'TO-220', pads: { IN: { x: 2, y: 0 }, GND: { x: 3, y: 0 }, OUT: { x: 4, y: 0 } }, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order: ['IN', 'GND', 'OUT'] } };
     case 'power.regulator-lm317':
       return { name: 'TO-220', pads: { ADJ: { x: 4, y: 0 }, OUT: { x: 3, y: 0 }, IN: { x: 2, y: 0 } }, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order: ['ADJ', 'OUT', 'IN'] } };
     case 'analog.opamp':
       // Amplificador sencillo (741, TL071): 2 IN−, 3 IN+, 4 V−, 6 salida, 7 V+.
-      return dip8([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
+      return dip([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
     case 'semiconductor.timer-555':
-      return dip8(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
+      return dip(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
     case 'board.attiny85': {
       const pads: Record<string, Point> = {};
       ['PB5', 'PB3', 'PB4', 'GND'].forEach((id, i) => (pads[id] = { x: 1 + i, y: 4 }));

@@ -1,4 +1,4 @@
-import { GROUND, SHUTDOWN_TEMPERATURE, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element, type HeatOutcome } from '@elab/analog';
+import { GROUND, SCR_MODELS, SHUTDOWN_TEMPERATURE, TRIAC_MODELS, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element, type HeatOutcome } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
 import { LED_MAX_CURRENT } from './simulation';
@@ -46,7 +46,7 @@ export function adviseCircuit(components: readonly ComponentInstance[], circuit:
   if (result.analysis === 'ac') return [];
   const byId = new Map(components.map((c) => [c.id, c]));
   const ctx: Ctx = { circuit, result, byId, typeOf: (id) => byId.get(id)?.typeId ?? '', refOf: (id) => byId.get(id)?.ref ?? id };
-  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...thermalAdvice(thermalReport(components, circuit, result, ambient, heat))];
+  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...batteryAdvice(ctx), ...blockingAdvice(ctx), ...thermalAdvice(thermalReport(components, circuit, result, ambient, heat))];
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
@@ -192,6 +192,80 @@ function electrolyticAdvice(ctx: Ctx): Advice[] {
     });
   }
   return out;
+}
+
+/** Corriente de carga (A) por debajo de la cual una pila no recargable no lo nota. */
+const LEAKAGE = 1e-3;
+
+/** Baterías a las que se les pide demasiado, que se cargan sin poder o que ya están agotadas. */
+function batteryAdvice(ctx: Ctx): Advice[] {
+  return (ctx.circuit.supplies ?? []).flatMap((s): Advice[] => {
+    const values = ctx.result.currents[s.element];
+    if (!s.battery || !values) return [];
+    const [componentId, ref] = [s.componentId, ctx.refOf(s.componentId)];
+    const [plus, minus] = [volts(ctx, s.plus), volts(ctx, s.minus)];
+    // Convenio SPICE: negativa cuando la batería entrega.
+    const out = peak(values.length, (i) => -(values[i] ?? 0));
+    const charging = peak(values.length, (i) => values[i] ?? 0);
+    const lowest = -peak(values.length, (i) => at(minus, i) - at(plus, i));
+    const list: Advice[] = [];
+    if (out > s.battery.maxCurrent) {
+      list.push({
+        id: `battery-current:${componentId}`,
+        severity: 'danger',
+        componentId,
+        title: t('A {0} se le pide demasiada corriente', { 0: ref }),
+        detail: t('Entrega {0} y una así aguanta unos {1} seguidos: se calentaría y duraría mucho menos. Usa una batería mayor, varias en paralelo o una carga que gaste menos.', { 0: formatEngineering(out, 'A', 3), 1: formatEngineering(s.battery.maxCurrent, 'A', 3) }),
+        tutorial: TUTORIALS.basics,
+      });
+    } else if (lowest < s.battery.cutoff && charging < LEAKAGE) {
+      list.push({
+        id: `battery-empty:${componentId}`,
+        severity: 'warning',
+        componentId,
+        title: t('{0} está agotada', { 0: ref }),
+        detail: t('Baja a {0}; por debajo de {1} se da por gastada. Cámbiala, recárgala o sube su carga inicial.', { 0: formatEngineering(lowest, 'V', 3), 1: formatEngineering(s.battery.cutoff, 'V', 3) }),
+        tutorial: TUTORIALS.basics,
+      });
+    }
+    if (charging > LEAKAGE && !s.battery.rechargeable) {
+      list.push({
+        id: `battery-charge:${componentId}`,
+        severity: 'danger',
+        componentId,
+        title: t('{0} no es recargable', { 0: ref }),
+        detail: t('Le entran {0}. Una pila de un solo uso que se carga se calienta y puede reventar: usa una recargable o pon un diodo en serie que lo impida.', { 0: formatEngineering(charging, 'A', 3) }),
+        tutorial: TUTORIALS.basics,
+      });
+    }
+    return list;
+  });
+}
+
+/** Tiristores y triacs que soportan más tensión de la que bloquean. */
+function blockingAdvice(ctx: Ctx): Advice[] {
+  const n = samples(ctx);
+  return [...ctx.byId.values()].flatMap((c): Advice[] => {
+    const triac = c.typeId === 'semiconductor.triac';
+    if (!triac && c.typeId !== 'semiconductor.thyristor') return [];
+    const contact = ctx.circuit.elements.find((e) => e.kind === 'D' && e.componentId === c.id && ctx.circuit.elements.some((g) => g.kind === 'G' && g.a === e.k));
+    const channel = ctx.circuit.elements.find((e): e is Extract<Element, { kind: 'G' }> => e.kind === 'G' && contact?.kind === 'D' && e.a === contact.k);
+    const model = (triac ? TRIAC_MODELS : SCR_MODELS)[String(c.props['model'] ?? (triac ? 'BT136' : 'BT151'))];
+    if (contact?.kind !== 'D' || !channel || !model) return [];
+    const [a, k] = [volts(ctx, contact.a), volts(ctx, channel.b)];
+    const highest = peak(n, (i) => Math.abs(at(a, i) - at(k, i)));
+    if (highest <= model.blocking) return [];
+    return [
+      {
+        id: `blocking:${c.id}`,
+        severity: 'danger',
+        componentId: c.id,
+        title: t('{0} no aguanta esa tensión', { 0: c.ref }),
+        detail: t('Recibe {0} y bloquea hasta {1}: se dispararía solo o se rompería. Usa uno de más tensión.', { 0: formatEngineering(highest, 'V', 3), 1: formatEngineering(model.blocking, 'V', 3) }),
+        tutorial: TUTORIALS.transistors,
+      },
+    ];
+  });
 }
 
 /** Transistores, diodos y reguladores cuya unión superaría su temperatura máxima. */

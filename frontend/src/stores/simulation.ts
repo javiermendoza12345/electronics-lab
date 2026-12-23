@@ -53,9 +53,12 @@ export interface Signal {
   readonly fromInstrument: boolean;
 }
 
+/** Redes internas de tiristores, optoacopladores y baterías que no son tensiones de ningún punto real. */
+const HELPER_NET = /~(memoria|canal\d?|enganche\d?|cruce\d|led|base|carga0|celda|celulas|interna)$/;
+
 export function signalsOf(circuit: AnalogCircuit): Signal[] {
   const probes = circuit.probes.map((p, i): Signal => ({ id: `probe:${i}`, label: p.label, unit: p.kind === 'current' ? 'A' : 'V', fromInstrument: true }));
-  const nets = circuit.nodes.map((n): Signal => ({ id: `net:${n}`, label: `V(${n})`, unit: 'V', fromInstrument: false }));
+  const nets = circuit.nodes.filter((n) => !HELPER_NET.test(n)).map((n): Signal => ({ id: `net:${n}`, label: `V(${n})`, unit: 'V', fromInstrument: false }));
   return [...probes, ...nets];
 }
 

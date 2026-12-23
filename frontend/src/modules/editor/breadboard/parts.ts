@@ -1,3 +1,4 @@
+import { BATTERY_TYPES } from '@elab/analog';
 import type { ComponentDefinition } from '@elab/component-sdk';
 import { buildNetlist, pinKey } from '@elab/netlist';
 import type { Circuit, ComponentInstance } from '@elab/schema';
@@ -102,7 +103,7 @@ export interface Bench {
 
 const SYMBOLS = new Set(['power.ground', 'board.breadboard', 'custom.block-port']);
 const METERS = new Set(['instrument.voltmeter', 'instrument.oscilloscope', 'logic.probe']);
-const SUPPLIES = new Set(['power.dc-voltage', 'power.dc-current', 'power.ac-voltage', 'instrument.function-generator', 'logic.clock']);
+const SUPPLIES = new Set(['power.dc-voltage', 'power.battery', 'power.solar-panel', 'power.dc-current', 'power.ac-voltage', 'instrument.function-generator', 'logic.clock']);
 /** Piezas con huella de placa que en la protoboard van aparte, con cables. */
 const LOOSE_STYLES = new Set<BodyStyle>(['header', 'box', 'varcap']);
 const POWER_PINS = new Set(['5V', '3V3', 'VBUS']);
@@ -116,6 +117,20 @@ const numberOf = (inst: ComponentInstance, def: ComponentDefinition, key: string
   const v = inst.props[key] ?? def.properties.find((p) => p.key === key)?.default;
   return typeof v === 'number' ? v : 0;
 };
+
+/** Tensión de una fuente continua: la de una batería, recién cargada; la de un panel, sin carga. */
+function sourceVolts(inst: ComponentInstance, def: ComponentDefinition): number | undefined {
+  switch (inst.typeId) {
+    case 'power.dc-voltage':
+      return numberOf(inst, def, 'voltage');
+    case 'power.battery':
+      return (BATTERY_TYPES[String(inst.props['type'])]?.curve.at(-1)?.[1] ?? 0) * numberOf(inst, def, 'cells');
+    case 'power.solar-panel':
+      return numberOf(inst, def, 'voc');
+    default:
+      return undefined;
+  }
+}
 
 const at = (inst: ComponentInstance, rotation: ComponentInstance['rotation']): ComponentInstance => ({ ...inst, position: { x: 0, y: 0 }, rotation, flipped: false });
 const ROTATIONS: readonly ComponentInstance['rotation'][] = [0, 90, 180, 270];
@@ -297,14 +312,14 @@ export function bench(circuit: Circuit, resolve: Resolver): Bench {
   const warnings: string[] = [];
 
   // Raíles: la tierra a los «−» y las tensiones más usadas a los «+».
-  const sources = items.filter((i) => i.inst.typeId === 'power.dc-voltage');
+  const sources = items.filter((i) => sourceVolts(i.inst, i.def) !== undefined);
   const logic = items.filter((i) => LOGIC_CHIPS[i.inst.typeId]);
   const levelItems = items.filter((i) => i.inst.typeId === 'logic.input');
   const firstSource = sources[0];
   const ground = (count.get('0') ?? 0) > 0 ? '0' : firstSource ? netOf(firstSource.inst, '-') : logic.length > 0 || levelItems.length > 0 ? '0' : undefined;
   const volts = new Map<string, number>();
   for (const { inst, def } of sources) {
-    const v = numberOf(inst, def, 'voltage');
+    const v = sourceVolts(inst, def) ?? 0;
     if (netOf(inst, '-') === ground && v > 0) volts.set(netOf(inst, '+'), v);
   }
   for (const { inst, def } of items) {
@@ -363,7 +378,7 @@ export function bench(circuit: Circuit, resolve: Resolver): Bench {
     if (used.length === 0) continue;
     externals.push({ id: inst.id, ref: inst.ref, name: def.name, value, role: SUPPLIES.has(inst.typeId) ? 'supply' : def.category === 'board' ? 'board' : 'module', pins: used, typeId: inst.typeId });
     if (inst.typeId === 'logic.hex-display') warnings.push(t('{0}: el visualizador hexadecimal del simulador no es una pieza corriente; usa un módulo que lo haga o cuatro LED con su resistencia.', { 0: inst.ref }));
-    const peak = inst.typeId === 'power.ac-voltage' ? Math.abs(numberOf(inst, def, 'amplitude')) + Math.abs(numberOf(inst, def, 'offset')) : inst.typeId === 'power.dc-voltage' ? Math.abs(numberOf(inst, def, 'voltage')) : 0;
+    const peak = inst.typeId === 'power.ac-voltage' ? Math.abs(numberOf(inst, def, 'amplitude')) + Math.abs(numberOf(inst, def, 'offset')) : Math.abs(sourceVolts(inst, def) ?? 0);
     if (peak > DANGER_V) warnings.unshift(t('Peligro: {0} da {1} V. No montes esa parte en una protoboard ni la toques con tensión; usa un transformador o una fuente de baja tensión ya hecha.', { 0: inst.ref, 1: Math.round(peak) }));
   }
   if (logic.some((i) => i.inst.typeId === 'logic.counter-4bit' && !isolated(netOf(i.inst, 'CO')))) warnings.push(t('El CD4520 no tiene salida de acarreo (CO): para encadenar contadores une Q3 a la entrada EN del siguiente y su CLK a tierra.'));

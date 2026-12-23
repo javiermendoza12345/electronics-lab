@@ -301,6 +301,37 @@ La pestaña **Temperatura** calcula cuánto se calienta cada diodo, transistor y
 disipador necesita (en °C/W: cuanto menor, más grande). El disipador se pone en las propiedades
 de la pieza. Sin él, un transistor que pasa de su límite se quema y un regulador se apaga.
 
+### Consumo y autonomía
+
+La pestaña **Consumo** aparece tras un punto de operación o un transitorio, y también en tiempo
+real mientras corre un Arduino. Muestra:
+
+- La **potencia** que gasta el circuito, la energía al día y en 30 días, según las horas de uso.
+- Lo que entrega cada fuente y, fuera del tiempo real, en qué piezas se va.
+- Si el circuito tiene una **batería**, la carga que le queda y cuánto durará, o cuánto tarda en
+  llenarse si se está cargando. Si no la tiene, elige una en **¿Y con una batería?** y verás lo que
+  duraría en lugar de la fuente.
+
+En tiempo real se suma lo que gasta la propia placa (unos 45 mA un Uno), que es un valor típico y no
+una medida. La corriente que da un ATtiny85 por sus pines se cuenta aparte, no sale de su batería.
+
+### Batería y panel solar
+
+- **Batería que se descarga** (categoría Fuentes): pila AA, AAA, de 9 V, de botón, NiMH, de litio o de
+  plomo. Su tensión baja al gastarse. Para verlo en una gráfica, haz un transitorio de horas con un
+  paso de unos segundos, o sube **Acelerar la descarga**.
+- **Panel solar:** da una corriente proporcional a la **Luz**. En tiempo real la cambias en
+  **Mandos**.
+
+### Tiristores, triacs y optoacopladores
+
+- Un **tiristor** o un **triac** se dispara por la puerta y se apaga cuando su corriente pasa por
+  cero. Para verlo, usa un transitorio de varios ciclos de una fuente alterna.
+- Un **optotriac** (MOC30xx) deja que un Arduino dispare un triac sin unión eléctrica entre los dos
+  lados. El de cruce por cero sirve para encender y apagar, no para regular.
+
+> En un montaje real, la tensión de la red puede matar. Practica con un transformador de 12 o 24 V.
+
 ### Radio: varias emisoras y ruido
 
 Las antenas de AM y FM admiten hasta cuatro emisoras y ruido de fondo en sus propiedades. Tras un
@@ -549,7 +580,7 @@ este navegador.
 
 ![Lista de proyectos de práctica](img/practicas-lista.png)
 
-La sección **Prácticas** (en la cabecera) reúne 54 proyectos completos en cinco niveles:
+La sección **Prácticas** (en la cabecera) reúne más de 50 proyectos completos en cinco niveles:
 novato (pilas, resistencias y LEDs), básico (Arduino desde cero), intermedio (transistores,
 fuentes, lógica, sensores y pantallas), avanzado (operacionales, osciladores, motores y PLC) y
 experto (radio AM, amplificador clase AB, fuente conmutada, control PID, inversor SPWM,
