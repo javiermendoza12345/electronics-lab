@@ -69,11 +69,13 @@ const Board3DView = lazy(() => import('./pcb/Board3DView'));
 const CollabDialog = lazy(() => import('../collab/CollabDialog'));
 /** Asistente que arma un circuito desde una descripción: se carga al abrirlo. */
 const AssistantDialog = lazy(() => import('./AssistantDialog'));
+const TruthTableDialog = lazy(() => import('./TruthTableDialog'));
 /** Informe de práctica en PDF: se carga al abrirlo. */
 const ReportDialog = lazy(() => import('../report/ReportDialog').then((m) => ({ default: m.ReportDialog })));
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 /** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
 const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
+const BreadboardGuide = lazy(() => import('./breadboard/BreadboardGuide'));
 const PlcPage = lazy(() => import('../plc/PlcPage').then((m) => ({ default: m.PlcPage })));
 
 /**
@@ -152,11 +154,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const session = useCollab(store, currentProject);
   const canvasArea = useRef<HTMLDivElement>(null);
   useSendPresence(session, canvasArea);
-  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | 'report' | null>(null);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | 'truth-table' | 'report' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const openVersions = useCallback(() => setDialog('versions'), []);
   const openCollab = useCallback(() => setDialog('collab'), []);
   const openAssistant = useCallback(() => setDialog('assistant'), []);
+  const openTruthTable = useCallback(() => setDialog('truth-table'), []);
   const openReport = useCallback(() => setDialog('report'), []);
   const publish = useCallback(() => navigate(galleryShareHref(store.getState().project.id)), [store]);
   const getProject = useCallback(() => currentProject(store.getState()), [store]);
@@ -287,9 +290,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const [studio, setStudio] = useState<{ circuit: Circuit; name: string } | null>(null);
   const importedBoard = useEditor((s) => s.project.board);
   const closeStudio = useCallback(() => setStudio(null), []);
+  const [guide, setGuide] = useState<{ circuit: Circuit; name: string; projectId: string } | null>(null);
+  const closeGuide = useCallback(() => setGuide(null), []);
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
     if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else if (kind === 'breadboard') setGuide({ circuit: history.present, name: project.name, projectId: project.id });
     else if (project.board) void outputImported(kind, project.board, history.present);
     else if (kind === 'kicad') void outputKicad();
     else outputPcb(kind, pcbLayout(history.present, resolveType));
@@ -300,7 +306,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
   /** Con una placa de KiCad en el proyecto, todas las salidas son de esa placa. */
-  const outputImported = async (kind: Exclude<PcbExport, 'studio'>, board: ImportedBoard, circuit: Circuit) => {
+  const outputImported = async (kind: Exclude<PcbExport, 'studio' | 'breadboard'>, board: ImportedBoard, circuit: Circuit) => {
     try {
       const [{ openBoard }, { boardLayout }] = await Promise.all([import('./kicad/board-file'), import('./kicad/board-layout')]);
       const open = await openBoard(board);
@@ -319,7 +325,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     const { kicadZip } = await import('./kicad/export');
     downloadBytes(kicadZip(history.present, project.name, resolveType, options), 'application/zip', '-kicad.zip');
   };
-  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad'>, layout: PcbLayout) => {
+  const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad' | 'breadboard'>, layout: PcbLayout) => {
     const { project } = store.getState();
     if (kind === '3d') {
       setBoard3d({ layout, name: project.name });
@@ -360,6 +366,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       tutor: tutorLocked ? null : () => setTutorOpen(true),
       tour: tutorLocked ? null : () => void launchTour(),
       assistant: tutorLocked ? null : openAssistant,
+      truthTable: tutorLocked ? null : openTruthTable,
       viewMode,
       theme: themePreference,
     });
@@ -375,6 +382,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
           <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} board={importedBoard} onBoard={store.getState().setBoard} onOutput={(kind, layout, rules, board) => (kind === 'kicad' ? void outputKicad({ layout, rules, ...(board ? { board } : {}) }) : outputPcb(kind, layout))} />
         </Suspense>
       ) : null}
+      {guide ? (
+        <Suspense fallback={null}>
+          <BreadboardGuide circuit={guide.circuit} name={guide.name} projectId={guide.projectId} onClose={closeGuide} />
+        </Suspense>
+      ) : null}
       {board3d ? (
         <Suspense fallback={null}>
           <Board3DView layout={board3d.layout} name={board3d.name} onClose={closeBoard3d} />
@@ -386,9 +398,10 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
           {dialog === 'collab' ? <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} /> : null}
           {dialog === 'report' ? <ReportDialog onMeasure={() => void run()} onDownload={(bytes) => downloadBytes(bytes, 'application/pdf', '-informe.pdf')} onClose={closeDialog} /> : null}
           {dialog === 'assistant' && !tutorLocked ? <AssistantDialog onClose={closeDialog} /> : null}
+          {dialog === 'truth-table' && !tutorLocked ? <TruthTableDialog onClose={closeDialog} /> : null}
         </Suspense>
       ) : null}
-      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onReport={openReport} onPcb={onPcb} />
+      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onTruthTable={tutorLocked ? null : openTruthTable} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onReport={openReport} onPcb={onPcb} />
       <div className="relative flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
