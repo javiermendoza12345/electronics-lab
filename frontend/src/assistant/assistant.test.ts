@@ -108,7 +108,8 @@ describe('asistente: monta cualquier circuito de la Academia a partir de sus pie
   });
 
   it('casi todo se une con cables: las etiquetas son la excepción', () => {
-    const labelled = EXAMPLES.filter(([, p]) => assemble(p).built.circuit.labels.length > 0);
+    // Los que ya se dibujaron con etiquetas (la impresora 3D) no miden al que traza los cables.
+    const labelled = EXAMPLES.filter(([, p]) => p.circuit.labels.length === 0 && assemble(p).built.circuit.labels.length > 0);
     expect(labelled.length).toBeLessThanOrEqual(3);
   });
 });
