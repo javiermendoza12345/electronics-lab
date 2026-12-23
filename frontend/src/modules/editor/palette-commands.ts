@@ -18,6 +18,7 @@ export interface CommandDeps {
   readonly exportProject: () => void;
   readonly png: () => void;
   readonly svg: () => void;
+  readonly report: () => void;
   readonly pcb: (kind: PcbExport) => void;
   readonly versions: () => void;
   readonly collaborate: () => void;
@@ -86,6 +87,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('png', t('Guardar imagen PNG'), d.png, { keywords: t('exportar captura') }),
     cmd('svg', t('Guardar imagen SVG'), d.svg, { keywords: t('exportar vectorial') }),
     cmd('breadboard', t('Montar en protoboard, cable por cable'), () => d.pcb('breadboard'), { keywords: 'breadboard protoboard montaje guia armar real cables pasos' }),
+    cmd('report', t('Informe de práctica (PDF)'), d.report, { keywords: t('reporte mediciones graficas conclusiones imprimir') }),
     cmd('studio', t('Diseñar la placa: dos caras, reglas y materiales'), () => d.pcb('studio'), { keywords: 'pcb drc bom vias plano tierra precios lista doble cara' }),
     cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
     cmd('gerber', t('Archivos Gerber para fabricar la placa'), () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),

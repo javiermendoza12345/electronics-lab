@@ -463,7 +463,7 @@ function ReadingsTab() {
 
 const PIN_STYLE: Readonly<Record<string, string>> = { high: 'bg-red-100 text-red-800', low: 'bg-slate-200 text-slate-700' };
 
-function ledState(current: number): string {
+export function ledState(current: number): string {
   if (current > LED_MAX_CURRENT) return t('¡sobrecorriente! (máx. {0})', { 0: formatEngineering(LED_MAX_CURRENT, 'A') });
   const b = ledBrightness(current);
   return b > 0 ? t('encendido {0} %', { 0: Math.round(b * 100) }) : 'apagado';

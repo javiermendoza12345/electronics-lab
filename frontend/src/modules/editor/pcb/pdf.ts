@@ -1,4 +1,5 @@
 import type { Point } from '../../../stores/circuit/geometry';
+import { pdfLiteral, textRuns, type PdfFont } from './pdf-text';
 import type { Prim, Sheet } from './sheets';
 
 /**
@@ -14,25 +15,11 @@ function rgb(hex: string): string {
   return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => n(c / 255)).join(' ');
 }
 
-/** Texto en WinAnsi (Latin-1) con los caracteres especiales escapados en octal. */
+/** Texto en WinAnsi, solo para el título del documento: los signos que no tiene se escriben con letras. */
 export function pdfString(text: string): string {
-  const map: Record<string, string> = { '−': '-', '–': '-', '—': '-', '…': '...', 'Ω': 'Ohm', '×': 'x', '«': '"', '»': '"' };
-  let out = '';
-  for (const ch of text) {
-    const c = map[ch] ?? ch;
-    for (const d of c) {
-      const code = d.codePointAt(0) ?? 0;
-      if (d === '(' || d === ')' || d === '\\') out += `\\${d}`;
-      else if (code >= 32 && code < 127) out += d;
-      else if (code >= 160 && code <= 255) out += `\\${code.toString(8).padStart(3, '0')}`;
-      else out += '?';
-    }
-  }
-  return `(${out})`;
+  const map: Record<string, string> = { '−': '-', '–': '-', '—': '-', '…': '...', 'Ω': 'Ohm' };
+  return pdfLiteral(textRuns(text.replace(/[−–—…Ω]/g, (ch) => map[ch] ?? ch), 'regular').flatMap((r) => (r.symbol ? [63] : r.codes)));
 }
-
-/** Ancho aproximado de Helvetica (en em) para centrar textos. */
-const textWidth = (text: string, size: number, bold: boolean): number => text.length * size * (bold ? 0.58 : 0.53);
 
 function primOps(p: Prim, h: number): string[] {
   const X = (x: number) => n(x * PT);
@@ -66,12 +53,20 @@ function primOps(p: Prim, h: number): string[] {
       return ops;
     }
     case 'text': {
-      const w = textWidth(p.text, p.size, p.bold === true);
-      const x = p.anchor === 'middle' ? p.x - w / 2 : p.anchor === 'end' ? p.x - w : p.x;
-      return ['BT', `/${p.bold ? 'F2' : 'F1'} ${n(p.size * PT)} Tf`, `${rgb(p.color)} rg`, `${X(x)} ${Y(p.y)} Td`, `${pdfString(p.text)} Tj`, 'ET'];
+      let font: PdfFont = p.bold ? 'bold' : 'regular';
+      if (p.mono) font = 'mono';
+      const runs = textRuns(p.text, font);
+      const w = runs.reduce((sum, r) => sum + r.width, 0) * p.size;
+      let x = p.x;
+      if (p.anchor === 'middle') x -= w / 2;
+      else if (p.anchor === 'end') x -= w;
+      const size = n(p.size * PT);
+      return ['BT', `${rgb(p.color)} rg`, `${X(x)} ${Y(p.y)} Td`, ...runs.map((r) => `/${r.symbol ? 'F4' : FONT_NAMES[font]} ${size} Tf ${pdfLiteral(r.codes)} Tj`), 'ET'];
     }
   }
 }
+
+const FONT_NAMES = { regular: 'F1', bold: 'F2', mono: 'F3' } as const;
 
 export function sheetsPdf(sheets: readonly Sheet[], title: string): Uint8Array<ArrayBuffer> {
   const objects: string[] = [];
@@ -80,12 +75,14 @@ export function sheetsPdf(sheets: readonly Sheet[], title: string): Uint8Array<A
   const pagesId = add('');
   const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const f3 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>');
+  const f4 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>');
   const info = add(`<< /Title ${pdfString(title)} /Creator (Electronics Lab) >>`);
   const kids: number[] = [];
   for (const s of sheets) {
     const content = ['1 J 1 j', ...s.prims.flatMap((p) => primOps(p, s.height))].join('\n');
     const stream = add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
-    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(s.width * PT)} ${n(s.height * PT)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${stream} 0 R >>`));
+    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(s.width * PT)} ${n(s.height * PT)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R /F3 ${f3} 0 R /F4 ${f4} 0 R >> >> /Contents ${stream} 0 R >>`));
   }
   objects[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R /ViewerPreferences << /PrintScaling /None >> >>`;
   objects[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;

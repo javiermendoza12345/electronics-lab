@@ -12,7 +12,7 @@ import {
   Box,
   Clipboard,
   Copy,
-  Factory, FileOutput,
+  Factory, FileOutput, FileText,
   GitCompare,
   Layers,
   CopyPlus,
@@ -218,7 +218,7 @@ export type PcbExport = 'pdf' | 'gerber' | '3d' | 'kicad' | 'studio' | 'breadboa
  * Guardar el esquema como imagen o como diseño de placa para fabricarla.
  * No se llama «Exportar» para no confundirse con el proyecto.
  */
-export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onPcb: (kind: PcbExport) => void }) {
+export function ImageMenu({ onPng, onSvg, onReport, onPcb }: { readonly onPng: () => void; readonly onSvg: () => void; readonly onReport: () => void; readonly onPcb: (kind: PcbExport) => void }) {
   return (
     <Menu label={t('Guardar imagen')} icon={<Image size={18} />} align="right">
       {(close) => (
@@ -242,6 +242,14 @@ export function ImageMenu({ onPng, onSvg, onPcb }: { readonly onPng: () => void;
             icon={<Cable size={16} />}
             onClick={() => {
               onPcb('breadboard');
+              close();
+            }}
+          />
+          <MenuItem
+            label={t('Informe de práctica (PDF)')}
+            icon={<FileText size={16} />}
+            onClick={() => {
+              onReport();
               close();
             }}
           />
