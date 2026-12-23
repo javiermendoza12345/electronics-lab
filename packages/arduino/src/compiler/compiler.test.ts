@@ -122,6 +122,12 @@ void loop() {}
     const sketches: Record<string, string> = {
       Stepper: '#include <Stepper.h>\nStepper m(2048, 8, 10, 9, 11);\nvoid setup() { m.setSpeed(10); }\nvoid loop() { m.step(100); }\n',
       DHT: '#include <DHT.h>\nDHT dht(2, DHT11);\nvoid setup() { Serial.begin(9600); dht.begin(); }\nvoid loop() { Serial.println(dht.readTemperature()); delay(2000); }\n',
+      OneWire: '#include <OneWire.h>\nOneWire bus(2);\nvoid setup() { byte rom[8]; if (bus.search(rom)) bus.reset(); }\nvoid loop() {}\n',
+      DallasTemperature: '#include <OneWire.h>\n#include <DallasTemperature.h>\nOneWire bus(2);\nDallasTemperature s(&bus);\nvoid setup() { s.begin(); }\nvoid loop() { s.requestTemperatures(); s.getTempCByIndex(0); }\n',
+      Keypad: "#include <Keypad.h>\nchar k[2][2] = {{'1', '2'}, {'3', '4'}};\nbyte f[2] = {9, 8}, c[2] = {7, 6};\nKeypad t = Keypad(makeKeymap(k), f, c, 2, 2);\nvoid setup() {}\nvoid loop() { t.getKey(); }\n",
+      MFRC522: '#include <SPI.h>\n#include <MFRC522.h>\nMFRC522 r(10, 9);\nvoid setup() { SPI.begin(); r.PCD_Init(); }\nvoid loop() { r.PICC_IsNewCardPresent(); }\n',
+      Adafruit_MPU6050: '#include <Adafruit_MPU6050.h>\nAdafruit_MPU6050 m;\nvoid setup() { m.begin(); }\nvoid loop() { sensors_event_t a, g, t; m.getEvent(&a, &g, &t); }\n',
+      RTClib: '#include <RTClib.h>\nRTC_DS3231 r;\nvoid setup() { r.begin(); r.adjust(DateTime(F(__DATE__), F(__TIME__))); }\nvoid loop() {}\n',
       Adafruit_NeoPixel: '#include <Adafruit_NeoPixel.h>\nAdafruit_NeoPixel tira(8, 6, NEO_GRB + NEO_KHZ800);\nvoid setup() { tira.begin(); tira.setPixelColor(0, tira.Color(255, 0, 0)); tira.show(); }\nvoid loop() {}\n',
       Adafruit_SSD1306: '#include <Adafruit_SSD1306.h>\n#include <Fonts/FreeSans9pt7b.h>\nAdafruit_SSD1306 d(128, 64, &Wire, -1);\nvoid setup() { d.begin(SSD1306_SWITCHCAPVCC, 0x3C); d.setFont(&FreeSans9pt7b); d.print("hola"); d.display(); }\nvoid loop() {}\n',
       LiquidCrystal: '#include <LiquidCrystal.h>\nLiquidCrystal lcd(12, 11, 5, 4, 3, 2);\nvoid setup() { lcd.begin(16, 2); lcd.print("hola"); }\nvoid loop() {}\n',

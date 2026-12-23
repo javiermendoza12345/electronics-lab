@@ -3,6 +3,8 @@
  * MicroPython) les entrega bytes enteros; SDA y SCL solo se dibujan en el analizador lógico.
  */
 
+import type { DeviceState } from './peripherals.js';
+
 export interface I2cDevice {
   readonly address: number;
   /** El dispositivo está alimentado; si no, no responde (NACK) como uno real. */
@@ -14,6 +16,12 @@ export interface I2cDevice {
   /** Byte que el dispositivo entrega al maestro. */
   read(): number;
   end(): void;
+  /** Cambia la magnitud que mide; `part` distingue varias del mismo dispositivo. */
+  setValue?(part: string | undefined, value: number): void;
+  /** Estado que se ve en el esquema. */
+  view?(): DeviceState;
+  /** Tras cada intervalo de sincronización (salidas que cambian solas, como SQW). */
+  sync?(): void;
 }
 
 /**
@@ -47,6 +55,10 @@ export class Lm75 implements I2cDevice {
 
   set temperature(celsius: number) {
     this.#temperature = Math.min(125, Math.max(-55, celsius));
+  }
+
+  setValue(_part: string | undefined, value: number): void {
+    this.temperature = value;
   }
 
   powered(): boolean {

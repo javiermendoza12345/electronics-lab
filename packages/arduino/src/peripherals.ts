@@ -1,5 +1,10 @@
 import { A4988_MOTOR_OHMS, type PeripheralBinding, type PinDrive } from '@elab/analog';
 import type { Chip, PinMode } from './chip.js';
+import { Ds18b20 } from './ds18b20.js';
+import { Encoder, Keypad, ShiftRegister } from './inputs.js';
+import { L298n } from './l298n.js';
+import { Rc522 } from './rc522.js';
+import type { PinLink } from './signals.js';
 
 /**
  * Periféricos digitales atendidos con la temporización exacta del microcontrolador: miden
@@ -15,6 +20,9 @@ export interface PixelScreen {
   /** Brillo de los puntos encendidos, de 0 a 1. */
   readonly brightness: number;
 }
+
+/** Puente H: girando en un sentido o en el otro, frenando, o sin activar (motor suelto). */
+export type BridgeState = 'forward' | 'reverse' | 'brake' | 'off';
 
 /** Estado visible de un periférico en cada fotograma. */
 export interface DeviceState {
@@ -35,12 +43,20 @@ export interface DeviceState {
   readonly backlight?: boolean;
   /** Valor medido (cm, °C…). */
   readonly value?: number;
-}
-
-/** Pin de una placa a la que va un pin del periférico. */
-export interface PinLink {
-  readonly chip: Chip;
-  readonly pin: string;
+  /** Qué hace cada puente H de un L298N. */
+  readonly bridges?: readonly BridgeState[];
+  /** Salidas de un registro (QA…QH). */
+  readonly outputs?: readonly boolean[];
+  /** Pasos que ha girado un encoder desde el principio (positivos, a la derecha). */
+  readonly turns?: number;
+  /** Orientación de un acelerómetro, en grados. */
+  readonly tilt?: { readonly roll: number; readonly pitch: number };
+  /** Fecha y hora de un reloj (AAAA-MM-DD HH:MM:SS), o null si está sin poner en hora. */
+  readonly clock?: string | null;
+  /** Lo que hay delante de un lector RFID: 0 nada, 1 la tarjeta y 2 el llavero. */
+  readonly card?: number;
+  /** Error de montaje por el que el módulo no responde. */
+  readonly fault?: 'no-pullup' | 'no-power' | 'overvoltage';
 }
 
 /** Lo que un periférico necesita de la co-simulación. */
@@ -51,6 +67,18 @@ export interface PeripheralHost {
   volts(pin: string): number;
   /** Fija el estado eléctrico de un pin de salida del periférico. */
   drive(pin: string, drive: PinDrive): void;
+  /** Cambia la resistencia de un contacto del periférico. */
+  resist(contact: string, ohms: number): void;
+  /** Hora simulada, en segundos, exacta mientras el programa ejecuta. */
+  now(): number;
+  /** Nivel exacto en un pin de entrada de la placa, sin esperar al circuito. */
+  setInput(link: PinLink, level: boolean): void;
+  /** Avisa de cada flanco de una entrada, venga de una placa, de otro periférico o del circuito. */
+  watch(pin: string, listener: (level: boolean) => void): void;
+  /** Nivel exacto de una entrada en este instante. */
+  level(pin: string): boolean;
+  /** Pone un nivel exacto en una salida (o la suelta, con null); la conducción va aparte, con `drive`. */
+  output(pin: string, level: boolean | null): void;
 }
 
 export interface Peripheral {
@@ -59,6 +87,8 @@ export interface Peripheral {
   sync?(): void;
   /** Cambia la magnitud que mide (cm, °C, %HR); `part` distingue varias del mismo sensor. */
   setValue?(part: string | undefined, value: number): void;
+  /** Se pulsó o soltó una tecla. */
+  setClosed?(part: string, closed: boolean): void;
   state(): DeviceState;
 }
 
@@ -428,6 +458,12 @@ const FACTORIES: Readonly<Record<PeripheralBinding['device'], new (b: Peripheral
   dht11: Dht,
   dht22: Dht,
   ws2812: Ws2812,
+  l298n: L298n,
+  encoder: Encoder,
+  'shift-register': ShiftRegister,
+  keypad: Keypad,
+  ds18b20: Ds18b20,
+  rc522: Rc522,
 };
 
 export function createPeripheral(binding: PeripheralBinding, host: PeripheralHost): Peripheral {

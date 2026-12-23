@@ -36,6 +36,39 @@ export function spiWave(emit: EdgeListener, pins: { readonly sck: string; readon
   }
 }
 
+/** Lo que hace falta para mover un byte de SPI bit a bit por los pines. */
+export interface SpiLines {
+  mosi(high: boolean): void;
+  sck(high: boolean): void;
+  miso(): boolean;
+}
+
+/** Transfiere un byte bit a bit, para los periféricos que escuchan el reloj, y devuelve el recibido. */
+export function exchangeSpi(lines: SpiLines, out: number, mode: SpiMode): number {
+  let input = 0;
+  const { cpol, cpha } = mode;
+  lines.sck(cpol);
+  for (let i = 0; i < 8; i++) {
+    const shift = mode.lsbFirst ? i : 7 - i;
+    const high = ((out >> shift) & 1) === 1;
+    const sample = (): void => {
+      if (lines.miso()) input |= 1 << shift;
+    };
+    if (cpha) {
+      lines.sck(!cpol);
+      lines.mosi(high);
+      sample();
+      lines.sck(cpol);
+    } else {
+      lines.mosi(high);
+      sample();
+      lines.sck(!cpol);
+      lines.sck(cpol);
+    }
+  }
+  return input;
+}
+
 /** Bus I2C visto desde el maestro. Cada método devuelve el ciclo en que termina. */
 export class I2cWave {
   readonly #emit: EdgeListener;

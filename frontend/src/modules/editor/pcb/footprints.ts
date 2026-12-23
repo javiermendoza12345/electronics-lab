@@ -157,16 +157,18 @@ function to220(order: readonly [string, string, string]): FootprintSpec {
   return { name: 'TO-220', pads, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order } };
 }
 
-function dip8(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
+/** DIP de 8 o 16 patillas: `map` lleva el pin de cada una, desde la 1. */
+function dip(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
+  const side = map.length / 2;
   const pads: Record<string, Point> = {};
   const free: { label: string; at: Point }[] = [];
   map.forEach((id, i) => {
-    const at = i < 4 ? { x: cols[0], y: rowY + i } : { x: cols[1], y: rowY + 7 - i };
+    const at = i < side ? { x: cols[0], y: rowY + i } : { x: cols[1], y: rowY + map.length - 1 - i };
     if (id) pads[id] = at;
     else free.push({ label: String(i + 1), at });
   });
   const pin1 = map[0] ?? '1';
-  return { name: 'DIP-8', pads, free, padMm: 1.6, drillMm: DRILL_MM, style: 'dip', length: 9.8, width: 6.4, height: 3.6, color: '#111827', axis: { x: 0, y: 1 }, rigid: true, mark: { kind: 'notch', pin: pin1 } };
+  return { name: `DIP-${map.length}`, pads, free, padMm: 1.6, drillMm: DRILL_MM, style: 'dip', length: side * 2.54 - 0.36, width: 6.4, height: 3.6, color: '#111827', axis: { x: 0, y: 1 }, rigid: true, mark: { kind: 'notch', pin: pin1 } };
 }
 
 function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec | undefined {
@@ -224,9 +226,11 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return { name: 'TO-220', pads: { ADJ: { x: 4, y: 0 }, OUT: { x: 3, y: 0 }, IN: { x: 2, y: 0 } }, padMm: 1.8, drillMm: DRILL_WIRE_MM, style: 'to220', length: 10, width: 4.5, height: 15, color: '#111827', mark: { kind: 'front', order: ['ADJ', 'OUT', 'IN'] } };
     case 'analog.opamp':
       // Amplificador sencillo (741, TL071): 2 IN−, 3 IN+, 4 V−, 6 salida, 7 V+.
-      return dip8([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
+      return dip([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
     case 'semiconductor.timer-555':
-      return dip8(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
+      return dip(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
+    case 'digital.shift-register-74hc595':
+      return dip(['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', 'QHS', 'SRCLR', 'SRCLK', 'RCLK', 'OE', 'SER', 'QA', 'VCC'], [5, 8], 4);
     case 'board.attiny85': {
       const pads: Record<string, Point> = {};
       ['PB5', 'PB3', 'PB4', 'GND'].forEach((id, i) => (pads[id] = { x: 1 + i, y: 4 }));
@@ -243,6 +247,19 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
     }
     case 'sensor.lm75':
       return header(def, ['VCC', 'GND', 'SDA', 'SCL']);
+    case 'sensor.ds18b20':
+      // GND, DQ y VDD de izquierda a derecha mirando la cara plana.
+      return { name: 'TO-92', pads: { GND: { x: 1, y: 3 }, DATA: { x: 2, y: 3 }, VCC: { x: 3, y: 3 } }, padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'to92', length: 4.8, width: 3.8, height: 4.8, color: '#1f2937', mark: { kind: 'front', order: ['GND', 'DATA', 'VCC'] } };
+    case 'sensor.mpu6050':
+      return header(def, ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT']);
+    case 'sensor.rtc-ds3231':
+      return header(def, ['32K', 'SQW', 'SCL', 'SDA', 'VCC', 'GND']);
+    case 'sensor.rfid-rc522':
+      return header(def, ['SDA', 'SCK', 'MOSI', 'MISO', 'IRQ', 'GND', 'RST', 'VCC']);
+    case 'sensor.rotary-encoder':
+      return header(def, ['CLK', 'DT', 'SW', 'VCC', 'GND']);
+    case 'electromechanical.keypad-4x4':
+      return header(def, ['F1', 'F2', 'F3', 'F4', 'C1', 'C2', 'C3', 'C4']);
     case 'sensor.joystick':
       return header(def, ['GND', 'VCC', 'VRX', 'VRY', 'SW']);
     case 'sensor.pir':

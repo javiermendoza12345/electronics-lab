@@ -1,7 +1,7 @@
 export * from './ir.js';
 export { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT, diodeCurrent, indicatorValue, sensorResistance } from './models.js';
 export { bjtEval, mosEval, opampEval } from './mna/devices.js';
-export { A4988_MOTOR_OHMS } from './models.js';
+export { A4988_MOTOR_OHMS, L298_ON_OHMS } from './models.js';
 export { ANALOG_ELEMENT_KINDS, R_CLOSED, R_OPEN, analogKind, elementNodes, lowerToAnalog, type AnalogElementKind, type LowerOptions, type LowerResult } from './lower.js';
 export { PRIMITIVE_PORTS, cleanModelLine, parseSpiceLibrary, parseSpiceNumber, type ImportedKind, type ImportedModel, type ImportedParam, type SpiceLibrary } from './spice-import.js';
 export { GMIN_RESISTANCE, fromSpice, toSpice, type RawVector, type SpiceDeck } from './spice.js';

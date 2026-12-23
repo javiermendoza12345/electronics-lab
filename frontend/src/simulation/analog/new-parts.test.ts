@@ -56,6 +56,42 @@ function supply(b: CircuitBuilder, id: string, volts: number, x: number, y: numb
 }
 
 describe('componentes compuestos (ngspice y MNA)', () => {
+  it('el L298N aplica la pila a la carga en los dos sentidos, frena y la suelta', async () => {
+    const bridge = (in1: number, in2: number, ena?: number) => {
+      const b = supply(new CircuitBuilder(), 'v', 12, 0, 0);
+      supply(supply(b, 'a', in1, 10, 0), 'c', in2, 20, 0)
+        .add('l', 'actuator.motor-driver-l298n', 40, 0)
+        .add('g', 'power.ground', 60, 30)
+        .add('r', 'passive.resistor', 60, 0, { resistance: 24 })
+        .wire('v.+', 'l.VS')
+        .wire('l.GND', 'g.G')
+        .wire('a.+', 'l.IN1')
+        .wire('c.+', 'l.IN2')
+        .wire('l.OUT1', 'r.1')
+        .wire('l.OUT2', 'r.2');
+      if (ena !== undefined) supply(b, 'e', ena, 30, 0).wire('e.+', 'l.ENA');
+      return lower(b.build());
+    };
+    // Sin conectar ENA, el puente (jumper) del módulo lo deja activado. Entre los dos transistores
+    // en serie se pierden unos 2 V.
+    for (const [inputs, low, high] of [
+      [[5, 0], 9.5, 10.6],
+      [[0, 3.3], -10.6, -9.5],
+      [[5, 5], -0.01, 0.01],
+      [[5, 0, 0], -0.01, 0.01],
+    ] as const) {
+      const [in1, in2, ena] = inputs as readonly [number, number, number?];
+      const { analog, netOf } = bridge(in1, in2, ena);
+      for (const r of await both(analog, { kind: 'op' })) {
+        const load = last(r, netOf('l.OUT1')) - last(r, netOf('l.OUT2'));
+        expect(load).toBeGreaterThan(low);
+        expect(load).toBeLessThan(high);
+        // El regulador del módulo da 5 V por su pin.
+        expect(last(r, netOf('l.5V'))).toBeCloseTo(5, 0);
+      }
+    }
+  });
+
   it('el Zener regula a su tensión con una resistencia en serie', async () => {
     const b = supply(new CircuitBuilder(), 'v', 12, 0, 0)
       .add('r', 'passive.resistor', 10, 0, { resistance: 1000 })

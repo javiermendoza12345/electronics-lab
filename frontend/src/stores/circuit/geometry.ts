@@ -29,6 +29,13 @@ export function toWorld(inst: Pick<ComponentInstance, 'position' | 'rotation' | 
   return { x: inst.position.x + o.x, y: inst.position.y + o.y };
 }
 
+/** Punto del esquema en las coordenadas de la pieza: lo contrario de {@link toWorld}. */
+export function toLocal(inst: Pick<ComponentInstance, 'position' | 'rotation' | 'flipped'>, world: Point): Point {
+  const back = ((360 - inst.rotation) % 360) as ComponentInstance['rotation'];
+  const p = orient({ x: world.x - inst.position.x, y: world.y - inst.position.y }, back, false);
+  return inst.flipped ? { x: -p.x, y: p.y } : p;
+}
+
 export function pinPosition(inst: ComponentInstance, def: ComponentDefinition, pinId: string): Point | undefined {
   const pin = def.pins.find((p) => p.id === pinId);
   return pin ? toWorld(inst, pin.position) : undefined;

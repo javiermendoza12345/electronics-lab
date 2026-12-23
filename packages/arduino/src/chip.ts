@@ -52,6 +52,8 @@ export interface Chip {
   pinMode(pin: string): PinMode | undefined;
   /** Fracción de la alimentación (0 a 1) de una salida que no es ni 0 ni 1: DAC o PWM rápido promediado. */
   pinLevel(pin: string): number | undefined;
+  /** Nivel exacto de un pin que la placa conduce (también MOSI durante un byte de SPI), o undefined si no lo conduce. */
+  outputLevel(pin: string): boolean | undefined;
   /** Nivel lógico que ve el MCU en un pin configurado como entrada. */
   setInput(pin: string, high: boolean): void;
   /**

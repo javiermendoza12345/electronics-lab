@@ -1,5 +1,5 @@
 import type { BoardSpec } from '../boards.js';
-import { I2cWave, spiWave, uartWave } from '../bus-waves.js';
+import { I2cWave, exchangeSpi, spiWave, uartWave, type SpiMode } from '../bus-waves.js';
 import type { Chip, ChipDebugger, ChipHost, DebugCommand, DebugPause, EdgeListener, PinMode } from '../chip.js';
 import { FIRST_WIFI_OP, type WifiPort } from '../network/wifi-port.js';
 import type { MicroPythonVm } from './vm.js';
@@ -26,6 +26,9 @@ const OP = {
   bitstream: 17,
   dhtStart: 18,
   dhtRead: 19,
+  oneWireReset: 20,
+  oneWireBits: 21,
+  oneWireResult: 22,
 } as const;
 
 /** Evento que solo despierta al programa: ningún pin ni temporizador usa este número. */
@@ -63,6 +66,8 @@ interface Pin {
   /** Anchos (µs) de los pulsos altos recibidos, mientras se lee un DHT11 o un DHT22. */
   highs: number[] | null;
   lastRise: number;
+  /** Bits leídos en la última operación de 1-Wire (el primero, en el bit 0). */
+  oneWire: number;
 }
 
 interface Uart {
@@ -97,6 +102,8 @@ export class MicroPythonChip implements Chip {
   /** Pendientes, ordenados por hora. */
   readonly #events: Event[] = [];
   readonly #wifi: WifiPort | null;
+  /** Niveles de SCK y MOSI durante un byte de SPI, que no pasan por los pines. */
+  readonly #spiLevels = new Map<string, boolean>();
   #onEdge: EdgeListener | null = null;
   #now = 0;
 
@@ -107,7 +114,7 @@ export class MicroPythonChip implements Chip {
     this.#cyclesPerUs = board.clockHz / 1e6;
     for (const [name, p] of Object.entries(board.pins)) {
       if (p.gpio === undefined) continue;
-      const pin: Pin = { name, mode: 'in', pull: 0, out: false, level: false, irq: 0, volts: 0, pwm: null, analog: undefined, watchers: [], pulse: null, highs: null, lastRise: -1 };
+      const pin: Pin = { name, mode: 'in', pull: 0, out: false, level: false, irq: 0, volts: 0, pwm: null, analog: undefined, watchers: [], pulse: null, highs: null, lastRise: -1, oneWire: 0 };
       this.#pins.set(p.gpio, pin);
       this.#byName.set(name, pin);
     }
@@ -118,7 +125,7 @@ export class MicroPythonChip implements Chip {
         for (const byte of bytes) host.serial(byte);
       },
     };
-    vm.addFile('main.py', new TextDecoder().decode(source));
+    vm.addProgram(new TextDecoder().decode(source));
     this.debug = debug ? new VmDebugger(vm) : null;
   }
 
@@ -192,6 +199,13 @@ export class MicroPythonChip implements Chip {
 
   pinLevel(pin: string): number | undefined {
     return this.#byName.get(pin)?.analog;
+  }
+
+  outputLevel(pin: string): boolean | undefined {
+    const spi = this.#spiLevels.get(pin);
+    if (spi !== undefined) return spi;
+    const mode = this.pinMode(pin);
+    return mode === 'high' || mode === 'low' ? mode === 'high' : undefined;
   }
 
   #changed(pin: Pin): void {
@@ -326,6 +340,14 @@ export class MicroPythonChip implements Chip {
         return 0;
       case OP.dhtRead:
         return this.#dhtRead(pin, r);
+      case OP.oneWireReset:
+        this.#oneWireReset(pin);
+        return 0;
+      case OP.oneWireBits:
+        this.#oneWireBits(pin, b, c);
+        return 0;
+      case OP.oneWireResult:
+        return pin.oneWire;
       default:
         return 0;
     }
@@ -475,13 +497,34 @@ export class MicroPythonChip implements Chip {
     const idle = this.#byName.get(miso)?.level ? 0xff : 0;
     const bit = this.board.clockHz / baud;
     const start = this.cycles;
+    const listened = (this.#byName.get(sck)?.watchers.length ?? 0) > 0;
     for (let i = 0; i < w.length; i++) {
       const out = w[i] ?? 0;
-      const input = looped ? out : idle;
+      const input = listened ? this.#spiExchange({ sck, mosi, miso }, out, mode, looped) : looped ? out : idle;
       if (i < r.length) r[i] = input;
       if (this.#onEdge) spiWave(this.#edge, { sck, mosi, miso }, out, input, start + i * 8 * bit, bit, mode);
     }
     return w.length;
+  }
+
+  /** El byte recorre los pines: cada flanco llega a los periféricos que escuchan el reloj. */
+  #spiExchange(pins: { readonly sck: string; readonly mosi: string; readonly miso: string }, byte: number, mode: SpiMode, looped: boolean): number {
+    const set = (pin: string, high: boolean): void => {
+      if (this.#spiLevels.get(pin) === high) return;
+      this.#spiLevels.set(pin, high);
+      for (const w of this.#byName.get(pin)?.watchers ?? []) w(high ? 'high' : 'low', this.cycles);
+    };
+    const input = exchangeSpi(
+      {
+        sck: (high) => set(pins.sck, high),
+        mosi: (high) => set(pins.mosi, high),
+        miso: () => (looped ? this.#spiLevels.get(pins.mosi) : this.#byName.get(pins.miso)?.level) === true,
+      },
+      byte,
+      mode,
+    );
+    this.#spiLevels.clear();
+    return input;
   }
 
   #uartInit(id: number, tx: number, rx: number, baud: number): number {
@@ -528,6 +571,29 @@ export class MicroPythonChip implements Chip {
       at += ((packed >> 16) & 0xffff) / 1000;
     };
     for (const byte of data) for (let i = 7; i >= 0; i--) pulse((byte >> i) & 1 ? one : zero);
+  }
+
+  /** Pulso de reinicio de 1-Wire y, 70 µs después, la respuesta: 1 si algún dispositivo tira de la línea. */
+  #oneWireReset(pin: Pin): void {
+    const t = this.#time;
+    this.#write(pin, false);
+    this.#at(t + 480, () => this.#write(pin, true));
+    this.#at(t + 550, () => (pin.oneWire = Number(!pin.level)));
+  }
+
+  /** Ranuras de 1-Wire de 70 µs. Leer es escribir un 1 y mirar la línea a los 13 µs. */
+  #oneWireBits(pin: Pin, bits: number, count: number): void {
+    const t = this.#time;
+    pin.oneWire = 0;
+    for (let i = 0; i < count; i++) {
+      const at = t + 70 * i + 1;
+      const one = ((bits >> i) & 1) === 1;
+      this.#at(at, () => this.#write(pin, false));
+      this.#at(at + (one ? 6 : 60), () => this.#write(pin, true));
+      this.#at(at + 13, () => {
+        if (pin.level && one) pin.oneWire |= 1 << i;
+      });
+    }
   }
 
   /** Los 40 últimos pulsos son los datos; antes van la subida del pin y la respuesta del sensor. */

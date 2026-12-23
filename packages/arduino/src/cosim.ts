@@ -3,7 +3,10 @@ import { AvrChip } from './avr-chip.js';
 import { BOARDS, type BoardSpec } from './boards.js';
 import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
 import type { DebugInfo } from './debug-info.js';
+import { Ds3231 } from './ds3231.js';
 import { Lcd1602, Lm75, type I2cDevice } from './i2c.js';
+import { Mpu6050 } from './mpu6050.js';
+import { SignalNets, type PinLink } from './signals.js';
 import { Ssd1306 } from './ssd1306.js';
 import { LogicCapture, type LogicEdges } from './logic/capture.js';
 import { MicroPythonChip } from './micropython/chip.js';
@@ -48,6 +51,8 @@ export interface CosimOptions {
   readonly micropython?: ReadonlyMap<string, MicroPythonVm>;
   /** Placas con depurador: las de Arduino necesitan la información de su compilación. */
   readonly debug?: ReadonlyMap<string, DebugInfo | true>;
+  /** Fecha y hora con la que empiezan los relojes (por defecto, la del ordenador). */
+  readonly date?: Date;
 }
 
 /** Medias desde la última instantánea: así un LED con PWM se ve con su brillo medio. */
@@ -103,6 +108,10 @@ export class ArduinoSimulation {
   #accIndicator: number[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
+  readonly #signals = new SignalNets(
+    (net) => this.#linkOf(net),
+    (link, level) => this.#setInput(link, level),
+  );
   /** Red WiFi simulada, si alguna placa tiene WiFi. */
   readonly network: WifiNetwork | null;
   #capture: { readonly componentId: string; readonly logic: LogicCapture } | null = null;
@@ -115,7 +124,7 @@ export class ArduinoSimulation {
     this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId, ...(e.part === undefined ? {} : { part: e.part }) }] : []));
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
-    for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev));
+    for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev, options.date ?? new Date()));
     this.network = (circuit.mcus ?? []).some((m) => BOARDS[m.board]?.wifi) ? new WifiNetwork() : null;
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
       const board = BOARDS[binding.board];
@@ -158,25 +167,63 @@ export class ArduinoSimulation {
     return new MicroPythonChip(board, program, host, vm, debug !== undefined);
   }
 
+  /** Pin de placa que está en una red, si lo hay. */
+  #linkOf(net: string): PinLink | undefined {
+    for (const m of this.#mcus) {
+      const pin = Object.entries(m.binding.nets).find(([, n]) => n === net)?.[0];
+      if (pin !== undefined && m.chip.pinMode(pin) !== undefined) return { chip: m.chip, pin };
+    }
+    return undefined;
+  }
+
+  /** Nivel exacto en un pin de entrada, sin esperar a que se resuelva el circuito. */
+  #setInput(link: PinLink, level: boolean): void {
+    this.#mcus.find((m) => m.chip === link.chip)?.levels.set(link.pin, level);
+    link.chip.setInput(link.pin, level);
+  }
+
+  /** Hora exacta: la de la placa que ejecuta su programa, dentro del intervalo en curso. */
+  #now(): number {
+    const chip = this.#mcus[0]?.chip;
+    return chip ? chip.cycles / chip.board.clockHz : this.#time;
+  }
+
   /** Acceso de un periférico a sus redes: pin de placa en la misma red, tensión y conducción. */
   #host(binding: NonNullable<AnalogCircuit['peripherals']>[number]): PeripheralHost {
+    const volts = (pin: string): number => {
+      const net = binding.nets[pin];
+      return net === undefined ? 0 : this.#solver.voltage(net);
+    };
+    const read = (pin: string) => (): boolean => volts(pin) - volts('GND') > (volts('VCC') - volts('GND')) / 2;
     return {
       link: (pin) => {
         const net = binding.nets[pin];
-        if (net === undefined) return undefined;
-        for (const m of this.#mcus) {
-          const boardPin = Object.entries(m.binding.nets).find(([, n]) => n === net)?.[0];
-          if (boardPin !== undefined && m.chip.pinMode(boardPin) !== undefined) return { chip: m.chip, pin: boardPin };
-        }
-        return undefined;
+        return net === undefined ? undefined : this.#linkOf(net);
       },
-      volts: (pin) => {
-        const net = binding.nets[pin];
-        return net === undefined ? 0 : this.#solver.voltage(net);
-      },
+      volts,
       drive: (pin, drive) => {
         const element = binding.drivers[pin];
         if (element !== undefined) this.#solver.setPin(element, drive);
+      },
+      resist: (contact, ohms) => {
+        const element = binding.drivers[contact];
+        if (element !== undefined) this.#solver.setResistance(element, ohms);
+      },
+      now: () => this.#now(),
+      setInput: (link, level) => this.#setInput(link, level),
+      watch: (pin, listener) => {
+        const net = binding.nets[pin];
+        if (net !== undefined) this.#signals.watch(net, read(pin), listener);
+      },
+      level: (pin) => {
+        const net = binding.nets[pin];
+        return net !== undefined && this.#signals.level(net, read(pin));
+      },
+      output: (pin, level) => {
+        const net = binding.nets[pin];
+        if (net === undefined) return;
+        if (level === null) this.#signals.release(net);
+        else this.#signals.output(net, level);
       },
     };
   }
@@ -207,7 +254,9 @@ export class ArduinoSimulation {
         this.#readBack();
         this.#refreshReadings();
       }
+      this.#signals.poll();
       for (const p of this.#peripherals) p.sync?.();
+      for (const d of this.#i2c.values()) d.sync?.();
       for (const m of this.#mcus) m.chip.pump();
       this.#accumulate(dt);
     }
@@ -262,6 +311,7 @@ export class ArduinoSimulation {
     const c = this.#controls.get(componentId);
     if (c?.kind !== 'button' && c?.kind !== 'switch') return;
     this.#solver.setResistance(c.element, closed ? R_CLOSED : R_OPEN);
+    if (c.part !== undefined) this.#peripherals.find((p) => p.componentId === c.componentId)?.setClosed?.(c.part, closed);
   }
 
   /** Mueve el cursor de un potenciómetro (0 a 1). */
@@ -274,9 +324,9 @@ export class ArduinoSimulation {
   setSensor(componentId: string, value: number): void {
     const c = this.#controls.get(componentId);
     if (c?.kind !== 'sensor') return;
-    const lm75 = this.#i2c.get(c.componentId);
+    const i2c = this.#i2c.get(c.componentId);
     const device = this.#peripherals.find((p) => p.componentId === c.componentId);
-    if (lm75 instanceof Lm75) lm75.temperature = value;
+    if (i2c?.setValue) i2c.setValue(c.part, value);
     else if (device?.setValue) device.setValue(c.part, value);
     else if (c.element !== undefined) this.#solver.setResistance(c.element, sensorResistance(c.sensor, value));
   }
@@ -320,7 +370,7 @@ export class ArduinoSimulation {
     this.#accIndicator = this.#accIndicator.map(() => 0);
     const devices: Record<string, DeviceState> = {};
     for (const p of this.#peripherals) devices[p.componentId] = p.state();
-    for (const [id, dev] of this.#i2c) if (dev instanceof Lcd1602 || dev instanceof Ssd1306) devices[id] = dev.view();
+    for (const [id, dev] of this.#i2c) if (dev.view) devices[id] = dev.view();
     return { time: this.#time, pins, diodeCurrents, probes, indicators, devices };
   }
 
@@ -395,13 +445,28 @@ export class ArduinoSimulation {
     return indicatorValue(ind, this.#solver.voltage(ind.plus) - this.#solver.voltage(ind.minus));
   }
 
-  #i2cDevice(dev: I2cBinding): I2cDevice {
+  #i2cDevice(dev: I2cBinding, date: Date): I2cDevice {
     const powered = () => this.#solver.voltage(dev.nets.VCC) - this.#solver.voltage(dev.nets.GND) >= LM75_MIN_SUPPLY;
     switch (dev.device) {
       case 'lcd1602':
         return new Lcd1602(dev.address, powered);
       case 'ssd1306':
         return new Ssd1306(dev.address, powered);
+      case 'mpu6050': {
+        const { AD0 } = dev.nets;
+        const alternate = () => AD0 !== undefined && this.#solver.voltage(AD0) - this.#solver.voltage(dev.nets.GND) > 1.6;
+        return new Mpu6050({ roll: dev.params?.['roll'] ?? 0, pitch: dev.params?.['pitch'] ?? 0 }, { powered, alternate, now: () => this.#now() });
+      }
+      case 'ds3231': {
+        const sqw = dev.drivers?.['SQW'];
+        return new Ds3231(dev.params?.['set'] === 0 ? null : date, dev.temperature, {
+          powered,
+          now: () => this.#now(),
+          sqw: (low) => {
+            if (sqw !== undefined) this.#solver.setPin(sqw, low ? { g: 1 / 50, v: 0 } : { g: 0, v: 0 });
+          },
+        });
+      }
       default:
         return new Lm75(dev.address, dev.temperature, powered);
     }

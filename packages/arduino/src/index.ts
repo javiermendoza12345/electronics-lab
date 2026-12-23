@@ -12,7 +12,7 @@ export { MicroPythonVm, type MicroPythonFactory } from './micropython/vm.js';
 export type { MqttMessage } from './network/mqtt-broker.js';
 export { DEFAULT_WIFI, type NetworkBoard, type NetworkEvent, type NetworkReport, type WebRequest, type WebResponse, type WifiSettings } from './network/wifi.js';
 export { topicMatches } from './network/mqtt-broker.js';
-export { ECHO_US_PER_CM, NEMA17_STEPS, STEPPER_HALF_STEPS, type DeviceState, type PixelScreen } from './peripherals.js';
+export { ECHO_US_PER_CM, NEMA17_STEPS, STEPPER_HALF_STEPS, type BridgeState, type DeviceState, type PixelScreen } from './peripherals.js';
 export { BAUD_RATES, decodeI2c, decodeSpi, decodeUart, guessBaud, type Annotation, type SpiOptions } from './logic/decoders.js';
 export { logicCsv, logicVcd } from './logic/export.js';
 export { LogicTrace, emptyChannel, firstAfter, levelAt, sliceChannel, transitions, type Channel } from './logic/trace.js';

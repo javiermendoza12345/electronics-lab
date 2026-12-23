@@ -70,7 +70,7 @@ add_lib() { # nombre carpeta-src versión licencia origen [dependencias...]
   local name=$1 src=$2 version=$3 license=$4 origin=$5; shift 5
   local dst="$S/arduino/libraries/$name" inc=() d
   mkdir -p "$dst"
-  (cd "$src" && find . -name '*.h' -not -path './examples/*' -not -path './extras/*' -exec cp --parents {} "$dst/" \;)
+  (cd "$src" && find . -name '*.h' -not -path './examples/*' -not -path './extras/*' -not -path './.*' -exec cp --parents {} "$dst/" \;)
   for d in "$@"; do inc+=(-I"$S/arduino/libraries/$d"); done
   compile_dir "$WORK/obj/$name" "$src" -I"$src" "${inc[@]}"
   if [[ -d "$src/utility" ]]; then compile_dir "$WORK/obj/$name/utility" "$src/utility" -I"$src" -I"$src/utility" "${inc[@]}"; fi
