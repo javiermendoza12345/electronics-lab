@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { lang } from './i18n';
-import history from './releases.json';
 
-/** Novedades de una versión. La lista completa está en `releases.json`, la más nueva primero. */
+/** Lo sustituye Vite al compilar (frontend/build/releases.ts). */
+declare const __RELEASES__: readonly Release[];
+
+/** Novedades de una versión. Cada mejora escribe las suyas en `releases/<tema>.json`. */
 export interface Release {
   readonly version: string;
   /** AAAA-MM-DD */
@@ -10,10 +12,11 @@ export interface Release {
   readonly changes: readonly { readonly es: string; readonly en: string }[];
 }
 
-export const RELEASES: readonly Release[] = history;
+/** La más nueva primero. */
+export const RELEASES: readonly Release[] = __RELEASES__;
 
 /** Versión de esta aplicación (la misma en la web y en el escritorio). */
-export const APP_VERSION: string = history[0]?.version ?? '';
+export const APP_VERSION: string = RELEASES[0]?.version ?? '';
 
 /** Negativo si `a` es anterior a `b`, 0 si son iguales. */
 export function compareVersions(a: string, b: string): number {
