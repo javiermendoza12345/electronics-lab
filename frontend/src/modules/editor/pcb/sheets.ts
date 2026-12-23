@@ -15,7 +15,7 @@ import { layoutSilk, type SilkShape } from './silk';
 export type Prim =
   | { readonly t: 'poly'; readonly pts: readonly Point[]; readonly w: number; readonly color: string; readonly dash?: readonly number[]; readonly close?: boolean; readonly fill?: string }
   | { readonly t: 'circle'; readonly x: number; readonly y: number; readonly r: number; readonly fill?: string; readonly stroke?: string; readonly w?: number }
-  | { readonly t: 'text'; readonly x: number; readonly y: number; readonly text: string; readonly size: number; readonly color: string; readonly anchor?: 'start' | 'middle' | 'end'; readonly bold?: boolean };
+  | { readonly t: 'text'; readonly x: number; readonly y: number; readonly text: string; readonly size: number; readonly color: string; readonly anchor?: 'start' | 'middle' | 'end'; readonly bold?: boolean; readonly mono?: boolean };
 
 export interface Sheet {
   readonly title: string;

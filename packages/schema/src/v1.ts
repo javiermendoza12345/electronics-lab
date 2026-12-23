@@ -255,6 +255,13 @@ export const ImportedBoard = z.strictObject({
 
 export const ProjectKind = z.enum(['analog', 'digital', 'arduino', 'plc', 'mixed']);
 
+/** Textos del informe de práctica. Quién lo firma no se guarda aquí: el proyecto se comparte. */
+export const PracticeReport = z.strictObject({
+  objective: z.string().max(20_000).optional(),
+  procedure: z.string().max(20_000).optional(),
+  conclusions: z.string().max(20_000).optional(),
+});
+
 export const Project = z.strictObject({
   id: Id,
   name: z.string().min(1).max(200),
@@ -267,6 +274,7 @@ export const Project = z.strictObject({
   /** Placa importada: manda sobre la que se traza a partir del circuito. */
   board: ImportedBoard.optional(),
   simulation: SimulationConfig,
+  report: PracticeReport.optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -309,6 +317,7 @@ export type FbdBlock = z.infer<typeof FbdBlock>;
 export type FbdPinRef = z.infer<typeof FbdPinRef>;
 export type FbdWire = z.infer<typeof FbdWire>;
 export type PlcProgram = z.infer<typeof PlcProgram>;
+export type PracticeReport = z.infer<typeof PracticeReport>;
 export type Project = z.infer<typeof Project>;
 export type SymbolShapeData = z.infer<typeof SymbolShape>;
 export type LibraryPin = z.infer<typeof LibraryPin>;

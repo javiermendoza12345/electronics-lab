@@ -37,7 +37,7 @@ export function niceTicks(min: number, max: number, target = 6): number[] {
   return out;
 }
 
-function range(values: readonly Float64Array[], log: boolean): [number, number] {
+export function range(values: readonly Float64Array[], log: boolean): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const arr of values) {
@@ -219,7 +219,7 @@ function drawMarkers(ctx: CanvasRenderingContext2D, s: Pick<Series, 'x' | 'y' | 
   ctx.restore();
 }
 
-function logTicks(min: number, max: number): number[] {
+export function logTicks(min: number, max: number): number[] {
   const out: number[] = [];
   for (let e = Math.floor(Math.log10(min)); e <= Math.ceil(Math.log10(max)); e++) {
     const v = 10 ** e;
