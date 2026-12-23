@@ -16,6 +16,7 @@ import { arduino } from './intermedio/06-arduino';
 import { sensores } from './intermedio/07-sensores';
 import { actuadores } from './intermedio/08-actuadores';
 import { comunicacionSerial } from './intermedio/09-comunicacion-serial';
+import { tablaDeVerdad } from './intermedio/10-tabla-de-verdad';
 import { electronicaAnalogica } from './avanzado/01-electronica-analogica';
 import { amplificadoresOperacionales } from './avanzado/02-amplificadores-operacionales';
 import { adcDac } from './avanzado/03-adc-dac';
@@ -48,6 +49,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   sensores,
   actuadores,
   comunicacionSerial,
+  tablaDeVerdad,
   electronicaAnalogica,
   amplificadoresOperacionales,
   adcDac,

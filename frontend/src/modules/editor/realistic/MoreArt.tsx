@@ -2,6 +2,7 @@ import { formatEngineering } from '@elab/component-sdk';
 import type { ReactNode } from 'react';
 import { Circle, Group, Line, Path, Rect } from 'react-konva';
 import { CHIP_BODY, Chip, Label, Lead, PIN_METAL, prop, verticalGradient, type Art, type Bounds, type ChipSpec } from './art-kit';
+import { COMBINATIONAL_ARTS, COMBINATIONAL_BOUNDS } from './CombinationalArt';
 import { EXTRA_ARTS, EXTRA_BOUNDS } from './ExtraArt';
 import { PERIPHERAL_ARTS, PERIPHERAL_BOUNDS } from './PeripheralArt';
 
@@ -387,6 +388,7 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
     part: '74HC161',
     leads: [...[0, 2, 4].map((y) => [0, y, 1, y]), ...[0, 2, 4, 6, 8].map((y) => [10, y, 9, y])],
   }),
+  ...COMBINATIONAL_ARTS,
   'logic.input': LogicInput,
   'logic.clock': Clock,
   'logic.probe': LogicProbe,
@@ -422,6 +424,7 @@ export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
   'logic.jk-flipflop': [0, -2, 8, 8],
   'logic.sr-latch': [0, -1.3, 8, 6.6],
   'logic.counter-4bit': [0, -1.3, 10, 10.6],
+  ...COMBINATIONAL_BOUNDS,
   'logic.input': [0, -1, 4, 2],
   'logic.clock': [0, -1, 5, 2],
   'logic.probe': [0, -1, 3, 2],

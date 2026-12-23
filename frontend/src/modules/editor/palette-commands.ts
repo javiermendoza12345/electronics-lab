@@ -18,6 +18,7 @@ export interface CommandDeps {
   readonly exportProject: () => void;
   readonly png: () => void;
   readonly svg: () => void;
+  readonly report: () => void;
   readonly pcb: (kind: PcbExport) => void;
   readonly versions: () => void;
   readonly collaborate: () => void;
@@ -28,6 +29,8 @@ export interface CommandDeps {
   readonly tour: (() => void) | null;
   /** Abre el asistente que arma circuitos; null si no está disponible (examen). */
   readonly assistant: (() => void) | null;
+  /** Abre la tabla de verdad que dibuja compuertas; null si no está disponible (examen). */
+  readonly truthTable: (() => void) | null;
   readonly viewMode: ViewMode;
   readonly theme: ThemePreference;
 }
@@ -50,6 +53,7 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     ...(d.tutor ? [cmd('tutor', t('Tutor: ¿por qué no funciona?'), d.tutor, { keywords: t('ayuda error fallo explicar diagnostico') })] : []),
     ...(d.tour ? [cmd('tour', t('Recorrido guiado'), d.tour, { keywords: t('ayuda aprender principiante primera vez') })] : []),
     ...(d.assistant ? [cmd('assistant', t('Armar un circuito desde una descripción'), d.assistant, { keywords: t('asistente ia generar crear describir texto') })] : []),
+    ...(d.truthTable ? [cmd('truth-table', t('Crear un circuito desde una tabla de verdad'), d.truthTable, { keywords: t('karnaugh simplificar compuertas logica nand nor boole') })] : []),
     cmd('wire', t('Herramienta cable'), () => s.setTool({ kind: 'wire' }), { shortcut: 'W', keywords: t('conectar unir trazar') }),
     cmd('label', t('Herramienta etiqueta de red'), () => s.setTool({ kind: 'label' }), { shortcut: 'L', keywords: t('nombre red net') }),
     cmd('select', t('Herramienta seleccionar'), () => s.setTool({ kind: 'select' }), { shortcut: 'V' }),
@@ -85,6 +89,8 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
     cmd('publish', t('Publicar en la galería'), d.publish, { keywords: t('compartir comunidad coleccion') }),
     cmd('png', t('Guardar imagen PNG'), d.png, { keywords: t('exportar captura') }),
     cmd('svg', t('Guardar imagen SVG'), d.svg, { keywords: t('exportar vectorial') }),
+    cmd('breadboard', t('Montar en protoboard, cable por cable'), () => d.pcb('breadboard'), { keywords: 'breadboard protoboard montaje guia armar real cables pasos' }),
+    cmd('report', t('Informe de práctica (PDF)'), d.report, { keywords: t('reporte mediciones graficas conclusiones imprimir') }),
     cmd('studio', t('Diseñar la placa: dos caras, reglas y materiales'), () => d.pcb('studio'), { keywords: 'pcb drc bom vias plano tierra precios lista doble cara' }),
     cmd('pcb', t('Placa para calcar (PDF)'), () => d.pcb('pdf'), { keywords: 'pcb circuito impreso exportar' }),
     cmd('gerber', t('Archivos Gerber para fabricar la placa'), () => d.pcb('gerber'), { keywords: 'pcb fabricar exportar zip' }),
