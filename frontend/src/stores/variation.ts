@@ -1,5 +1,5 @@
 import { applyFactors, bodeMetrics, drawFactors, envelope, measure, seededRandom, sweepValues, type AnalogCircuit, type AnalogResult, type Analysis, type Factors, type Tolerance } from '@elab/analog';
-import type { ComponentDefinition, NumberPropertyDef } from '@elab/component-sdk';
+import { formatEngineering, type ComponentDefinition, type NumberPropertyDef } from '@elab/component-sdk';
 import type { Circuit, ComponentInstance, SimulationConfig, Variation } from '@elab/schema';
 import { t } from '../app/i18n';
 import { bode, signalImag, signalValues, signalsOf, type Signal } from './simulation';
@@ -81,6 +81,19 @@ export const metricsOf = (analysis: AnalogResult['analysis']): readonly MetricId
 export function metricUnit(metric: MetricId, signal: Signal): string {
   if (metric === 'peakDb') return 'dB';
   return metric === 'frequency' || metric === 'peakFrequency' || metric === 'highCutoff' || metric === 'lowCutoff' ? 'Hz' : signal.unit;
+}
+
+/** Medida que se enseña primero. En un filtro interesa el corte: la ganancia máxima apenas cambia. */
+export function defaultMetric(output: Pick<VariationOutput, 'analysis' | 'nominal'>, signalId: string): MetricId {
+  const metrics = metricsOf(output.analysis);
+  const cutoff = metrics.find((m) => (m === 'highCutoff' || m === 'lowCutoff') && Number.isFinite(output.nominal.metrics.get(signalId)?.[m]));
+  return cutoff ?? metrics[0] ?? 'value';
+}
+
+/** Valor de una medida con su unidad, o una raya si no existe. */
+export function metricText(value: number, unit: string): string {
+  if (!Number.isFinite(value)) return '—';
+  return unit === 'dB' ? `${value.toFixed(2)} dB` : formatEngineering(value, unit, 4);
 }
 
 export interface Curve {

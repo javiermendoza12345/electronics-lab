@@ -177,5 +177,6 @@ export function diffProjects(before: Project, after: Project, resolve: Resolver)
   const code = codeChanges(before, after, other);
   plcChanges(before, after, other);
   if (stableJson(before.simulation) !== stableJson(after.simulation)) other.push(t('Cambió la configuración de la simulación'));
+  if (stableJson(before.report ?? {}) !== stableJson(after.report ?? {})) other.push(t('Cambió el texto del informe'));
   return { items, changes, code, other, empty: items.size === 0 && code.length === 0 && other.length === 0 };
 }

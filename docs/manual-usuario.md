@@ -621,6 +621,23 @@ El botón de tema alterna **claro → oscuro → sistema**:
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
 
+### Informe de práctica en PDF
+
+**Guardar imagen → Informe de práctica (PDF)** prepara un informe en hojas A4 listo para
+entregar. A la izquierda se rellena y a la derecha se ve cada hoja tal como saldrá.
+
+- **Qué lleva.** Autor, asignatura, profesor y fecha; objetivo; esquema y lista de materiales;
+  procedimiento; programa de la placa, si hay; mediciones; gráficas; avisos de la simulación y
+  conclusiones. Las secciones que dejes vacías no salen, salvo las conclusiones, que dejan
+  renglones para escribirlas a mano.
+- **Mediciones y gráficas.** Salen del último análisis del circuito tal como está. Si no hay, o si
+  has cambiado el circuito, pulsa **Medir el circuito**. En un transitorio o una respuesta en
+  frecuencia eliges qué señales aparecen; en digital van la tabla de verdad y el cronograma.
+- **En tiempo real** se incluyen las lecturas de un instante: abre el informe con el circuito en
+  marcha o en pausa, y pulsa **Tomar las lecturas de ahora** para actualizarlas. No lleva gráficas.
+- **Dónde se guarda.** El objetivo, el procedimiento y las conclusiones van con el proyecto,
+  también si lo compartes. Tu nombre, asignatura y profesor se quedan en este navegador.
+
 ### KiCad
 
 [KiCad](https://www.kicad.org) es un programa libre y profesional para diseñar placas.

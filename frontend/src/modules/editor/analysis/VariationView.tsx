@@ -3,7 +3,7 @@ import { formatEngineering } from '@elab/component-sdk';
 import { useMemo, useState } from 'react';
 import { t } from '../../../app/i18n';
 import { Plot, type Series } from '../../../components/Plot';
-import { METRIC_LABELS, metricUnit, metricsOf, type MetricId, type VariationOutput, type VariationRun } from '../../../stores/variation';
+import { METRIC_LABELS, defaultMetric, metricText, metricUnit, metricsOf, type MetricId, type VariationOutput, type VariationRun } from '../../../stores/variation';
 
 const NOMINAL_COLOR = '#1e3a8a';
 /** Un solo tono, de claro a oscuro: el valor barrido, de menor a mayor. */
@@ -22,9 +22,7 @@ export function VariationView({ output }: { readonly output: VariationOutput }) 
   const signal = output.signals.find((s) => s.id === chosenSignal) ?? output.signals[0];
   const metrics = metricsOf(output.analysis);
   if (!signal) return <p className="text-sm text-slate-500">{t('No hay señales que medir.')}</p>;
-  // En un filtro lo que interesa es el corte: la ganancia máxima apenas cambia.
-  const cutoff = metrics.find((m) => (m === 'highCutoff' || m === 'lowCutoff') && Number.isFinite(output.nominal.metrics.get(signal.id)?.[m]));
-  const metric = metrics.find((m) => m === chosenMetric) ?? cutoff ?? metrics[0] ?? 'value';
+  const metric = metrics.find((m) => m === chosenMetric) ?? defaultMetric(output, signal.id);
   const unit = metricUnit(metric, signal);
   const valueOf = (run: VariationRun): number => run.metrics.get(signal.id)?.[metric] ?? Number.NaN;
   const values = output.runs.map(valueOf);
@@ -86,7 +84,7 @@ function SweepChart({ output, sweep, values, metric, unit }: { readonly output: 
             {points.map(([x, y]) => (
               <tr key={x} className="border-b border-slate-100">
                 <td>{formatEngineering(x, sweep.unit, 4)}</td>
-                <td className="text-right">{show(y, unit)}</td>
+                <td className="text-right">{metricText(y, unit)}</td>
               </tr>
             ))}
           </tbody>
@@ -95,11 +93,6 @@ function SweepChart({ output, sweep, values, metric, unit }: { readonly output: 
     </div>
   );
 }
-
-const show = (v: number, unit: string): string => {
-  if (!Number.isFinite(v)) return '—';
-  return unit === 'dB' ? `${v.toFixed(2)} dB` : formatEngineering(v, unit, 4);
-};
 
 function MonteCarloSummary({ output, values, nominal, metric, unit }: { readonly output: VariationOutput; readonly values: readonly number[]; readonly nominal: number; readonly metric: MetricId; readonly unit: string }) {
   const [margin, setMargin] = useState(5);
@@ -117,12 +110,12 @@ function MonteCarloSummary({ output, values, nominal, metric, unit }: { readonly
   const db = unit === 'dB';
   const within = values.filter((v) => Math.abs(v - nominal) <= (db ? margin : (Math.abs(nominal) * margin) / 100)).length;
   const rows: [string, string][] = [
-    [t('Sin tolerancias'), show(nominal, unit)],
-    [t('Media'), show(s.mean, unit)],
-    [t('Desviación típica'), show(s.deviation, unit)],
-    [t('Mínimo'), show(s.min, unit)],
-    [t('Máximo'), show(s.max, unit)],
-    [t('90 % de los circuitos'), `${show(s.p5, unit)} … ${show(s.p95, unit)}`],
+    [t('Sin tolerancias'), metricText(nominal, unit)],
+    [t('Media'), metricText(s.mean, unit)],
+    [t('Desviación típica'), metricText(s.deviation, unit)],
+    [t('Mínimo'), metricText(s.min, unit)],
+    [t('Máximo'), metricText(s.max, unit)],
+    [t('90 % de los circuitos'), `${metricText(s.p5, unit)} … ${metricText(s.p95, unit)}`],
   ];
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -178,14 +171,14 @@ function Bars({ values, unit }: { readonly values: readonly number[]; readonly u
       <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('Reparto de los circuitos')}</h3>
       <div role="img" aria-label={t('Histograma: el valor más repetido lo dan {0} circuitos', { 0: top })} className="flex h-24 items-end gap-0.5 border-b border-slate-300">
         {bins.map((b) => (
-          <div key={b.from} className="flex h-full flex-1 items-end" title={t('{0} circuitos entre {1} y {2}', { 0: b.count, 1: show(b.from, unit), 2: show(b.to, unit) })}>
+          <div key={b.from} className="flex h-full flex-1 items-end" title={t('{0} circuitos entre {1} y {2}', { 0: b.count, 1: metricText(b.from, unit), 2: metricText(b.to, unit) })}>
             <div className="w-full rounded-t bg-blue-600" style={{ height: `${(b.count / top) * 100}%` }} />
           </div>
         ))}
       </div>
       <div className="flex justify-between font-mono text-[11px] text-slate-500">
-        <span>{show(h.from, unit)}</span>
-        <span>{show(last?.to ?? h.from, unit)}</span>
+        <span>{metricText(h.from, unit)}</span>
+        <span>{metricText(last?.to ?? h.from, unit)}</span>
       </div>
     </div>
   );

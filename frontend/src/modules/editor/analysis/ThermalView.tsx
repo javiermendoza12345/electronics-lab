@@ -33,7 +33,7 @@ export function HeatToggle() {
   );
 }
 
-function stateLabel(r: ThermalRow): string {
+export function stateLabel(r: ThermalRow): string {
   if (r.runaway) return t('Se embala');
   if (r.level !== null) return t('Se protege: da el {0} % de su tensión', { 0: Math.round(r.level * 100) });
   return STATE[r.state].label;

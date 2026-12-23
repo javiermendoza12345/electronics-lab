@@ -117,4 +117,21 @@ describe('editor store', () => {
     expect(p.name).toBe('Nuevo nombre');
     expect(p.circuit.components).toHaveLength(1);
   });
+
+  it('los textos del informe se guardan con el proyecto, vuelven con una versión y vacíos desaparecen', () => {
+    const s = store();
+    s.getState().setReport({ objective: 'Medir', conclusions: 'Coincide' });
+    s.getState().setReport({ objective: '' });
+    const saved = currentProject(s.getState());
+    expect(saved.report).toEqual({ conclusions: 'Coincide' });
+    expect(s.getState().circuitRevision).toBe(0);
+    s.getState().setReport({ conclusions: 'Otra cosa' });
+    // Una versión de antes de escribir el informe no lo borra.
+    s.getState().restore(project);
+    expect(currentProject(s.getState()).report).toEqual({ conclusions: 'Otra cosa' });
+    s.getState().restore(saved);
+    expect(currentProject(s.getState()).report).toEqual({ conclusions: 'Coincide' });
+    s.getState().setReport({ conclusions: '' });
+    expect(currentProject(s.getState())).not.toHaveProperty('report');
+  });
 });
