@@ -37,11 +37,12 @@ haya en comentarios o cadenas.
 
 ## Bibliotecas
 
-El sysroot (`sysroot.tar.gzip`, ~370 KB) lleva las cabeceras de GCC y avr-libc (solo la `io`
+El sysroot (`sysroot.tar.gzip`, ~550 KB) lleva las cabeceras de GCC y avr-libc (solo la `io`
 del ATmega328P), `libgcc`/`libc`/`libm`, el núcleo de Arduino 1.8.6 ya compilado (`core.a`) y
 las bibliotecas precompiladas con sus cabeceras: Wire, SPI, SoftwareSerial, EEPROM (del
-núcleo), Servo, LiquidCrystal, Stepper, DHT, Adafruit_NeoPixel, Adafruit_BusIO, Adafruit_GFX
-(con siete de sus fuentes) y Adafruit_SSD1306 (versiones fijadas en
+núcleo), Servo, LiquidCrystal, Stepper, DHT, OneWire, DallasTemperature, Keypad, MFRC522, Adafruit_NeoPixel,
+Adafruit_BusIO, Adafruit_Sensor, Adafruit_MPU6050, RTClib, Adafruit_GFX (con siete de sus fuentes) y
+Adafruit_SSD1306 (versiones fijadas en
 `engines-build/avr-gcc/LIBRARIES`) y LiquidCrystal_I2C, implementación propia con licencia MIT
 (`engines-build/avr-gcc/libraries/`) con la interfaz de la biblioteca habitual. Una biblioteca
 se añade a la compilación cuando el sketch incluye una de sus cabeceras (y sus dependencias,
@@ -97,8 +98,9 @@ que hubo que resolver:
 
 GCC y binutils: GPL-3.0 (programas compilados con ellos no quedan sujetos: excepción de la
 biblioteca de ejecución de GCC). GMP, MPFR y MPC (dentro de `cc1plus`): LGPL-3.0. avr-libc: BSD.
-Núcleo de Arduino y sus bibliotecas, Servo, LiquidCrystal y Stepper: LGPL-2.1; Adafruit_NeoPixel:
-LGPL-3.0; DHT y Adafruit_BusIO: MIT; Adafruit_GFX y Adafruit_SSD1306: BSD. La aplicación es MIT: el compilador es un programa aparte que se descarga
+Núcleo de Arduino y sus bibliotecas, Servo, LiquidCrystal, Stepper y Keypad: LGPL-2.1; Adafruit_NeoPixel:
+LGPL-3.0; DHT, OneWire, DallasTemperature, RTClib y Adafruit_BusIO: MIT; Adafruit_GFX, Adafruit_SSD1306 y
+Adafruit_MPU6050: BSD; Adafruit_Sensor: Apache-2.0; MFRC522: dominio público (Unlicense). La aplicación es MIT: el compilador es un programa aparte que se descarga
 junto a ella (agregado, GPL-3.0 §5).
 
 Código fuente correspondiente: `engines-build/avr-gcc/` (scripts y parches aplicados) y los

@@ -10,6 +10,7 @@ import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
 import { liveConsumption } from '../../stores/consumption';
 import { ConsumptionView } from './analysis/ConsumptionView';
 import { useEditor } from './editor-context';
+import { ModuleControl, MODULE_CONTROL_TYPES, moduleSummary } from './ModuleControls';
 import type { RealtimeControls } from './useRealtime';
 import { formatRate, formatSimTime } from './sim-time';
 import { t } from '../../app/i18n';
@@ -32,12 +33,20 @@ interface SensorChannel {
   /** Parte del componente (sensores con varias magnitudes, como el DHT11). */
   readonly part?: string;
   readonly step?: number;
+  /** Rótulo, si la unidad no basta para distinguir las magnitudes. */
+  readonly label?: string;
 }
 
 const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
   'sensor.ldr': [{ prop: 'lux', unit: 'lx', min: 1, max: 100_000, log: true }],
   'sensor.ntc': [{ prop: 'temperature', unit: '°C', min: -20, max: 100, log: false }],
   'sensor.lm75': [{ prop: 'temperature', unit: '°C', min: -20, max: 100, log: false }],
+  'sensor.ds18b20': [{ prop: 'temperature', unit: '°C', min: -55, max: 125, log: false, part: 't' }],
+  'sensor.rtc-ds3231': [{ prop: 'temperature', unit: '°C', min: -40, max: 85, log: false, part: 't' }],
+  'sensor.mpu6050': [
+    { prop: 'roll', unit: '°', min: -180, max: 180, log: false, part: 'roll', step: 1, label: t('alabeo (X)') },
+    { prop: 'pitch', unit: '°', min: -90, max: 90, log: false, part: 'pitch', step: 1, label: t('cabeceo (Y)') },
+  ],
   'sensor.ultrasonic': [{ prop: 'distance', unit: 'cm', min: 2, max: 400, log: false, step: 1 }],
   'sensor.dht11': [
     { prop: 'temperature', unit: '°C', min: 0, max: 50, log: false, part: 't', step: 1 },
@@ -52,7 +61,7 @@ const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
 
 const JOYSTICK_TYPE = 'sensor.joystick';
 const PIR_TYPE = 'sensor.pir';
-const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer', 'passive.slide-potentiometer', JOYSTICK_TYPE, PIR_TYPE, ...Object.keys(SENSORS)]);
+const CONTROL_TYPES: ReadonlySet<string> = new Set(['electromechanical.pushbutton', 'electromechanical.switch-spst', 'passive.potentiometer', 'passive.slide-potentiometer', JOYSTICK_TYPE, PIR_TYPE, ...MODULE_CONTROL_TYPES, ...Object.keys(SENSORS)]);
 
 /** Botones y estado de la ejecución en tiempo real, en la barra del panel. */
 export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
@@ -69,7 +78,10 @@ export function LiveBar({ controls }: { readonly controls: RealtimeControls }) {
           <Play size={14} /> {t('Ejecutar')}
         </button>
       )}
-      <output className="font-mono text-xs text-slate-500">{liveStatus(live)}</output>
+      {/* Se recorta en vez de saltar de línea: si la barra cambiara de alto, los mandos se moverían bajo el puntero. */}
+      <output className="min-w-0 flex-1 basis-60 truncate font-mono text-xs text-slate-500" title={liveStatus(live) ?? undefined}>
+        {liveStatus(live)}
+      </output>
     </>
   );
 }
@@ -249,10 +261,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
   const [pots, setPots] = useState<Readonly<Record<string, number>>>({});
   const [sensors, setSensors] = useState<Readonly<Record<string, number>>>({});
 
-  if (items.length === 0) return <p className="text-sm text-slate-500">{t('El circuito no tiene pulsadores, interruptores, potenciómetros ni sensores.')}</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{t('El circuito no tiene pulsadores, teclados, interruptores, potenciómetros ni sensores.')}</p>;
   return (
     <div className="space-y-2 text-sm">
-      {!running ? <p className="text-xs text-slate-500">{t('Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores en el esquema.')}</p> : null}
+      {!running ? <p className="text-xs text-slate-500">{t('Pulsa Ejecutar para usar los mandos. Durante la ejecución también puedes pulsar los pulsadores y las teclas en el esquema.')}</p> : null}
       <ul className="flex flex-wrap gap-3">
         {items.map((c) => {
           const channels = SENSORS[c.typeId];
@@ -267,7 +279,7 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
               return (
                 <li key={key}>
                   <label className="flex items-center gap-1.5">
-                    <span>{channels.length > 1 ? `${c.ref} ${sensor.unit}` : c.ref}</span>
+                    <span>{channels.length > 1 ? `${c.ref} ${sensor.label ?? sensor.unit}` : c.ref}</span>
                     <input
                       type="range"
                       min={toSlider(sensor.min)}
@@ -290,6 +302,13 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
               );
             });
           }
+          if (MODULE_CONTROL_TYPES.includes(c.typeId)) {
+            return (
+              <li key={c.id}>
+                <ModuleControl inst={c} controls={controls} running={running} />
+              </li>
+            );
+          }
           if (c.typeId === 'electromechanical.pushbutton') {
             const down = pressed.has(c.id);
             const release = () => {
@@ -301,7 +320,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   type="button"
                   disabled={!running}
                   aria-pressed={down}
-                  onPointerDown={() => controls.press(c.id, true)}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    controls.press(c.id, true);
+                  }}
                   onPointerUp={release}
                   onPointerLeave={release}
                   onKeyDown={(e) => {
@@ -352,7 +374,10 @@ function ControlsTab({ controls }: { readonly controls: RealtimeControls }) {
                   type="button"
                   disabled={!running}
                   aria-pressed={down}
-                  onPointerDown={() => controls.press(swKey, true)}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    controls.press(swKey, true);
+                  }}
                   onPointerUp={() => down && controls.press(swKey, false)}
                   onPointerLeave={() => down && controls.press(swKey, false)}
                   className={`rounded border px-2 py-1 ${down ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-surface hover:bg-slate-50'} disabled:opacity-50`}
@@ -528,6 +553,8 @@ function driverSummary(microsteps: number, idle: DeviceState['idle']): string {
 
 /** Resumen del estado de un periférico de Arduino. */
 export function deviceSummary(d: DeviceState): string {
+  const module = moduleSummary(d);
+  if (module !== null) return module;
   if (d.lines) return d.lines.map((l) => `«${l.trimEnd()}»`).join(' ') + (d.backlight ? '' : t(' (sin luz)'));
   if (d.screen) return screenSummary(d.screen);
   if (d.microsteps !== undefined) return `${Math.round(d.angle ?? 0)}° · ${driverSummary(d.microsteps, d.idle)}`;

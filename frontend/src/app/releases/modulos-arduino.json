@@ -1,0 +1,18 @@
+[
+  {
+    "es": "Puente H L298N para mover motores en los dos sentidos y encoder rotativo con sus mandos.",
+    "en": "L298N H-bridge to drive motors in both directions, and a rotary encoder with its own controls."
+  },
+  {
+    "es": "Registro 74HC595 para tener más salidas y teclado 4×4 que se pulsa en el propio esquema.",
+    "en": "74HC595 shift register for more outputs, and a 4×4 keypad you press right on the schematic."
+  },
+  {
+    "es": "Módulos MPU6050 (inclinación), DS18B20 (temperatura), DS3231 (reloj) y lector RFID RC522, con sus bibliotecas de Arduino.",
+    "en": "MPU6050 (tilt), DS18B20 (temperature), DS3231 (clock) and RC522 RFID reader modules, with their Arduino libraries."
+  },
+  {
+    "es": "Ocho ejemplos nuevos para Arduino, Raspberry Pi Pico y ESP32.",
+    "en": "Eight new examples for Arduino, Raspberry Pi Pico and ESP32."
+  }
+]

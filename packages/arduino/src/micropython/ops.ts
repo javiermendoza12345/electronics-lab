@@ -20,6 +20,9 @@ export const OP = {
   bitstream: 17,
   dhtStart: 18,
   dhtRead: 19,
+  oneWireReset: 20,
+  oneWireBits: 21,
+  oneWireResult: 22,
   /** Solo cuestan tiempo: empezar la función de una interrupción. */
   irqSoft: 60,
   irqHard: 61,

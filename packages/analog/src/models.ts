@@ -114,3 +114,6 @@ export function indicatorValue(ind: Indicator, volts: number): number {
 
 /** Consumo de un NEMA 17 activado con su A4988: unos 0,4 A de VMOT a 12 V. */
 export const A4988_MOTOR_OHMS = 30;
+
+/** Resistencia de cada transistor de salida del L298N, saturado (además de su caída fija). */
+export const L298_ON_OHMS = 0.6;

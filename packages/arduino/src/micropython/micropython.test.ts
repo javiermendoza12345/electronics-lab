@@ -192,6 +192,69 @@ for i in range(50):
     expect(devices['m']?.angle).toBeCloseTo(-90, 6);
   });
 
+  it('L298N, encoder, teclado y 74HC595', async () => {
+    const plus = (id: string): Wire[] => [
+      ['u', '3V3', id, 'VCC'],
+      ['u', 'GND', id, 'GND'],
+    ];
+    const motor = await python('pico', micropythonExample('motor-l298n', 'pico'), [['l', 'actuator.motor-driver-l298n'], ['m', 'actuator.dc-motor'], ['b', 'power.dc-voltage', { voltage: 12 }]], [['u', 'GP15', 'l', 'ENA'], ['u', 'GP14', 'l', 'IN1'], ['u', 'GP13', 'l', 'IN2'], ['u', 'GND', 'l', 'GND'], ['b', '+', 'l', 'VS'], ['b', '-', 'l', 'GND'], ['l', 'OUT1', 'm', '+'], ['l', 'OUT2', 'm', '-']]);
+    motor.run(0.4);
+    expect(motor.snapshot().devices['l']?.bridges).toEqual(['forward', 'brake']);
+    motor.run(0.1);
+    expect(motor.snapshot().indicators['m']).toBeGreaterThan(500);
+
+    const encoder = await python('esp32', micropythonExample('encoder-rotativo', 'esp32'), [['e', 'sensor.rotary-encoder']], [...plus('e'), ['u', 'IO32', 'e', 'CLK'], ['u', 'IO33', 'e', 'DT'], ['u', 'IO25', 'e', 'SW']]);
+    encoder.run(0.05);
+    encoder.setSensor('e:turn', -3);
+    encoder.run(0.1);
+    expect(serialText(encoder)).toMatch(/Posición: -3\r\n$/);
+
+    const rows: Wire[] = ['F1', 'F2', 'F3', 'F4', 'C1', 'C2', 'C3', 'C4'].map((pin, i): Wire => ['u', `GP${6 + i}`, 'k', pin]);
+    const keypad = await python('pico', micropythonExample('teclado-4x4', 'pico'), [['k', 'electromechanical.keypad-4x4']], rows);
+    keypad.run(0.05);
+    for (const key of ['3-2', '4-3']) {
+      keypad.setClosed(`k:${key}`, true);
+      keypad.run(0.05);
+      keypad.setClosed(`k:${key}`, false);
+      keypad.run(0.05);
+    }
+    expect(serialText(keypad)).toBe('Pulsa una tecla\r\nTecla: 8\r\nTecla: #\r\n');
+
+    const shift: Wire[] = [...plus('r'), ['r', 'OE', 'r', 'GND'], ['r', 'SRCLR', 'r', 'VCC'], ['u', 'GP19', 'r', 'SER'], ['u', 'GP18', 'r', 'SRCLK'], ['u', 'GP17', 'r', 'RCLK']];
+    // También por SPI, con el hardware de la placa.
+    const spi = 'from machine import Pin, SPI\nSPI(0, sck=Pin(18), mosi=Pin(19), miso=Pin(16)).write(b"\\xa5")\nPin(17, Pin.OUT, value=0)\nPin(17).on()\n';
+    const register = await python('pico', spi, [['r', 'digital.shift-register-74hc595']], shift);
+    register.run(0.05);
+    expect(register.snapshot().devices['r']?.outputs?.map(Number)).toEqual([1, 0, 1, 0, 0, 1, 0, 1]);
+  });
+
+  it('DS18B20, MPU6050, DS3231 y RFID RC522', async () => {
+    const plus = (id: string): Wire[] => [
+      ['u', '3V3', id, 'VCC'],
+      ['u', 'GND', id, 'GND'],
+    ];
+    const i2c = (id: string): Wire[] => [...plus(id), ['u', 'GP4', id, 'SDA'], ['u', 'GP5', id, 'SCL']];
+    const heat: Wire[] = [...plus('a'), ...plus('b'), ['u', 'GP2', 'a', 'DATA'], ['u', 'GP2', 'b', 'DATA'], ['r', '1', 'u', '3V3'], ['r', '2', 'u', 'GP2']];
+    const ds = await python('pico', micropythonExample('temperatura-ds18b20', 'pico'), [['a', 'sensor.ds18b20', { temperature: 21.5 }], ['b', 'sensor.ds18b20', { temperature: -7.25 }], ['r', 'passive.resistor', { resistance: 4700 }]], heat);
+    ds.run(1);
+    const text = serialText(ds);
+    expect(text).toContain('Sensores encontrados: 2');
+    expect(text).toMatch(/Sensor \d: 21\.50 °C/);
+    expect(text).toMatch(/Sensor \d: -7\.25 °C/);
+
+    const imu = await python('pico', micropythonExample('inclinacion-mpu6050', 'pico'), [['i', 'sensor.mpu6050', { roll: 45, pitch: 10 }]], i2c('i'));
+    imu.run(0.1);
+    expect(serialText(imu)).toBe('X: 45.0  Y: 10.0  Giro X: 0\r\n');
+
+    const clock = await python('pico', micropythonExample('reloj-ds3231', 'pico'), [['c', 'sensor.rtc-ds3231', { start: 'sin poner en hora', temperature: -3.5 }]], i2c('c'));
+    clock.run(1.2);
+    expect(serialText(clock)).toBe('Reloj sin hora: se pone en hora\r\n2026-01-01 12:00:00  -3.50 °C\r\n2026-01-01 12:00:01  -3.50 °C\r\n');
+
+    const rfid = await python('esp32', micropythonExample('rfid-rc522', 'esp32'), [['n', 'sensor.rfid-rc522', { present: 'llavero' }]], [...plus('n'), ['u', 'IO18', 'n', 'SCK'], ['u', 'IO23', 'n', 'MOSI'], ['u', 'IO19', 'n', 'MISO'], ['u', 'IO5', 'n', 'SDA'], ['u', 'IO4', 'n', 'RST']]);
+    rfid.run(0.4);
+    expect(serialText(rfid)).toBe('Acerca una tarjeta\r\nUID: A3 5F 21 9C\r\nVisitas: 1\r\n');
+  });
+
   it('puerto serie y SPI en bucle', async () => {
     const source = `from machine import UART, SPI, Pin
 import time
@@ -257,8 +320,8 @@ print("fin", total)
         // Los de WiFi tardan algo más de un segundo en conectarse.
         sim.run(id.startsWith('wifi-') ? 2 : 0.3);
         const text = serialText(sim);
-        // Sin pantalla conectada, el ejemplo de la LCD y el de la OLED terminan con el error de I2C de la placa real.
-        if (id === 'oled-ssd1306') expect(text).toContain(board === 'pico' ? 'OSError: [Errno 5] EIO' : 'OSError: [Errno 19] ENODEV');
+        // Sin el dispositivo conectado, los ejemplos de I2C terminan con el error de la placa real.
+        if (['oled-ssd1306', 'inclinacion-mpu6050', 'reloj-ds3231'].includes(id)) expect(text).toContain(board === 'pico' ? 'OSError: [Errno 5] EIO' : 'OSError: [Errno 19] ENODEV');
         else if (id === 'lcd-i2c') expect(text).toContain('Direcciones I2C: []\r\nTraceback');
         else expect(text, `${board}/${id}`).not.toMatch(/Traceback|>>>/);
       }

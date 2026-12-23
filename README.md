@@ -50,9 +50,9 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 ### Arduino Uno y Nano
 
 - ATmega328P emulado con **avr8js** y co-simulado en tiempo real con el circuito.
-- **Compilación en el navegador**: escribe el `.ino` y pulsa Ejecutar. avr-gcc 7.3.0 en WebAssembly (sin servidor, sin conexión tras la primera vez) con las bibliotecas Servo, LiquidCrystal_I2C, Wire, SPI, Stepper, DHT, NeoPixel, Adafruit_SSD1306 y más; errores explicados en español.
+- **Compilación en el navegador**: escribe el `.ino` y pulsa Ejecutar. avr-gcc 7.3.0 en WebAssembly (sin servidor, sin conexión tras la primera vez) con las bibliotecas Servo, LiquidCrystal_I2C, Wire, SPI, Stepper, DHT, DallasTemperature, Keypad, MFRC522, MPU6050, RTClib, NeoPixel, Adafruit_SSD1306 y más; errores explicados en español.
 - **Programación con bloques** al estilo Scratch, con el código Arduino que generan a la vista; se compila y corre igual que un sketch escrito a mano.
-- También carga programas **.hex** del Arduino IDE; 13 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, HC-SR04, DHT11 y DHT22, LCD y OLED I2C, WS2812…) y editor CodeMirror.
+- También carga programas **.hex** del Arduino IDE; 21 ejemplos listos (parpadeo, serie, ADC, servo, paso a paso, L298N, encoder, teclado, 74HC595, HC-SR04, DHT11 y DHT22, DS18B20, MPU6050, DS3231, RFID, LCD y OLED I2C, WS2812…) y editor CodeMirror.
 - **Monitor serie**, mandos (pulsadores, potenciómetros, sensores) y lecturas de pines y LED.
 
 ![Monitor serie con el ejemplo «Eco serie»](docs/img/arduino-monitor-serie.png)
@@ -60,7 +60,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 ### ATtiny85, Raspberry Pi Pico y ESP32
 
 - **ATtiny85** emulado instrucción a instrucción, programado en Arduino y alimentado por VCC como el chip real.
-- **Raspberry Pi Pico y ESP32** con **MicroPython 1.26.1** real en WebAssembly: `machine` (Pin, PWM, ADC, I2C, SPI, UART, Timer), `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y `asyncio`. El procesador no se emula (los tiempos por instrucción son aproximados) y no hay Bluetooth.
+- **Raspberry Pi Pico y ESP32** con **MicroPython 1.26.1** real en WebAssembly: `machine` (Pin, PWM, ADC, I2C, SPI, UART, Timer), `neopixel`, `dht`, `onewire`, `ds18x20`, `lcd_i2c`, `ssd1306`, `mpu6050`, `ds3231`, `mfrc522` y `asyncio`. El procesador no se emula (los tiempos por instrucción son aproximados) y no hay Bluetooth.
 - **WiFi simulado en el ESP32**: `network`, `socket`, `requests` y `umqtt` sobre una red dentro de la aplicación, sin salida a Internet, con un navegador para las páginas de la placa y un broker MQTT. Ver [docs/simulation/red-wifi.md](docs/simulation/red-wifi.md).
 
 ### Depurador y analizador lógico

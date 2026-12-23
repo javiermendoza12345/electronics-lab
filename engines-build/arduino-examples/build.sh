@@ -3,7 +3,7 @@
 # ATmega328P a 16 MHz (Arduino Uno y Nano), con el mismo compilador y las mismas
 # opciones que el IDE de Arduino 1.8.x: avr-gcc 7.3.0 y ArduinoCore-avr 1.8.6.
 #
-# Los que usan bibliotecas de Adafruit se enlazan con las del compilador del navegador
+# Los que usan bibliotecas de terceros se enlazan con las del compilador del navegador
 # (frontend/public/engines/avr-gcc/sysroot.tar.gzip, hecho por engines-build/avr-gcc/assets.sh).
 #
 # Requisitos (Ubuntu 24.04): sudo apt-get install gcc-avr avr-libc binutils-avr git
@@ -57,8 +57,8 @@ for dir in "$EXAMPLES"/*/; do
   { echo '#include <Arduino.h>'; echo "#line 1 \"$name.ino\""; cat "$ino"; } > "$WORK/$name.cpp"
   libs=()
   inc=()
-  if grep -qE '#include <(DHT|Adafruit_SSD1306)\.h>' "$ino"; then
-    for lib in DHT Adafruit_SSD1306 Adafruit_GFX Adafruit_BusIO Wire SPI; do
+  if grep -qE '#include <(DHT|Adafruit_SSD1306|Adafruit_MPU6050|DallasTemperature|Keypad|MFRC522|RTClib)\.h>' "$ino"; then
+    for lib in DHT DallasTemperature OneWire Keypad MFRC522 RTClib Adafruit_MPU6050 Adafruit_Sensor Adafruit_SSD1306 Adafruit_GFX Adafruit_BusIO Wire SPI; do
       inc+=(-I"$LIBS/$lib")
       libs+=("$LIBS/$lib/lib$lib.a")
     done

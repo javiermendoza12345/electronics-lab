@@ -33,7 +33,7 @@ import {
 } from 'avr8js';
 import { AvrDebugger } from './avr-debugger.js';
 import type { BoardSpec } from './boards.js';
-import { I2cWave, spiWave, uartWave } from './bus-waves.js';
+import { I2cWave, exchangeSpi, spiWave, uartWave, type SpiMode } from './bus-waves.js';
 import type { Chip, ChipHost, EdgeListener, PinMode } from './chip.js';
 import type { DebugInfo } from './debug-info.js';
 import type { I2cDevice } from './i2c.js';
@@ -138,6 +138,8 @@ export class AvrChip implements Chip {
   readonly #analog = new Map<string, number>();
   readonly #pending = new Set<() => void>();
   readonly #rx: number[] = [];
+  /** Niveles de SCK y MOSI durante un byte de SPI, que no pasan por los puertos. */
+  readonly #spiLevels = new Map<string, boolean>();
   #core: Core;
   /** Ciclo en que la línea TX queda libre (los bytes salen uno detrás de otro). */
   #txFree = 0;
@@ -256,6 +258,17 @@ export class AvrChip implements Chip {
     return undefined;
   }
 
+  get exchanging(): boolean {
+    return this.#spiLevels.size > 0;
+  }
+
+  outputLevel(pin: string): boolean | undefined {
+    const spi = this.#spiLevels.get(pin);
+    if (spi !== undefined) return spi;
+    const mode = this.pinMode(pin);
+    return mode === 'high' || mode === 'low' ? mode === 'high' : undefined;
+  }
+
   setInput(pin: string, high: boolean): void {
     if (this.onEdge && this.#inputs.get(pin) !== high) this.onEdge(pin, high, this.cycles);
     this.#inputs.set(pin, high);
@@ -320,15 +333,39 @@ export class AvrChip implements Chip {
 
   #spiByte(cpu: CPU, spi: AVRSPI, byte: number): void {
     const pins = this.board.spi;
-    // Sin periféricos SPI en el catálogo, lo que llega por MISO es su nivel, o lo mismo que
-    // sale si está unido a MOSI (la prueba de bucle habitual).
+    const spcr = cpu.data[spiConfig.SPCR] ?? 0;
+    const mode = { cpol: (spcr & 8) !== 0, cpha: (spcr & 4) !== 0, lsbFirst: (spcr & 0x20) !== 0 };
+    // Sin nadie escuchando el reloj, lo que llega por MISO es su nivel, o lo mismo que sale si
+    // está unido a MOSI (la prueba de bucle habitual).
     let input = 0;
-    if (pins) input = this.#host.connected(pins.mosi, pins.miso) ? byte : this.#inputs.get(pins.miso) === true ? 0xff : 0;
-    if (pins && this.onEdge && spi.isMaster) {
-      const spcr = cpu.data[spiConfig.SPCR] ?? 0;
-      spiWave(this.#edge, pins, byte, input, cpu.cycles, spi.clockDivider, { cpol: (spcr & 8) !== 0, cpha: (spcr & 4) !== 0, lsbFirst: (spcr & 0x20) !== 0 });
+    if (pins) {
+      if (this.#host.connected(pins.mosi, pins.miso)) input = byte;
+      else if (this.#inputs.get(pins.miso) === true) input = 0xff;
+      if (spi.isMaster && this.#watchers.has(pins.sck)) input = this.#spiExchange(pins, byte, mode);
     }
+    if (pins && this.onEdge && spi.isMaster) spiWave(this.#edge, pins, byte, input, cpu.cycles, spi.clockDivider, mode);
     cpu.addClockEvent(() => spi.completeTransfer(input), spi.transferCycles);
+  }
+
+  /** El byte recorre los pines de verdad: cada flanco llega a los periféricos que lo escuchan. */
+  #spiExchange(pins: NonNullable<BoardSpec['spi']>, byte: number, mode: SpiMode): number {
+    const looped = this.#host.connected(pins.mosi, pins.miso);
+    const set = (pin: string, high: boolean): void => {
+      if (this.#spiLevels.get(pin) === high) return;
+      this.#spiLevels.set(pin, high);
+      for (const l of this.#watchers.get(pin) ?? []) l(high ? 'high' : 'low', this.cycles);
+    };
+    const input = exchangeSpi(
+      {
+        sck: (high) => set(pins.sck, high),
+        mosi: (high) => set(pins.mosi, high),
+        miso: () => (looped ? this.#spiLevels.get(pins.mosi) : this.#inputs.get(pins.miso)) === true,
+      },
+      byte,
+      mode,
+    );
+    this.#spiLevels.clear();
+    return input;
   }
 
   writeSerial(bytes: Iterable<number>): void {

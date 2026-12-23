@@ -363,7 +363,9 @@ LED «L» de la placa parpadea y los instrumentos se actualizan en vivo.
 
 **Ejemplos incluidos:** Parpadeo, Pulsador y LED, Eco serie, Lectura analógica, Servo SG90,
 Motor paso a paso, Distancia HC-SR04, Temperatura y humedad DHT11, Pantalla LCD I2C, Temperatura
-y humedad DHT22, Pantalla OLED 128×64, NEMA 17 con A4988 y Tira WS2812.
+y humedad DHT22, Temperatura DS18B20, Inclinación MPU6050, Reloj DS3231, Tarjetas RFID RC522,
+Pantalla OLED 128×64, NEMA 17 con A4988, Motor con puente H L298N, Encoder rotativo, Teclado 4×4,
+Ocho LED con un 74HC595 y Tira WS2812. El comentario inicial de cada uno dice cómo se conecta.
 
 ### Pantalla OLED, DHT22 y motor NEMA 17
 
@@ -380,6 +382,38 @@ y humedad DHT22, Pantalla OLED 128×64, NEMA 17 con A4988 y Tira WS2812.
   real necesita acelerar poco a poco, como hace el ejemplo. En la Pico y el ESP32, genera los pulsos
   con el pin y no con un PWM de más de 5 kHz, del que el circuito solo ve el valor medio.
 
+### Puente H, encoder, teclado y 74HC595
+
+- **Puente H L298N:** mueve dos motores de CC en los dos sentidos. La pila del motor va entre **+12V**
+  y **GND**, con la masa unida a la de la placa. IN1 e IN2 eligen el sentido (iguales, frena) y un
+  PWM en ENA regula la velocidad. Sin conectar, ENA y ENB hacen de puente y el motor va a tope. El
+  chip pierde unos 2 V, como el real. **Lecturas** dice qué hace cada puente.
+- **Encoder rotativo:** en **Mandos**, gíralo paso a paso con las flechas y pulsa su eje con **SW**. El
+  módulo no lleva resistencia en SW: usa `INPUT_PULLUP`. No se simulan los rebotes.
+- **Teclado 4×4:** pulsa las teclas en el propio esquema o en **Mandos**. Se programa con la biblioteca
+  `Keypad`; en MicroPython, el ejemplo lo lee sin biblioteca.
+- **74HC595:** une OE con GND y SRCLR con VCC; si no se encienden las salidas, suele faltar una de las
+  dos. Funciona con `shiftOut()` y por SPI. Para más salidas, lleva QH′ al SER del siguiente.
+
+### Sensores y módulos: DS18B20, MPU6050, DS3231 y RFID RC522
+
+- **DS18B20:** necesita una resistencia de 4,7 kΩ entre DQ y VDD; sin ella no responde y **Lecturas** lo
+  dice. Varios sensores comparten el mismo pin, porque cada uno tiene su número de serie. Bibliotecas:
+  `OneWire` y `DallasTemperature`; en MicroPython, `onewire` y `ds18x20`.
+- **MPU6050:** inclínalo con sus dos mandos. Mientras se mueve, el giroscopio marca la velocidad.
+  Biblioteca: `Adafruit_MPU6050`. No se simulan el pin INT, el procesador DMP ni el ruido.
+- **DS3231:** empieza con la hora de tu ordenador, o sin poner en hora si lo eliges en sus propiedades,
+  y avanza con el tiempo simulado. Biblioteca: `RTClib`. Comparte la dirección 0x68 con el MPU6050:
+  para usar los dos, une AD0 del MPU6050 con VCC (pasa a 0x69).
+- **RFID RC522:** va a **3,3 V**; con 5 V el real se estropea, y aquí no responde. En **Mandos**, acerca la
+  tarjeta o el llavero, con el UID que fijes en sus propiedades. Sus bloques se leen y se escriben con
+  la clave de fábrica, y lo escrito se pierde al detener. Biblioteca: `MFRC522`. No se simulan los
+  permisos de cada bloque, los bloques de valor ni el pin IRQ.
+
+En la Pico y el ESP32, los módulos `mpu6050`, `ds3231` y `mfrc522` son de esta aplicación: MicroPython no
+trae uno oficial. Para usar tu programa en una placa real, busca el de tu módulo o copia el código de
+`packages/arduino/src/micropython/lib/` del repositorio, adaptándolo.
+
 ### Usar tu propio código
 
 Escribe el sketch en el editor de la pestaña **Programa** y pulsa **Compilar**, o directamente
@@ -393,8 +427,9 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
   punto y coma»), y se marcan en el editor; pasa el ratón por la marca para leer el mensaje.
 - Tras compilar se ve cuánta memoria flash y RAM usa el programa.
 - **Bibliotecas disponibles:** Servo, LiquidCrystal_I2C, LiquidCrystal, Wire (I2C), SPI,
-  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22), Adafruit_NeoPixel (WS2812), Adafruit_GFX y
-  Adafruit_SSD1306 (OLED). Basta con su `#include`, como en el IDE.
+  SoftwareSerial, EEPROM, Stepper, DHT (DHT11/DHT22), OneWire y DallasTemperature (DS18B20),
+  Keypad (teclado 4×4), MFRC522 (RFID), Adafruit_MPU6050, RTClib (DS3231), Adafruit_NeoPixel (WS2812),
+  Adafruit_GFX y Adafruit_SSD1306 (OLED). Basta con su `#include`, como en el IDE.
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
@@ -435,8 +470,8 @@ Están también en la categoría Placas y se usan igual, con estas diferencias:
   enviar texto usa `SoftwareSerial`. Bibliotecas: SoftwareSerial y EEPROM.
 - **Raspberry Pi Pico y ESP32:** se programan en **MicroPython**. Tu programa es `main.py` y se
   ejecuta al pulsar **Ejecutar**, sin compilar. Los errores y lo que escribas con `print` salen en
-  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y
-  `asyncio`. Sus pines trabajan a 3,3 V.
+  **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `onewire`, `ds18x20`,
+  `lcd_i2c`, `ssd1306`, `mpu6050`, `ds3231`, `mfrc522` y `asyncio`. Sus pines trabajan a 3,3 V.
 
 En la Pico y el ESP32 el intérprete de MicroPython es el real. El procesador no se emula, pero
 cada instrucción tarda casi lo mismo que en la placa: lo normal es que un programa se desvíe un 10 o

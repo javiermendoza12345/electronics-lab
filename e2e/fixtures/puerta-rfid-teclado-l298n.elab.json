@@ -1,0 +1,502 @@
+{
+  "format": "elab.project",
+  "formatVersion": 1,
+  "app": {
+    "name": "Electronics Lab",
+    "version": "0.13.0"
+  },
+  "exportedAt": "2026-12-23T00:00:00.000Z",
+  "project": {
+    "id": "puerta-rfid",
+    "name": "Puerta con tarjeta RFID, clave y motor",
+    "kind": "analog",
+    "circuit": {
+      "components": [
+        {
+          "id": "u1",
+          "typeId": "board.arduino-uno",
+          "typeVersion": 1,
+          "ref": "U1",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "kp",
+          "typeId": "electromechanical.keypad-4x4",
+          "typeVersion": 1,
+          "ref": "KP1",
+          "position": {
+            "x": 12,
+            "y": -20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "rf",
+          "typeId": "sensor.rfid-rc522",
+          "typeVersion": 1,
+          "ref": "U2",
+          "position": {
+            "x": 14,
+            "y": -42
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "present": "ninguna",
+            "cardUid": "DE AD BE EF",
+            "tagUid": "A3 5F 21 9C"
+          }
+        },
+        {
+          "id": "l",
+          "typeId": "actuator.motor-driver-l298n",
+          "typeVersion": 1,
+          "ref": "U3",
+          "position": {
+            "x": 14,
+            "y": 20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "m",
+          "typeId": "actuator.dc-motor",
+          "typeVersion": 1,
+          "ref": "M1",
+          "position": {
+            "x": 36,
+            "y": 20
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "resistance": 5,
+            "inductance": 0.001,
+            "ke": 0.005,
+            "inertia": 0.000001,
+            "friction": 0.000001
+          }
+        },
+        {
+          "id": "b",
+          "typeId": "power.dc-voltage",
+          "typeVersion": 1,
+          "ref": "V1",
+          "position": {
+            "x": 36,
+            "y": 27
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {
+            "voltage": 12
+          }
+        },
+        {
+          "id": "g1",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND1",
+          "position": {
+            "x": 4,
+            "y": 18
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        },
+        {
+          "id": "g2",
+          "typeId": "power.ground",
+          "typeVersion": 1,
+          "ref": "GND2",
+          "position": {
+            "x": 30,
+            "y": 35
+          },
+          "rotation": 0,
+          "flipped": false,
+          "props": {}
+        }
+      ],
+      "wires": [
+        {
+          "id": "w1",
+          "from": {
+            "componentId": "rf",
+            "pinId": "SDA"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D10"
+          },
+          "points": [
+            {
+              "x": 8,
+              "y": -42
+            }
+          ]
+        },
+        {
+          "id": "w2",
+          "from": {
+            "componentId": "rf",
+            "pinId": "SCK"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D13"
+          },
+          "points": [
+            {
+              "x": 2,
+              "y": -40
+            }
+          ]
+        },
+        {
+          "id": "w3",
+          "from": {
+            "componentId": "rf",
+            "pinId": "MOSI"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D11"
+          },
+          "points": [
+            {
+              "x": 6,
+              "y": -38
+            }
+          ]
+        },
+        {
+          "id": "w4",
+          "from": {
+            "componentId": "rf",
+            "pinId": "MISO"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D12"
+          },
+          "points": [
+            {
+              "x": 4,
+              "y": -36
+            }
+          ]
+        },
+        {
+          "id": "w5",
+          "from": {
+            "componentId": "rf",
+            "pinId": "RST"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D9"
+          },
+          "points": [
+            {
+              "x": 10,
+              "y": -30
+            }
+          ]
+        },
+        {
+          "id": "w6",
+          "from": {
+            "componentId": "rf",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "GND2"
+          },
+          "points": [
+            {
+              "x": 0,
+              "y": -32
+            }
+          ]
+        },
+        {
+          "id": "w7",
+          "from": {
+            "componentId": "rf",
+            "pinId": "VCC"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "3V3"
+          },
+          "points": [
+            {
+              "x": -4,
+              "y": -28
+            },
+            {
+              "x": -4,
+              "y": 16
+            },
+            {
+              "x": 0,
+              "y": 16
+            }
+          ]
+        },
+        {
+          "id": "w8",
+          "from": {
+            "componentId": "u1",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g1",
+            "pinId": "G"
+          },
+          "points": []
+        },
+        {
+          "id": "w9",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A1"
+          },
+          "to": {
+            "componentId": "l",
+            "pinId": "IN1"
+          },
+          "points": [
+            {
+              "x": 10,
+              "y": 22
+            }
+          ]
+        },
+        {
+          "id": "w10",
+          "from": {
+            "componentId": "u1",
+            "pinId": "A0"
+          },
+          "to": {
+            "componentId": "l",
+            "pinId": "IN2"
+          },
+          "points": [
+            {
+              "x": 8,
+              "y": 24
+            }
+          ]
+        },
+        {
+          "id": "w11",
+          "from": {
+            "componentId": "l",
+            "pinId": "OUT1"
+          },
+          "to": {
+            "componentId": "m",
+            "pinId": "+"
+          },
+          "points": []
+        },
+        {
+          "id": "w12",
+          "from": {
+            "componentId": "l",
+            "pinId": "OUT2"
+          },
+          "to": {
+            "componentId": "m",
+            "pinId": "-"
+          },
+          "points": [
+            {
+              "x": 44,
+              "y": 22
+            },
+            {
+              "x": 44,
+              "y": 20
+            }
+          ]
+        },
+        {
+          "id": "w13",
+          "from": {
+            "componentId": "l",
+            "pinId": "VS"
+          },
+          "to": {
+            "componentId": "b",
+            "pinId": "+"
+          },
+          "points": [
+            {
+              "x": 32,
+              "y": 30
+            },
+            {
+              "x": 32,
+              "y": 27
+            }
+          ]
+        },
+        {
+          "id": "w14",
+          "from": {
+            "componentId": "l",
+            "pinId": "GND"
+          },
+          "to": {
+            "componentId": "g2",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 30,
+              "y": 32
+            }
+          ]
+        },
+        {
+          "id": "w15",
+          "from": {
+            "componentId": "b",
+            "pinId": "-"
+          },
+          "to": {
+            "componentId": "g2",
+            "pinId": "G"
+          },
+          "points": [
+            {
+              "x": 36,
+              "y": 35
+            }
+          ]
+        },
+        {
+          "id": "w16",
+          "from": {
+            "componentId": "kp",
+            "pinId": "F1"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D8"
+          },
+          "points": []
+        },
+        {
+          "id": "w17",
+          "from": {
+            "componentId": "kp",
+            "pinId": "F2"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D7"
+          },
+          "points": []
+        },
+        {
+          "id": "w18",
+          "from": {
+            "componentId": "kp",
+            "pinId": "F3"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D6"
+          },
+          "points": []
+        },
+        {
+          "id": "w19",
+          "from": {
+            "componentId": "kp",
+            "pinId": "F4"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D5"
+          },
+          "points": []
+        },
+        {
+          "id": "w20",
+          "from": {
+            "componentId": "kp",
+            "pinId": "C1"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D4"
+          },
+          "points": []
+        },
+        {
+          "id": "w21",
+          "from": {
+            "componentId": "kp",
+            "pinId": "C2"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D3"
+          },
+          "points": []
+        },
+        {
+          "id": "w22",
+          "from": {
+            "componentId": "kp",
+            "pinId": "C3"
+          },
+          "to": {
+            "componentId": "u1",
+            "pinId": "D2"
+          },
+          "points": []
+        }
+      ],
+      "junctions": [],
+      "labels": []
+    },
+    "code": [
+      {
+        "id": "k1",
+        "boardComponentId": "u1",
+        "language": "arduino-cpp",
+        "files": {
+          "sketch.ino": "// Puerta automática: se abre con una tarjeta RFID autorizada o con la clave 1234 y #.\n#include <SPI.h>\n#include <MFRC522.h>\n#include <Keypad.h>\n\nconst int ABRIR = A1;\nconst int CERRAR = A0;\nconst byte AUTORIZADA[4] = {0xDE, 0xAD, 0xBE, 0xEF};\nconst String CLAVE = \"1234\";\n\nchar teclas[4][3] = {{'1', '2', '3'}, {'4', '5', '6'}, {'7', '8', '9'}, {'*', '0', '#'}};\nbyte filas[4] = {8, 7, 6, 5};\nbyte columnas[3] = {4, 3, 2};\nKeypad teclado = Keypad(makeKeymap(teclas), filas, columnas, 4, 3);\nMFRC522 lector(10, 9);\nString escrito = \"\";\nunsigned long consulta = 0;\n\nvoid mover(int pin, int ms) {\n  digitalWrite(pin, HIGH);\n  delay(ms);\n  digitalWrite(pin, LOW);\n}\n\nvoid decidir(bool permitido) {\n  if (!permitido) {\n    Serial.println(\"Denegado\");\n    return;\n  }\n  Serial.println(\"Abriendo\");\n  mover(ABRIR, 1500);\n  delay(1000);\n  Serial.println(\"Cerrando\");\n  mover(CERRAR, 1500);\n}\n\nvoid setup() {\n  pinMode(ABRIR, OUTPUT);\n  pinMode(CERRAR, OUTPUT);\n  Serial.begin(9600);\n  SPI.begin();\n  lector.PCD_Init();\n  Serial.println(\"Tarjeta o clave y #\");\n}\n\nvoid loop() {\n  char tecla = teclado.getKey();\n  if (tecla == '#') {\n    decidir(escrito == CLAVE);\n    escrito = \"\";\n  } else if (tecla == '*') {\n    escrito = \"\";\n  } else if (tecla != NO_KEY) {\n    escrito += tecla;\n  }\n  // Buscar una tarjeta tarda unos 30 ms: con hacerlo cinco veces por segundo, no se pierden teclas.\n  if (millis() - consulta < 200) return;\n  consulta = millis();\n  if (lector.PICC_IsNewCardPresent() && lector.PICC_ReadCardSerial()) {\n    bool permitida = memcmp(lector.uid.uidByte, AUTORIZADA, 4) == 0;\n    lector.PICC_HaltA();\n    decidir(permitida);\n  }\n}\n"
+        }
+      }
+    ],
+    "simulation": {
+      "analysis": "interactive"
+    },
+    "createdAt": "2026-12-16T00:00:00.000Z",
+    "updatedAt": "2026-12-16T00:00:00.000Z"
+  },
+  "integrity": {
+    "algo": "SHA-256",
+    "digest": "e13d726e80a8ee763fa54a81ae2fc76aea13ea6e238357e67f06eb01cdfd4365"
+  }
+}

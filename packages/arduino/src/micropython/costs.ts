@@ -21,6 +21,9 @@ export interface BoardTiming {
   readonly sleepOverheadUs: number;
 }
 
+/** El 1-Wire se hace a mano en los dos firmwares: lo que tarda es la propia trama, que ya espera onewire.py. */
+const ONE_WIRE = { [OP.oneWireReset]: 0, [OP.oneWireBits]: 0, [OP.oneWireResult]: 0 } as const;
+
 export const BOARD_TIMINGS = {
   pico: {
     engine: ENGINE_COSTS.pico,
@@ -38,6 +41,7 @@ export const BOARD_TIMINGS = {
       [OP.i2c]: 15_000,
       [OP.spi]: 15_000,
       [OP.bitstream]: 30_000,
+      ...ONE_WIRE,
       [OP.irqSoft]: 7_000,
     },
     otherHost: 1_000,
@@ -63,6 +67,7 @@ export const BOARD_TIMINGS = {
       [OP.i2c]: 90_000,
       [OP.uartWrite]: 37_000,
       [OP.bitstream]: 10_000,
+      ...ONE_WIRE,
       [OP.irqSoft]: 8_000,
       [OP.irqHard]: 8_000,
     },

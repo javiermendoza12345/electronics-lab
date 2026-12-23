@@ -4,6 +4,7 @@ import { Circle, Group, Line, Path, Rect } from 'react-konva';
 import { CHIP_BODY, Chip, Label, Lead, PIN_METAL, prop, verticalGradient, type Art, type Bounds, type ChipSpec } from './art-kit';
 import { COMBINATIONAL_ARTS, COMBINATIONAL_BOUNDS } from './CombinationalArt';
 import { EXTRA_ARTS, EXTRA_BOUNDS } from './ExtraArt';
+import { MODULE_ARTS, MODULE_BOUNDS } from './ModuleArt';
 import { PERIPHERAL_ARTS, PERIPHERAL_BOUNDS } from './PeripheralArt';
 
 /**
@@ -395,6 +396,7 @@ export const MORE_ARTS: Readonly<Record<string, Art>> = {
   'logic.hex-display': HexDisplay,
   ...EXTRA_ARTS,
   ...PERIPHERAL_ARTS,
+  ...MODULE_ARTS,
 };
 
 export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
@@ -431,4 +433,5 @@ export const MORE_BOUNDS: Readonly<Record<string, Bounds>> = {
   'logic.hex-display': [0, -1, 6, 8],
   ...EXTRA_BOUNDS,
   ...PERIPHERAL_BOUNDS,
+  ...MODULE_BOUNDS,
 };

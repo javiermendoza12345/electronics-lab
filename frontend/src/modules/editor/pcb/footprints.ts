@@ -163,7 +163,7 @@ function to220(order: readonly [string, string, string]): FootprintSpec {
 }
 
 /** Largo del encapsulado DIP según sus patillas (mm). */
-const DIP_LENGTH: Readonly<Record<number, number>> = { 4: 4.6, 6: 7.1, 8: 9.8 };
+const DIP_LENGTH: Readonly<Record<number, number>> = { 4: 4.6, 6: 7.1, 8: 9.8, 16: 19.3 };
 
 function dip(map: readonly (string | undefined)[], cols: readonly [number, number], rowY: number): FootprintSpec {
   const rows = map.length / 2;
@@ -244,6 +244,8 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
       return dip([undefined, 'IN-', 'IN+', 'V-', undefined, 'OUT', 'V+', undefined], [2, 5], -2);
     case 'semiconductor.timer-555':
       return dip(['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THR', 'DIS', 'VCC'], [3, 6], 1);
+    case 'digital.shift-register-74hc595':
+      return dip(['QB', 'QC', 'QD', 'QE', 'QF', 'QG', 'QH', 'GND', 'QHS', 'SRCLR', 'SRCLK', 'RCLK', 'OE', 'SER', 'QA', 'VCC'], [5, 8], 4);
     case 'board.attiny85': {
       const pads: Record<string, Point> = {};
       ['PB5', 'PB3', 'PB4', 'GND'].forEach((id, i) => (pads[id] = { x: 1 + i, y: 4 }));
@@ -260,6 +262,19 @@ function spec(inst: ComponentInstance, def: ComponentDefinition): FootprintSpec 
     }
     case 'sensor.lm75':
       return header(def, ['VCC', 'GND', 'SDA', 'SCL']);
+    case 'sensor.ds18b20':
+      // GND, DQ y VDD de izquierda a derecha mirando la cara plana.
+      return { name: 'TO-92', pads: { GND: { x: 1, y: 3 }, DATA: { x: 2, y: 3 }, VCC: { x: 3, y: 3 } }, padMm: SMALL_PAD_MM, drillMm: DRILL_MM, style: 'to92', length: 4.8, width: 3.8, height: 4.8, color: '#1f2937', mark: { kind: 'front', order: ['GND', 'DATA', 'VCC'] } };
+    case 'sensor.mpu6050':
+      return header(def, ['VCC', 'GND', 'SCL', 'SDA', 'XDA', 'XCL', 'AD0', 'INT']);
+    case 'sensor.rtc-ds3231':
+      return header(def, ['32K', 'SQW', 'SCL', 'SDA', 'VCC', 'GND']);
+    case 'sensor.rfid-rc522':
+      return header(def, ['SDA', 'SCK', 'MOSI', 'MISO', 'IRQ', 'GND', 'RST', 'VCC']);
+    case 'sensor.rotary-encoder':
+      return header(def, ['CLK', 'DT', 'SW', 'VCC', 'GND']);
+    case 'electromechanical.keypad-4x4':
+      return header(def, ['F1', 'F2', 'F3', 'F4', 'C1', 'C2', 'C3', 'C4']);
     case 'sensor.joystick':
       return header(def, ['GND', 'VCC', 'VRX', 'VRY', 'SW']);
     case 'sensor.pir':

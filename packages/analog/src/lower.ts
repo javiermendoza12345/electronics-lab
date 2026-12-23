@@ -15,6 +15,7 @@ export type AnalogElementKind =
   | 'BJT' | 'MOS' | 'OPAMP' | 'LDR' | 'NTC' | 'MOTOR' | 'BUZZER' | 'BUS' | 'I2C'
   | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
   | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C'
+  | 'L298N' | 'ENCODER' | 'HC595' | 'KEYPAD' | 'MPU6050' | 'DS18B20' | 'DS3231' | 'RC522'
   | 'SCR' | 'TRIAC' | 'OPTO' | 'OPTOTRIAC' | 'BATTERY' | 'SOLAR'
   | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
   | 'FGEN' | 'DMM' | 'FUSE'
@@ -25,6 +26,7 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'BJT', 'MOS', 'OPAMP', 'LDR', 'NTC', 'MOTOR', 'BUZZER', 'BUS', 'I2C',
   'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
   'SERVO', 'STEPPER', 'A4988', 'SONAR', 'DHT', 'DHT22', 'NEOPIXEL', 'LCD_I2C', 'OLED_I2C',
+  'L298N', 'ENCODER', 'HC595', 'KEYPAD', 'MPU6050', 'DS18B20', 'DS3231', 'RC522',
   'SCR', 'TRIAC', 'OPTO', 'OPTOTRIAC', 'BATTERY', 'SOLAR',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
   'FGEN', 'DMM', 'FUSE',

@@ -66,6 +66,17 @@ describe('analizador lógico', () => {
     expect(alone.find((a) => a.kind === 'address')).toMatchObject({ value: 0x48, ack: false });
   });
 
+  it('SPI de un Arduino con un RC522: cada byte se ve una vez, también con un periférico que escucha el reloj', () => {
+    const wires: Wire[] = [['u', 'D10', 'n', 'SDA'], ['u', 'D13', 'n', 'SCK'], ['u', 'D11', 'n', 'MOSI'], ['u', 'D12', 'n', 'MISO'], ['u', 'D9', 'n', 'RST'], ['u', '3V3', 'n', 'VCC'], ['u', 'GND', 'n', 'GND']];
+    const trace = capture(uno('rfid-rc522', [['n', 'sensor.rfid-rc522', { present: 'tarjeta' }]], wires), 0.06);
+    const [sck, mosi, miso, cs] = ['D13', 'D11', 'D12', 'D10'].map((p) => channel(trace, p)) as [Channel, Channel, Channel, Channel];
+    const bytes = decodeSpi({ sck, mosi, miso, cs }, { mode: 0, lsbFirst: false });
+    // El UID (y su comprobación, el XOR de los cuatro) sale de la cola FIFO del lector (dirección 0x92).
+    const [out, input] = [0, 1].map((row) => bytes.filter((a) => a.row === row).map((a) => a.value));
+    expect(out).toContain(0x92);
+    expect(input!.join()).toContain([0xde, 0xad, 0xbe, 0xef, 0x22].join());
+  });
+
   it('SPI de una Pico en los cuatro modos', async () => {
     for (const mode of [0, 1, 2, 3] as const) {
       const source = `from machine import SPI, Pin

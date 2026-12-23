@@ -46,6 +46,8 @@ const QUERIES: Readonly<Record<string, string>> = {
   'electromechanical.relay-module': 'relay module 5V',
   'electromechanical.pushbutton': 'tact switch 6x6mm',
   'electromechanical.switch-spst': 'slide switch 2.54mm',
+  'electromechanical.keypad-4x4': '4x4 matrix keypad',
+  'digital.shift-register-74hc595': 'SN74HC595N',
   'display.seven-segment': '7 segment display 0.56',
   'display.led-matrix': '8x8 LED matrix',
   'display.lcd-i2c': 'LCD 1602 I2C',
@@ -59,10 +61,16 @@ const QUERIES: Readonly<Record<string, string>> = {
   'sensor.ultrasonic': 'HC-SR04',
   'sensor.dht11': 'DHT11',
   'sensor.dht22': 'DHT22',
+  'sensor.ds18b20': 'DS18B20',
+  'sensor.mpu6050': 'GY-521 MPU6050',
+  'sensor.rtc-ds3231': 'DS3231 RTC module',
+  'sensor.rfid-rc522': 'RFID-RC522',
+  'sensor.rotary-encoder': 'KY-040 rotary encoder',
   'actuator.buzzer': 'active buzzer 5V',
   'actuator.dc-motor': 'DC motor',
   'actuator.servo': 'SG90',
   'actuator.stepper': '28BYJ-48 ULN2003',
+  'actuator.motor-driver-l298n': 'L298N motor driver module',
   'actuator.stepper-a4988': 'NEMA 17 stepper + A4988',
   'actuator.earphone': 'crystal earphone',
   'board.arduino-uno': 'Arduino Uno',
@@ -85,7 +93,7 @@ function variantOf(inst: ComponentInstance, def: ComponentDefinition): string {
 }
 
 /** Propiedades que son la medida o el ajuste del momento, no la pieza que se compra. */
-const SETTING = new Set(['sensor.ldr', 'sensor.ntc', 'sensor.ultrasonic', 'sensor.lm75', 'display.lcd-i2c', 'display.oled-ssd1306']);
+const SETTING = new Set(['sensor.ldr', 'sensor.ntc', 'sensor.ultrasonic', 'sensor.lm75', 'sensor.ds18b20', 'display.lcd-i2c', 'display.oled-ssd1306']);
 
 function queryOf(typeId: string, name: string, variant: string, value: string): string {
   if (typeId === 'semiconductor.led') return `LED 5mm ${LED_EN[variant] ?? variant}`;

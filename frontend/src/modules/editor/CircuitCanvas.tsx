@@ -5,7 +5,7 @@ import type { Circuit, ComponentInstance, GridPoint } from '@elab/schema';
 import type Konva from 'konva';
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Circle, Group, Layer, Line, Path, Rect, Shape, Stage, Text } from 'react-konva';
-import { BOARD_LEDS } from '@elab/catalog';
+import { BOARD_LEDS, KEYPAD_KEYS, KEYPAD_KEY_SIZE, keypadKeyAt, keypadKeyCenter } from '@elab/catalog';
 import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useIsActiveTab } from '../../app/active-tab';
@@ -28,6 +28,7 @@ import {
   rectFromCorners,
   rectsOverlap,
   snap,
+  toLocal,
   toWorld,
   wirePath,
   type Point,
@@ -223,7 +224,15 @@ const realisticResolve = (typeId: string): ComponentDefinition | undefined => {
   return def ? withArtBounds(def) : undefined;
 };
 const PUSHBUTTON = 'electromechanical.pushbutton';
+const KEYPAD = 'electromechanical.keypad-4x4';
 const LOGIC_INPUT = 'logic.input';
+
+/** Lo que se pulsa al tocar una pieza en un punto: el pulsador entero o una tecla del teclado. */
+function pressableAt(inst: ComponentInstance, at: Point): string | null {
+  if (inst.typeId === PUSHBUTTON) return inst.id;
+  const key = inst.typeId === KEYPAD ? keypadKeyAt(toLocal(inst, at)) : null;
+  return key === null ? null : `${inst.id}:${key}`;
+}
 
 export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READINGS, live, onPress, onToggle, artLive = NO_ART_LIVE, onStage, probe, warnings = NO_WARNINGS, onTune, tuneOverrides = NO_OVERRIDES, onOpenItem, corner }: CanvasProps) {
   const COLORS = PALETTES[useTheme()];
@@ -319,12 +328,13 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     return null;
   };
 
-  /** Pulsa un pulsador (tiempo real) o cambia una entrada lógica (digital); true si lo hizo. */
-  const pressComponent = (circuit: Circuit, id: string): boolean => {
+  /** Pulsa un pulsador o una tecla (tiempo real) o cambia una entrada lógica (digital); true si lo hizo. */
+  const pressComponent = (circuit: Circuit, id: string, at: Point): boolean => {
     const inst = circuit.components.find((c) => c.id === id);
-    if (onPress && inst?.typeId === PUSHBUTTON) {
-      onPress(inst.id, true);
-      gesture.current = { type: 'press', componentId: inst.id };
+    const control = onPress && inst ? pressableAt(inst, at) : null;
+    if (onPress && control !== null) {
+      onPress(control, true);
+      gesture.current = { type: 'press', componentId: control };
       return true;
     }
     if (onToggle && inst?.typeId === LOGIC_INPUT) {
@@ -353,7 +363,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     }
     if (button !== 0) return;
     const target = parseTarget(node);
-    if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !evt.shiftKey && pressComponent(s.history.present, target.id)) return;
+    if (target.kind === 'c' && s.tool.kind === 'select' && !s.draft && !evt.shiftKey && pressComponent(s.history.present, target.id, p)) return;
     // Un pin siempre lo consume applyTool (empieza o termina un cable).
     if (applyTool(s, target, p, evt.shiftKey) || target.kind === 'pin') return;
 
@@ -1218,6 +1228,7 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
           const c = toWorld(inst, PROBE_CENTER);
           return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={24} color="#22c55e" strength={1} />;
         }
+        if (inst.typeId === KEYPAD) return <PressedKeys key={inst.id} inst={inst} pressed={live.pressed} />;
         if (live.pressed.has(inst.id)) {
           const c = toWorld(inst, PUSHBUTTON_CENTER);
           return <Circle key={inst.id} name={`pressed:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={16} fill="rgba(37,99,235,0.15)" stroke={COLORS.selected} strokeWidth={1.5} />;
@@ -1225,6 +1236,18 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
         return null;
       })}
     </>
+  );
+}
+
+/** Teclas pulsadas de un teclado matricial. */
+function PressedKeys({ inst, pressed }: { readonly inst: ComponentInstance; readonly pressed: ReadonlySet<string> }) {
+  const COLORS = useColors();
+  return KEYPAD_KEYS.flatMap((keys, row) =>
+    keys.map((label, col) => {
+      if (!pressed.has(`${inst.id}:${row + 1}-${col + 1}`)) return null;
+      const c = toWorld(inst, keypadKeyCenter(row, col));
+      return <Circle key={label} name={`pressed:${inst.ref}.${label}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={(KEYPAD_KEY_SIZE / 2) * GRID_PX} fill="rgba(250,204,21,0.45)" stroke={COLORS.selected} strokeWidth={1.5} listening={false} />;
+    }),
   );
 }
 

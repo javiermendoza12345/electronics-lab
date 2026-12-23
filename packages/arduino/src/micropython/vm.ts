@@ -12,10 +12,15 @@ import asyncioStream from './lib/asyncio/stream.py?raw';
 import boardEsp32 from './lib/board_esp32.py?raw';
 import boardPico from './lib/board_pico.py?raw';
 import dht from './lib/dht.py?raw';
+import ds18x20 from './lib/ds18x20.py?raw';
+import ds3231 from './lib/ds3231.py?raw';
 import lcdI2c from './lib/lcd_i2c.py?raw';
 import machine from './lib/machine.py?raw';
+import mfrc522 from './lib/mfrc522.py?raw';
+import mpu6050 from './lib/mpu6050.py?raw';
 import neopixel from './lib/neopixel.py?raw';
 import network from './lib/network.py?raw';
+import onewire from './lib/onewire.py?raw';
 import requests from './lib/requests.py?raw';
 import socket from './lib/socket.py?raw';
 import ssd1306 from './lib/ssd1306.py?raw';
@@ -26,22 +31,28 @@ import umqttSimple from './lib/umqtt/simple.py?raw';
 import urequests from './lib/urequests.py?raw';
 import usocket from './lib/usocket.py?raw';
 
-/**
- * Módulos de Python de la placa: el hardware (`machine`), los periféricos del catálogo y
- * asyncio, que es el de MicroPython sin cambios.
- */
+/** Módulos de Python de la placa: el hardware (`machine`) y asyncio, que es el de MicroPython sin cambios. */
 const MODULES: Readonly<Record<string, string>> = {
   machine,
-  neopixel,
-  dht,
-  lcd_i2c: lcdI2c,
-  ssd1306,
   network,
   'asyncio/__init__': asyncioInit,
   'asyncio/core': asyncioCore,
   'asyncio/event': asyncioEvent,
   'asyncio/funcs': asyncioFuncs,
   'asyncio/lock': asyncioLock,
+};
+
+/** Módulos de los periféricos del catálogo. Solo se cargan los que nombra el programa: todos juntos no caben. */
+const PERIPHERAL_MODULES: Readonly<Record<string, string>> = {
+  neopixel,
+  dht,
+  lcd_i2c: lcdI2c,
+  ssd1306,
+  onewire,
+  ds18x20,
+  mpu6050,
+  ds3231,
+  mfrc522,
 };
 
 /** Módulos de red, solo en las placas con WiFi. `requests` y `umqtt` son los de micropython-lib. */
@@ -181,6 +192,12 @@ export class MicroPythonVm {
     // El intérprete descarta sin avisar los que no caben.
     if (++this.#files > MAX_FILES) throw new Error(`Demasiados módulos de Python: no cabe «${name}».`);
     this.#module._elab_file(this.#text(name), this.#text(source), new TextEncoder().encode(source).length);
+  }
+
+  /** Carga el programa y los módulos de periféricos que usa. */
+  addProgram(source: string): void {
+    for (const [name, module] of Object.entries(PERIPHERAL_MODULES)) if (new RegExp(`\\b${name}\\b`).test(source)) this.addFile(`${name}.py`, module);
+    this.addFile('main.py', source);
   }
 
   /** Reloj del intérprete, en microsegundos simulados. */

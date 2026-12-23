@@ -360,7 +360,7 @@ export type SensorModel =
   | { readonly kind: 'solar'; readonly isc: number }
   | { readonly kind: 'i2c-temperature' }
   /** Magnitudes de los periféricos de Arduino que no son resistencias. */
-  | { readonly kind: 'distance' | 'dht-temperature' | 'dht-humidity' };
+  | { readonly kind: 'distance' | 'dht-temperature' | 'dht-humidity' | 'module' };
 
 /**
  * Actuador cuyo estado se deduce de las tensiones de dos redes: la velocidad de un motor
@@ -376,10 +376,15 @@ export type Indicator =
 export interface I2cBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'lm75' | 'lcd1602' | 'ssd1306';
+  readonly device: 'lm75' | 'lcd1602' | 'ssd1306' | 'mpu6050' | 'ds3231';
+  /** Dirección con los pines de selección a 0. */
   readonly address: number;
-  readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string };
+  /** `AD0` elige entre dos direcciones, en los dispositivos que lo tienen. */
+  readonly nets: { readonly SDA: string; readonly SCL: string; readonly VCC: string; readonly GND: string; readonly AD0?: string };
   readonly temperature: number;
+  /** Pin de salida (la onda cuadrada de un reloj) -> elemento `P` que lo conduce. */
+  readonly drivers?: Readonly<Record<string, string>>;
+  readonly params?: Readonly<Record<string, number>>;
 }
 
 /** Placa con microcontrolador: red y elemento conductor de cada pin de E/S. */
@@ -395,12 +400,13 @@ export interface McuBinding {
 
 /**
  * Periférico digital de un Arduino que la co-simulación atiende por tiempos de los pines
- * (servo, motores paso a paso, sensor de distancia, DHT11 y DHT22, tira de LED direccionables).
+ * (servo, motores paso a paso, sensor de distancia, DHT11 y DHT22, tira de LED direccionables,
+ * encoder, registro de desplazamiento, teclado, DS18B20 y lector RFID).
  */
 export interface PeripheralBinding {
   readonly componentId: string;
   readonly ref: string;
-  readonly device: 'servo' | 'stepper' | 'a4988' | 'sonar' | 'dht11' | 'dht22' | 'ws2812';
+  readonly device: 'servo' | 'stepper' | 'a4988' | 'sonar' | 'dht11' | 'dht22' | 'ws2812' | 'l298n' | 'encoder' | 'shift-register' | 'keypad' | 'ds18b20' | 'rc522';
   /** Pin del periférico -> red. */
   readonly nets: Readonly<Record<string, string>>;
   /** Pin de salida del periférico -> elemento `P` que lo conduce. */

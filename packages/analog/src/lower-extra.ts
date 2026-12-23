@@ -1,5 +1,7 @@
-import type { AmStation, DiodeModel, FmStation, Element, PeripheralBinding, RadioNoise } from './ir.js';
+import type { AmStation, DiodeModel, FmStation, RadioNoise } from './ir.js';
 import { prop, R_CLOSED, R_OPEN, type AnalogElementKind, type LowerContext } from './lower.js';
+import { add, inner, peripheral } from './lower-kit.js';
+import { MODULE_LOWERERS } from './lower-modules.js';
 import { A4988_MOTOR_OHMS, BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT } from './models.js';
 
 /**
@@ -7,17 +9,6 @@ import { A4988_MOTOR_OHMS, BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT 
  * displays...). Cada uno se descompone en elementos que ngspice y el solver MNA ya
  * resuelven igual; los nodos internos se nombran `idComponente~parte`.
  */
-
-type Body = Element extends infer E ? (E extends Element ? Omit<E, 'componentId' | 'name'> : never) : never;
-
-/** Añade un elemento con nombre único derivado de la referencia y, opcionalmente, una parte. */
-function add(c: LowerContext, letter: string, suffix: string, body: Body, part?: string): string {
-  const name = c.name(letter, suffix ? `${c.inst.ref}_${suffix}` : c.inst.ref);
-  c.out.elements.push({ ...c.base, ...(part === undefined ? {} : { part }), name, ...body } as Element);
-  return name;
-}
-
-const inner = (c: LowerContext, part: string): string => `${c.inst.id}~${part}`;
 
 // ───────────────────────── Zener y puente ─────────────────────────
 
@@ -264,20 +255,6 @@ function lowerPir(c: LowerContext): void {
 
 // ───────────────────────── Periféricos de Arduino ─────────────────────────
 
-/**
- * Periférico atendido por la co-simulación: su consumo como resistencias y, en tiempo
- * real, un elemento `P` por cada pin que el periférico conduce (eco, datos del DHT).
- */
-function peripheral(c: LowerContext, device: PeripheralBinding['device'], pins: readonly string[], outputs: readonly string[], supplyOhms: number, params: Readonly<Record<string, number>>): void {
-  add(c, 'R', 'consumo', { kind: 'R', a: c.net('VCC'), b: c.net('GND'), value: supplyOhms });
-  if (!c.realtime) return;
-  const nets: Record<string, string> = {};
-  for (const pin of pins) nets[pin] = c.net(pin);
-  const drivers: Record<string, string> = {};
-  for (const pin of outputs) drivers[pin] = add(c, 'P', pin, { kind: 'P', node: c.net(pin), pin });
-  c.out.peripherals.push({ componentId: c.inst.id, ref: c.inst.ref, device, nets, drivers, params });
-}
-
 function lowerServo(c: LowerContext): void {
   peripheral(c, 'servo', ['SIG'], [], 1_000, {});
 }
@@ -404,7 +381,8 @@ function lowerEarphone(c: LowerContext): void {
   c.out.probes.push({ kind: 'voltage', componentId: c.inst.id, label: c.inst.ref, plus: c.net('1'), minus: c.net('2') });
 }
 
-export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C' | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
+export const EXTRA_LOWERERS: Readonly<Partial<Record<AnalogElementKind, (c: LowerContext) => void>>> & typeof MODULE_LOWERERS & Readonly<Record<'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR' | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C' | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE', (c: LowerContext) => void>> = {
+  ...MODULE_LOWERERS,
   ZENER: lowerZener,
   BRIDGE: lowerBridge,
   REG: lowerRegulator,

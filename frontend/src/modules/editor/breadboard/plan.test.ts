@@ -1,6 +1,7 @@
 import { createCatalog } from '@elab/catalog';
 import { buildNetlist } from '@elab/netlist';
 import type { Circuit, ComponentInstance } from '@elab/schema';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PRACTICE_PROJECTS } from '../../../../../content/practice/index';
 import { EMPTY_CIRCUIT, addComponent, addWire, pinEnd } from '../../../stores/circuit/operations';
@@ -225,6 +226,20 @@ describe('pasos', () => {
   it('el código de los cerámicos', () => {
     expect([100e-9, 10e-9, 22e-12, 4.7e-12, 1e-6, 470e-12].map(ceramicCode)).toEqual(['104', '103', '220', '4.7', '105', '471']);
     expect(ceramicCode(0)).toBeNull();
+  });
+
+  it('el 74HC595 y el DS18B20 se pinchan; los módulos (L298N, RFID, teclado…) quedan fuera, con cables', () => {
+    const demo = (name: string): Circuit => {
+      const text = readFileSync(new URL(`../../../../../e2e/fixtures/${name}.elab.json`, import.meta.url), 'utf8');
+      return (JSON.parse(text) as { project: { circuit: Circuit } }).project.circuit;
+    };
+    const station = planOf(demo('estacion-encoder-74hc595'));
+    expect(checkPlan(station)).toEqual([]);
+    expect(partOf(station, 'U2').part.kind).toBe('chip');
+    expect(partOf(station, 'U3').part.kind).toBe('transistor');
+    const door = planOf(demo('puerta-rfid-teclado-l298n'));
+    expect(checkPlan(door)).toEqual([]);
+    expect(door.parts).toEqual([]);
   });
 
   it('el avance se descarta si está dañado y su clave cambia con el circuito', () => {

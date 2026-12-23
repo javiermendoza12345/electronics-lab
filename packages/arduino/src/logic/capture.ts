@@ -36,12 +36,13 @@ export class LogicCapture {
       if (mode === undefined) continue;
       this.#add(pin, mode === 'high' || mode === 'pullup', chip.cycles);
       chip.watchPin(pin, (m, cycles) => {
-        if (!this.#active) return;
+        if (!this.#active || chip.exchanging) return;
         const level = m === 'high' || (m !== 'low' && (this.#inputs.get(pin) ?? m === 'pullup'));
         this.#add(pin, level, cycles);
       });
     }
     chip.onEdge = (pin, high, cycles) => {
+      if (chip.exchanging) return;
       this.#inputs.set(pin, high);
       this.#add(pin, high, cycles);
     };
