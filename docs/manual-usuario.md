@@ -438,9 +438,11 @@ Están también en la categoría Placas y se usan igual, con estas diferencias:
   **Monitor serie**. Módulos disponibles: `machine`, `neopixel`, `dht`, `lcd_i2c`, `ssd1306` y
   `asyncio`. Sus pines trabajan a 3,3 V.
 
-En la Pico y el ESP32 el intérprete de MicroPython es el real, pero el procesador no se emula: el
-tiempo que tarda cada instrucción es aproximado. No hay Bluetooth, y no se pueden cargar programas
-`.uf2` ni sketches de Arduino en ellas.
+En la Pico y el ESP32 el intérprete de MicroPython es el real. El procesador no se emula, pero
+cada instrucción tarda casi lo mismo que en la placa: lo normal es que un programa se desvíe un 10 o
+un 20 %. El circuito mira los pines cada 20 µs, así que no verá bien pulsos más cortos hechos a mano;
+el analizador lógico sí los muestra. No hay Bluetooth, y no se pueden cargar programas `.uf2` ni
+sketches de Arduino en ellas.
 
 ### WiFi en el ESP32
 

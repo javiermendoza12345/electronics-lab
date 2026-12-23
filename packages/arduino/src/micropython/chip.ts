@@ -2,31 +2,8 @@ import type { BoardSpec } from '../boards.js';
 import { I2cWave, spiWave, uartWave } from '../bus-waves.js';
 import type { Chip, ChipDebugger, ChipHost, DebugCommand, DebugPause, EdgeListener, PinMode } from '../chip.js';
 import { FIRST_WIFI_OP, type WifiPort } from '../network/wifi-port.js';
+import { OP } from './ops.js';
 import type { MicroPythonVm } from './vm.js';
-
-/** Operaciones de lib/machine.py. */
-const OP = {
-  reset: 0,
-  pinInit: 1,
-  pinSet: 2,
-  pinGet: 3,
-  pinIrq: 4,
-  adc: 5,
-  pwm: 6,
-  dac: 7,
-  timer: 8,
-  i2c: 9,
-  spi: 10,
-  uartInit: 11,
-  uartWrite: 12,
-  uartRead: 13,
-  uartAny: 14,
-  pulse: 15,
-  pulseResult: 16,
-  bitstream: 17,
-  dhtStart: 18,
-  dhtRead: 19,
-} as const;
 
 /** Evento que solo despierta al programa: ningún pin ni temporizador usa este número. */
 const WAKE_EVENT = 99;
@@ -81,7 +58,7 @@ interface Event {
 /**
  * Raspberry Pi Pico o ESP32 con MicroPython: el intérprete ejecuta el programa y esta clase
  * hace de hardware (pines, conversor, PWM, temporizadores, I2C, SPI y puertos serie). No
- * emula el procesador: el tiempo que tarda cada instrucción de Python es aproximado, pero los
+ * emula el procesador: cada instrucción de Python tarda lo medido en la placa (costs.ts), y los
  * pulsos, los buses y las esperas llevan su duración exacta. Internamente cuenta en µs.
  */
 export class MicroPythonChip implements Chip {
@@ -111,7 +88,7 @@ export class MicroPythonChip implements Chip {
       this.#pins.set(p.gpio, pin);
       this.#byName.set(name, pin);
     }
-    this.#wifi = host.wifi?.({ now: () => this.#time, after: (us, run) => this.#at(this.#time + us, run), wake: () => vm.event(WAKE_EVENT) }) ?? null;
+    this.#wifi = host.wifi?.({ now: () => this.#time, after: (us, run) => this.#at(this.#time + us, run), wake: () => vm.event(WAKE_EVENT, this.#time) }) ?? null;
     vm.host = {
       call: (op, a, b, c, d, w, r) => this.#call(op, a, b, c, d, w, r),
       stdout: (bytes) => {
@@ -218,7 +195,7 @@ export class MicroPythonChip implements Chip {
     p.level = high;
     const t = this.#time;
     this.#onEdge?.(pin, high, this.cycles);
-    if (p.irq & (high ? 1 : 2)) this.#vm.event(this.board.pins[pin]?.gpio ?? WAKE_EVENT);
+    if (p.irq & (high ? 1 : 2)) this.#vm.event(this.board.pins[pin]?.gpio ?? WAKE_EVENT, this.#time);
     if (high) p.lastRise = t;
     else if (p.highs && p.lastRise >= 0) p.highs.push(t - p.lastRise);
     const pulse = p.pulse;
@@ -226,7 +203,7 @@ export class MicroPythonChip implements Chip {
     if (high === pulse.level) pulse.start = t;
     else if (pulse.start >= 0) {
       pulse.width = t - pulse.start;
-      this.#vm.event(WAKE_EVENT);
+      this.#vm.event(WAKE_EVENT, this.#time);
     }
   }
 
@@ -238,7 +215,7 @@ export class MicroPythonChip implements Chip {
   // ───────────────────────── Consola y puertos serie ─────────────────────────
 
   writeSerial(bytes: Iterable<number>): void {
-    for (const b of bytes) this.#vm.stdin(b);
+    for (const b of bytes) this.#vm.stdin(b, this.#time);
   }
 
   receiveUart(pin: string, byte: number): void {
@@ -250,7 +227,7 @@ export class MicroPythonChip implements Chip {
       // El byte acaba de terminar: su forma de onda empezó diez bits antes.
       const bit = this.board.clockHz / u.baud;
       if (this.#onEdge) uartWave(this.#edge, pin, byte, this.cycles - 10 * bit, bit);
-      this.#vm.event(WAKE_EVENT);
+      this.#vm.event(WAKE_EVENT, this.#time);
     }
   }
 
@@ -426,7 +403,7 @@ export class MicroPythonChip implements Chip {
     this.#timers.set(id, timer);
     const fire = (at: number): void => {
       if (this.#timers.get(id) !== timer) return;
-      this.#vm.event(id);
+      this.#vm.event(id, this.#time);
       if (periodic) this.#at(at + period, () => fire(at + period));
       else this.#timers.delete(id);
     };

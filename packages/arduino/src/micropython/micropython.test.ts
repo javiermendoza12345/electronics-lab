@@ -150,7 +150,8 @@ print(time_pulse_us(echo, 1, 1000))
       ['u', 'GND', 'n', 'GND'],
     ];
     const sim = await python('esp32', source, [['d', 'sensor.ultrasonic', { distance: 75 }], ['h', 'sensor.dht11', { temperature: 23, humidity: 61 }], ['n', 'display.ws2812-strip']], wires);
-    sim.run(0.1);
+    // El DHT11 descansa 250 ms antes de cada lectura, como en la placa.
+    sim.run(0.4);
     expect(serialText(sim)).toMatch(/^75\.0\r\n23 61\r\n-2\r\n/);
     const pixels = sim.snapshot().devices['n']?.pixels;
     expect([pixels?.[0], pixels?.[1], pixels?.[7]]).toEqual(['#ff0010', '#000000', '#002000']);
@@ -183,7 +184,7 @@ for i in range(50):
       ['v', '-', 'u', 'GND'],
     ];
     const sim = await python('esp32', source, [['h', 'sensor.dht22', { temperature: -7.3, humidity: 45.6 }], ['o', 'display.oled-ssd1306'], ['m', 'actuator.stepper-a4988'], ['v', 'power.dc-voltage', { voltage: 12 }]], wires);
-    sim.run(0.3);
+    sim.run(0.6);
     expect(serialText(sim)).toMatch(/^-7\.3 45\.6\r\n/);
     const { devices } = sim.snapshot();
     const bits = [...(devices['o']?.screen?.bits ?? [])];
