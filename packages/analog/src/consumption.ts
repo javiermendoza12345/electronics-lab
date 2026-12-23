@@ -9,9 +9,9 @@ import { steadyAverage } from './thermal.js';
 
 export interface SupplyReading {
   readonly supply: Supply;
-  /** Tensión media entre sus bornes (V). */
+  /** Tensión media entre sus bornes (V); eficaz en una fuente alterna. */
   readonly volts: number;
-  /** Corriente media que entrega (A); negativa si la recibe, como una batería que se carga. */
+  /** Corriente media que entrega (A), eficaz en una fuente alterna; negativa si la recibe, como una batería que se carga. */
   readonly amps: number;
   /** Potencia media que entrega (W). */
   readonly watts: number;
@@ -31,11 +31,12 @@ export function supplyReadings(circuit: AnalogCircuit, result: AnalogResult): Su
     const v = (i: number): number => at(plus, i) - at(minus, i);
     // Convenio SPICE: la corriente de una fuente que entrega es negativa.
     const amps = (i: number): number => -at(current, i);
+    const average = (f: (i: number) => number): number => (supply.kind === 'ac' ? Math.sqrt(steadyAverage((i) => f(i) ** 2, result.axis)) : steadyAverage(f, result.axis));
     const charge = supply.battery ? volts(supply.battery.charge).at(-1) : undefined;
     return {
       supply,
-      volts: steadyAverage(v, result.axis),
-      amps: steadyAverage(amps, result.axis),
+      volts: average(v),
+      amps: average(amps),
       watts: steadyAverage((i) => v(i) * amps(i), result.axis),
       ...(charge === undefined ? {} : { charge: Math.min(1, Math.max(0, charge)) }),
     };

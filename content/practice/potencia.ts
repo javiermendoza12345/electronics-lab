@@ -13,11 +13,11 @@ export const linterna: PracticeProject = {
   concepts: ['Capacidad en mAh', 'Resistencia interna', 'Autonomía'],
   explanation: [
     'Una pila guarda una cantidad de carga, su **capacidad**. Una de 9 V tiene unos 550 mAh: puede dar 55 mA durante 10 horas, o 5,5 mA durante 100.',
-    'El LED gasta `I = (9,4 V − 2 V) / 470 Ω ≈ 16 mA`, así que la cuenta rápida es `550 mAh / 16 mA ≈ 34 h`.',
-    'La duración real es algo menor: la tensión baja a medida que la pila se vacía, y por debajo de 5,4 V se da por agotada aunque le quede algo dentro.',
+    'El LED gasta `I = (9,4 V − 3 V) / 470 Ω ≈ 14 mA`, así que la cuenta rápida es `550 mAh / 14 mA ≈ 39 h`.',
+    'Es una estimación: la tensión y la corriente bajan a medida que la pila se vacía, y por debajo de 5,4 V se da por agotada aunque le quede algo dentro.',
   ],
   steps: ['Simula el **Punto de operación**.', 'Abre la pestaña **Consumo** de los resultados: verás la potencia, la energía al día y las horas que le quedan a BT1.', 'Cambia **Horas de uso al día** a 1 para saber cuántos días duraría.'],
-  expected: 'Con la pila nueva hay unos **9,4 V**, el LED luce y la pestaña **Consumo** da algo más de un día de luz seguida.',
+  expected: 'Con la pila nueva hay unos **9,4 V**, el LED luce y la pestaña **Consumo** da unas **39 horas** de luz seguida.',
   variations: [
     {
       text: 'Baja la carga inicial de BT1 al 20 %: la tensión cae a menos de 7 V y el LED luce menos.',
@@ -30,10 +30,10 @@ export const linterna: PracticeProject = {
     kind: 'analog',
     circuit: new CircuitBuilder()
       .add('bt1', 'power.battery', 0, 0, { type: 'Pila de 9 V' })
-      .add('s1', 'electromechanical.switch-spst', 4, 0, { closed: true })
-      .add('r1', 'passive.resistor', 12, 0, { resistance: 470 })
-      .add('d1', 'semiconductor.led', 20, 0, { color: 'blanco' }, DOWN)
-      .add('vm1', 'instrument.voltmeter', -6, 0, {}, DOWN)
+      .add('s1', 'electromechanical.switch-spst', 8, 0, { closed: true })
+      .add('r1', 'passive.resistor', 16, 0, { resistance: 470 })
+      .add('d1', 'semiconductor.led', 24, 0, { color: 'blanco' }, DOWN)
+      .add('vm1', 'instrument.voltmeter', -10, 0, {}, DOWN)
       .add('gnd', 'power.ground', 0, 8)
       .chain('vm1.+', 'bt1.+', 's1.1')
       .chain('s1.2', 'r1.1')
@@ -80,10 +80,10 @@ export const cargadorSolar: PracticeProject = {
     kind: 'analog',
     circuit: new CircuitBuilder()
       .add('ps1', 'power.solar-panel', 0, 0, { voc: 7.2, isc: 0.2, irradiance: 1000 })
-      .add('d1', 'semiconductor.diode', 4, 0, { model: '1N4007' })
-      .add('am1', 'instrument.ammeter', 12, 0)
-      .add('bt1', 'power.battery', 22, 0, { type: 'Li-ion 18650 (3,7 V)', charge: 40 })
-      .add('vm1', 'instrument.voltmeter', 28, 0, {}, DOWN)
+      .add('d1', 'semiconductor.diode', 8, 0, { model: '1N4007' })
+      .add('am1', 'instrument.ammeter', 16, 0)
+      .add('bt1', 'power.battery', 26, 0, { type: 'Li-ion 18650 (3,7 V)', charge: 40 })
+      .add('vm1', 'instrument.voltmeter', 40, 0, {}, DOWN)
       .add('gnd', 'power.ground', 0, 8)
       .chain('ps1.+', 'd1.A')
       .chain('d1.K', 'am1.+')
@@ -116,12 +116,12 @@ export const reguladorTriac: PracticeProject = {
     'Con solo resistencias el disparo se puede retrasar como mucho hasta el pico de la onda. Los reguladores comerciales añaden un condensador y un diac para llegar casi a apagar la lámpara.',
   ],
   steps: ['El análisis está en **Transitorio** (50 ms, tres ciclos).', 'Simula y mira la tensión en el triac (VM1): sube con la onda y se desploma a menos de 1,5 V en el instante del disparo.', 'Mueve RV1 y vuelve a simular: el disparo se adelanta o se retrasa.'],
-  expected: 'Con RV1 al 50 % el triac se dispara unos **2,3 ms** después de cada paso por cero, en los dos sentidos.',
+  expected: 'Con RV1 al 50 % el triac se dispara unos **2,5 ms** después de cada paso por cero, en los dos sentidos.',
   variations: [
     {
-      text: 'Gira RV1 al 95 %: el disparo se retrasa más de 1 ms y los LED lucen menos.',
-      apply: (p) => withProps(p, 'rv1', { position: 95 }),
-      checks: [{ kind: 'reading', label: 'Con RV1 al 95 % el triac sigue abierto a los 2,8 ms', component: 'vm1', at: CYCLE + 2.8e-3, range: between(5, 11) }],
+      text: 'Gira RV1 al 90 %: el disparo se retrasa casi 1 ms más y los LED lucen menos.',
+      apply: (p) => withProps(p, 'rv1', { position: 90 }),
+      checks: [{ kind: 'reading', label: 'Con RV1 al 90 % el triac sigue abierto a los 2,8 ms', component: 'vm1', at: CYCLE + 2.8e-3, range: between(5, 11) }],
     },
     { text: 'Sube R2 a 1000 Ω: la puerta ya no llega a 5 mA y los LED se quedan casi apagados.' },
   ],
@@ -131,21 +131,22 @@ export const reguladorTriac: PracticeProject = {
       .add('v1', 'power.ac-voltage', 0, 0, { amplitude: 12, frequency: 60 })
       .add('r1', 'passive.resistor', 4, 0, { resistance: 470 })
       .add('d1', 'semiconductor.led', 12, 0, { color: 'rojo' })
-      .add('d2', 'semiconductor.led', 18, 4, { color: 'verde' }, { rotation: 180 })
+      .add('d2', 'semiconductor.led', 18, 7, { color: 'verde' }, { rotation: 180 })
       .add('vm1', 'instrument.voltmeter', 22, 0, {}, DOWN)
-      .add('q1', 'semiconductor.triac', 28, 0, { model: 'MAC97A8' }, { rotation: 270, flipped: true })
-      .add('r2', 'passive.resistor', 32, 0, { resistance: 330 })
-      .add('rv1', 'passive.potentiometer', 40, 0, { resistance: 1000, position: 50 }, { rotation: 270, flipped: true })
-      .add('gnd', 'power.ground', 0, 8)
+      .add('q1', 'semiconductor.triac', 34, 0, { model: 'MAC97A8' }, { rotation: 270, flipped: true })
+      .add('r2', 'passive.resistor', 38, 0, { resistance: 220 })
+      .add('rv1', 'passive.potentiometer', 50, 0, { resistance: 1000, position: 50 }, { rotation: 270, flipped: true })
+      .add('gnd', 'power.ground', 0, 14)
       .chain('v1.+', 'r1.1')
       .chain('r1.2', 'd1.A')
       .wire('d2.K', 'd1.A')
       .wire('d2.A', 'd1.K')
       .chain('d1.K', 'vm1.+', 'q1.MT2', 'r2.1')
       .chain('r2.2', 'rv1.1')
-      .wire('rv1.W', 'q1.G', [{ x: 34, y: 3 }, { x: 34, y: 5 }])
-      .wire('rv1.2', 'rv1.W', [{ x: 38, y: 6 }])
-      .chain('v1.-', 'vm1.-', 'q1.MT1')
+      .wire('rv1.W', 'q1.G', [{ x: 40, y: 3 }, { x: 40, y: 5 }])
+      .wire('rv1.2', 'rv1.W', [{ x: 48, y: 6 }])
+      .wire('v1.-', 'vm1.-', [{ x: 0, y: 12 }, { x: 22, y: 12 }])
+      .wire('vm1.-', 'q1.MT1')
       .wire('v1.-', 'gnd.G')
       .build(),
     simulation: { analysis: 'tran', tran: { step: 20e-6, stop: 0.05 } },

@@ -96,8 +96,9 @@ export function liveConsumption(components: readonly ComponentInstance[], frame:
         ref: refOf(s.componentId),
         output: s.pin === 'pins' ? t('Pines') : (s.pin ?? ''),
         kind: supply?.kind ?? 'board',
-        volts: s.volts,
-        amps: Math.abs(s.volts) > 1e-3 && supply?.kind !== 'ac' ? watts / s.volts : s.amps,
+        // De una alterna solo se mide la potencia: su tensión y su corriente medias son casi cero.
+        volts: supply?.kind === 'ac' ? Number.NaN : s.volts,
+        amps: supply?.kind === 'ac' ? Number.NaN : Math.abs(s.volts) > 1e-3 ? watts / s.volts : s.amps,
         watts,
         typical: false,
         ...(supply?.battery && s.charge !== undefined ? { battery: { state: supply.battery, charge: s.charge } } : {}),

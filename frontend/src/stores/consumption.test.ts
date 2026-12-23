@@ -39,6 +39,7 @@ describe('consumo del circuito', () => {
     const c = circuitConsumption(circuit.components, analog, mnaTransient(analog, 1e-4, 0.08));
     // Vp² / 2R
     expect(c.watts).toBeCloseTo(0.5, 2);
+    expect(c.supplies[0]?.amps).toBeCloseTo(0.1 / Math.SQRT2, 3);
   });
 
   it('la batería del circuito dice lo que le queda y, con un panel, lo que tarda en cargarse', () => {

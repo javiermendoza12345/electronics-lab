@@ -68,6 +68,9 @@ function Figure({ label, value, name }: { readonly label: string; readonly value
   );
 }
 
+/** En alterna, valores eficaces; en tiempo real no se miden. */
+const measured = (r: SupplyRow, value: number, unit: string): string => (Number.isNaN(value) ? '—' : `${r.kind === 'ac' ? '~ ' : ''}${eng(value, unit)}`);
+
 function SupplyTable({ rows }: { readonly rows: readonly SupplyRow[] }) {
   return (
     <table className="w-full self-start text-xs" aria-label={t('Lo que entrega cada fuente')}>
@@ -85,8 +88,8 @@ function SupplyTable({ rows }: { readonly rows: readonly SupplyRow[] }) {
             <td className="py-1">
               <PartButton id={r.componentId}>{r.ref}</PartButton> <span className="text-slate-500">{r.typical ? t('{0} (valor típico)', { 0: r.output }) : r.output}</span>
             </td>
-            <td className="pl-3 text-right font-mono">{r.kind === 'ac' ? '~' : eng(r.volts, 'V')}</td>
-            <td className="pl-3 text-right font-mono">{eng(r.amps, 'A')}</td>
+            <td className="pl-3 text-right font-mono">{measured(r, r.volts, 'V')}</td>
+            <td className="pl-3 text-right font-mono">{measured(r, r.amps, 'A')}</td>
             <td className="pl-3 text-right font-mono">{eng(r.watts, 'W')}</td>
           </tr>
         ))}

@@ -36,7 +36,7 @@ test('sin batería, calcula lo que duraría con la que se elija', async ({ page 
 });
 
 test('en tiempo real mide el gasto de un Arduino', async ({ page }) => {
-  await openPractice(page, 'blink');
+  await openPractice(page, 'blink-arduino');
   await page.getByRole('button', { name: 'Ejecutar', exact: true }).click();
   await page.getByRole('tab', { name: 'Consumo' }).click();
   await expect(page.locator('[data-supply$="La propia placa"]')).toContainText('45 mA', { timeout: 30_000 });
