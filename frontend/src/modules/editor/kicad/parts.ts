@@ -10,6 +10,8 @@ import type { ComponentInstance } from '@elab/schema';
 /** Campos ocultos del símbolo con el tipo y las propiedades de la pieza en Electronics Lab. */
 export const TYPE_FIELD = 'Elab_Type';
 export const PROPS_FIELD = 'Elab_Props';
+/** Números de patilla de una pieza cuya placa vino de KiCad con otros. */
+export const PINS_FIELD = 'Elab_Pins';
 export const hiddenFields = (inst: ComponentInstance): Record<string, string> => ({ [TYPE_FIELD]: inst.typeId, [PROPS_FIELD]: JSON.stringify(inst.props) });
 /** Nombre de la biblioteca de símbolos y de huellas del proyecto exportado. */
 export const LIB = 'ElectronicsLab';

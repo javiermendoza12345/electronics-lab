@@ -22,7 +22,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 - Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
 - Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
 - Exportar a imagen PNG o a SVG.
-- Exportar a KiCad (esquema y placa) e importar esquemas de KiCad 6 o posterior.
+- Exportar a KiCad (esquema y placa) e importar proyectos de KiCad 6 o posterior, con su placa.
 
 <table>
   <tr>

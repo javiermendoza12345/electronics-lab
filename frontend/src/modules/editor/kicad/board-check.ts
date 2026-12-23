@@ -5,6 +5,7 @@ import type { Point, Resolver } from '../../../stores/circuit/geometry';
 import type { DrcIssue } from '../pcb/drc';
 import { isExternal, isSkipped, pinName, PITCH_MM } from '../pcb/layout';
 import type { OpenBoard } from './board-file';
+import { circuitParts } from './pcb-reader';
 
 /**
  * Compara la placa importada con el circuito, que puede haber cambiado después: piezas que
@@ -59,7 +60,7 @@ export function checkBoard({ board, file }: OpenBoard, circuit: Circuit, resolve
     const def = resolve(c.typeId);
     if (def && def.pins.length > 0 && !onBoard.has(c.id) && !isSkipped(c.typeId) && !isExternal(c.typeId)) add('warning', center, t('{0} está en el circuito, pero no en la placa.', { 0: c.ref }));
   }
-  for (const p of file.parts) {
+  for (const p of circuitParts(file)) {
     const pad = p.pads.find((x) => x.net !== '');
     if (pad && !used.has(p.ref)) add('warning', { x: pad.at.x / PITCH_MM, y: pad.at.y / PITCH_MM }, t('{0} está en la placa, pero no en el circuito.', { 0: p.ref || p.value }));
   }

@@ -63,6 +63,16 @@ function resistorAndCap() {
 }
 
 describe('edición a la vez de un circuito', () => {
+  it('la placa de KiCad llega a la otra persona, y quitarla también', () => {
+    const board = { format: 'kicad_pcb', name: 'placa', data: 'abcd', links: [] } as const;
+    const { host, guest } = pair(base(EMPTY_CIRCUIT, { board: { ...board, links: [] } }));
+    expect(currentProject(guest.getState()).board).toEqual(board);
+    guest.getState().setBoard({ ...board, name: 'otra', links: [] });
+    expect(currentProject(host.getState()).board?.name).toBe('otra');
+    host.getState().setBoard(null);
+    expect(currentProject(guest.getState()).board).toBeUndefined();
+  });
+
   it('quien se une recibe el proyecto y los cambios van en los dos sentidos', () => {
     const { host, guest } = pair(base(resistorAndCap().circuit));
     expect(circuitOf(guest)).toEqual(circuitOf(host)); // también en el mismo orden: las redes se numeran igual

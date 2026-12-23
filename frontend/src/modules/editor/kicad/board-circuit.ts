@@ -8,7 +8,7 @@ import { boundsOf, pinPosition, type Resolver } from '../../../stores/circuit/ge
 import { genericBox } from './generic';
 import { matchPart, type KicadPart, type KicadPin, type PartMatch } from './mapping';
 import { TYPE_FIELD, withoutNumber } from './parts';
-import type { BoardFile, BoardPad, BoardPart } from './pcb-reader';
+import { circuitParts, type BoardFile, type BoardPad, type BoardPart } from './pcb-reader';
 import { KicadError } from './reader';
 
 /**
@@ -43,7 +43,7 @@ const FOOTPRINTS: readonly (readonly [RegExp, string, string])[] = [
 /** Lo mismo por la letra de la referencia, si la huella no dice nada. */
 const PREFIXES: Readonly<Record<string, string>> = { R: 'R', C: 'C', L: 'L', D: 'D', LED: 'LED', RV: 'R_Potentiometer', F: 'Fuse' };
 const ZENER = /^(BZ[XVTY]|1N47\d\d|1N52\d\d|MMSZ)/i;
-const PNP = /^(2N3906|2N2907|2N4403|BC(177|3[02]7|55\d|56[01]|85\d)|BD(13[68]|140)|TIP(32|42|12[567])|S8550|S9012|MMBT3906)/i;
+const PNP = /^((2N)?3906|MPSA[5-9][25]|2N2907|2N4403|BC(177|3[02]7|55\d|56[01]|85\d)|BD(13[68]|140)|TIP(32|42|12[567])|S8550|S9012|MMBT3906)/i;
 const P_CHANNEL = /^(IRF9|IRF4905|IRF5305|BS250|AO340[17]|IRLML6402|SI2301)/i;
 
 /** Una unidad de un integrado: patillas de sus entradas y de su salida. */
@@ -92,11 +92,16 @@ function symbolsOf(p: BoardPart, pads: readonly BoardPad[]): KicadPart[] {
   const [library = '', name = library] = p.footprint.split(':');
   const known = FOOTPRINTS.find(([re]) => re.test(name) || re.test(`${library}_`));
   const byPrefix = pads.length <= 3 ? PREFIXES[withoutNumber(p.ref).toUpperCase()] : undefined;
-  const symbol = known?.[1] ?? byPrefix;
+  // Un condensador montado en una huella de resistencia sigue siendo un condensador: manda la referencia.
+  const agrees = known !== undefined && (byPrefix === undefined || kindOf(known[1]) === kindOf(byPrefix));
+  const symbol = agrees ? known[1] : byPrefix;
   if (symbol === 'D' && ZENER.test(p.value)) return [{ ...base, symbol: 'D_Zener', library: 'Device', pins }];
-  if (symbol !== undefined) return [{ ...base, symbol, library: known?.[2] ?? 'Device', pins }];
+  if (symbol !== undefined) return [{ ...base, symbol, library: agrees ? known[2] : 'Device', pins }];
   return [{ ...base, symbol: p.value.trim(), library: '', pins }];
 }
+
+/** Familia de un símbolo: «C_Polarized» y «C» son la misma. */
+const kindOf = (symbol: string): string => (symbol === 'LED' ? 'D' : (symbol.split('_')[0] ?? symbol));
 
 interface Drawn extends RecipePart {
   /** Patilla de la placa («U1.8») y red de cada pin. */
@@ -165,6 +170,9 @@ function netNames(nets: readonly string[]): Map<string, string> {
 const GAP = 8;
 const ROW_WIDTH = 160;
 
+/** Trazar los cables de una placa con más patillas tarda varios segundos. */
+const MAX_PINS = 130;
+
 /** Con muchas piezas no se trazan cables: van en filas y cada pin lleva el nombre de su red. */
 function rows(parts: readonly RecipePart[], nets: readonly RecipeNet[], newId: () => string): Circuit {
   const labels: Circuit['labels'][number][] = [];
@@ -190,11 +198,14 @@ function rows(parts: readonly RecipePart[], nets: readonly RecipeNet[], newId: (
 function draw(parts: readonly Drawn[], nets: readonly RecipeNet[], resolve: Resolver): Circuit {
   let counter = 0;
   const newId = (): string => `k${++counter}`;
-  if (parts.length <= MAX_PARTS) {
+  if (parts.length <= MAX_PARTS && nets.reduce((sum, n) => sum + n.pins.length, 0) <= MAX_PINS) {
     const own = new Map(parts.map((p) => [p.def.typeId, p.def]));
-    const recipe: Recipe = { title: '', explanation: '', analysis: 'op', parts, nets, programs: [] };
+    // Los nombres de KiCad («Net-(R1-Pad1)») no valen en una receta: se ponen al final.
+    const plain = new Map(nets.map((n, i) => [n.name === GROUND ? GROUND : `N${i}`, n.name]));
+    const recipe: Recipe = { title: '', explanation: '', analysis: 'op', parts, nets: [...plain].map(([name], i) => ({ name, pins: nets[i]?.pins ?? [] })), programs: [] };
     try {
-      return buildCircuit(recipe, { resolve: (id) => own.get(id) ?? resolve(id), newId }).circuit;
+      const { circuit } = buildCircuit(recipe, { resolve: (id) => own.get(id) ?? resolve(id), newId });
+      return { ...circuit, labels: circuit.labels.map((l) => ({ ...l, name: plain.get(l.name) ?? l.name })) };
     } catch (e) {
       if (!(e instanceof BuildError)) throw e;
     }
@@ -206,14 +217,9 @@ const short = (list: readonly string[]): string => `${list.slice(0, 8).join('; '
 
 export function boardCircuit(file: BoardFile, resolve: Resolver): BoardCircuit {
   const parts = new Parts(resolve);
-  const natural = [...file.parts].sort((a, b) => a.ref.localeCompare(b.ref, undefined, { numeric: true }));
+  const natural = circuitParts(file).sort((a, b) => a.ref.localeCompare(b.ref, undefined, { numeric: true }));
   const wired = natural.some((p) => p.pads.some((x) => x.net !== ''));
-  for (const p of natural) {
-    const nets = p.pads.filter((x) => x.layers.length > 0).map((x) => x.net);
-    // Ni los agujeros de montaje ni los puentes de cable (dos agujeros de la misma red) son piezas.
-    const bridge = nets.length > 1 && nets[0] !== '' && new Set(nets).size === 1 && new Set(p.pads.map((x) => x.number)).size === 1;
-    if (nets.length > 0 && !bridge && (!wired || nets.some((n) => n !== ''))) parts.add(p);
-  }
+  for (const p of natural) parts.add(p);
   if (parts.drawn.length === 0) throw new KicadError('EMPTY_PCB');
 
   const members = new Map<string, { ref: string; pinId: string }[]>();

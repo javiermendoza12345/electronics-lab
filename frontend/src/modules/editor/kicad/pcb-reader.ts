@@ -107,6 +107,9 @@ const FAB_LAYERS = new Set(['F.Fab', 'B.Fab']);
 /** Desde KiCad 7 los rellenos llegan siempre con su borde ya sumado. */
 const SOLID_FILLS = 20221018;
 
+/** Formato de KiCad 9, el último con el nombre de la patilla a secas. */
+const NAMED_PINS = 20241229;
+
 /** Red de los dibujos de cobre de una huella: tocan sus propios pads a propósito. */
 export const FREE_ART = 'nc:dibujo';
 /** Rótulos hechos en cobre. La letra no es la misma de KiCad: se ven, pero no se comprueban. */
@@ -199,6 +202,11 @@ class Reader {
     });
   }
 
+  /** Desde KiCad 10 el nombre de la patilla lleva detrás su número: «GND_7». */
+  pinName(name: string, pad: string): string {
+    return this.version > NAMED_PINS && name.endsWith(`_${pad}`) ? name.slice(0, -pad.length - 1) : name;
+  }
+
   pad(n: Sexpr[], place: Place, margin: number): BoardPad {
     const where = child(n, 'at');
     const at = place(mmAt(where));
@@ -216,7 +224,7 @@ class Reader {
     const size = child(n, 'size');
     return {
       number: atom(n) ?? '',
-      name: unescape(atom(child(n, 'pinfunction')) ?? ''),
+      name: this.pinName(unescape(atom(child(n, 'pinfunction')) ?? ''), atom(n) ?? ''),
       type: atom(child(n, 'pintype')) ?? '',
       net: this.net(n),
       at,
@@ -363,6 +371,22 @@ function around(parts: readonly BoardPart[], tracks: readonly BoardTrack[]): Mm[
   for (const s of tracks) [s.a, s.b].forEach(add);
   const m = 3;
   return [{ x: x0 - m, y: y0 - m }, { x: x1 + m, y: y0 - m }, { x: x1 + m, y: y1 + m }, { x: x0 - m, y: y1 + m }];
+}
+
+/** Puente de cable: varios agujeros de la misma red y con el mismo número. */
+function isBridge(p: BoardPart): boolean {
+  const [first] = p.pads;
+  return p.pads.length > 1 && first !== undefined && first.net !== '' && p.pads.every((x) => x.net === first.net && x.number === first.number);
+}
+
+/** Huellas que son piezas del circuito: ni agujeros de montaje, ni logotipos, ni puentes de cable. */
+export function circuitParts(file: BoardFile): BoardPart[] {
+  const users = new Map<string, Set<BoardPart>>();
+  for (const p of file.parts) for (const { net } of p.pads) if (net !== '') users.set(net, (users.get(net) ?? new Set()).add(p));
+  const joined = (p: BoardPart): boolean => p.pads.some((x) => (users.get(x.net)?.size ?? 0) > 1);
+  const pins = (p: BoardPart): number => new Set(p.pads.filter((x) => x.net !== '').map((x) => x.number)).size;
+  // En una placa que no guarda sus redes no se puede saber: valen todas.
+  return file.parts.filter((p) => !isBridge(p) && (users.size === 0 || joined(p) || pins(p) > 1));
 }
 
 export function readBoard(text: string): BoardFile {

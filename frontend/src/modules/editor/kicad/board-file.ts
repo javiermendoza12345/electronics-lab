@@ -73,6 +73,16 @@ export async function packBoard(text: string, name: string, links: ImportedBoard
 
 export const boardText = (board: ImportedBoard): Promise<string> => decodeShare(board.data, MAX_TEXT);
 
+/** Placa para un proyecto que ya existe. Lo que ya estaba enlazado se conserva mientras siga ahí. */
+export async function joinBoard(text: string, name: string, circuit: Circuit, resolve: Resolver, before?: ImportedBoard): Promise<ImportedBoard> {
+  const file = readBoard(text);
+  const pads = new Set(file.parts.flatMap((p) => p.pads.map((pad) => `${p.ref}.${pad.number}`)));
+  const alive = new Set(circuit.components.map((c) => c.id));
+  const kept = (before?.links ?? []).filter((l) => alive.has(l.componentId) && pads.has(l.pad));
+  const known = new Set(kept.map((l) => l.componentId));
+  return packBoard(text, name, [...kept, ...linkByReference(file, circuit, resolve).filter((l) => !known.has(l.componentId))]);
+}
+
 /** Una placa recién abierta: su archivo y lo que se ha leído de él. */
 export interface OpenBoard {
   readonly board: ImportedBoard;

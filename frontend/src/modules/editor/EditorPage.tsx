@@ -1,6 +1,6 @@
 import { BOARDS } from '@elab/arduino';
 import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
-import type { Circuit, Project } from '@elab/schema';
+import type { Circuit, ImportedBoard, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, Pin, SlidersHorizontal, X } from 'lucide-react';
 import type Konva from 'konva';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,7 +17,7 @@ import { connectivity } from '../../stores/circuit/connectivity';
 import { digitalReadings, litProbes } from '../../stores/digital';
 import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from '../../stores/simulation';
 import { adviceMarks, useAdvice } from './AdvicePanel';
-import { encodeShare, shareUrl } from '../../app/share';
+import { encodeShare, shareUrl, withoutBoard } from '../../app/share';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
 import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
@@ -25,7 +25,7 @@ import { circuitSvg, downloadUrl, stagePng } from './export-image';
 import { gerberZip } from './pcb/gerber';
 import { pcbLayout, type PcbLayout } from './pcb/layout';
 import { sheetsPdf } from './pcb/pdf';
-import type { PcbRules } from './pcb/rules';
+import type { KicadOptions } from './kicad/export';
 import { pcbSheets } from './pcb/sheets';
 import { wireProbe } from './wire-probe';
 import { ComponentLibrary } from './ComponentLibrary';
@@ -259,7 +259,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   }, [flush, store]);
   const onShareLink = useCallback(async () => {
     await flush();
-    return shareUrl(await encodeShare(await projects().exportText(currentProject(store.getState()))));
+    return shareUrl(await encodeShare(await projects().exportText(withoutBoard(currentProject(store.getState())))));
   }, [flush, store]);
 
   const stage = useRef<Konva.Stage | null>(null);
@@ -282,10 +282,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const [board3d, setBoard3d] = useState<{ layout: PcbLayout; name: string } | null>(null);
   const closeBoard3d = useCallback(() => setBoard3d(null), []);
   const [studio, setStudio] = useState<{ circuit: Circuit; name: string } | null>(null);
+  const importedBoard = useEditor((s) => s.project.board);
   const closeStudio = useCallback(() => setStudio(null), []);
   const onPcb = (kind: PcbExport) => {
     const { project, history } = store.getState();
     if (kind === 'studio') setStudio({ circuit: history.present, name: project.name });
+    else if (project.board) void outputImported(kind, project.board, history.present);
     else if (kind === 'kicad') void outputKicad();
     else outputPcb(kind, pcbLayout(history.present, resolveType));
   };
@@ -294,11 +296,25 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
     downloadUrl(imageName('pdf').replace(/(\.elab)?\.pdf$/, suffix), url);
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
+  /** Con una placa de KiCad en el proyecto, todas las salidas son de esa placa. */
+  const outputImported = async (kind: Exclude<PcbExport, 'studio'>, board: ImportedBoard, circuit: Circuit) => {
+    try {
+      const [{ openBoard }, { boardLayout }] = await Promise.all([import('./kicad/board-file'), import('./kicad/board-layout')]);
+      const open = await openBoard(board);
+      // Con zonas sin rellenar faltaría cobre: la ventana de diseño lo explica.
+      if (kind === 'gerber' && open.file.unfilled > 0) setStudio({ circuit, name: store.getState().project.name });
+      else if (kind === 'kicad') await outputKicad({ board: open });
+      else outputPcb(kind, boardLayout(open, circuit, resolveType));
+    } catch {
+      // La ventana de diseño explica por qué no se puede abrir la placa y deja quitarla.
+      setStudio({ circuit, name: store.getState().project.name });
+    }
+  };
   /** Sin placa elegida en la ventana de diseño sale una de dos caras con plano de tierra. */
-  const outputKicad = async (board: { readonly layout?: PcbLayout; readonly rules?: PcbRules } = {}) => {
+  const outputKicad = async (options: KicadOptions = {}) => {
     const { project, history } = store.getState();
     const { kicadZip } = await import('./kicad/export');
-    downloadBytes(kicadZip(history.present, project.name, resolveType, board), 'application/zip', '-kicad.zip');
+    downloadBytes(kicadZip(history.present, project.name, resolveType, options), 'application/zip', '-kicad.zip');
   };
   const outputPcb = (kind: Exclude<PcbExport, 'studio' | 'kicad'>, layout: PcbLayout) => {
     const { project } = store.getState();
@@ -352,7 +368,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       {studio ? (
         <Suspense fallback={null}>
           {/* Con la vista 3D encima, Esc cierra primero la vista. */}
-          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} onOutput={(kind, layout, rules) => (kind === 'kicad' ? void outputKicad({ layout, rules }) : outputPcb(kind, layout))} />
+          <PcbStudio circuit={studio.circuit} name={studio.name} onClose={board3d ? closeBoard3d : closeStudio} board={importedBoard} onBoard={store.getState().setBoard} onOutput={(kind, layout, rules, board) => (kind === 'kicad' ? void outputKicad({ layout, rules, ...(board ? { board } : {}) }) : outputPcb(kind, layout))} />
         </Suspense>
       ) : null}
       {board3d ? (

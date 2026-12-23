@@ -8,7 +8,7 @@
 import { t } from '../../app/i18n';
 import type { ArduinoStep, Check, PlcStep, Range } from '@elab/academy';
 import { createProjectFile, importProjectFile, type ImportOptions, type Project } from '@elab/schema';
-import { decodeShare, encodeShare } from '../../app/share';
+import { decodeShare, encodeShare, withoutBoard } from '../../app/share';
 import { MAX_EXAM_MINUTES, MIN_EXAM_MINUTES, type ExamEnd } from '../../app/exam';
 import { APP_INFO } from '../../storage/projects';
 
@@ -79,7 +79,7 @@ async function taskDoc(task: Task, now: Date): Promise<Record<string, unknown>> 
     author: task.author.slice(0, 100),
     checks: task.checks,
     ...(task.exam ? { exam: { minutes: task.exam.minutes, help: task.exam.help } } : {}),
-    project: await createProjectFile(task.project, APP_INFO, now),
+    project: await createProjectFile(withoutBoard(task.project), APP_INFO, now),
   };
 }
 
@@ -96,7 +96,7 @@ export async function encodeSubmission(sub: Submission, now: Date = new Date()):
       submittedAt: sub.submittedAt,
       ...(sub.exam ? { exam: sub.exam } : {}),
       task: await taskDoc(sub.task, now),
-      project: await createProjectFile(sub.project, APP_INFO, now),
+      project: await createProjectFile(withoutBoard(sub.project), APP_INFO, now),
     }),
   );
 }

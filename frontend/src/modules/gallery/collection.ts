@@ -1,6 +1,6 @@
 import { createProjectFile, importProjectFile, type ImportOptions, type Project } from '@elab/schema';
 import { t } from '../../app/i18n';
-import { decodeShare, encodeShare } from '../../app/share';
+import { decodeShare, encodeShare, withoutBoard } from '../../app/share';
 import { APP_INFO, withoutOrphanCode } from '../../storage/projects';
 
 /**
@@ -30,7 +30,7 @@ export async function encodeCollection(c: Collection, now: Date = new Date()): P
       title: c.title.trim().slice(0, LIMITS.title),
       author: c.author.trim().slice(0, LIMITS.author),
       description: c.description.trim().slice(0, LIMITS.description),
-      projects: await Promise.all(c.projects.slice(0, MAX_ITEMS).map((p) => createProjectFile(withoutOrphanCode(p), APP_INFO, now))),
+      projects: await Promise.all(c.projects.slice(0, MAX_ITEMS).map((p) => createProjectFile(withoutOrphanCode(withoutBoard(p)), APP_INFO, now))),
     }),
   );
 }

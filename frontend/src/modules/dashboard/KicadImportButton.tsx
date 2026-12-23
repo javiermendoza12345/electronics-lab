@@ -9,7 +9,7 @@ interface Result {
   readonly lines: readonly string[];
 }
 
-/** Importa el esquema de un proyecto de KiCad: el ZIP de su carpeta o sus hojas `.kicad_sch`. */
+/** Importa un proyecto de KiCad, con su placa: el ZIP de su carpeta o sus `.kicad_sch` y `.kicad_pcb`. */
 export function KicadImportButton({ onResult }: { readonly onResult: (r: Result) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export function KicadImportButton({ onResult }: { readonly onResult: (r: Result)
         ref={input}
         type="file"
         multiple
-        accept=".kicad_sch,.kicad_pro,.zip,application/zip"
+        accept=".kicad_sch,.kicad_pcb,.kicad_pro,.zip,application/zip"
         className="hidden"
         aria-hidden="true"
         tabIndex={-1}
@@ -48,7 +48,7 @@ export function KicadImportButton({ onResult }: { readonly onResult: (r: Result)
         }}
         data-testid="import-kicad-input"
       />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="btn-ghost px-2" title={t('El ZIP de la carpeta del proyecto, o todos sus archivos .kicad_sch a la vez')}>
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="btn-ghost px-2" title={t('El ZIP de la carpeta del proyecto, o a la vez todos sus archivos .kicad_sch y .kicad_pcb')}>
         <CircuitBoard size={16} /> {busy ? t('Importando…') : t('Importar de KiCad')}
       </button>
     </div>

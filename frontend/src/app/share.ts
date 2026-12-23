@@ -1,4 +1,6 @@
+import type { Project } from '@elab/schema';
 import { t } from './i18n';
+
 /**
  * Compartir un proyecto por enlace, sin servidor: el archivo `.elab.json` se comprime
  * (deflate) y viaja en el fragmento de la URL (`#/compartir/…`), que el navegador nunca
@@ -62,4 +64,11 @@ function fromBase64Url(text: string): Uint8Array {
   const b64 = text.replaceAll('-', '+').replaceAll('_', '/');
   const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
   return Uint8Array.from(binary, (c) => c.codePointAt(0) ?? 0);
+}
+
+/** Sin la placa importada: ocupa cientos de kB y no cabe en un enlace. El archivo .elab sí la lleva. */
+export function withoutBoard(project: Project): Project {
+  const copy = { ...project };
+  delete copy.board;
+  return copy;
 }

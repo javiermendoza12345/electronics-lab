@@ -61,3 +61,62 @@ export const DIVIDER = sheet(
   junction([50.8, 59.69]),
   label('label', 'SALIDA', [88.9, 45.72]),
 );
+
+interface PadSpec {
+  readonly n: string;
+  readonly at: At;
+  readonly net?: string;
+  readonly name?: string;
+}
+
+/** Huella con sus pads (en el marco de la huella), su serigrafía y su contorno en la capa Fab. */
+export const footprint = (id: string, ref: string, value: string, at: At, angle: number, pads: readonly PadSpec[], extra = ''): string => {
+  const xs = pads.map((p) => p.at[0]);
+  const ys = pads.map((p) => p.at[1]);
+  const [x0, y0, x1, y1] = [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1];
+  return `(footprint "${id}" (layer "F.Cu") (uuid "${uuid()}") (at ${at.join(' ')} ${angle}) (property "Reference" "${ref}" (at 0 -2 ${angle}) (layer "F.SilkS") (uuid "${uuid()}") (effects (font (size 1 1) (thickness 0.15)))) (property "Value" "${value}" (at 0 2 ${angle}) (layer "F.Fab") (uuid "${uuid()}") (effects (font (size 1 1) (thickness 0.15)))) (path "/${uuid()}") (attr through_hole) (fp_rect (start ${x0} ${y0}) (end ${x1} ${y1}) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab") (uuid "${uuid()}")) (fp_line (start ${x0} ${y0 - 0.3}) (end ${x1} ${y0 - 0.3}) (stroke (width 0.12) (type solid)) (layer "F.SilkS") (uuid "${uuid()}")) ${pads
+    .map((p, i) => `(pad "${p.n}" thru_hole ${i === 0 ? 'rect' : 'circle'} (at ${p.at.join(' ')} ${angle}) (size 1.6 1.6) (drill 0.8) (layers "*.Cu" "*.Mask")${p.net ? ` (net 0 "${p.net}")` : ''}${p.name ? ` (pinfunction "${p.name}")` : ''} (pintype "passive") (uuid "${uuid()}"))`)
+    .join(' ')} ${extra})`;
+};
+const track = (net: string, layer: string, ...points: readonly At[]): string =>
+  points
+    .slice(1)
+    .map((b, i) => `(segment (start ${points[i]?.join(' ')}) (end ${b.join(' ')}) (width 0.5) (layer "${layer}") (net 0 "${net}") (uuid "${uuid()}"))`)
+    .join('\n');
+const rectangle = ([x0, y0]: At, [x1, y1]: At): string => `(pts (xy ${x0} ${y0}) (xy ${x1} ${y0}) (xy ${x1} ${y1}) (xy ${x0} ${y1}))`;
+
+const LAYERS = '(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (5 "F.SilkS" user "F.Silkscreen") (7 "B.SilkS" user "B.Silkscreen") (1 "F.Mask" user) (3 "B.Mask" user) (25 "Edge.Cuts" user) (35 "F.Fab" user))';
+const EDGE = '(gr_rect (start 100 100) (end 140 125) (stroke (width 0.1) (type default)) (fill none) (layer "Edge.Cuts"))';
+
+/** Placa con lo que se le pase. Por nombre en KiCad 10 y por número (como aquí) hasta el 9. */
+export const board = (items: readonly string[], options: { readonly version?: number; readonly edge?: string } = {}): string => {
+  const { version = 20241229, edge = EDGE } = options;
+  const text = items.join('\n');
+  const nets = ['', ...new Set([...text.matchAll(/\(net 0 "([^"]+)"\)/g)].map((m) => m[1] as string))];
+  const byName = version > 20250000;
+  const code = (name: string): number => nets.indexOf(name);
+  const body = text.replace(/\((segment|via)([^\n]*?)\(net 0 "([^"]+)"\)/g, (_, kind: string, rest: string, net: string) => `(${kind}${rest}(net ${byName ? `"${net}"` : code(net)})`).replace(/\(net 0 "([^"]+)"\)/g, (_, net: string) => (byName ? `(net "${net}")` : `(net ${code(net)} "${net}")`));
+  return `(kicad_pcb (version ${version}) (generator "pcbnew") (generator_version "9.0") (general (thickness 1.6)) (paper "A4")\n${LAYERS}\n(setup (pad_to_mask_clearance 0))\n${byName ? '' : nets.map((n, i) => `(net ${i} "${n}")`).join(' ')}\n${body}\n${edge})\n`;
+};
+
+const GROUND_ZONE = (filled: boolean): string =>
+  `(zone (net 0 "GND") (net_name "GND") (layer "B.Cu") (uuid "${uuid()}") (hatch edge 0.5) (connect_pads yes (clearance 0.3)) (min_thickness 0.25) (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon ${rectangle([103, 113], [139, 124])})${filled ? ` (filled_polygon (layer "B.Cu") ${rectangle([103, 113], [139, 124])})` : ''})`;
+
+/** La placa de `DIVIDER`: dos pistas por arriba, tierra por abajo y sus cuatro piezas. */
+export const dividerBoard = (options: { readonly version?: number; readonly edge?: string; readonly filled?: boolean; readonly more?: readonly string[] } = {}): string =>
+  board(
+    [
+      footprint('Battery:Cable', 'BT1', '9V', [105, 110], 0, [{ n: '1', at: [0, 0], net: 'Net-(BT1-+)', name: '+' }, { n: '2', at: [0, 5], net: 'GND', name: '-' }]),
+      footprint('Resistor_THT:R_Axial_DIN0207', 'R1', '1k', [112, 104], 0, [{ n: '1', at: [0, 0], net: 'Net-(BT1-+)' }, { n: '2', at: [10.16, 0], net: '/SALIDA' }]),
+      // Girada: su patilla 2 queda debajo de la 1.
+      footprint('Resistor_THT:R_Axial_DIN0207', 'R2', '2k', [126, 104], 270, [{ n: '1', at: [0, 0], net: '/SALIDA' }, { n: '2', at: [10.16, 0], net: 'GND' }]),
+      footprint('Connector:PinHeader_1x02', 'J1', 'Salida', [134, 104], 0, [{ n: '1', at: [0, 0], net: '/SALIDA', name: 'Pin_1' }, { n: '2', at: [0, 2.54], net: 'GND', name: 'Pin_2' }]),
+      track('Net-(BT1-+)', 'F.Cu', [105, 110], [105, 104], [112, 104]),
+      track('/SALIDA', 'F.Cu', [122.16, 104], [126, 104], [134, 104]),
+      track('GND', 'B.Cu', [134, 106.54], [134, 114]),
+      GROUND_ZONE(options.filled ?? true),
+      `(gr_text "Divisor" (at 115 122 0) (layer "F.SilkS") (uuid "${uuid()}") (effects (font (size 1.5 1.5) (thickness 0.2))))`,
+      ...(options.more ?? []),
+    ],
+    options,
+  );
