@@ -1725,6 +1725,24 @@
           ],
           "additionalProperties": false
         },
+        "report": {
+          "type": "object",
+          "properties": {
+            "objective": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "procedure": {
+              "type": "string",
+              "maxLength": 20000
+            },
+            "conclusions": {
+              "type": "string",
+              "maxLength": 20000
+            }
+          },
+          "additionalProperties": false
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

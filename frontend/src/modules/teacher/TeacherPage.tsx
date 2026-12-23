@@ -95,7 +95,10 @@ export function TeacherPage() {
     const limit = Number(minutes);
     if (isExam && !(limit >= MIN_EXAM_MINUTES && limit <= MAX_EXAM_MINUTES)) return setProblem(t('El tiempo del examen debe estar entre {0} y {1} minutos.', { 0: MIN_EXAM_MINUTES, 1: MAX_EXAM_MINUTES }));
     try {
-      const payload = await encodeTask({ title: title.trim(), instructions, author: author.trim(), project, checks, ...(isExam ? { exam: { minutes: limit, help } } : {}) });
+      // Las conclusiones del profesor no viajan a los alumnos.
+      const start = { ...project };
+      delete start.report;
+      const payload = await encodeTask({ title: title.trim(), instructions, author: author.trim(), project: start, checks, ...(isExam ? { exam: { minutes: limit, help } } : {}) });
       setLink(appUrl(taskHref(payload)));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));

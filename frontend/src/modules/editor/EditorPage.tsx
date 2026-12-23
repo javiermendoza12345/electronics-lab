@@ -69,6 +69,8 @@ const Board3DView = lazy(() => import('./pcb/Board3DView'));
 const CollabDialog = lazy(() => import('../collab/CollabDialog'));
 /** Asistente que arma un circuito desde una descripción: se carga al abrirlo. */
 const AssistantDialog = lazy(() => import('./AssistantDialog'));
+/** Informe de práctica en PDF: se carga al abrirlo. */
+const ReportDialog = lazy(() => import('../report/ReportDialog').then((m) => ({ default: m.ReportDialog })));
 const VersionsDialog = lazy(() => import('../versions/VersionsDialog').then((m) => ({ default: m.VersionsDialog })));
 /** Diseño de placa a dos caras, reglas y materiales: se carga al abrirlo. */
 const PcbStudio = lazy(() => import('./pcb/PcbStudio'));
@@ -150,11 +152,12 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   const session = useCollab(store, currentProject);
   const canvasArea = useRef<HTMLDivElement>(null);
   useSendPresence(session, canvasArea);
-  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | null>(null);
+  const [dialog, setDialog] = useState<'versions' | 'collab' | 'assistant' | 'report' | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const openVersions = useCallback(() => setDialog('versions'), []);
   const openCollab = useCallback(() => setDialog('collab'), []);
   const openAssistant = useCallback(() => setDialog('assistant'), []);
+  const openReport = useCallback(() => setDialog('report'), []);
   const publish = useCallback(() => navigate(galleryShareHref(store.getState().project.id)), [store]);
   const getProject = useCallback(() => currentProject(store.getState()), [store]);
   const circuit = useEditor((s) => s.history.present);
@@ -334,6 +337,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       png: onPng,
       svg: onSvg,
       pcb: onPcb,
+      report: openReport,
       versions: openVersions,
       collaborate: openCollab,
       publish,
@@ -364,10 +368,11 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
         <Suspense fallback={null}>
           {dialog === 'versions' ? <VersionsDialog getProject={getProject} onRestore={store.getState().restore} onClose={closeDialog} /> : null}
           {dialog === 'collab' ? <CollabDialog projectId={store.getState().project.id} onClose={closeDialog} /> : null}
+          {dialog === 'report' ? <ReportDialog onMeasure={() => void run()} onDownload={(bytes) => downloadBytes(bytes, 'application/pdf', '-informe.pdf')} onClose={closeDialog} /> : null}
           {dialog === 'assistant' && !tutorLocked ? <AssistantDialog onClose={closeDialog} /> : null}
         </Suspense>
       ) : null}
-      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onPcb={onPcb} />
+      <Toolbar onAssistant={tutorLocked ? null : openAssistant} onVersions={openVersions} onCollaborate={openCollab} onPublish={publish} onPalette={togglePalette} status={status} onExport={() => void onExport()} onShareLink={onShareLink} onPng={onPng} onSvg={onSvg} onReport={openReport} onPcb={onPcb} />
       <div className="relative flex min-h-0 flex-1">
         <ComponentLibrary />
         <main className="flex min-w-0 flex-1 flex-col">
