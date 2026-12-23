@@ -1,7 +1,7 @@
 import { HEX_FILE, META_FILE, SKETCH_FILE, textHash } from '@elab/arduino';
 import { createCatalog } from '@elab/catalog';
 import { defaultProps, orient, type ComponentDefinition, type PropertyValue } from '@elab/component-sdk';
-import type { Circuit, CodeUnit, ComponentInstance, GridPoint, PlcProgram, Project, SimulationConfig, Wire } from '@elab/schema';
+import type { Circuit, CodeUnit, ComponentInstance, GridPoint, Junction, NetLabel, PlcProgram, Project, SimulationConfig, Wire } from '@elab/schema';
 
 const catalog = createCatalog();
 
@@ -23,6 +23,13 @@ export interface PlaceOptions {
   readonly ref?: string;
 }
 
+/** Primer identificador libre: el prefijo y un número. */
+function freeId(prefix: string, used: readonly { readonly id: string }[]): string {
+  let n = used.length + 1;
+  while (used.some((u) => u.id === `${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
+}
+
 /**
  * Construye esquemas para los tutoriales con la misma estructura que guarda el editor:
  * componentes en la rejilla y cables entre pines con codos ortogonales.
@@ -30,6 +37,8 @@ export interface PlaceOptions {
 export class CircuitBuilder {
   readonly #components: ComponentInstance[] = [];
   readonly #wires: Wire[] = [];
+  readonly #junctions: Junction[] = [];
+  readonly #labels: NetLabel[] = [];
   readonly #counters = new Map<string, number>();
 
   /** Sigue construyendo sobre un esquema existente (soluciones que añaden componentes). */
@@ -37,6 +46,8 @@ export class CircuitBuilder {
     const b = new CircuitBuilder();
     b.#components.push(...circuit.components);
     b.#wires.push(...circuit.wires);
+    b.#junctions.push(...circuit.junctions);
+    b.#labels.push(...circuit.labels);
     for (const c of circuit.components) {
       const prefix = definitionOf(c.typeId).refPrefix;
       const n = Number(c.ref.slice(prefix.length));
@@ -78,9 +89,22 @@ export class CircuitBuilder {
     if (via) points = [...via];
     else if (a.at.x === b.at.x || a.at.y === b.at.y) points = [];
     else points = [{ x: b.at.x, y: a.at.y }];
-    let n = this.#wires.length + 1;
-    while (this.#wires.some((w) => w.id === `w${n}`)) n++;
-    this.#wires.push({ id: `w${n}`, from: a.end, to: b.end, points });
+    this.#wires.push({ id: freeId('w', this.#wires), from: a.end, to: b.end, points });
+    return this;
+  }
+
+  /**
+   * Etiqueta de red al final de un cable corto que sale del pin y termina a (dx, dy) de él.
+   * Los pines con etiquetas del mismo nombre quedan unidos sin dibujar el cable entre ellos.
+   * El nombre se escribe a la derecha del extremo.
+   */
+  label(pin: string, name: string, dx: number, dy: number): this {
+    const { end, at } = this.#pin(pin);
+    const position = { x: at.x + dx, y: at.y + dy };
+    const junctionId = freeId('j', this.#junctions);
+    this.#junctions.push({ id: junctionId, position });
+    this.#wires.push({ id: freeId('w', this.#wires), from: end, to: { junctionId }, points: dx !== 0 && dy !== 0 ? [{ x: at.x, y: position.y }] : [] });
+    this.#labels.push({ id: freeId('l', this.#labels), name, attachedTo: { junctionId }, position });
     return this;
   }
 
@@ -91,7 +115,7 @@ export class CircuitBuilder {
   }
 
   build(): Circuit {
-    return { components: [...this.#components], wires: [...this.#wires], junctions: [], labels: [] };
+    return { components: [...this.#components], wires: [...this.#wires], junctions: [...this.#junctions], labels: [...this.#labels] };
   }
 
   #pin(spec: string): { end: { componentId: string; pinId: string }; at: GridPoint } {
