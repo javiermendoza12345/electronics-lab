@@ -1,12 +1,12 @@
 import { buildNetlist, pinKey, type Diagnostic } from '@elab/netlist';
 import { sourceFile } from '@elab/arduino';
 import type { Circuit, CodeUnit, ComponentInstance, SimulationConfig, WireEnd } from '@elab/schema';
-import { wirePath, type Point } from '../stores/circuit/geometry';
+import { wirePath, type Point, type Rotation } from '../stores/circuit/geometry';
 import { EMPTY_CIRCUIT, addLabel, addWire, nextRef, pinEnd, splitWire, type EditContext } from '../stores/circuit/operations';
 import { boardSpec } from '../stores/boards';
 import { placeParts, type Measure } from './place';
-import type { Recipe } from './recipe';
-import { cellsOf, routeNets, type PinAt } from './route';
+import type { Recipe, RecipePart } from './recipe';
+import { cellsOf, routeNets, type PinAt, type RouteStep } from './route';
 
 /** Circuito dibujado a partir de una receta, listo para insertarlo en un proyecto. */
 export interface BuiltCircuit {
@@ -17,6 +17,14 @@ export interface BuiltCircuit {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+/** Pieza ya colocada, con la posición de cada terminal. */
+export interface DrawnPart {
+  readonly part: RecipePart;
+  readonly position: Point;
+  readonly rotation: Rotation;
+  readonly pins: readonly { readonly id: string; readonly at: Point }[];
+}
+
 export class BuildError extends Error {
   override readonly name = 'BuildError';
 }
@@ -25,6 +33,11 @@ const GROUND_TYPE = 'power.ground';
 
 export function buildCircuit(recipe: Recipe, ctx: EditContext, measure: Measure = (def) => def): BuiltCircuit {
   const placed = placeParts(recipe, measure);
+  return drawCircuit(recipe, ctx, placed, routeNets(placed, recipe.nets.map((n) => n.name)));
+}
+
+/** Dibuja una receta con las piezas ya colocadas y sus cables ya trazados. */
+export function drawCircuit(recipe: Recipe, ctx: EditContext, placed: readonly DrawnPart[], steps: readonly RouteStep[]): BuiltCircuit {
   const ids = new Map<string, string>();
   const components = placed.map((p): ComponentInstance => {
     const id = ctx.newId();
@@ -37,7 +50,7 @@ export function buildCircuit(recipe: Recipe, ctx: EditContext, measure: Measure 
   /** Cables de cada conexión, para encontrar dónde engancha el siguiente. */
   const wiresOf = new Map<string, Set<string>>();
 
-  for (const step of routeNets(placed, recipe.nets.map((n) => n.name))) {
+  for (const step of steps) {
     if (step.kind === 'label') circuit = addLabel(circuit, ctx, end(step.pin), step.net).circuit;
     else if (step.kind === 'ground') {
       const at = step.path.at(-1) ?? step.pin.at;

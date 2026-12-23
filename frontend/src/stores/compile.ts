@@ -51,7 +51,7 @@ export async function compileBoard(store: EditorStore, boardId: string): Promise
   const done = await compile(store, boardId, false);
   if (done?.result.ok) {
     const now = boardProgram(store.getState().project, boardId);
-    store.getState().setCode(compiledUnit(boardId, now.sketch, done.sketch, done.result.hex));
+    store.getState().setCode(compiledUnit(boardId, now.sketch, done.sketch, done.result.hex, now.blocks));
   }
   return done?.result ?? null;
 }

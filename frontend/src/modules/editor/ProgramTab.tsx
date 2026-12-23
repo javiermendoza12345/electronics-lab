@@ -1,13 +1,18 @@
 import { HexError, parseIntelHex, type BoardSpec } from '@elab/arduino';
-import { Bug, Download, Hammer, Upload } from 'lucide-react';
+import { Blocks, Bug, Code, Download, Hammer, Maximize2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { examplesFor } from '../../app/board-examples';
+import { blocksExamples } from '../../blocks/examples';
+import { generateSketch } from '../../blocks/generate';
+import { parseBlocks, type BlocksFile } from '../../blocks/state';
 import { t } from '../../app/i18n';
 import type { CodeDiagnostic } from '../../components/CodeEditor';
 import { CodeEditor } from '../../components/LazyCodeEditor';
 import { downloadText } from '../../storage';
+import { blocksUnit, blocksWouldReplaceCode, leaveBlocksUnit, savedWorkspace } from '../../stores/blocks-program';
 import { STAGE_LABEL, compileBoard, useBoardCompile, type BoardCompile } from '../../stores/compile';
 import { boardProgram, exampleUnit, hexFileUnit, programIsStale, sketchUnit, sourceFile, textHash, type BoardProgram } from '../../stores/programs';
+import { BlocksPane } from './BlocksPane';
 import { BoardUpload } from './BoardUpload';
 import { DebugPanel } from './DebugPanel';
 import { useEditor, useEditorStore } from './editor-context';
@@ -34,6 +39,10 @@ export function ProgramTab({ boardId, boardRef, board, controls }: TabProps) {
   const compile = useBoardCompile(boardId);
   // Los errores se refieren al texto que se compiló: si ha cambiado, se ocultan.
   const current = compile?.status === 'done' && compile.sketchHash === textHash(program.sketch);
+  const file = useMemo(() => (board.language === 'arduino' ? parseBlocks(program.blocks) : null), [board.language, program.blocks]);
+  // El depurador va línea a línea por el código, también si salió de unos bloques.
+  const blocks = file?.active && !debugging ? file : null;
+  const [expanded, setExpanded] = useState(false);
   const halt = debugging && frame?.halt?.componentId === boardId ? frame.halt : null;
 
   return (
@@ -42,19 +51,23 @@ export function ProgramTab({ boardId, boardRef, board, controls }: TabProps) {
         {debugging ? (
           <DebugPanel boardId={boardId} halt={halt} time={frame?.time ?? null} controls={controls} />
         ) : (
-          <ProgramTools boardId={boardId} boardRef={boardRef} board={board} controls={controls} program={program} compile={compile} current={current} />
+          <ProgramTools boardId={boardId} boardRef={boardRef} board={board} controls={controls} program={program} compile={compile} current={current} blocks={blocks} onExpand={() => setExpanded(true)} />
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <CodeEditor
-          label={t('Código de {0} ({1})', { 0: boardRef, 1: sourceFile(board) })}
-          language={board.language === 'micropython' ? 'python' : 'cpp'}
-          value={program.sketch}
-          diagnostics={current ? editorDiagnostics(compile) : NO_DIAGNOSTICS}
-          readOnly={debugging}
-          debug={{ breakpoints, onBreakpoints: (lines) => controls.setBreakpoints(boardId, lines), line: halt?.line ?? null }}
-          onChange={(sketch) => store.getState().setCode(sketchUnit(boardId, boardProgram(store.getState().project, boardId, board.language), sketch))}
-        />
+        {blocks ? (
+          <BlocksPane boardId={boardId} boardRef={boardRef} board={board} controls={controls} blocks={blocks} sketch={program.sketch} diagnostics={current ? editorDiagnostics(compile) : NO_DIAGNOSTICS} expanded={expanded} onExpanded={setExpanded} />
+        ) : (
+            <CodeEditor
+              label={t('Código de {0} ({1})', { 0: boardRef, 1: sourceFile(board) })}
+              language={board.language === 'micropython' ? 'python' : 'cpp'}
+              value={program.sketch}
+              diagnostics={current ? editorDiagnostics(compile) : NO_DIAGNOSTICS}
+              readOnly={debugging}
+              debug={{ breakpoints, onBreakpoints: (lines) => controls.setBreakpoints(boardId, lines), line: halt?.line ?? null }}
+              onChange={(sketch) => store.getState().setCode(sketchUnit(boardId, boardProgram(store.getState().project, boardId, board.language), sketch))}
+            />
+        )}
       </div>
     </div>
   );
@@ -64,11 +77,15 @@ interface ToolsProps extends TabProps {
   readonly program: BoardProgram;
   readonly compile: BoardCompile | undefined;
   readonly current: boolean;
+  /** Programa de bloques, si se está programando con ellos. */
+  readonly blocks: BlocksFile | null;
+  readonly onExpand: () => void;
 }
 
 /** Columna de herramientas cuando no se está depurando. */
 function ProgramTools(props: ToolsProps) {
   const { boardId, boardRef, board, controls, program, compile, current } = props;
+  const store = useEditorStore();
   const live = useEditor((s) => s.live.status);
   const compiling = compile?.status === 'compiling';
   const busy = live === 'running' || live === 'loading';
@@ -90,7 +107,7 @@ function ProgramTools(props: ToolsProps) {
         <p data-testid="program-status" className="text-slate-700">
           {t('Este programa es main.py: la placa lo ejecuta al arrancar. Si lo cambias, detén la simulación y vuelve a ejecutarla.')}
         </p>
-        <ExamplePicker boardId={boardId} boardRef={boardRef} board={board} />
+        <ExamplePicker boardRef={boardRef} examples={examplesFor(board)} onLoad={(e) => store.getState().setCode(exampleUnit(boardId, e, board.language))} />
         <div className="flex gap-1">
           <button type="button" onClick={() => downloadText('main.py', program.sketch, 'text/x-python')} className={SMALL_BUTTON}>
             <Download size={12} /> {t('Descargar main.py')}
@@ -108,7 +125,7 @@ function ProgramTools(props: ToolsProps) {
   return <ArduinoTools {...props} current={current} debug={debug} />;
 }
 
-function ArduinoTools({ boardId, boardRef, board, program, compile, current, debug }: ToolsProps & { readonly debug: ReactNode }) {
+function ArduinoTools({ boardId, boardRef, board, program, compile, current, blocks, onExpand, debug }: ToolsProps & { readonly debug: ReactNode }) {
   const store = useEditorStore();
   const setCode = useEditor((s) => s.setCode);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -133,6 +150,8 @@ function ArduinoTools({ boardId, boardRef, board, program, compile, current, deb
 
   return (
     <>
+        <ModeSwitch boardId={boardId} program={program} blocks={blocks !== null} onBlocks={onExpand} />
+        {blocks ? <BlocksTools blocks={blocks} onExpand={onExpand} /> : null}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -147,7 +166,7 @@ function ArduinoTools({ boardId, boardRef, board, program, compile, current, deb
           {compiling ? <span className="text-slate-500">{STAGE_LABEL[compile.stage]}</span> : null}
         </div>
         <p data-testid="program-status" className={program.hex ? 'text-slate-700' : 'text-amber-800'}>
-          {programStatus(program)}
+          {programStatus(program, blocks !== null)}
         </p>
         <CompileReport compile={compile} current={current} board={board} />
         {programIsStale(program) && !compiling ? (
@@ -160,7 +179,19 @@ function ArduinoTools({ boardId, boardRef, board, program, compile, current, deb
             {fileError}
           </p>
         ) : null}
-        <ExamplePicker boardId={boardId} boardRef={boardRef} board={board} onLoad={() => setFileError(null)} />
+        {blocks ? (
+          <ExamplePicker key="blocks" boardRef={boardRef} examples={blocksExamples(board)} onLoad={(e) => setCode(blocksUnit(boardId, program, e.workspace))} />
+        ) : (
+          <ExamplePicker
+            key="code"
+            boardRef={boardRef}
+            examples={examplesFor(board)}
+            onLoad={(e) => {
+              setFileError(null);
+              setCode(exampleUnit(boardId, e, board.language, program.blocks));
+            }}
+          />
+        )}
         <div className="flex gap-1">
           <button type="button" onClick={() => fileRef.current?.click()} className={SMALL_BUTTON}>
             <Upload size={12} /> {t('Cargar .hex')}
@@ -182,10 +213,78 @@ function ArduinoTools({ boardId, boardRef, board, program, compile, current, deb
   );
 }
 
-/** Lista de ejemplos de la placa; cargar uno reemplaza su código. */
-function ExamplePicker({ boardId, boardRef, board, onLoad }: Pick<TabProps, 'boardId' | 'boardRef' | 'board'> & { readonly onLoad?: () => void }) {
+/** Elige entre escribir el código o hacerlo con bloques, en las placas que se programan en Arduino. */
+function ModeSwitch({ boardId, program, blocks, onBlocks }: { readonly boardId: string; readonly program: BoardProgram; readonly blocks: boolean; readonly onBlocks: () => void }) {
   const setCode = useEditor((s) => s.setCode);
-  const examples = useMemo(() => examplesFor(board), [board]);
+  const [asking, setAsking] = useState(false);
+  const enter = () => {
+    setAsking(false);
+    setCode(blocksUnit(boardId, program, savedWorkspace(program)));
+    onBlocks();
+  };
+  const option = (on: boolean) => `flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 font-medium ${on ? 'bg-surface text-blue-800 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+  return (
+    <>
+      <fieldset className="flex gap-0.5 rounded-md bg-slate-100 p-0.5" aria-label={t('Forma de programar')}>
+        <button type="button" aria-pressed={!blocks} className={option(!blocks)} onClick={() => (blocks ? setCode(leaveBlocksUnit(boardId, program)) : setAsking(false))}>
+          <Code size={12} /> {t('Código')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={blocks}
+          className={option(blocks)}
+          onClick={() => {
+            if (blocks) return;
+            if (blocksWouldReplaceCode(program)) setAsking(true);
+            else enter();
+          }}
+        >
+          <Blocks size={12} /> {t('Bloques')}
+        </button>
+      </fieldset>
+      {asking && !blocks ? (
+        <div role="alert" className="rounded bg-amber-50 px-2 py-1 text-amber-800">
+          <p>{t('El código escrito a mano no se puede convertir en bloques: los bloques lo sustituirán. Si lo quieres conservar, descárgalo antes.')}</p>
+          <div className="mt-1 flex gap-1">
+            <button type="button" className={SMALL_BUTTON} onClick={enter}>
+              {t('Sustituir el código')}
+            </button>
+            <button type="button" className={SMALL_BUTTON} onClick={() => setAsking(false)}>
+              {t('Cancelar')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function BlocksTools({ blocks, onExpand }: { readonly blocks: BlocksFile; readonly onExpand: () => void }) {
+  const warnings = useMemo(() => generateSketch(blocks.workspace).warnings, [blocks.workspace]);
+  return (
+    <>
+      <button type="button" onClick={onExpand} className={`${SMALL_BUTTON} justify-center`}>
+        <Maximize2 size={12} /> {t('Ampliar los bloques')}
+      </button>
+      {warnings.length > 0 ? (
+        <ul role="note" data-testid="blocks-warnings" className="space-y-1 rounded bg-amber-50 px-2 py-1 text-amber-800">
+          {warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+interface PickerProps<E> {
+  readonly boardRef: string;
+  readonly examples: readonly E[];
+  readonly onLoad: (example: E) => void;
+}
+
+/** Lista de ejemplos de la placa; cargar uno reemplaza su programa. */
+function ExamplePicker<E extends { readonly id: string; readonly name: string; readonly summary: string }>({ boardRef, examples, onLoad }: PickerProps<E>) {
   const [example, setExample] = useState(examples[0]?.id ?? '');
   const chosen = examples.find((e) => e.id === example);
   return (
@@ -205,9 +304,7 @@ function ExamplePicker({ boardId, boardRef, board, onLoad }: Pick<TabProps, 'boa
             type="button"
             disabled={!chosen}
             onClick={() => {
-              if (!chosen) return;
-              onLoad?.();
-              setCode(exampleUnit(boardId, chosen, board.language));
+              if (chosen) onLoad(chosen);
             }}
             className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-sm hover:bg-slate-50"
           >
@@ -279,9 +376,11 @@ function CompileReport({ compile, current, board }: { readonly compile: BoardCom
   );
 }
 
-function programStatus(program: ReturnType<typeof boardProgram>): string {
+function programStatus(program: BoardProgram, blocks: boolean): string {
+  if (program.hex === null && blocks) return t('Sin programa todavía: junta los bloques y pulsa «Compilar» o inicia la simulación.');
   if (program.hex === null) return t('Sin programa: escribe el código y pulsa «Compilar», elige un ejemplo o carga un .hex.');
   if (program.origin?.kind === 'example') return t('Programa cargado: ejemplo «{0}».', { 0: program.origin.name });
+  if (program.origin?.kind === 'compiled' && blocks) return t('Programa cargado: compilado de los bloques.');
   if (program.origin?.kind === 'compiled') return t('Programa cargado: compilado del código.');
   return t('Programa cargado: {0}.', { 0: program.origin?.name ?? 'archivo .hex' });
 }

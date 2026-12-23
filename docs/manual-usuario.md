@@ -237,6 +237,23 @@ arreglo en el mismo chat. El tutor avisa además de lo que se montaría pero no 
 un LED sin resistencia. La aplicación no envía nada, y la IA puede equivocarse: revisa el resultado.
 Durante un examen sin ayudas el asistente está desactivado.
 
+### Crear un circuito desde una tabla de verdad
+
+Pulsa el botón de la **cuadrícula con una marca** de la barra superior (o búscalo en Ctrl+K):
+
+1. Elige un ejemplo o el número de **entradas** (de 2 a 4) y añade hasta 8 salidas. Los nombres se pueden cambiar.
+2. Pulsa cada salida para ponerla a 0, a 1 o a **X** (una combinación que no importa). También puedes
+   pulsar las celdas del mapa.
+3. El **mapa de Karnaugh** rodea los grupos con los colores de la lista, que dice qué término da cada uno.
+   Debajo queda la ecuación más corta.
+4. En **Compuertas** elige con cuáles montarlo: AND, OR y NOT agrupando unos o ceros, solo NAND o solo NOR.
+   El número entre paréntesis es cuántas hacen falta. Las salidas comparten las que coinciden.
+
+**Añadir al circuito** lo dibuja con entradas lógicas y sondas que llevan los nombres de la tabla. Pulsa
+**Simular** para comprobar que su tabla de verdad es la que has escrito; ahí las entradas salen por orden
+alfabético. Durante un examen sin ayudas está
+desactivado.
+
 ### Tutor: ¿por qué no funciona?
 
 ![El tutor explica por qué el relé no se activa](img/tutor.png)
@@ -299,8 +316,8 @@ de verdad (avr8js), ciclo a ciclo, y su salida se resuelve junto al resto del ci
 
 Las pestañas del panel inferior son:
 
-- **Programa U1:** escribe tu código y pulsa **Compilar**, elige un **Ejemplo** y pulsa
-  **Cargar**, o usa **Cargar .hex**. **Descargar .ino** guarda el código fuente.
+- **Programa U1:** escribe tu código (o [prográmalo con bloques](#programar-con-bloques)) y pulsa
+  **Compilar**, elige un **Ejemplo** y pulsa **Cargar**, o usa **Cargar .hex**. **Descargar .ino** guarda el código fuente.
 - **Monitor serie U1:** lo que el programa envía con `Serial.print`, y una caja para enviarle
   texto.
 - **Mandos:** pulsadores, interruptores, potenciómetros y sensores que puedes accionar mientras
@@ -350,6 +367,33 @@ servidor. La primera vez descarga unos 6 MB; desde entonces funciona sin conexi�
 
 ¿Ya tienes el programa compilado en el Arduino IDE? Usa **Programa → Exportar binario
 compilado** y carga en **Cargar .hex** el archivo que **no** termina en `with_bootloader`.
+
+### Programar con bloques
+
+En la pestaña **Programa** de un Arduino Uno, un Nano o un ATtiny85, pulsa **Bloques**. Se abre a
+toda la ventana: a la izquierda arrastras bloques, como en Scratch, y a la derecha ves el código
+Arduino que generan.
+
+![Programar con bloques: a la derecha, el código que generan](img/bloques.png)
+
+1. Lo que metas en **al encender la placa** se hace una vez (`setup()`); lo de **por siempre** se
+   repite sin parar (`loop()`). Un bloque suelto, sin encajar, se ve apagado y no hace nada.
+2. Pulsa **Probar en el circuito**: compila el programa y lo ejecuta con tus piezas.
+3. **Volver al circuito** deja los bloques en el panel inferior, y **Ampliar los bloques** los
+   vuelve a abrir. En **Ejemplo** hay ocho programas ya hechos.
+
+- `pinMode`, `Serial.begin` y las bibliotecas se añaden solos según los bloques que uses.
+- Las variables no necesitan tipo: se elige `bool`, `long` o `float` según lo que guardes en ellas.
+- Si un pin se usa para dos cosas incompatibles, sale un aviso junto a los bloques.
+- **Contar con…** cuenta hacia atrás solo si los dos límites son números escritos en el bloque.
+- El engranaje de **si** añade casos, y el de una función, parámetros.
+- Los bloques se guardan con el proyecto y van en los enlaces y las copias. Si dos personas editan a
+  la vez los mismos bloques, queda el último cambio.
+
+Con **Código** sigues a mano a partir de lo generado. Los bloques se conservan, pero el camino
+contrario no existe: si cambias el código, al volver a **Bloques** se sustituye (antes te avisa).
+**Depurar** va línea a línea por el código generado. El ATtiny85 no tiene los bloques de servo, DHT,
+pantallas y puerto serie, y la Pico y el ESP32 se programan solo con MicroPython.
 
 ### ATtiny85, Raspberry Pi Pico y ESP32
 
@@ -429,7 +473,7 @@ La pestaña **Analizador lógico U1** dibuja los niveles de los pines de la plac
 ## 7. Electrónica digital
 
 Monta el circuito con compuertas (AND, OR, NOT, NAND, NOR, XOR…), biestables (D, T, JK, SR),
-el contador de 4 bits, **Entradas lógicas**, **Relojes**, **Sondas lógicas** y el
+el contador de 4 bits, multiplexores, decodificadores, el sumador de 4 bits, **Entradas lógicas**, **Relojes**, **Sondas lógicas** y el
 **Visualizador hexadecimal**. Elige el análisis **Digital: cronograma y tabla de verdad** y
 pulsa **Simular**.
 
@@ -483,12 +527,12 @@ La tabla **Variables** asigna a cada nombre su tipo y su dirección (`%IX0.0` en
 
 ![Lista de tutoriales de la Academia](img/academia-lista.png)
 
-29 tutoriales en tres niveles:
+30 tutoriales en tres niveles:
 
 - **Principiante:** introducción, tensión, corriente y resistencia, ley de Ohm, serie,
   paralelo, multímetro, protoboard y LED.
 - **Intermedio:** condensadores, bobinas, diodos, transistores, electrónica digital, Arduino,
-  sensores, actuadores y comunicación serie.
+  sensores, actuadores, comunicación serie y de la tabla de verdad al circuito.
 - **Avanzado:** electrónica analógica, amplificadores operacionales, ADC y DAC, PWM,
   I2C/SPI/UART, programación avanzada, PLC, Ladder, automatización industrial y sistemas de
   control.
@@ -592,6 +636,8 @@ El botón de tema alterna **claro → oscuro → sistema**:
 - **Guardar imagen** genera una **imagen PNG** de la vista actual o un **dibujo SVG** del
   esquema, para informes y presentaciones. También saca la **placa de circuito impreso**: PDF a
   tamaño real para calcar, Gerber para fabricarla, vista 3D y [proyecto de KiCad](#kicad).
+- **Montar en protoboard, cable por cable** (en el mismo menú) te guía para armar el circuito de
+  verdad. Ver [montaje en protoboard](#montaje-en-protoboard).
 - **Diseñar la placa** (en el mismo menú) abre la ventana de diseño:
   - **Una o dos caras.** A dos caras, el autoenrutador traza las pistas con vías; el **plano de
     tierra** rellena la cara de abajo y une todas las tierras.
@@ -605,6 +651,42 @@ El botón de tema alterna **claro → oscuro → sistema**:
   pestaña del navegador a la vez. Si el mismo proyecto está abierto en dos y lo cambias en una,
   la otra muestra un aviso y **deja de guardar** para no borrar tus cambios: elige **Usar la otra
   versión** o **Conservar esta versión**. Si solo cambió el nombre, se actualiza sin preguntar.
+
+### Montaje en protoboard
+
+Elige **Guardar imagen → Montar en protoboard, cable por cable**. La aplicación reparte tu circuito
+en una protoboard real de 400 u 830 puntos (o en varias, si es grande) y te da un paso por pieza y
+por cable, con los agujeros exactos: «La patilla larga (+) en c5 y la corta en c6».
+
+- El orden es el de un montaje a mano: integrados, cables cortos, piezas de la más baja a la más alta,
+  módulos y Arduino, repaso sin tensión y, al final, la alimentación.
+- Pulsa **Hecho, siguiente** o las flechas ← y → del teclado. El avance se guarda en el navegador,
+  así que puedes dejarlo a medias; si cambias el circuito, los pasos empiezan de nuevo.
+- **Acercar al paso** amplía la zona donde trabajas y **Ver terminado** enseña el montaje completo.
+- Las compuertas, biestables y contadores se convierten en chips reales (74HC08, CD4013…) con su
+  alimentación. Cada entrada lógica es un cable que cambias del raíl + al − para poner 1 o 0.
+- La colocación es propia de la guía: usa las medidas de las piezas reales y no la posición del
+  esquema, aunque hayas dibujado una protoboard en él.
+- Relés, motores, sensores en módulo, pantallas y placas quedan fuera, unidos con cables.
+- No montes nunca en una protoboard un circuito conectado a la red eléctrica. La guía avisa si alguna
+  fuente pasa de 42 V.
+
+### Informe de práctica en PDF
+
+**Guardar imagen → Informe de práctica (PDF)** prepara un informe en hojas A4 listo para
+entregar. A la izquierda se rellena y a la derecha se ve cada hoja tal como saldrá.
+
+- **Qué lleva.** Autor, asignatura, profesor y fecha; objetivo; esquema y lista de materiales;
+  procedimiento; programa de la placa, si hay; mediciones; gráficas; avisos de la simulación y
+  conclusiones. Las secciones que dejes vacías no salen, salvo las conclusiones, que dejan
+  renglones para escribirlas a mano.
+- **Mediciones y gráficas.** Salen del último análisis del circuito tal como está. Si no hay, o si
+  has cambiado el circuito, pulsa **Medir el circuito**. En un transitorio o una respuesta en
+  frecuencia eliges qué señales aparecen; en digital van la tabla de verdad y el cronograma.
+- **En tiempo real** se incluyen las lecturas de un instante: abre el informe con el circuito en
+  marcha o en pausa, y pulsa **Tomar las lecturas de ahora** para actualizarlas. No lleva gráficas.
+- **Dónde se guarda.** El objetivo, el procedimiento y las conclusiones van con el proyecto,
+  también si lo compartes. Tu nombre, asignatura y profesor se quedan en este navegador.
 
 ### KiCad
 

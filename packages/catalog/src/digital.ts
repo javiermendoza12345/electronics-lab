@@ -6,13 +6,13 @@ import { line, text } from './shapes.js';
  * la OR, «=1» de la XOR). Los simula el motor digital por eventos con lógica 0/1/X/Z.
  */
 
-const digital = (element: string, extra: Record<string, unknown> = {}) => ({ digital: { kind: 'digital', element, ...extra } }) as const;
+export const digital = (element: string, extra: Record<string, unknown> = {}) => ({ digital: { kind: 'digital', element, ...extra } }) as const;
 
-const input = (id: string, x: number, y: number, label = id): PinDef => ({ id, label, kind: 'digital-in', position: { x, y } });
-const output = (id: string, x: number, y: number, label = id): PinDef => ({ id, label, kind: 'digital-out', position: { x, y } });
+export const input = (id: string, x: number, y: number, label = id): PinDef => ({ id, label, kind: 'digital-in', position: { x, y } });
+export const output = (id: string, x: number, y: number, label = id): PinDef => ({ id, label, kind: 'digital-out', position: { x, y } });
 
 /** Entradas obligatorias (al aire serían X); dos salidas no pueden ir a la misma red. */
-function rules(required: readonly string[], optional: readonly string[], outputs: readonly string[]): ConnectionRule[] {
+export function rules(required: readonly string[], optional: readonly string[], outputs: readonly string[]): ConnectionRule[] {
   return [
     ...required.map((pinId) => ({ pinId, required: true })),
     ...optional.map((pinId) => ({ pinId, optional: true })),

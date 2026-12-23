@@ -16,13 +16,13 @@ const PAD = { left: 70, right: 12, top: 6, bottom: 24 };
 const COLORS = { line: '#047857', unknown: '#dc2626', z: '#7c3aed', grid: '#e2e8f0', text: '#334155', bus: '#2563eb' };
 
 /** Instantes de cambio de una señal (de un bit o de cualquiera de los bits de un bus). */
-function changes(signal: DigitalSignal, waves: Readonly<Record<string, Wave>>): number[] {
+export function changes(signal: DigitalSignal, waves: Readonly<Record<string, Wave>>): number[] {
   const set = new Set<number>([0]);
   for (const net of signal.nets) if (net) for (const t of waves[net]?.t ?? []) set.add(t);
   return [...set].sort((a, b) => a - b);
 }
 
-function busText(signal: DigitalSignal, waves: Readonly<Record<string, Wave>>, t: number): string {
+export function busText(signal: DigitalSignal, waves: Readonly<Record<string, Wave>>, t: number): string {
   const v = busValue(signal.nets.map((n) => (n ? valueAt(waves[n], t) : LX)));
   return v === null ? 'X' : v.toString(16).toUpperCase();
 }
