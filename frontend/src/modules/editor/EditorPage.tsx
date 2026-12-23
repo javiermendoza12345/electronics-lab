@@ -19,7 +19,7 @@ import { instrumentReadings, netVoltages, opDiodeCurrents, probeReadings } from 
 import { adviceMarks, useAdvice } from './AdvicePanel';
 import { encodeShare, shareUrl, withoutBoard } from '../../app/share';
 import { createEditorStore, currentProject, type EditorStore } from '../../stores/editor-store';
-import { buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
+import { batteryCharges, buildArtLive, opIndicator, transientTraces, useLiveTraces } from './art-live';
 import { CircuitCanvas, GRID_PX, type LiveOverlayState } from './CircuitCanvas';
 import { circuitSvg, downloadUrl, stagePng } from './export-image';
 import { gerberZip } from './pcb/gerber';
@@ -231,6 +231,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       indicators: (id) => (liveFrame ? liveFrame.indicators[id] : op ? opIndicator(op.circuit, op.result, id) : undefined),
       traces: liveFrame ? liveTraces : op ? transientTraces(op.circuit, op.result) : new Map(),
       devices: liveFrame?.devices,
+      charges: liveFrame ? batteryCharges({ frame: liveFrame }) : op ? batteryCharges(op) : undefined,
     });
   }, [overlay, readings, liveFrame, output, fresh, liveTraces]);
   // Un fusible fundido se dibuja con el hilo roto.

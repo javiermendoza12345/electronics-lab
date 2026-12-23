@@ -26,6 +26,7 @@ export function conductingEdges(circuit: AnalogCircuit): Edge[] {
         add(e, e.a, e.b);
         break;
       case 'V':
+      case 'T':
       case 'I':
         add(e, e.p, e.n);
         break;
@@ -57,6 +58,7 @@ export function conductingEdges(circuit: AnalogCircuit): Edge[] {
         for (const n of e.nodes.slice(1)) add(e, e.nodes[0] ?? n, n);
         break;
       case 'C':
+      case 'F':
         break;
     }
   }

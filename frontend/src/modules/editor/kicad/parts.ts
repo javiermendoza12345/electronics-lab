@@ -36,6 +36,10 @@ const NUMBERS: Readonly<Record<string, Record<string, string>>> = {
   'semiconductor.pnp': byOrder('E', 'B', 'C'),
   'semiconductor.nmos': byOrder('S', 'G', 'D'),
   'semiconductor.pmos': byOrder('D', 'G', 'S'),
+  'semiconductor.thyristor': byOrder('K', 'G', 'A'),
+  'semiconductor.triac': byOrder('MT1', 'G', 'MT2'),
+  'semiconductor.optocoupler': byOrder('A', 'K', 'E', 'C'),
+  'semiconductor.optotriac': { A: '1', K: '2', T1: '4', T2: '6' },
   'power.regulator-7805': byOrder('IN', 'GND', 'OUT'),
   'power.regulator-lm317': byOrder('ADJ', 'OUT', 'IN'),
   'analog.opamp': { 'IN-': '2', 'IN+': '3', 'V-': '4', OUT: '6', 'V+': '7' },
@@ -49,6 +53,9 @@ const NUMBERS: Readonly<Record<string, Record<string, string>>> = {
 const TO220: Readonly<Record<string, Record<string, string>>> = {
   TIP31C: byOrder('B', 'C', 'E'),
   IRLZ44N: byOrder('G', 'D', 'S'),
+  BT151: byOrder('K', 'A', 'G'),
+  BT136: byOrder('MT1', 'MT2', 'G'),
+  BTA16: byOrder('MT1', 'MT2', 'G'),
 };
 
 /** Número de patilla de cada pin del símbolo. */

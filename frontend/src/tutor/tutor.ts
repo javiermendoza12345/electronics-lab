@@ -151,7 +151,7 @@ export function diagnose(input: TutorInput): TutorReport {
 /** Terminales que es normal dejar sin usar: el contacto del relé que no hace falta. */
 const SPARE_PINS = new Set(['NC', 'NA', 'NO']);
 
-const SOURCE_KINDS = new Set(['VDC', 'VSIN', 'IDC', 'MCU', 'FGEN', 'AMANT', 'FMANT']);
+const SOURCE_KINDS = new Set(['VDC', 'VSIN', 'IDC', 'BATTERY', 'SOLAR', 'MCU', 'FGEN', 'AMANT', 'FMANT']);
 
 function structureFindings(ctx: Ctx): Finding[] {
   const out: Finding[] = [];
@@ -279,7 +279,8 @@ function shortedSources(ctx: Ctx): Finding[] {
   const seen = new Map<string, { id: string; volts: number }>();
   for (const c of ctx.netlist.components) {
     const board = boardSpec(c.typeId) !== null;
-    if (c.typeId !== 'power.dc-voltage' && !board) continue;
+    const cell = c.typeId === 'power.battery' || c.typeId === 'power.solar-panel';
+    if (c.typeId !== 'power.dc-voltage' && !cell && !board) continue;
     const pairs = board ? BOARD_SUPPLIES.map(([pin, v]) => ({ p: ctx.net(c.id, pin), n: GROUND, v })) : [{ p: ctx.net(c.id, '+'), n: ctx.net(c.id, '-'), v: Number(c.props['voltage'] ?? 0) }];
     for (const { p, n, v } of pairs) {
       if (p === undefined || n === undefined) continue;
@@ -295,6 +296,8 @@ function shortedSources(ctx: Ctx): Finding[] {
         });
         continue;
       }
+      // Baterías y paneles tienen resistencia interna: en paralelo con otra fuente se cargan, que es lo normal.
+      if (cell) continue;
       const key = p < n ? `${p}|${n}` : `${n}|${p}`;
       const signed = p < n ? v : -v;
       const other = seen.get(key);
@@ -318,7 +321,7 @@ function shortedSources(ctx: Ctx): Finding[] {
 /** Un amperímetro tiene resistencia casi nula: en paralelo con una fuente es un cortocircuito. */
 function ammetersAcrossSources(ctx: Ctx): Finding[] {
   const isAmmeter = (c: ComponentInstance): boolean => c.typeId === 'instrument.ammeter' || (c.typeId === 'instrument.multimeter' && String(c.props['mode'] ?? '').startsWith('A'));
-  const sources = ctx.netlist.components.filter((c) => c.typeId === 'power.dc-voltage');
+  const sources = ctx.netlist.components.filter((c) => c.typeId === 'power.dc-voltage' || c.typeId === 'power.battery');
   return ctx.netlist.components.filter(isAmmeter).flatMap((a): Finding[] => {
     const [p, n] = [ctx.net(a.id, '+'), ctx.net(a.id, '-')];
     if (p === undefined || n === undefined || p === n) return [];

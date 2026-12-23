@@ -44,9 +44,10 @@ const num = (v: number): string => {
 
 /**
  * Netlist completa del circuito. Con `saveOnly`, ngspice guarda solo lo que lee
- * {@link fromSpice}: importa en los transitorios de millones de puntos.
+ * {@link fromSpice}: importa en los transitorios de millones de puntos. `guess` son las
+ * tensiones desde las que se busca el punto de operación.
  */
-export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Electronics Lab', saveOnly = false): SpiceDeck {
+export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Electronics Lab', saveOnly = false, guess: ReadonlyMap<string, number> | null = null): SpiceDeck {
   const spiceName = new Map<string, string>([[GROUND, '0']]);
   const nodeOf = new Map<string, string>([['0', GROUND]]);
   for (const id of circuit.nodes) {
@@ -68,11 +69,12 @@ export function toSpice(circuit: AnalogCircuit, analysis: Analysis, title = 'Ele
     const model = modelLine(e, windingDiodes.has(original));
     if (model) models.set(model[0], model[1]);
     if (e.kind === 'X') models.set(`x:${e.subckt}`, e.definition);
-    if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
+    if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA' || e.kind === 'T') branchOf.set(`${e.name.toLowerCase()}#branch`, e.name);
     if (e.kind === 'XF') branchOf.set(`v${e.name.toLowerCase()}_s#branch`, e.name);
   }
   lines.push(...models.values());
   circuit.nodes.forEach((id, i) => lines.push(`R__gmin${i + 1} ${node(id)} 0 ${num(GMIN_RESISTANCE)}`));
+  if (analysis.kind !== 'tran') for (const [id, volts] of guess ?? []) lines.push(`.nodeset v(${node(id)})=${num(volts)}`);
   if (saveOnly) {
     for (const name of nodeOf.keys()) if (name !== '0') lines.push(`.save v(${name})`);
     for (const branch of branchOf.keys()) lines.push(`.save i(${branch.replace('#branch', '')})`);
@@ -115,7 +117,7 @@ function linksByNode(elements: readonly Element[]): ReadonlyMap<string, NodeLink
   };
   for (const e of elements) {
     if (e.kind === 'R' || e.kind === 'L' || e.kind === 'G') join(e.a, e.b);
-    else if (e.kind === 'V') join(e.p, e.n);
+    else if (e.kind === 'V' || e.kind === 'T') join(e.p, e.n);
     else if (e.kind === 'D') [e.a, e.k].forEach((id) => at(id).diodes.push(e));
     else if (e.kind === 'C') [e.a, e.b].forEach((id) => (at(id).capacitor = true));
   }
@@ -213,6 +215,14 @@ function waveSourceLines(e: Extract<Element, { kind: 'V' }>, w: NonNullable<Extr
   return [`${e.name} ${node(e.p)} ${mid} DC 0${ac}`, `B${e.name}_fg ${mid} ${node(e.n)} V=${num(w.offset)}+${num(w.amplitude)}*sin(${phase})`].join('\n');
 }
 
+/** Tabla lineal a trozos como suma de rampas, la misma función que tableEval del solver MNA. */
+function tableExpression(e: Extract<Element, { kind: 'T' }>, node: (id: string) => string): string {
+  const x = `v(${node(e.cp)},${node(e.cn)})`;
+  const slopes = e.points.slice(1).map(([x1, y1], i) => (y1 - (e.points[i]?.[1] ?? 0)) / (x1 - (e.points[i]?.[0] ?? 0)));
+  const terms = e.points.map(([xi], i) => `(${num((slopes[i] ?? 0) - (slopes[i - 1] ?? 0))})*uramp(${x}-(${num(xi)}))`);
+  return [num(e.points[0]?.[1] ?? 0), ...terms].join('+');
+}
+
 function elementLine(e: Element, node: (id: string) => string): string {
   switch (e.kind) {
     case 'R':
@@ -244,6 +254,10 @@ function elementLine(e: Element, node: (id: string) => string): string {
     }
     case 'G':
       return `${e.name} ${node(e.a)} ${node(e.b)} I=${switchExpression(e, node)}`;
+    case 'F':
+      return `${e.name} ${node(e.a)} ${node(e.b)} ${e.source} ${num(e.gain)}`;
+    case 'T':
+      return `${e.name} ${node(e.p)} ${node(e.n)} V=${tableExpression(e, node)}`;
     case 'XF':
       return transformerLines(e, node);
     case 'X': {

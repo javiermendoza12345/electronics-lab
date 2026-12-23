@@ -1,7 +1,7 @@
 import type { Damage } from './damage';
 import type { PropertyValue } from '@elab/component-sdk';
 import type { AnalogCircuit, AnalogResult, HeatOutcome } from '@elab/analog';
-import type { DebugPause, DeviceState } from '@elab/arduino';
+import type { DebugPause, DeviceState, SupplySample } from '@elab/arduino';
 import type { DigitalCircuit, DigitalResult, TruthTable } from '@elab/digital';
 import type { Diagnostic } from '@elab/netlist';
 import type { Circuit, CodeUnit, GridPoint, ImportedBoard, PracticeReport, Project, SimulationConfig, WireEnd } from '@elab/schema';
@@ -101,6 +101,8 @@ export interface LiveFrame {
   readonly indicators: Readonly<Record<string, number>>;
   /** Estado de los periféricos (servos, pantallas, tiras de LED…), por componentId. */
   readonly devices: Readonly<Record<string, DeviceState>>;
+  /** Lo que entrega cada alimentación. */
+  readonly supplies: readonly SupplySample[];
   readonly circuit: AnalogCircuit;
 }
 

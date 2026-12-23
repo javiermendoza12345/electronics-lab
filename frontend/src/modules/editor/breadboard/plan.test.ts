@@ -164,6 +164,28 @@ describe('plan de montaje', () => {
     expect(breadboardPlan(circuit(huge, []), resolve)).toBeNull();
   });
 
+  it('la batería y el panel solar alimentan los raíles y se conectan al final', () => {
+    for (const source of ['power.battery', 'power.solar-panel']) {
+      const c = circuit([['B1', source], ['R1', 'passive.resistor'], ['G1', 'power.ground']], [['B1.+', 'R1.1'], ['R1.2', 'G1.G'], ['B1.-', 'G1.G']]);
+      const { bench } = planOf(c);
+      expect(bench.externals.map((x) => x.role)).toEqual(['supply']);
+      expect(bench.plus).toEqual([bench.externals[0]?.pins.find((p) => p.id === '+')?.net]);
+    }
+    const series = circuit([['B1', 'power.battery', { cells: 6 }], ['R1', 'passive.resistor']], [['B1.+', 'R1.1'], ['B1.-', 'R1.2']]);
+    expect(planOf(series).bench.warnings[0]).toContain('Peligro');
+  });
+
+  it('un optoacoplador va a caballo del canal y un triac, en línea', () => {
+    const c = circuit(
+      [['U1', 'semiconductor.optocoupler'], ['Q1', 'semiconductor.triac'], ['R1', 'passive.resistor'], ['R2', 'passive.resistor'], ['R3', 'passive.resistor']],
+      [['U1.A', 'R1.1'], ['U1.K', 'R1.2'], ['U1.C', 'R2.1'], ['U1.E', 'Q1.G'], ['Q1.MT1', 'R3.1'], ['Q1.MT2', 'R2.2']],
+    );
+    const plan = planOf(c);
+    expect(checkPlan(plan)).toEqual([]);
+    const rows = (ref: string) => new Set([...holes(plan, ref).values()].map((h) => h.row)).size;
+    expect([rows('U1'), rows('Q1')]).toEqual([2, 1]);
+  });
+
   it('avisa si una parte lleva tensión peligrosa', () => {
     const c = circuit([['V1', 'power.ac-voltage', { amplitude: 325 }], ['R1', 'passive.resistor']], [['V1.+', 'R1.1'], ['V1.-', 'R1.2']]);
     expect(planOf(c).bench.warnings[0]).toContain('325 V');
