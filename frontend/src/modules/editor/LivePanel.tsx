@@ -7,6 +7,8 @@ import type { DeviceState, PixelScreen } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { boardSpec } from '../../stores/boards';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
+import { liveConsumption } from '../../stores/consumption';
+import { ConsumptionView } from './analysis/ConsumptionView';
 import { useEditor } from './editor-context';
 import { ModuleControl, MODULE_CONTROL_TYPES, moduleSummary } from './ModuleControls';
 import type { RealtimeControls } from './useRealtime';
@@ -54,6 +56,7 @@ const SENSORS: Readonly<Record<string, readonly SensorChannel[]>> = {
     { prop: 'temperature', unit: '°C', min: -40, max: 80, log: false, part: 't', step: 0.1 },
     { prop: 'humidity', unit: '%', min: 0, max: 100, log: false, part: 'h', step: 0.1 },
   ],
+  'power.solar-panel': [{ prop: 'irradiance', unit: 'W/m²', min: 0, max: 1200, log: false, step: 1 }],
 };
 
 const JOYSTICK_TYPE = 'sensor.joystick';
@@ -95,7 +98,7 @@ function liveStatus(live: LiveState): string | null {
   return `En marcha · t = ${formatSimTime(time)} · ${formatRate(speed)}${slow}`;
 }
 
-type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'network' } | { readonly kind: 'controls' } | { readonly kind: 'readings' };
+type Tab = { readonly kind: 'program' | 'serial' | 'logic'; readonly boardId: string } | { readonly kind: 'network' } | { readonly kind: 'controls' } | { readonly kind: 'readings' } | { readonly kind: 'consumption' };
 
 const tabKey = (tab: Tab): string => ('boardId' in tab ? `${tab.kind}:${tab.boardId}` : tab.kind);
 
@@ -121,6 +124,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
     ...(boards.some((b) => b.board.wifi) ? [{ kind: 'network' } as const] : []),
     { kind: 'controls' },
     { kind: 'readings' },
+    { kind: 'consumption' },
   ];
   const [selected, setSelected] = useState<string | null>(null);
   const tab = tabs.find((t) => tabKey(t) === selected) ?? tabs[0] ?? { kind: 'controls' };
@@ -138,6 +142,8 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         return t('WiFi');
       case 'controls':
         return t('Mandos');
+      case 'consumption':
+        return t('Consumo');
       default:
         return t('Lecturas');
     }
@@ -171,6 +177,7 @@ export function LiveBody({ controls }: { readonly controls: RealtimeControls }) 
         {tab.kind === 'network' ? <NetworkTab /> : null}
         {tab.kind === 'controls' ? <ControlsTab controls={controls} /> : null}
         {tab.kind === 'readings' ? <ReadingsTab /> : null}
+        {tab.kind === 'consumption' ? <ConsumptionTab /> : null}
       </div>
     </div>
   );
@@ -484,6 +491,14 @@ function ReadingsTab() {
       </div>
     </div>
   );
+}
+
+function ConsumptionTab() {
+  const live = useEditor((s) => s.live);
+  const components = useEditor((s) => s.history.present.components);
+  const frame = live.status === 'running' ? live.frame : null;
+  if (!frame) return <p className="text-sm text-slate-500">{t('Pulsa Ejecutar para medir lo que gasta el circuito.')}</p>;
+  return <ConsumptionView consumption={liveConsumption(components, frame)} />;
 }
 
 const PIN_STYLE: Readonly<Record<string, string>> = { high: 'bg-red-100 text-red-800', low: 'bg-slate-200 text-slate-700' };

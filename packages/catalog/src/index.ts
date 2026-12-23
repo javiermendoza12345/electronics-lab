@@ -9,6 +9,7 @@ import { ARDUINO_PARTS } from './arduino-parts.js';
 import { EXTRA_COMPONENTS } from './extra.js';
 import { INSTRUMENTS } from './instruments.js';
 import { PARTS } from './parts.js';
+import { ENERGY_PARTS, POWER_CONTROL_PARTS } from './potencia.js';
 import { RADIO_PARTS } from './radio.js';
 import { blockPort } from './user-parts.js';
 
@@ -22,11 +23,12 @@ export * from './arduino-modules.js';
 export * from './arduino-parts.js';
 export * from './instruments.js';
 export * from './parts.js';
+export * from './potencia.js';
 export * from './radio.js';
 export * from './user-parts.js';
 
 /** Catálogo completo disponible en esta versión. */
-export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...ARDUINO_MODULES, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...COMBINATIONAL_COMPONENTS, ...BOARDS, breadboard, blockPort];
+export const ALL_COMPONENTS: readonly ComponentDefinition[] = [...ANALOG_COMPONENTS, ...PARTS, ...EXTRA_COMPONENTS, ...POWER_CONTROL_PARTS, ...ENERGY_PARTS, ...RADIO_PARTS, ...ARDUINO_PARTS, ...ARDUINO_MODULES, ...INSTRUMENTS, ...DIGITAL_COMPONENTS, ...COMBINATIONAL_COMPONENTS, ...BOARDS, breadboard, blockPort];
 
 /** Crea un registro con todo el catálogo. */
 export function createCatalog(): ComponentRegistry {

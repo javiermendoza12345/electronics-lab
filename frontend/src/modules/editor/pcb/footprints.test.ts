@@ -87,6 +87,27 @@ describe('huellas reales', () => {
     expect(fp.free.map((f) => f.label)).toEqual(['1', '5', '8']);
   });
 
+  it('optoacopladores en DIP-4 y DIP-6, y tiristores según su modelo', () => {
+    const place = (typeId: string, props: ComponentInstance['props'] = {}) => {
+      const { inst: i, def } = inst(typeId, { props });
+      return placeFootprint(i, def);
+    };
+    const pc817 = place('semiconductor.optocoupler');
+    expect(pc817.name).toBe('DIP-4');
+    expect(mm(pc817.pads.get('A'), pc817.pads.get('K'))).toBeCloseTo(2.54, 2);
+    expect(mm(pc817.pads.get('A'), pc817.pads.get('C'))).toBeCloseTo(7.62, 2);
+    const moc = place('semiconductor.optotriac');
+    expect(moc.name).toBe('DIP-6');
+    expect(moc.free.map((f) => f.label)).toEqual(['3', '5']);
+    expect(mm(moc.pads.get('T1'), moc.pads.get('T2'))).toBeCloseTo(5.08, 2);
+    expect(place('semiconductor.triac', { model: 'BT136' }).name).toBe('TO-220');
+    const small = place('semiconductor.triac', { model: 'MAC97A8' });
+    expect(small.name).toBe('TO-92');
+    // La puerta del MAC97A8 va en el centro.
+    expect(mm(small.pads.get('MT1'), small.pads.get('MT2'))).toBeCloseTo(5.08, 2);
+    expect(mm(small.pads.get('G'), small.pads.get('MT2'))).toBeCloseTo(2.54, 2);
+  });
+
   it('las piezas sin huella propia conservan los pines del esquema', () => {
     const { inst: i, def } = inst('logic.and');
     const fp = placeFootprint(i, def);

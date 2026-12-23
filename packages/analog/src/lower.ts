@@ -1,9 +1,10 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel, type Wave, waveValue } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel, type Supply, type Wave, waveValue } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
 import { EXTRA_LOWERERS } from './lower-extra.js';
+import { POWER_LOWERERS } from './lower-power.js';
 
 /**
  * Elementos analógicos que un componente del catálogo puede declarar en
@@ -15,6 +16,7 @@ export type AnalogElementKind =
   | 'ZENER' | 'BRIDGE' | 'REG' | 'TIMER555' | 'RELAY' | 'XFMR' | 'SEG7' | 'RGB' | 'MATRIX' | 'JOYSTICK' | 'PIR'
   | 'SERVO' | 'STEPPER' | 'A4988' | 'SONAR' | 'DHT' | 'DHT22' | 'NEOPIXEL' | 'LCD_I2C' | 'OLED_I2C'
   | 'L298N' | 'ENCODER' | 'HC595' | 'KEYPAD' | 'MPU6050' | 'DS18B20' | 'DS3231' | 'RC522'
+  | 'SCR' | 'TRIAC' | 'OPTO' | 'OPTOTRIAC' | 'BATTERY' | 'SOLAR'
   | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
   | 'FGEN' | 'DMM' | 'FUSE'
   | 'SUBCKT' | 'BLOCK' | 'PORT';
@@ -25,6 +27,7 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'ZENER', 'BRIDGE', 'REG', 'TIMER555', 'RELAY', 'XFMR', 'SEG7', 'RGB', 'MATRIX', 'JOYSTICK', 'PIR',
   'SERVO', 'STEPPER', 'A4988', 'SONAR', 'DHT', 'DHT22', 'NEOPIXEL', 'LCD_I2C', 'OLED_I2C',
   'L298N', 'ENCODER', 'HC595', 'KEYPAD', 'MPU6050', 'DS18B20', 'DS3231', 'RC522',
+  'SCR', 'TRIAC', 'OPTO', 'OPTOTRIAC', 'BATTERY', 'SOLAR',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
   'FGEN', 'DMM', 'FUSE',
   'SUBCKT', 'BLOCK', 'PORT',
@@ -88,6 +91,7 @@ export interface LowerContext {
     readonly indicators: Indicator[];
     readonly i2c: I2cBinding[];
     readonly peripherals: PeripheralBinding[];
+    readonly supplies: Supply[];
     readonly diagnostics: Diagnostic[];
   };
 }
@@ -105,13 +109,20 @@ export function lowerPot(c: LowerContext): void {
   if (c.realtime) c.out.controls.push({ kind: 'pot', componentId: c.inst.id, elements: [a, b], total: r, position: pos });
 }
 
+/** Declara que la pieza alimenta el circuito entre + y − y devuelve el nombre de su fuente. */
+function supply(c: LowerContext, kind: Supply['kind']): string {
+  const element = c.name('V', c.inst.ref);
+  c.out.supplies.push({ componentId: c.inst.id, kind, plus: c.net('+'), minus: c.net('-'), element });
+  return element;
+}
+
 function lowerSine(c: LowerContext): void {
   const sine = { offset: c.num('offset'), amplitude: c.num('amplitude'), frequency: c.num('frequency'), phaseDeg: c.num('phase') };
   if (!(sine.frequency > 0)) c.bad('frecuencia');
   c.out.elements.push({
     ...c.base,
     kind: 'V',
-    name: c.name('V', c.inst.ref),
+    name: supply(c, 'ac'),
     p: c.net('+'),
     n: c.net('-'),
     dc: sine.offset + sine.amplitude * Math.sin((sine.phaseDeg * Math.PI) / 180),
@@ -135,7 +146,7 @@ function lowerFunctionGenerator(c: LowerContext): void {
   if (!shape) return c.bad('forma de onda');
   if (!(frequency > 0)) return c.bad('frecuencia');
   if (!Number.isFinite(amplitude) || !Number.isFinite(offset)) return c.bad('amplitud');
-  const base = { ...c.base, kind: 'V' as const, name: c.name('V', c.inst.ref), p: c.net('+'), n: c.net('-'), ac: { magnitude: 1, phaseDeg: 0 } };
+  const base = { ...c.base, kind: 'V' as const, name: supply(c, 'ac'), p: c.net('+'), n: c.net('-'), ac: { magnitude: 1, phaseDeg: 0 } };
   if (shape === 'sine') {
     c.out.elements.push({ ...base, dc: offset, sine: { offset, amplitude, frequency, phaseDeg: 0 } });
     return;
@@ -200,7 +211,9 @@ function lowerMcu(c: LowerContext): void {
     nets[pin.id] = c.net(pin.id);
     const supply = BOARD_SUPPLIES[pin.id];
     if (supply !== undefined) {
-      c.out.elements.push({ ...c.base, kind: 'V', name: c.name('V', `${inst.ref}_${pin.id}`), p: c.net(pin.id), n: GROUND, dc: supply });
+      const element = c.name('V', `${inst.ref}_${pin.id}`);
+      c.out.elements.push({ ...c.base, kind: 'V', name: element, p: c.net(pin.id), n: GROUND, dc: supply });
+      c.out.supplies.push({ componentId: inst.id, kind: 'board', pin: pin.id, plus: c.net(pin.id), minus: GROUND, element });
     } else if (pin.kind === 'power') {
       c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', `${inst.ref}_consumo`), a: c.net(pin.id), b: GROUND, value: CHIP_SUPPLY_OHMS });
     } else {
@@ -359,7 +372,7 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
     c.out.elements.push({ ...c.base, kind: 'L', name: c.name('L', c.inst.ref), a: c.net('1'), b: c.net('2'), value, ic: c.num('initialCurrent') });
   },
   VDC: (c) => {
-    c.out.elements.push({ ...c.base, kind: 'V', name: c.name('V', c.inst.ref), p: c.net('+'), n: c.net('-'), dc: c.num('voltage') });
+    c.out.elements.push({ ...c.base, kind: 'V', name: supply(c, 'dc'), p: c.net('+'), n: c.net('-'), dc: c.num('voltage') });
   },
   VSIN: lowerSine,
   IDC: (c) => {
@@ -405,6 +418,7 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
     c.out.elements.push({ ...c.base, kind: 'R', name: c.name('R', c.inst.ref), a: c.net('1'), b: c.net('2'), value: r });
   },
   ...EXTRA_LOWERERS,
+  ...POWER_LOWERERS,
 };
 
 /** Generador de nombres de elemento únicos (sin distinguir mayúsculas, como SPICE). */
@@ -425,7 +439,7 @@ function nameAllocator(): (letter: string, ref: string) => string {
  */
 export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
   const realtime = options.realtime === true;
-  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
+  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], supplies: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
   const name = nameAllocator();
 
   for (const inst of netlist.components) {
@@ -465,7 +479,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     });
   }
 
-  const { elements, probes, controls, mcus, indicators, i2c, peripherals, diagnostics } = out;
+  const { elements, probes, controls, mcus, indicators, i2c, peripherals, supplies, diagnostics } = out;
   if (elements.length === 0 && diagnostics.length === 0) {
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade fuentes y componentes.', targets: [] });
   }
@@ -482,6 +496,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     ...(indicators.length > 0 ? { indicators } : {}),
     ...(i2c.length > 0 ? { i2c } : {}),
     ...(peripherals.length > 0 ? { peripherals } : {}),
+    ...(supplies.length > 0 ? { supplies } : {}),
   };
   return { circuit, diagnostics };
 }
@@ -503,6 +518,8 @@ export function elementNodes(e: Element): readonly string[] {
       return [e.node];
     case 'G':
       return [e.a, e.b, e.cp, e.cn];
+    case 'T':
+      return [e.p, e.n, e.cp, e.cn];
     case 'XF':
       return [e.p1, e.n1, e.p2, e.n2];
     case 'X':

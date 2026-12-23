@@ -145,6 +145,20 @@ describe('equivalencias de KiCad', () => {
     expect([...(match?.pins ?? [])]).toEqual([['1', 'E'], ['2', 'B'], ['3', 'C']]);
   });
 
+  it('tiristores, triacs y optoacopladores se reconocen por sus pines', () => {
+    const part = (library: string, symbol: string, names: readonly string[]) =>
+      matchPart({ symbol, library, value: symbol, description: '', pins: names.map((name, i) => ({ number: `${i + 1}`, name, type: 'passive' })), fields: {} }, resolve);
+    const triac = part('Triac_Thyristor', 'BTA16-600B', ['A1', 'A2', 'G']);
+    expect(triac?.typeId).toBe('semiconductor.triac');
+    expect(triac?.props['model']).toBe('BTA16');
+    expect([...(triac?.pins ?? [])]).toEqual([['1', 'MT1'], ['2', 'MT2'], ['3', 'G']]);
+    expect(part('Device', 'Q_SCR_KAG', ['K', 'A', 'G'])?.typeId).toBe('semiconductor.thyristor');
+    expect([...(part('Isolator', 'PC817', ['~', '~', '~', '~'])?.pins ?? [])]).toEqual([['1', 'A'], ['2', 'K'], ['3', 'E'], ['4', 'C']]);
+    const opto = part('Relay_SolidState', 'MOC3041M', ['~', '~', 'NC', '~', 'NC', '~']);
+    expect(opto?.props['model']).toBe('MOC3041 (cruce por cero)');
+    expect([...(opto?.pins ?? [])]).toEqual([['1', 'A'], ['2', 'K'], ['4', 'T1'], ['6', 'T2']]);
+  });
+
   it('lo que no conoce no se fuerza a otra pieza', () => {
     expect(matchPart({ symbol: 'STM32F103C8Tx', library: 'MCU_ST_STM32F1', value: 'STM32F103C8Tx', description: '', pins: [], fields: {} }, resolve)).toBeNull();
   });

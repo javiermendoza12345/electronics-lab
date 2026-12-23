@@ -1,4 +1,4 @@
-import { R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
+import { FULL_SUN, R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
 import { AvrChip } from './avr-chip.js';
 import { BOARDS, type BoardSpec } from './boards.js';
 import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
@@ -68,6 +68,33 @@ export interface CosimSnapshot {
   readonly indicators: Readonly<Record<string, number>>;
   /** Estado de los periféricos (servo, paso a paso, LCD, tira de LED…) por componentId. */
   readonly devices: Readonly<Record<string, DeviceState>>;
+  /** Lo que entrega cada alimentación, en el orden de `circuit.supplies`, y después lo que dan los pines de cada placa. */
+  readonly supplies: readonly SupplySample[];
+}
+
+/** Medias de una alimentación desde la última instantánea y acumulado desde el arranque. */
+export interface SupplySample {
+  readonly componentId: string;
+  /** Salida de la placa (5V, 3V3); `pins` para la suma de sus pines. */
+  readonly pin?: string;
+  readonly volts: number;
+  /** Negativa si la batería se está cargando. */
+  readonly amps: number;
+  readonly watts: number;
+  /** Energía entregada desde el arranque (J). */
+  readonly joules: number;
+  /** Carga que le queda a una batería (0 a 1). */
+  readonly charge?: number;
+}
+
+/** Contador de una alimentación: lo que entrega ahora y lo sumado desde la última instantánea. */
+interface SupplyMeter {
+  now: { readonly volts: number; readonly amps: number };
+  volts: number;
+  coulombs: number;
+  joules: number;
+  /** Energía de las instantáneas anteriores (J). */
+  total: number;
 }
 
 interface Mcu {
@@ -106,6 +133,7 @@ export class ArduinoSimulation {
   readonly #accDiode = new Map<string, number>();
   #accProbe: number[];
   #accIndicator: number[];
+  readonly #meters: SupplyMeter[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
   readonly #links = new Map<string, PinLink | undefined>();
@@ -125,6 +153,7 @@ export class ArduinoSimulation {
     this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId, ...(e.part === undefined ? {} : { part: e.part }) }] : []));
     this.#accProbe = circuit.probes.map(() => 0);
     this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
+    this.#meters = [...(circuit.supplies ?? []), ...(circuit.mcus ?? [])].map(() => ({ now: { volts: 0, amps: 0 }, volts: 0, coulombs: 0, joules: 0, total: 0 }));
     for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev, options.date ?? new Date()));
     this.network = (circuit.mcus ?? []).some((m) => BOARDS[m.board]?.wifi) ? new WifiNetwork() : null;
     this.#mcus = (circuit.mcus ?? []).map((binding) => {
@@ -334,6 +363,7 @@ export class ArduinoSimulation {
     const device = this.#peripherals.find((p) => p.componentId === c.componentId);
     if (i2c?.setValue) i2c.setValue(c.part, value);
     else if (device?.setValue) device.setValue(c.part, value);
+    else if (c.element !== undefined && c.sensor.kind === 'solar') this.#solver.setCurrent(c.element, (c.sensor.isc * value) / FULL_SUN);
     else if (c.element !== undefined) this.#solver.setResistance(c.element, sensorResistance(c.sensor, value));
   }
 
@@ -377,7 +407,39 @@ export class ArduinoSimulation {
     const devices: Record<string, DeviceState> = {};
     for (const p of this.#peripherals) devices[p.componentId] = p.state();
     for (const [id, dev] of this.#i2c) if (dev.view) devices[id] = dev.view();
-    return { time: this.#time, pins, diodeCurrents, probes, indicators, devices };
+    return { time: this.#time, pins, diodeCurrents, probes, indicators, devices, supplies: this.#takeSupplies(span) };
+  }
+
+  #takeSupplies(span: number): SupplySample[] {
+    const { supplies = [], mcus = [] } = this.#circuit;
+    return this.#meters.map((m, i): SupplySample => {
+      const supply = supplies[i];
+      const sample = {
+        componentId: supply?.componentId ?? mcus[i - supplies.length]?.componentId ?? '',
+        ...(supply ? (supply.pin === undefined ? {} : { pin: supply.pin }) : { pin: 'pins' }),
+        volts: span > 0 ? m.volts / span : m.now.volts,
+        amps: span > 0 ? m.coulombs / span : m.now.amps,
+        watts: span > 0 ? m.joules / span : m.now.volts * m.now.amps,
+        joules: m.total + m.joules,
+        ...(supply?.battery ? { charge: Math.min(1, Math.max(0, this.#solver.voltage(supply.battery.charge))) } : {}),
+      };
+      m.total += m.joules;
+      m.volts = m.coulombs = m.joules = 0;
+      return sample;
+    });
+  }
+
+  /** Corriente que sacan de la alimentación de la placa sus pines en alto (y sus pull-up). */
+  #pinSupply(m: Mcu): { volts: number; amps: number } {
+    let amps = 0;
+    for (const pin of Object.keys(m.binding.drivers)) {
+      const mode = m.modes.get(pin);
+      const level = m.analog.get(pin);
+      if (level === undefined && mode !== 'high' && mode !== 'pullup') continue;
+      const drive = pinDrive(m.chip.board, mode ?? 'input', level, m.vcc);
+      amps += Math.max(0, drive.g * (drive.v - this.#solver.voltage(m.binding.nets[pin] ?? '')));
+    }
+    return { volts: m.vcc, amps };
   }
 
   /** Tensión instantánea de una red (para pruebas e inspección). */
@@ -482,6 +544,13 @@ export class ArduinoSimulation {
     this.#diodeNow = this.#diodes.map((d) => this.#solver.diodeCurrent(d.name));
     this.#probeNow = this.#circuit.probes.map((p) => this.#probe(p));
     this.#indicatorNow = (this.#circuit.indicators ?? []).map((ind) => this.#indicator(ind));
+    const supplies = this.#circuit.supplies ?? [];
+    this.#meters.forEach((meter, i) => {
+      const s = supplies[i];
+      const mcu = this.#mcus[i - supplies.length];
+      if (s) meter.now = { volts: this.#solver.voltage(s.plus) - this.#solver.voltage(s.minus), amps: -this.#solver.branchCurrent(s.element) };
+      else if (mcu) meter.now = this.#pinSupply(mcu);
+    });
   }
 
   #accumulate(dt: number): void {
@@ -489,5 +558,10 @@ export class ArduinoSimulation {
     this.#diodes.forEach((d, i) => this.#accDiode.set(d.name, (this.#accDiode.get(d.name) ?? 0) + (this.#diodeNow[i] ?? 0) * dt));
     for (let i = 0; i < this.#probeNow.length; i++) this.#accProbe[i] = (this.#accProbe[i] ?? 0) + (this.#probeNow[i] ?? 0) * dt;
     for (let i = 0; i < this.#indicatorNow.length; i++) this.#accIndicator[i] = (this.#accIndicator[i] ?? 0) + (this.#indicatorNow[i] ?? 0) * dt;
+    for (const m of this.#meters) {
+      m.volts += m.now.volts * dt;
+      m.coulombs += m.now.amps * dt;
+      m.joules += m.now.volts * m.now.amps * dt;
+    }
   }
 }

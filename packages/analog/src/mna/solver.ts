@@ -1,7 +1,7 @@
 import { GROUND, noiseTones, waveValue, type AmStation, type AnalogCircuit, type FmStation, type NoiseTone, type AnalogResult, type Element } from '../ir.js';
 import { VT } from '../models.js';
 import { GMIN_RESISTANCE } from '../spice.js';
-import { bjtEval, bjtVcrit, bjtVt, fetlim, limvds, mosEval, mosVon, opampEval, switchEval } from './devices.js';
+import { bjtEval, bjtVcrit, bjtVt, fetlim, limvds, mosEval, mosVon, opampEval, switchEval, tableEval } from './devices.js';
 import { DenseSystem, SingularMatrixError, type LinearSystem } from './linear.js';
 import { SparseSystem } from './sparse.js';
 
@@ -41,6 +41,10 @@ export interface MnaOptions {
 
 const SPARSE_FROM = 30;
 
+/** Conductancia que mantiene descargada la memoria de un tiristor (S), la de su propia fuga y pasos en que se suelta. */
+const LATCH_HOLD = 1e3;
+const LATCH_LEAK = 1e-5;
+const RELEASE_STEPS = 20;
 const NODE_GMIN = 1 / GMIN_RESISTANCE;
 export const JUNCTION_GMIN = 1e-12; // GMIN de ngspice en paralelo con cada unión
 /**
@@ -87,7 +91,7 @@ function layout(c: AnalogCircuit): Layout {
   for (const e of c.elements) if (e.kind === 'D' && e.model.rs > 0) internal.set(e.name, next++);
   const nodeCount = next;
   const branch = new Map<string, number>();
-  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA' || e.kind === 'XF') branch.set(e.name, next++);
+  for (const e of c.elements) if (e.kind === 'V' || e.kind === 'L' || e.kind === 'OA' || e.kind === 'XF' || e.kind === 'T') branch.set(e.name, next++);
   return { size: next, nodeCount, node: (id) => (id === GROUND ? -1 : (index.get(id) ?? -1)), branch, internal };
 }
 
@@ -97,7 +101,10 @@ function terminals(e: Element): readonly string[] {
     case 'R':
     case 'C':
     case 'L':
+    case 'F':
       return [e.a, e.b];
+    case 'T':
+      return [e.p, e.n, e.cp, e.cn];
     case 'P':
       return [e.node];
     case 'V':
@@ -124,7 +131,7 @@ function terminals(e: Element): readonly string[] {
 interface Placed {
   readonly e: Element;
   readonly nodes: readonly number[];
-  /** Fila de su corriente de rama, o −1. */
+  /** Fila de su corriente de rama (o de la que la controla), o −1. */
   readonly branch: number;
   /** Tensión crítica de sus uniones (diodos y bipolares), que es constante. */
   readonly vcrit: number;
@@ -134,7 +141,7 @@ function place(e: Element, l: Layout): Placed {
   let v = 0;
   if (e.kind === 'D') v = vcrit(e);
   else if (e.kind === 'Q') v = bjtVcrit(e.model);
-  return { e, nodes: terminals(e).map(l.node), branch: l.branch.get(e.name) ?? -1, vcrit: v };
+  return { e, nodes: terminals(e).map(l.node), branch: l.branch.get(e.kind === 'F' ? e.source : e.name) ?? -1, vcrit: v };
 }
 
 export type Method = 'be' | 'trap';
@@ -148,7 +155,7 @@ export interface Dynamic {
 }
 
 type Mode =
-  | { readonly kind: 'dc'; readonly scale: number }
+  | { readonly kind: 'dc'; readonly scale: number; /** Conductancia (S) que descarga la memoria de los tiristores. */ readonly hold?: number }
   | { readonly kind: 'tran'; readonly t: number; readonly h: number; readonly method: Method; readonly state: Dynamic };
 
 export const at = (x: Float64Array, i: number): number => (i < 0 ? 0 : (x[i] ?? 0));
@@ -250,7 +257,7 @@ function stampLinearized(
   }
 }
 
-const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA', 'G']);
+const NONLINEAR: ReadonlySet<Element['kind']> = new Set(['D', 'Q', 'M', 'OA', 'G', 'T']);
 
 export class Solver {
   readonly #c: AnalogCircuit;
@@ -265,6 +272,8 @@ export class Solver {
   readonly #lim = new Map<string, readonly [number, number]>();
   /** Resistencias cambiadas en tiempo real (pulsadores, potenciómetros). */
   readonly #resistance = new Map<string, number>();
+  /** Corrientes de fuentes cambiadas en tiempo real (la luz de un panel solar). */
+  readonly #current = new Map<string, number>();
   /** Estado de cada pin de MCU: conductancia a su tensión de Thevenin. */
   readonly #pins = new Map<string, PinDrive>();
   /** Portadoras del ruido de cada antena, calculadas una sola vez. */
@@ -294,6 +303,11 @@ export class Solver {
   /** Cambia el valor de una resistencia R del circuito (no su topología). */
   setResistance(name: string, ohms: number): void {
     this.#resistance.set(name, ohms);
+  }
+
+  /** Cambia el valor de una fuente de corriente I. */
+  setCurrent(name: string, amps: number): void {
+    this.#current.set(name, amps);
   }
 
   setPin(name: string, drive: PinDrive): void {
@@ -327,7 +341,10 @@ export class Solver {
           break;
         }
         case 'C': {
-          if (mode.kind === 'dc') break;
+          if (mode.kind === 'dc') {
+            if (mode.hold && e.latch) stampConductance(sys, n0, n1, mode.hold);
+            break;
+          }
           const v0 = mode.state.vC.get(e.name) ?? 0;
           const i0 = mode.state.iC.get(e.name) ?? 0;
           const g = (mode.method === 'trap' ? 2 : 1) * (e.value / mode.h);
@@ -358,7 +375,8 @@ export class Solver {
           sys.addRhs(k, sourceValue(e, mode, this.#noise.get(e.name)));
           break;
         case 'I': {
-          const value = mode.kind === 'dc' ? e.dc * mode.scale : e.dc;
+          const dc = this.#current.get(e.name) ?? e.dc;
+          const value = mode.kind === 'dc' ? dc * mode.scale : dc;
           stampCurrent(sys, n0, n1, value);
           break;
         }
@@ -390,6 +408,23 @@ export class Solver {
             { plus: n0, minus: n1, v: vab },
             { plus: cp, minus: cn, v: vc },
           ], 1);
+          break;
+        }
+        case 'F':
+          sys.add(n0, k, e.gain);
+          sys.add(n1, k, -e.gain);
+          break;
+        case 'T': {
+          const [, , cp = -1, cn = -1] = nodes;
+          const vc = at(x, cp) - at(x, cn);
+          const f = tableEval(e.points, vc);
+          sys.add(n0, k, 1);
+          sys.add(n1, k, -1);
+          sys.add(k, n0, 1);
+          sys.add(k, n1, -1);
+          sys.add(k, cp, -f.d);
+          sys.add(k, cn, f.d);
+          sys.addRhs(k, f.v - f.d * vc);
           break;
         }
         case 'XF': {
@@ -542,11 +577,25 @@ export class Solver {
     }
   }
 
+  /**
+   * Con un tiristor hay dos puntos de operación posibles: enganchado y sin enganchar. Vale el
+   * que se alcanza al dar tensión, así que primero se resuelve con su memoria descargada y
+   * desde ahí se suelta: solo se engancha si la puerta lo dispara.
+   */
   operatingPoint(): Float64Array {
+    const latches = this.#placed.some(({ e }) => e.kind === 'C' && e.latch);
+    if (!latches) return this.#operatingPoint(0);
+    let x: Float64Array | null = this.#operatingPoint(LATCH_HOLD);
+    // Se suelta poco a poco: de golpe, una iteración que se pase de largo lo engancharía.
+    for (let k = 1; x && k <= RELEASE_STEPS; k++) x = this.#newton(x, { kind: 'dc', scale: 1, hold: LATCH_LEAK * (RELEASE_STEPS / k - 1) });
+    return x ?? this.#operatingPoint(0);
+  }
+
+  #operatingPoint(hold: number): Float64Array {
     const zero: Float64Array = new Float64Array(this.#l.size);
     this.#vd.clear();
     this.#lim.clear();
-    const direct = this.#newton(zero, { kind: 'dc', scale: 1 });
+    const direct = this.#newton(zero, { kind: 'dc', scale: 1, hold });
     if (direct) return direct;
     // Escalado de fuentes: se sube la excitación poco a poco reutilizando cada solución. Un
     // operacional con mucha ganancia que entra en su zona lineal (un regulador, por ejemplo)
@@ -559,7 +608,7 @@ export class Solver {
     while (scale < 1) {
       const target = Math.min(1, scale + step);
       const [vd, lim] = [new Map(this.#vd), new Map(this.#lim)];
-      const next = this.#newton(x, { kind: 'dc', scale: target });
+      const next = this.#newton(x, { kind: 'dc', scale: target, hold });
       if (next) {
         x = next;
         scale = target;
@@ -644,6 +693,22 @@ function collect(c: AnalogCircuit, l: Layout, rows: readonly Float64Array[], axi
 export function mnaOperatingPoint(circuit: AnalogCircuit, options: MnaOptions = {}): AnalogResult {
   const solver = new Solver(circuit, options);
   return collect(circuit, solver.layout, [solver.operatingPoint()], null, 'op');
+}
+
+/**
+ * Tensiones de partida para el punto de operación de ngspice si el circuito tiene tiristores:
+ * sin ellas puede encontrar uno enganchado que nadie ha disparado. Null si no hacen falta o si
+ * este solver no puede con el circuito.
+ */
+export function latchGuess(circuit: AnalogCircuit): ReadonlyMap<string, number> | null {
+  if (!circuit.elements.some((e) => e.kind === 'C' && e.latch)) return null;
+  try {
+    const { voltages } = mnaOperatingPoint(circuit);
+    return new Map(circuit.nodes.map((n) => [n, voltages[n]?.[0] ?? 0]));
+  } catch (e) {
+    if (e instanceof MnaError) return null;
+    throw e;
+  }
 }
 
 export function mnaTransient(circuit: AnalogCircuit, step: number, stop: number, options: MnaOptions = {}): AnalogResult {

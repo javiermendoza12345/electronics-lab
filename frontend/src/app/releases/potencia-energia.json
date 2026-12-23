@@ -1,0 +1,18 @@
+[
+  {
+    "es": "Tiristor, triac, optoacoplador y optotriac, para controlar cargas de corriente alterna.",
+    "en": "Thyristor, triac, optocoupler and optotriac, to control alternating current loads."
+  },
+  {
+    "es": "Batería que se descarga (AA, 9 V, litio, plomo…) y panel solar que cambia con la luz.",
+    "en": "Battery that runs down (AA, 9 V, lithium, lead-acid…) and solar panel that follows the light."
+  },
+  {
+    "es": "Pestaña «Consumo»: cuánto gasta el circuito, en qué piezas y cuánto duraría con una batería, también en tiempo real.",
+    "en": "“Consumption” tab: how much the circuit uses, in which parts and how long it would last on a battery, in real time too."
+  },
+  {
+    "es": "Tres prácticas nuevas: linterna a pilas, cargador solar y regulador de luz con triac.",
+    "en": "Three new practice projects: battery flashlight, solar charger and triac light dimmer."
+  }
+]

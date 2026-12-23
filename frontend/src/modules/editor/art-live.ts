@@ -1,5 +1,5 @@
 import type { DeviceState } from '@elab/arduino';
-import { indicatorValue, type AnalogCircuit, type AnalogResult } from '@elab/analog';
+import { indicatorValue, supplyReadings, type AnalogCircuit, type AnalogResult } from '@elab/analog';
 import { useState } from 'react';
 import type { LiveFrame } from '../../stores/editor-store';
 import { ledBrightness } from '../../stores/simulation';
@@ -20,6 +20,8 @@ export function buildArtLive(input: {
   readonly indicators: (componentId: string) => number | undefined;
   readonly traces: ReadonlyMap<string, readonly (readonly number[])[]>;
   readonly devices?: Readonly<Record<string, DeviceState>> | undefined;
+  /** Carga de cada batería (0 a 1). */
+  readonly charges?: ReadonlyMap<string, number> | undefined;
 }): Map<string, ArtLive> {
   const parts = new Map<string, Map<string, number>>();
   for (const [key, amps] of input.overlay?.ledCurrents ?? []) {
@@ -30,7 +32,7 @@ export function buildArtLive(input: {
     map.set(key.slice(at + 1), ledBrightness(amps));
     parts.set(id, map);
   }
-  const ids = new Set([...parts.keys(), ...(input.readings?.keys() ?? []), ...input.traces.keys(), ...Object.keys(input.devices ?? {})]);
+  const ids = new Set([...parts.keys(), ...(input.readings?.keys() ?? []), ...input.traces.keys(), ...Object.keys(input.devices ?? {}), ...(input.charges?.keys() ?? [])]);
   const relays = (input.circuit?.indicators ?? []).filter((i) => i.kind === 'relay');
   for (const r of relays) ids.add(r.componentId);
   const out = new Map<string, ArtLive>();
@@ -41,15 +43,23 @@ export function buildArtLive(input: {
     const traces = input.traces.get(id);
     const p = parts.get(id);
     const device = input.devices?.[id];
+    const charge = input.charges?.get(id);
     out.set(id, {
       ...(p ? { parts: p } : {}),
       ...(reading === undefined ? {} : { reading }),
       ...(relay && coil !== undefined ? { active: coil >= relay.pickup } : {}),
       ...(traces ? { traces } : {}),
       ...(device ? { device } : {}),
+      ...(charge === undefined ? {} : { charge }),
     });
   }
   return out;
+}
+
+/** Carga de cada batería: la del fotograma en tiempo real o la del final de la simulación. */
+export function batteryCharges(source: { readonly frame: LiveFrame } | { readonly circuit: AnalogCircuit; readonly result: AnalogResult }): Map<string, number> {
+  const readings = 'frame' in source ? source.frame.supplies.map((s) => [s.componentId, s.charge] as const) : supplyReadings(source.circuit, source.result).map((r) => [r.supply.componentId, r.charge] as const);
+  return new Map(readings.filter((r): r is readonly [string, number] => r[1] !== undefined));
 }
 
 /** Corriente de cada actuador en un punto de operación (para saber si un relé está activado). */

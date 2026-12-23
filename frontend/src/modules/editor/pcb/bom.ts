@@ -37,6 +37,7 @@ const QUERIES: Readonly<Record<string, string>> = {
   'semiconductor.led-rgb': 'RGB LED 5mm',
   'semiconductor.timer-555': 'NE555P',
   'semiconductor.bridge-rectifier': 'bridge rectifier through hole',
+  'semiconductor.optocoupler': 'PC817',
   'analog.opamp': 'TL071CP',
   'power.regulator-7805': 'L7805CV',
   'power.regulator-lm317': 'LM317T',
@@ -96,7 +97,8 @@ const SETTING = new Set(['sensor.ldr', 'sensor.ntc', 'sensor.ultrasonic', 'senso
 
 function queryOf(typeId: string, name: string, variant: string, value: string): string {
   if (typeId === 'semiconductor.led') return `LED 5mm ${LED_EN[variant] ?? variant}`;
-  const base = QUERIES[typeId] ?? (variant || name);
+  // «MOC3021 (disparo inmediato)»: la aclaración no se busca.
+  const base = QUERIES[typeId] ?? (variant.replace(/ \(.*\)$/, '') || name);
   const v = value === variant ? '' : value.replace('Ω', 'ohm').replace('µ', 'u').replaceAll(' ', '');
   return v ? `${v} ${base}` : base;
 }

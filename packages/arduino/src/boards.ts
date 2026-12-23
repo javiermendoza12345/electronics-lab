@@ -45,6 +45,8 @@ export interface BoardSpec {
   readonly resetPin?: string;
   /** Tiene WiFi (simulado). */
   readonly wifi?: boolean;
+  /** Lo que gasta la placa por sí sola (A), valor típico: microcontrolador, conversor USB y LED de encendido. */
+  readonly idleAmps?: number;
 }
 
 /**
@@ -95,8 +97,8 @@ const UNO_BUSES = {
 
 export const BOARDS: Readonly<Record<string, BoardSpec>> = {
   // ATmega328P (Uno y Nano): 32 KB de flash (incluido el cargador) y 2 KB de SRAM.
-  uno: { id: 'uno', name: 'Arduino Uno', mcu: 'atmega328p', language: 'arduino', clockHz: 16_000_000, flashBytes: 32 * 1024, sramBytes: 2048, pins: atmega328Pins([]), electrical: AVR_5V, ledPin: 'D13', ...UNO_BUSES },
-  nano: { id: 'nano', name: 'Arduino Nano', mcu: 'atmega328p', language: 'arduino', clockHz: 16_000_000, flashBytes: 32 * 1024, sramBytes: 2048, pins: atmega328Pins([6, 7]), electrical: AVR_5V, ledPin: 'D13', ...UNO_BUSES },
+  uno: { id: 'uno', name: 'Arduino Uno', mcu: 'atmega328p', language: 'arduino', clockHz: 16_000_000, flashBytes: 32 * 1024, sramBytes: 2048, pins: atmega328Pins([]), electrical: AVR_5V, ledPin: 'D13', idleAmps: 0.045, ...UNO_BUSES },
+  nano: { id: 'nano', name: 'Arduino Nano', mcu: 'atmega328p', language: 'arduino', clockHz: 16_000_000, flashBytes: 32 * 1024, sramBytes: 2048, pins: atmega328Pins([6, 7]), electrical: AVR_5V, ledPin: 'D13', idleAmps: 0.02, ...UNO_BUSES },
   attiny85: {
     id: 'attiny85',
     name: 'ATtiny85',
@@ -121,6 +123,7 @@ export const BOARDS: Readonly<Record<string, BoardSpec>> = {
     pins: { ...gpioPins('GP', PICO_GPIO, new Set([26, 27, 28])), LED: { gpio: 25, pwm: true } },
     electrical: CMOS_3V3,
     ledPin: 'LED',
+    idleAmps: 0.025,
     i2c: { sda: 'GP4', scl: 'GP5' },
     spi: { sck: 'GP18', mosi: 'GP19', miso: 'GP16' },
     uart: { tx: 'GP0', rx: 'GP1' },
@@ -140,5 +143,6 @@ export const BOARDS: Readonly<Record<string, BoardSpec>> = {
     spi: { sck: 'IO18', mosi: 'IO23', miso: 'IO19' },
     uart: { tx: 'IO17', rx: 'IO16' },
     wifi: true,
+    idleAmps: 0.08,
   },
 };
