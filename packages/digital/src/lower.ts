@@ -1,10 +1,11 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Net, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
+import { COMBINATIONAL_PINS } from './combinational.js';
 import { MODEL_DELAY_NS, MODEL_PINS, type Device, type DeviceModel, type DeviceParams, type DigitalCircuit } from './ir.js';
 import type { GateOp } from './logic.js';
 
-const MODELS: ReadonlySet<string> = new Set<DeviceModel>(['GATE', 'DFF', 'TFF', 'JKFF', 'SRLATCH', 'COUNTER4', 'SWITCH', 'CLOCK', 'PROBE', 'HEX']);
+const MODELS: ReadonlySet<string> = new Set<DeviceModel>(['GATE', 'DFF', 'TFF', 'JKFF', 'SRLATCH', 'COUNTER4', ...(Object.keys(COMBINATIONAL_PINS) as DeviceModel[]), 'SWITCH', 'CLOCK', 'PROBE', 'HEX']);
 const GATE_OPS: ReadonlySet<string> = new Set<GateOp>(['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR', 'NOT', 'BUF']);
 /** Frecuencia máxima de un reloj: con retardos de 10 a 20 ns, más rápido no tiene sentido. */
 export const MAX_CLOCK_HZ = 10_000_000;
@@ -49,6 +50,9 @@ function paramsOf(model: DeviceModel, def: ComponentDefinition, inst: ComponentI
       if (!(f > 0 && f <= MAX_CLOCK_HZ)) return 'frecuencia';
       return { halfPeriod: Math.max(1, Math.round(5e8 / f)) };
     }
+    case 'DECODER4':
+    case 'DECODER8':
+      return { activeLow: String(prop(def, inst, 'active')) !== '1' };
     case 'COUNTER4':
       return { initial: 0 };
     case 'DFF':

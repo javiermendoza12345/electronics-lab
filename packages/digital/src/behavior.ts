@@ -1,3 +1,4 @@
+import { combinational, idleInput, isCombinational } from './combinational.js';
 import type { Device, DeviceModel } from './ir.js';
 import { L0, L1, LX, asInput, fromBit, gate, type Logic } from './logic.js';
 
@@ -11,10 +12,11 @@ export interface DeviceState {
 
 /**
  * Valor de una entrada sin conectar: las de control asíncrono (S, R, CLR) quedan
- * inactivas y EN activa, como con las resistencias internas de muchos integrados;
+ * inactivas y las de habilitación activas, como con las resistencias internas de muchos integrados;
  * el resto queda al aire (X).
  */
 export function unconnectedInput(model: DeviceModel, index: number): Logic {
+  if (isCombinational(model)) return idleInput(model, index);
   switch (model) {
     case 'DFF':
     case 'TFF':
@@ -143,6 +145,7 @@ export function stateOutputs(device: Device, state: DeviceState): readonly Logic
 
 /** Salidas de un dispositivo con sus entradas actuales (actualiza su estado). */
 export function evaluate(device: Device, inputs: readonly Logic[], state: DeviceState): readonly Logic[] {
+  if (isCombinational(device.model)) return combinational(device.model, inputs, device.params.activeLow ?? false);
   switch (device.model) {
     case 'GATE':
       return [gate(device.params.op ?? 'BUF', inputs)];

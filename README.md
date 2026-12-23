@@ -8,7 +8,7 @@ Laboratorio web de simulación electrónica y automatización industrial que fun
 
 ## Qué es
 
-Electronics Lab reúne en una sola página web lo que normalmente piden varios programas de escritorio: un editor de esquemas, un simulador SPICE, un emulador de Arduino, un simulador de lógica digital y un PLC con sus tres lenguajes. Está pensado para aprender y enseñar, por eso trae una Academia con 29 tutoriales que se abren directamente en el simulador.
+Electronics Lab reúne en una sola página web lo que normalmente piden varios programas de escritorio: un editor de esquemas, un simulador SPICE, un emulador de Arduino, un simulador de lógica digital y un PLC con sus tres lenguajes. Está pensado para aprender y enseñar, por eso trae una Academia con 30 tutoriales que se abren directamente en el simulador.
 
 Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegador (IndexedDB) y se pueden exportar a un archivo `.elab.json`.
 
@@ -69,8 +69,9 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 ### Electrónica digital
 
-- Motor por eventos con cuatro valores (0, 1, X, Z): compuertas, biestables D, T, JK y SR, contador, relojes, sondas y visualizador hexadecimal.
+- Motor por eventos con cuatro valores (0, 1, X, Z): compuertas, biestables D, T, JK y SR, contador, multiplexores, decodificadores, sumador, relojes, sondas y visualizador hexadecimal.
 - Cronogramas y tablas de verdad automáticas; las entradas se cambian con un clic en el lienzo.
+- De la tabla de verdad al circuito: simplifica con mapas de Karnaugh y dibuja las compuertas, también solo con NAND o solo con NOR.
 
 ### PLC
 
@@ -81,7 +82,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 ### Academia
 
-- 29 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
+- 30 tutoriales de principiante a avanzado, cada uno con su circuito o programa listo para abrir.
 - Ejercicios corregidos por los mismos motores de simulación y evaluación final. El progreso se guarda en el navegador.
 
 - **Tutor:** «¿Por qué no funciona?» revisa el circuito y el programa de Arduino en el navegador y explica cada fallo, su causa y cómo arreglarlo.
@@ -121,7 +122,7 @@ El [manual de usuario](docs/manual-usuario.md) explica cada pantalla paso a paso
 | 4. Arduino | avr8js (Uno, Nano), CodeMirror 6, monitor serie, co-simulación, LED que se iluminan | Terminada |
 | 5. Electrónica digital | Compuertas, biestables, contador, cronogramas, tablas de verdad | Terminada |
 | 6. PLC | Ladder, FBD y ST, temporizadores y contadores, procesos visuales | Terminada |
-| 7. Academia | 29 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | Terminada |
+| 7. Academia | 30 tutoriales con proyecto abrible, ejercicios corregidos por los motores y evaluación | Terminada |
 | 8. PWA y optimización | Offline desde la primera visita, aviso de versión nueva, carga bajo demanda, despliegue en GitHub Pages | Terminada |
 | Interfaz | Tema oscuro, vista realista, 29 piezas nuevas, edición avanzada, paneles plegables y modo foco | Terminada |
 
@@ -178,7 +179,7 @@ pnpm dev          # servidor de desarrollo en http://localhost:5173
 | `pnpm --filter @elab/frontend preview` | Sirve la build de producción en local (puerto 4173) |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | Comprobación de tipos de todos los paquetes y de las E2E |
-| `pnpm test` | Pruebas unitarias y de integración (Vitest), incluidos los 29 tutoriales |
+| `pnpm test` | Pruebas unitarias y de integración (Vitest), incluidos los 30 tutoriales |
 | `pnpm check:licenses` | Verifica las licencias de las dependencias |
 | `pnpm check` | lint + typecheck + pruebas + licencias (lo mismo que CI) |
 | `pnpm e2e` | Pruebas E2E con Playwright contra `vite preview` |

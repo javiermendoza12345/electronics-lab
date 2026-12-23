@@ -1,0 +1,14 @@
+[
+  {
+    "es": "Crea un circuito desde una tabla de verdad: la simplifica con mapas de Karnaugh y dibuja las compuertas (AND, OR y NOT, solo NAND o solo NOR).",
+    "en": "Create a circuit from a truth table: it is simplified with Karnaugh maps and the gates are drawn for you (AND, OR and NOT, NAND only or NOR only)."
+  },
+  {
+    "es": "Piezas lógicas nuevas: multiplexores de 4 y de 8 entradas, decodificadores de 2 a 4 y de 3 a 8, y sumador de 4 bits.",
+    "en": "New logic parts: 4- and 8-input multiplexers, 2-to-4 and 3-to-8 decoders, and a 4-bit adder."
+  },
+  {
+    "es": "Tutorial nuevo en la Academia: de la tabla de verdad al circuito.",
+    "en": "New Academy tutorial: from truth table to circuit."
+  }
+]
