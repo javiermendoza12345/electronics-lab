@@ -11,6 +11,7 @@ import { START_STOP_STEPS, THERMAL_TRIP_STEPS, pulse, startStopProgram } from '.
 import { around, between } from '../tutorials/shared';
 import { DOWN, UP, plcProgram, practiceProject } from './helpers';
 import type { PracticeProject } from './model';
+import { reguladorTriac } from './potencia';
 import { BOTTOM, RIGHT_X, UNO_ID, addUno, analogDivider, rowOf } from './uno-layout';
 
 const REALTIME = { analysis: 'interactive' } as const;
@@ -772,4 +773,4 @@ const tanque: PracticeProject = {
   checks: [{ kind: 'plc', label: 'El nivel se mantiene entre los dos sensores', steps: TANK_STEPS }],
 };
 
-export const AVANZADO: readonly PracticeProject[] = [astable555, opamps, filtros, puenteH, arranqueParo, wien, generador, seguidor, ventilador, expendedora, banda, tanque];
+export const AVANZADO: readonly PracticeProject[] = [astable555, opamps, filtros, puenteH, reguladorTriac, arranqueParo, wien, generador, seguidor, ventilador, expendedora, banda, tanque];

@@ -1,4 +1,4 @@
-import { fromSpice, toSpice, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
+import { fromSpice, latchGuess, toSpice, type AnalogCircuit, type AnalogResult, type Analysis } from '@elab/analog';
 import type { Diagnostic } from '@elab/netlist';
 import { DEFAULT_LIMITS, type EngineError, type ResourceLimits, type SimulationEvent, type WorkerLike } from '../core/engine';
 import { EngineClient, EngineClientError } from '../core/engine-client';
@@ -7,6 +7,9 @@ import type { MnaInput } from '../engines/mna/mna-engine';
 import { ngspiceDescriptor } from '../engines/ngspice/descriptor';
 import { NativeSpiceError, type NativeSpice } from '../engines/ngspice/native';
 import type { SpiceInput, SpiceResult } from '../engines/ngspice/ngspice-engine';
+
+/** Un transitorio parte de las condiciones iniciales: no busca punto de operación. */
+const guessFor = (circuit: AnalogCircuit, analysis: Analysis) => (analysis.kind === 'tran' ? null : latchGuess(circuit));
 
 export type AnalogEngineId = 'ngspice' | 'mna';
 
@@ -74,7 +77,7 @@ export class AnalogSimulator {
         return await this.#runNative(this.#native, circuit, analysis, t0);
       }
       if (engine === 'ngspice') {
-        const deck = toSpice(circuit, analysis);
+        const deck = toSpice(circuit, analysis, undefined, false, guessFor(circuit, analysis));
         const client = await this.#client('ngspice');
         const raw = await this.#execute(client, { netlist: deck.text }, analysis);
         return { engine, result: fromSpice(deck, analysis, raw.vectors), elapsedMs: performance.now() - t0, spice: deck.text, native: false };
@@ -88,7 +91,7 @@ export class AnalogSimulator {
   }
 
   async #runNative(native: NativeSpice, circuit: AnalogCircuit, analysis: Analysis, t0: number): Promise<AnalogRun> {
-    const deck = toSpice(circuit, analysis, undefined, true);
+    const deck = toSpice(circuit, analysis, undefined, true, guessFor(circuit, analysis));
     if (analysis.kind === 'tran' && (analysis.stop / analysis.step) * (deck.nodeOf.size + deck.branchOf.size) > MAX_NATIVE_VALUES) {
       throw new SimulationFailure('El resultado no cabría en memoria: reduce el tiempo final o aumenta el paso.', undefined);
     }

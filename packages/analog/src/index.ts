@@ -3,13 +3,16 @@ export { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, VT, diodeCurrent, ind
 export { bjtEval, mosEval, opampEval } from './mna/devices.js';
 export { A4988_MOTOR_OHMS } from './models.js';
 export { ANALOG_ELEMENT_KINDS, R_CLOSED, R_OPEN, analogKind, elementNodes, lowerToAnalog, type AnalogElementKind, type LowerOptions, type LowerResult } from './lower.js';
+export { FULL_SUN, SCR_MODELS, TRIAC_MODELS, type ThyristorModel } from './lower-power.js';
+export { BATTERY_TYPES, type BatteryType } from './batteries.js';
 export { PRIMITIVE_PORTS, cleanModelLine, parseSpiceLibrary, parseSpiceNumber, type ImportedKind, type ImportedModel, type ImportedParam, type SpiceLibrary } from './spice-import.js';
 export { GMIN_RESISTANCE, fromSpice, toSpice, type RawVector, type SpiceDeck } from './spice.js';
-export { MnaError, amValue, fmValue, mnaOperatingPoint, mnaTransient, noiseValue, pnjlim, type MnaErrorCode, type MnaOptions, type PinDrive } from './mna/solver.js';
+export { MnaError, amValue, fmValue, latchGuess, mnaOperatingPoint, mnaTransient, noiseValue, pnjlim, type MnaErrorCode, type MnaOptions, type PinDrive } from './mna/solver.js';
 export { RealtimeSolver } from './mna/realtime.js';
 export { probeValues, sampleAt } from './probes.js';
 export { MAX_FFT_POINTS, bodeMetrics, fft, interpolate, lowerBound, measure, resampleUniform, spectrum, triggerTimes, type BodeMetrics, type Measurements, type Spectrum, type TriggerEdge } from './dsp.js';
 export { stationsOf, tuningReport, type StationLevel, type TuningProblem, type TuningReport } from './tuning.js';
+export { averageVoltage, batteryPack, exhaustedAt, openVoltage, runtimeHours, supplyReadings, type BatteryPack, type SupplyReading } from './consumption.js';
 export { CASE_TO_SINK, PACKAGE_THERMAL, THERMAL_MARGIN, dissipatedPower, thermalReading, type PackageThermal, type ThermalReading, type ThermalState } from './thermal.js';
 export { MAX_TEMPERATURE, NOMINAL_TEMPERATURE, SHUTDOWN_TEMPERATURE, bjtAt, diodeAt, heatedCircuit, mosAt, settleHeat, type HeatOptions, type HeatOutcome, type ThermalPart } from './heat.js';
 export { applyFactors, correlation, drawFactors, envelope, histogram, seededRandom, statistics, sweepValues, type Factors, type Histogram, type Statistics, type Tolerance } from './variation.js';

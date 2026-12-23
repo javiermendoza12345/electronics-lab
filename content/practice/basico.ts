@@ -20,6 +20,7 @@ import zumbadorIno from '@elab/arduino/examples/zumbador-tonos/zumbador-tonos.in
 import { between } from '../tutorials/shared';
 import { DOWN, practiceProject } from './helpers';
 import type { PracticeProject } from './model';
+import { linterna } from './potencia';
 import { BOTTOM, RIGHT_X, UNO_ID, addUno, buttonToGround, ledRows, potOnAnalog, rowOf } from './uno-layout';
 
 const REALTIME = { analysis: 'interactive' } as const;
@@ -496,4 +497,4 @@ const reflejos: PracticeProject = {
   ],
 };
 
-export const BASICO: readonly PracticeProject[] = [blink, semaforo, boton, pwm, luzNocturna, zumbador, dado, monitor, sieteSegmentos, reflejos];
+export const BASICO: readonly PracticeProject[] = [blink, semaforo, boton, pwm, luzNocturna, zumbador, dado, monitor, sieteSegmentos, reflejos, linterna];

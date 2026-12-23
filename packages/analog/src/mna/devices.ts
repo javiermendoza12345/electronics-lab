@@ -151,6 +151,22 @@ export function opampEval(gain: number, vp: number, vn: number, vcc: number, vee
   return { v: mid + half * th, d: [dIn, -dIn, 0.5 + 0.5 * dHalf, 0.5 - 0.5 * dHalf] };
 }
 
+/** Valor y pendiente de una tabla lineal a trozos, constante fuera de sus extremos. */
+export function tableEval(points: readonly (readonly [number, number])[], x: number): { readonly v: number; readonly d: number } {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!first || !last) return { v: 0, d: 0 };
+  if (x <= first[0]) return { v: first[1], d: 0 };
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1] ?? first;
+    const [x1, y1] = points[i] ?? last;
+    if (x > x1) continue;
+    const d = (y1 - y0) / (x1 - x0);
+    return { v: y0 + d * (x - x0), d };
+  }
+  return { v: last[1], d: 0 };
+}
+
 /** Argumento máximo de la sigmoide de un contacto controlado (igual en la fuente B de ngspice). */
 export const SWITCH_ARG_LIMIT = 40;
 

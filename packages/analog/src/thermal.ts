@@ -1,4 +1,4 @@
-import { bjtEval, mosEval } from './mna/devices.js';
+import { bjtEval, mosEval, switchEval } from './mna/devices.js';
 import { GROUND, type AnalogCircuit, type AnalogResult, type Element } from './ir.js';
 import { diodeCurrent } from './models.js';
 
@@ -31,6 +31,11 @@ export const PACKAGE_THERMAL: Readonly<Record<string, PackageThermal>> = {
   '2N7000': { name: 'TO-92', junctionToAmbient: 312.5, maxJunction: 150 },
   BS250: { name: 'TO-92', junctionToAmbient: 156, maxJunction: 150 },
   IRLZ44N: { name: 'TO-220', junctionToAmbient: 62, junctionToCase: 1.4, maxJunction: 175 },
+  BT151: { name: 'TO-220', junctionToAmbient: 60, junctionToCase: 1.3, maxJunction: 125 },
+  '2N5064': { name: 'TO-92', junctionToAmbient: 200, junctionToCase: 75, maxJunction: 125 },
+  BT136: { name: 'TO-220', junctionToAmbient: 60, junctionToCase: 3, maxJunction: 125 },
+  BTA16: { name: 'TO-220', junctionToAmbient: 60, junctionToCase: 2.1, maxJunction: 125 },
+  MAC97A8: { name: 'TO-92', junctionToAmbient: 200, junctionToCase: 75, maxJunction: 110 },
   '1N4148': { name: 'DO-35', junctionToAmbient: 350, maxJunction: 175 },
   '1N4007': { name: 'DO-41', junctionToAmbient: 100, maxJunction: 150 },
   'semiconductor.zener': { name: 'DO-35', junctionToAmbient: 300, maxJunction: 175 },
@@ -78,7 +83,7 @@ export function dissipatedPower(circuit: AnalogCircuit, result: AnalogResult, wa
     if (!wanted.has(e.componentId)) continue;
     const p = elementPower(e, (net) => (net === GROUND ? ZERO : (result.voltages[net] ?? ZERO)), (name) => result.currents[name] ?? ZERO);
     if (!p) continue;
-    const watts = averagePower(p, result.axis);
+    const watts = steadyAverage(p, result.axis);
     if (Number.isFinite(watts)) out.set(e.componentId, (out.get(e.componentId) ?? 0) + watts);
   }
   return out;
@@ -87,7 +92,8 @@ export function dissipatedPower(circuit: AnalogCircuit, result: AnalogResult, wa
 const ZERO = new Float64Array(1);
 const at = (v: Float64Array, i: number): number => v[Math.min(i, v.length - 1)] ?? 0;
 
-function averagePower(p: (i: number) => number, axis: Float64Array | null): number {
+/** Media de una magnitud en la segunda mitad de un transitorio (o su valor en un punto de operación). */
+export function steadyAverage(p: (i: number) => number, axis: Float64Array | null): number {
   if (!axis || axis.length < 2) return p(0);
   const n = axis.length;
   const from = (axis[n - 1] ?? 0) / 2;
@@ -145,6 +151,13 @@ function elementPower(e: Element, v: (net: string) => Float64Array, currentOf: (
       return (i) => {
         const vds = s * (at(d, i) - at(src, i));
         return mosEval(e.model, s * (at(g, i) - at(src, i)), vds).id * vds;
+      };
+    }
+    case 'G': {
+      const [a, b, cp, cn] = [v(e.a), v(e.b), v(e.cp), v(e.cn)];
+      return (i) => {
+        const vab = at(a, i) - at(b, i);
+        return vab * switchEval(e, vab, at(cp, i) - at(cn, i)).i;
       };
     }
     default:
