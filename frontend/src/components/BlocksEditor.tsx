@@ -129,5 +129,5 @@ export function BlocksEditor({ value, onChange, board, label }: BlocksEditorProp
     workspaceRef.current?.setTheme(blocklyTheme(theme));
   }, [theme]);
 
-  return <section ref={hostRef} aria-label={label} className="blocks-editor relative h-full min-h-0 overflow-hidden rounded-md border border-slate-300" data-testid="blocks-editor" />;
+  return <section ref={hostRef} aria-label={label} className="blocks-editor relative isolate h-full min-h-0 overflow-hidden rounded-md border border-slate-300" data-testid="blocks-editor" />;
 }
