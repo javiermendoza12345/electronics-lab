@@ -38,9 +38,9 @@ import {
 import { junctionEnd, moveItems, pinEnd } from '../../stores/circuit/operations';
 import { key, toggle, type ItemKey, type Selection } from '../../stores/circuit/selection';
 import { ledBrightness } from '../../stores/simulation';
-import { draftPath, fitViewport, type ConnectTarget, type Viewport } from '../../stores/editor-store';
+import { draftPath, fitViewport, type ConnectTarget, type EditorStore, type Viewport } from '../../stores/editor-store';
 import { useEditor, useEditorStore } from './editor-context';
-import { pinchViewport, type TouchPair } from './touch-gestures';
+import { pinchViewport, wheelAction, type TouchPair } from './touch-gestures';
 import { nextRegion, viewRect } from './visible-region';
 import { sameData } from '../../stores/circuit/same-data';
 import { t } from '../../app/i18n';
@@ -363,7 +363,7 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     if (!p || !stage) return;
     const s = store.getState();
     const button = evt.button;
-    if (button === 1 || (button === 0 && spaceDown.current)) {
+    if (button === 1 || (button === 2 && !s.draft) || (button === 0 && spaceDown.current)) {
       evt.preventDefault();
       gesture.current = panGesture(stage, s.viewport);
       return;
@@ -492,12 +492,9 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
     const ptr = stage?.getPointerPosition();
     if (!stage || !ptr) return;
     const v = store.getState().viewport;
-    if (e.evt.ctrlKey || e.evt.metaKey) {
-      const scale = clampScale(v.scale * Math.exp(-e.evt.deltaY * 0.0015));
-      move(zoomAround(v, ptr, scale));
-    } else {
-      move({ ...v, x: v.x - e.evt.deltaX, y: v.y - e.evt.deltaY });
-    }
+    const action = wheelAction(e.evt);
+    if (action.type === 'zoom') move(zoomAround(v, ptr, clampScale(v.scale * action.factor)));
+    else move({ ...v, x: v.x + action.dx, y: v.y + action.dy });
   };
 
   /** Posición de los dos primeros dedos, relativa al lienzo. */
@@ -724,6 +721,15 @@ export function zoomAround(v: Viewport, ptr: Point, scale: number): Viewport {
   const world = { x: (ptr.x - v.x) / v.scale, y: (ptr.y - v.y) / v.scale };
   return { scale, x: ptr.x - world.x * scale, y: ptr.y - world.y * scale };
 }
+
+/** Amplía o reduce sobre el centro del lienzo (botones, teclado y paleta). */
+export function zoomBy(store: EditorStore, factor: number): void {
+  const { viewport, viewSize, setViewport } = store.getState();
+  setViewport(zoomAround(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 }, clampScale(viewport.scale * factor)));
+}
+
+/** Lo que amplía cada pulsación de Acercar; Alejar es su inverso. */
+export const ZOOM_STEP = 1.25;
 
 const toPx = (pts: readonly Point[]): number[] => pts.flatMap((p) => [p.x * GRID_PX, p.y * GRID_PX]);
 

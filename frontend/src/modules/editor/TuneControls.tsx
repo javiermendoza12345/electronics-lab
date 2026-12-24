@@ -146,6 +146,8 @@ function Knob({ inst, x, y, position, colors, onChange }: KnobProps) {
     beginDrag(t.clientY);
   };
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    // Ctrl+rueda (y el pellizco del panel táctil) amplía el lienzo también sobre un mando.
+    if (e.evt.ctrlKey || e.evt.metaKey) return;
     stop(e);
     const dir = e.evt.deltaY < 0 ? 1 : -1;
     const next = clampPosition(position + dir * knobStep(e.evt.shiftKey));

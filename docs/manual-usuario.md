@@ -87,7 +87,8 @@ El editor tiene cinco zonas:
    semiconductores, fuentes, instrumentos, sensores, actuadores, visualizadores,
    electromecánicos, lógica digital y placas.
 3. **Lienzo** (centro). Donde se monta el circuito. Abajo a la izquierda están el zoom,
-   **Encuadrar todo** y **Modo foco**, con la posición del puntero en la rejilla.
+   **Encuadrar todo** y **Modo foco**, con la posición del puntero en la rejilla. La rueda del
+   ratón amplía donde apuntas y arrastrar con el botón derecho mueve la vista.
 4. **Simulación** (abajo). Elige el análisis, ajusta sus parámetros y pulsa **Simular**, o
    **Ejecutar** en tiempo real. Aquí aparecen resultados, gráficas, el programa del Arduino y el
    monitor serie.
@@ -923,8 +924,9 @@ El panel de propiedades muestra una chuleta cuando no hay nada seleccionado.
 | Ctrl+A | Seleccionar todo |
 | Ctrl+G · Ctrl+Mayús+G | Agrupar · desagrupar |
 | Ctrl+S | Guardar ya |
-| Rueda · Ctrl+rueda | Desplazar · zoom |
-| Espacio + arrastrar (o botón central) | Mover la vista |
+| Rueda, pellizco en el panel táctil, + y − | Acercar o alejar |
+| Mayús + rueda | Desplazar en horizontal |
+| Botón derecho o central + arrastrar, o Espacio + arrastrar | Mover la vista |
 | Ctrl+B · Ctrl+J | Ocultar biblioteca · ocultar resultados |
 | Ctrl+Alt+B | Ocultar la barra derecha |
 | Ctrl+Mayús+F | Modo foco |

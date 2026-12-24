@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useIsActiveTab } from '../../app/active-tab';
 import { toggleFocusMode, togglePanelLayout } from '../../app/panel-layout';
 import type { EditorStore } from '../../stores/editor-store';
-import { isTyping } from './CircuitCanvas';
+import { ZOOM_STEP, isTyping, zoomBy } from './CircuitCanvas';
 
 /** Atajos de teclado del editor. No actúan mientras se escribe en un campo ni con una ventana encima. */
 export function useShortcuts(store: EditorStore, onSave: () => void): void {
@@ -38,6 +38,8 @@ export function useShortcuts(store: EditorStore, onSave: () => void): void {
       else if (k === 'w') s.setTool({ kind: 'wire' });
       else if (k === 'l') s.setTool({ kind: 'label' });
       else if (k === 'v' || k === 's') s.setTool({ kind: 'select' });
+      else if (k === '+') zoomBy(store, ZOOM_STEP);
+      else if (k === '-') zoomBy(store, 1 / ZOOM_STEP);
       else if (k === 'escape') {
         if (s.draft) s.cancelDraft();
         else if (s.tool.kind !== 'select') s.setTool({ kind: 'select' });

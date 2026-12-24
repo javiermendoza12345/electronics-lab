@@ -19,7 +19,8 @@
 | R, F, Supr | Girar, reflejar, borrar (borra en cascada cables y etiquetas dependientes) |
 | Ctrl+Z, Ctrl+Y, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+A, Ctrl+S | Historial, portapapeles interno, seleccionar todo, guardar ya |
 | Arrastrar en vacío | Selección por rectángulo (Mayús suma) |
-| Rueda, Ctrl+rueda, Espacio o botón central + arrastrar | Desplazar, zoom, mover la vista |
+| Rueda (con o sin Ctrl), +, − | Zoom |
+| Mayús+rueda; Espacio, botón derecho o botón central + arrastrar | Mover la vista |
 
 ## Catálogo
 

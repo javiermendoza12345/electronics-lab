@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinchViewport, type TouchPair } from './touch-gestures';
+import { pinchViewport, wheelAction, type TouchPair } from './touch-gestures';
 
 const free = (s: number) => s;
 const v0 = { x: 10, y: 20, scale: 1 };
@@ -27,5 +27,26 @@ describe('pinchViewport', () => {
     expect(v.scale).toBe(4);
     const same: TouchPair = [{ x: 5, y: 5 }, { x: 5, y: 5 }];
     expect(pinchViewport(v0, same, same, clamp).scale).toBe(1);
+  });
+});
+
+describe('wheelAction', () => {
+  const wheel = { deltaX: 0, deltaY: 0, ctrlKey: false, metaKey: false, shiftKey: false };
+
+  it('la rueda amplía sin Ctrl, igual que con Ctrl', () => {
+    const action = wheelAction({ ...wheel, deltaY: -100 });
+    expect(action).toEqual({ type: 'zoom', factor: Math.exp(0.15) });
+    expect(wheelAction({ ...wheel, deltaY: -100, ctrlKey: true })).toEqual(action);
+  });
+
+  it('el pellizco del panel táctil amplía lo que se separan los dedos', () => {
+    // Chromium reparte −100·ln(2) entre muchos pasos pequeños al separar los dedos al doble.
+    const step = wheelAction({ ...wheel, deltaY: (-100 * Math.LN2) / 20, ctrlKey: true });
+    expect(step.type === 'zoom' ? step.factor ** 20 : 0).toBeCloseTo(2);
+  });
+
+  it('con Mayús o con un gesto lateral desplaza', () => {
+    expect(wheelAction({ ...wheel, deltaY: 100, shiftKey: true })).toEqual({ type: 'pan', dx: -100, dy: 0 });
+    expect(wheelAction({ ...wheel, deltaX: 30, deltaY: 5 })).toEqual({ type: 'pan', dx: -30, dy: -5 });
   });
 });
