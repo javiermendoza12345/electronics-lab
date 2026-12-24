@@ -103,3 +103,21 @@ test('crear una variable y usarla, en el tema oscuro', async ({ page }) => {
   await expect.poll(() => codeText(page)).toMatch(/long contrasena = 0;[\s\S]*contrasena = 0;/);
   expect(problems).toEqual([]);
 });
+
+test('el cajón de bloques queda por debajo de las ventanas que se abren encima', async ({ page }) => {
+  await openBlocks(page, 'Ventana sobre bloques');
+  await pane(page).getByRole('button', { name: 'Volver al circuito' }).click();
+  // Ventana baja, como la de una pantalla ampliada al 150 %: el diálogo cubre parte del cajón.
+  await page.setViewportSize({ width: 1280, height: 660 });
+  const toolbox = pane(page).locator('.blocklyToolbox');
+  await expect(toolbox).toBeVisible();
+  await page.getByRole('button', { name: 'Crear un circuito desde una tabla de verdad' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Con la ventana abierta, ningún punto del cajón debe recibir el ratón.
+  const onTop = await toolbox.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const ys = Array.from({ length: 9 }, (_, i) => box.top + (box.height * (i + 1)) / 10);
+    return ys.filter((y) => el.contains(document.elementFromPoint(box.left + box.width / 2, y))).length;
+  });
+  expect(onTop).toBe(0);
+});
