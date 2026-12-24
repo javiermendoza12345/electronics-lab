@@ -5,7 +5,7 @@ import { setViewMode, type ViewMode } from '../../app/view-mode';
 import { circuitBounds } from '../../stores/circuit/geometry';
 import { canRedo, canUndo } from '../../stores/circuit/history';
 import { fitViewport, type EditorStore } from '../../stores/editor-store';
-import { GRID_PX, clampScale, zoomAround } from './CircuitCanvas';
+import { GRID_PX, ZOOM_STEP, zoomBy } from './CircuitCanvas';
 import type { PaletteItem } from './palette-search';
 import type { PcbExport } from './ToolbarMenus';
 import { t } from '../../app/i18n';
@@ -41,10 +41,6 @@ const THEME_NAMES: Readonly<Record<ThemePreference, string>> = { light: 'claro',
 export function editorCommands(d: CommandDeps): PaletteItem[] {
   const s = d.store.getState();
   const none = s.selection.size === 0;
-  const zoom = (factor: number) => {
-    const { viewport, viewSize } = d.store.getState();
-    s.setViewport(zoomAround(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 }, clampScale(viewport.scale * factor)));
-  };
   const cmd = (id: string, title: string, run: () => void, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id: `k:${id}`, group: 'command', title, run, ...extra });
   const nextTheme = nextPreference(d.theme);
   return [
@@ -72,8 +68,8 @@ export function editorCommands(d: CommandDeps): PaletteItem[] {
       const st = d.store.getState();
       st.setViewport(fitViewport(st.history.present, st.viewSize, GRID_PX, (c) => circuitBounds(c, resolveType)));
     }, { keywords: t('zoom ajustar ver todo') }),
-    cmd('zoom-in', t('Acercar'), () => zoom(1.25), { keywords: 'zoom' }),
-    cmd('zoom-out', t('Alejar'), () => zoom(1 / 1.25), { keywords: 'zoom' }),
+    cmd('zoom-in', t('Acercar'), () => zoomBy(d.store, ZOOM_STEP), { shortcut: '+', keywords: 'zoom' }),
+    cmd('zoom-out', t('Alejar'), () => zoomBy(d.store, 1 / ZOOM_STEP), { shortcut: '−', keywords: 'zoom' }),
     d.viewMode === 'realistic'
       ? cmd('view', t('Cambiar a la vista de esquema'), () => setViewMode('schematic'), { keywords: t('simbolos esquematico') })
       : cmd('view', t('Cambiar a la vista realista'), () => setViewMode('realistic'), { keywords: 'piezas reales dibujo' }),

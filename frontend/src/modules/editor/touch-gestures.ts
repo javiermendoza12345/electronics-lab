@@ -5,6 +5,33 @@ export interface ScreenPoint {
   readonly y: number;
 }
 
+/** Lo que se usa de un evento de rueda. */
+export interface WheelInput {
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+export type WheelAction = { readonly type: 'zoom'; readonly factor: number } | { readonly type: 'pan'; readonly dx: number; readonly dy: number };
+
+/** Un paso de rueda de ratón mueve más que esto; el pellizco del panel táctil, bastante menos. */
+const PINCH_MAX_DELTA = 50;
+
+/**
+ * Qué hace la rueda sobre el lienzo: amplía, con Ctrl o sin él. Con Mayús, o con un gesto
+ * lateral del panel táctil, desplaza. El navegador entrega el pellizco del panel táctil como
+ * Ctrl+rueda con pasos muy pequeños (−100·ln de la ampliación), de ahí su propia ganancia.
+ */
+export function wheelAction(e: WheelInput): WheelAction {
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (!ctrl && e.shiftKey) return e.deltaX === 0 ? { type: 'pan', dx: -e.deltaY, dy: 0 } : { type: 'pan', dx: -e.deltaX, dy: -e.deltaY };
+  if (!ctrl && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return { type: 'pan', dx: -e.deltaX, dy: -e.deltaY };
+  const gain = ctrl && Math.abs(e.deltaY) < PINCH_MAX_DELTA ? 0.01 : 0.0015;
+  return { type: 'zoom', factor: Math.exp(-e.deltaY * gain) };
+}
+
 /** Posición de dos dedos sobre el lienzo, en píxeles de pantalla. */
 export type TouchPair = readonly [ScreenPoint, ScreenPoint];
 

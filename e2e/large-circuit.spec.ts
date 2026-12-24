@@ -89,7 +89,9 @@ test('un circuito grande se recorre, se selecciona y se exporta entero', async (
   const target = { x: (COLUMNS - 1) * STEP.x + 3, y: (ROWS - 1) * STEP.y };
   await expect.poll(async () => (await where()).scale).toBeGreaterThan(10);
   const from = await where();
+  await page.keyboard.down('Shift');
   for (let i = 0; i < 10; i++) await page.mouse.wheel(((target.x - from.x) * from.scale) / 10, ((target.y - from.y) * from.scale) / 10);
+  await page.keyboard.up('Shift');
   await expect.poll(async () => (await where()).x).toBeGreaterThan(target.x - 3);
   await page.mouse.click(center.x, center.y);
   await expect(page.getByRole('complementary', { name: 'Propiedades y netlist' }).getByLabel('Referencia')).toHaveValue('R200');

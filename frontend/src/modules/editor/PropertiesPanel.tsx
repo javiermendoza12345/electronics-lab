@@ -141,9 +141,9 @@ function NothingSelected() {
         <dd>{t('Deshacer · rehacer')}</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+C · Ctrl+V')}</dt>
         <dd>{t('Copiar · pegar')}</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Rueda · Ctrl+rueda')}</dt>
-        <dd>{t('Desplazar · zoom')}</dd>
-        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Espacio+arrastrar')}</dt>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Rueda · + · −')}</dt>
+        <dd>{t('Acercar o alejar')}</dd>
+        <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Botón derecho o Espacio + arrastrar')}</dt>
         <dd>{t('Mover la vista')}</dd>
         <dt className="w-fit rounded border border-b-2 border-slate-300 bg-surface px-1 font-mono text-[10px] text-slate-700">{t('Ctrl+B · Ctrl+J')}</dt>
         <dd>{t('Ocultar biblioteca o resultados')}</dd>
