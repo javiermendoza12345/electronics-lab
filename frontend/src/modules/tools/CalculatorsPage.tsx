@@ -9,6 +9,7 @@ import {
   astable555Design,
   bandOptions,
   bandsForResistance,
+  branchCircuit,
   dividerR1,
   monostable555,
   nearestStandard,
@@ -22,6 +23,7 @@ import {
   type BandCount,
   type ESeries,
   type FilterKind,
+  type MainsPhases,
 } from './calculators';
 import { t } from '../../app/i18n';
 
@@ -33,9 +35,10 @@ const SECTIONS = [
   { id: 'divisor', title: t('Divisor de tensión') },
   { id: 'temporizador-555', title: t('Temporizador 555') },
   { id: 'filtro-rc', title: t('Filtro RC') },
+  { id: 'instalacion', title: t('Protección y calibre') },
 ] as const;
 
-/** Página de calculadoras: código de colores, divisor, 555 y filtros RC. */
+/** Página de calculadoras: código de colores, divisor, 555, filtros RC y circuitos de una instalación. */
 export function CalculatorsPage() {
   return (
     <div className="min-h-screen">
@@ -64,6 +67,7 @@ export function CalculatorsPage() {
           <Divider />
           <Timer555 />
           <RcFilter />
+          <BranchCircuitCard />
         </div>
       </main>
     </div>
@@ -455,6 +459,49 @@ function RcFilter() {
         </div>
       ) : null}
       <p className="text-xs text-slate-500">{t('fc = 1 / (2π R C). En la frecuencia de corte la salida cae 3 dB (70,7 %) y la pendiente es de 20 dB por década.')}</p>
+    </Card>
+  );
+}
+
+// ───────────────────────── Instalación eléctrica ─────────────────────────
+
+function BranchCircuitCard() {
+  const [phases, setPhases] = useState<MainsPhases>('1');
+  const [continuous, setContinuous] = useState(false);
+  const power = useValue('1500', 'W');
+  const volts = useValue('127', 'V');
+  const pf = useValue('1', '');
+  const meters = useValue('15', 'm');
+  const r = branchCircuit({ watts: power.value, volts: volts.value, pf: pf.value, phases, meters: meters.value, continuous });
+  return (
+    <Card id="instalacion" title={t('Protección y calibre')}>
+      <Segmented<MainsPhases> label={t('Tipo de circuito')} value={phases} options={[['1', t('Una fase, o 220 V entre dos')], ['3', t('Trifásico')]]} onChange={setPhases} />
+      <div className="grid grid-cols-2 gap-2">
+        <Field label={t('Potencia de la carga')} field={power} />
+        <Field label={phases === '3' ? t('Tensión entre fases') : t('Tensión')} field={volts} />
+        <Field label={t('Factor de potencia')} field={pf} hint={t('1 para calor y focos; 0,8 para motores')} />
+        <Field label={t('Distancia al tablero')} field={meters} />
+      </div>
+      <label className="flex items-center gap-2 text-sm text-slate-700">
+        <input type="checkbox" checked={continuous} onChange={(e) => setContinuous(e.target.checked)} />
+        {t('Carga continua (3 horas o más seguidas): suma el 25 %')}
+      </label>
+      <Results
+        label={t('Circuito recomendado')}
+        rows={
+          r
+            ? [
+                [t('Corriente'), fmt(r.amps, 'A', 3)],
+                [t('Termomagnético'), `${r.breaker} A`],
+                [t('Cable de cobre'), `${r.gauge.awg} AWG (${r.gauge.area.toLocaleString('es')} mm²)${r.longRun ? t(', por la distancia') : ''}`],
+                [t('Caída de tensión'), `${fmt(r.drop, 'V', 3)} (${pct(r.dropRatio)})`],
+              ]
+            : [[t('Circuito recomendado'), t('fuera de las tablas: revisa los datos')]]
+        }
+      />
+      <p className="text-xs text-slate-500">
+        {t('Con las ampacidades de la NOM-001-SEDE para cobre a 60 °C y hasta tres conductores por tubo, y una caída máxima del 3 %. No cuenta calor ambiente, agrupamiento ni las reglas propias de los motores: es para aprender y estimar, no sustituye el cálculo de un electricista.')}
+      </p>
     </Card>
   );
 }

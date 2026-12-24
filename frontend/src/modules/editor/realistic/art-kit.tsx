@@ -13,6 +13,12 @@ export interface ArtLive {
   readonly reading?: string;
   /** Relé activado, salida a nivel alto… */
   readonly active?: boolean;
+  /** Lámpara o aparato: parte de su potencia que recibe; motor trifásico: sus rpm con signo. */
+  readonly level?: number;
+  /** Giro de las aspas de un motor o un ventilador, en grados. */
+  readonly angle?: number;
+  /** Botón pulsado ahora mismo. */
+  readonly pressed?: boolean;
   /** Muestras recientes (osciloscopio): una serie por canal. */
   readonly traces?: readonly (readonly number[])[];
   /** Estado de un periférico de Arduino: ángulo del servo, texto de la pantalla, color de cada LED… */

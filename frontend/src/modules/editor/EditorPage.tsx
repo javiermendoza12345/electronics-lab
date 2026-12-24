@@ -1,4 +1,5 @@
 import { BOARDS } from '@elab/arduino';
+import { liveReadings } from '../../stores/installation';
 import { buildNetlist, pinKey, type Netlist } from '@elab/netlist';
 import type { Circuit, ImportedBoard, Project } from '@elab/schema';
 import { PanelRightClose, PanelRightOpen, Pin, SlidersHorizontal, X } from 'lucide-react';
@@ -207,10 +208,10 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
   // Las lecturas solo se muestran mientras correspondan al circuito actual.
   // En tiempo real mandan los fotogramas del motor; si no, el último punto de operación.
   const readings = useMemo(() => {
-    if (liveFrame) return probeReadings(liveFrame.circuit, (i) => liveFrame.probes[i]);
+    if (liveFrame) return new Map([...liveReadings(circuit.components, liveFrame), ...probeReadings(liveFrame.circuit, (i) => liveFrame.probes[i])]);
     if (shownDigital) return digitalReadings(shownDigital.circuit, shownDigital.result);
     return output && fresh ? instrumentReadings(output.circuit, output.result) : undefined;
-  }, [liveFrame, shownDigital, output, fresh]);
+  }, [liveFrame, shownDigital, output, fresh, circuit.components]);
   const overlay = useMemo((): LiveOverlayState | undefined => {
     if (liveFrame) {
       const lit = (liveFrame.circuit.mcus ?? []).filter((m) => liveFrame.pins[`${m.componentId}:${BOARDS[m.board]?.ledPin ?? ''}`] === 'high');
@@ -231,6 +232,7 @@ function Editor({ store, sync }: { readonly store: EditorStore; readonly sync: S
       indicators: (id) => (liveFrame ? liveFrame.indicators[id] : op ? opIndicator(op.circuit, op.result, id) : undefined),
       traces: liveFrame ? liveTraces : op ? transientTraces(op.circuit, op.result) : new Map(),
       devices: liveFrame?.devices,
+      time: liveFrame?.time,
       charges: liveFrame ? batteryCharges({ frame: liveFrame }) : op ? batteryCharges(op) : undefined,
     });
   }, [overlay, readings, liveFrame, output, fresh, liveTraces]);

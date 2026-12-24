@@ -10,6 +10,7 @@ import tiraIno from '@elab/arduino/examples/tira-ws2812/tira-ws2812.ino?raw';
 import { between } from '../tutorials/shared';
 import { truthColumn } from './digital-kit';
 import { DOWN, UP, practiceProject } from './helpers';
+import { contactoBano, casaPequena } from './instalaciones';
 import type { PracticeProject } from './model';
 import { cargadorSolar } from './potencia';
 import { addUno, BOTTOM, lcdBelow, RIGHT_X, rowOf, UNO_ID } from './uno-layout';
@@ -695,4 +696,6 @@ export const INTERMEDIO: readonly PracticeProject[] = [
   alarma,
   matriz,
   tira,
+  contactoBano,
+  casaPequena,
 ];

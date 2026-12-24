@@ -7,6 +7,7 @@ import type { DeviceState, PixelScreen } from '@elab/arduino';
 import type { LiveFrame, LiveState } from '../../stores/editor-store';
 import { boardSpec } from '../../stores/boards';
 import { LED_MAX_CURRENT, ledBrightness } from '../../stores/simulation';
+import { mainsState } from '../../stores/installation';
 import { liveConsumption } from '../../stores/consumption';
 import { ConsumptionView } from './analysis/ConsumptionView';
 import { useEditor } from './editor-context';
@@ -460,7 +461,7 @@ function ReadingsTab() {
   const frame: LiveFrame | null = live.status === 'running' ? live.frame : null;
   if (!frame) return <p className="text-sm text-slate-500">{t('Pulsa Ejecutar para ver los LED y los pines de las placas.')}</p>;
   const leds = components.filter((c) => c.typeId === LED_TYPE);
-  const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE || RELAY_TYPES.has(c.typeId));
+  const actuators = components.filter((c) => c.typeId === MOTOR_TYPE || c.typeId === BUZZER_TYPE || RELAY_TYPES.has(c.typeId) || (c.typeId.startsWith('wiring.') && frame.indicators[c.id] !== undefined));
   const boards = (frame.circuit.mcus ?? []).map((m) => m.componentId);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -519,6 +520,8 @@ const PIN_LABEL: Readonly<Record<string, string>> = {
 
 /** Estado de un motor (rpm) o un zumbador (suena si recibe su tensión mínima). */
 export function actuatorState(inst: ComponentInstance, value: number): string {
+  const mains = mainsState(inst.typeId, value);
+  if (mains !== null) return mains;
   if (inst.typeId === MOTOR_TYPE) return t('{0} rpm', { 0: Math.round(value) });
   if (RELAY_TYPES.has(inst.typeId)) {
     const props = resolveType(inst.typeId)?.properties ?? [];

@@ -18,7 +18,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - Lienzo con rejilla, zoom y desplazamiento, cables ortogonales con codos redondeados y colores, uniones en T y etiquetas de red.
 - **Vista realista** (piezas como son, con polaridad marcada y LED que brillan) y **vista de esquema** con símbolos normalizados. Se cambia con un botón y el circuito no se toca.
-- Más de 80 componentes: pasivos, semiconductores, control de alterna (tiristor, triac y optoacopladores), fuentes y reguladores, batería que se descarga y panel solar, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, piezas de radio (antenas con emisoras AM y FM, condensador variable, auricular), lógica digital, protoboard y placas Arduino, ATtiny85, Raspberry Pi Pico y ESP32.
+- Más de 100 componentes: pasivos, semiconductores, control de alterna (tiristor, triac y optoacopladores), fuentes y reguladores, batería que se descarga y panel solar, instrumentos (voltímetro, amperímetro, osciloscopio), sensores, actuadores, visualizadores, relés, piezas de radio (antenas con emisoras AM y FM, condensador variable, auricular), lógica digital, protoboard y placas Arduino, ATtiny85, Raspberry Pi Pico y ESP32.
 - Copiar, pegar, duplicar, alinear, repartir y agrupar; deshacer y rehacer con historial de cambios.
 - Netlist en vivo con avisos de conexión antes de simular, y sondas al pasar el ratón por un cable.
 - Exportar a imagen PNG o a SVG.
@@ -41,6 +41,7 @@ Todo se ejecuta en el equipo del usuario. Los proyectos se guardan en el navegad
 
 - **ngspice** compilado a WebAssembly y un **solver MNA propio** más rápido para circuitos sencillos.
 - Punto de operación (DC), transitorio y respuesta en frecuencia (AC), con gráficas de señales y lecturas de los instrumentos sobre el lienzo.
+- **Instalaciones eléctricas** de casas y empresas a 127/220 V: centro de carga, apagadores, contactos, diferencial, contactor y motor trifásico, con protecciones que se disparan y se rearman.
 - **Barrido** de un valor y **Monte Carlo** con las tolerancias de las piezas; **temperatura** de transistores y reguladores, con el disipador que necesitan.
 - **Consumo y autonomía**: potencia de cada fuente y de cada pieza, energía al día y cuánto dura una batería, también en tiempo real.
 - Radios de AM y FM con varias emisoras y ruido; en el escritorio, FM a su frecuencia real (88 a 108 MHz) con ngspice nativo.
