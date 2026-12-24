@@ -9,7 +9,6 @@ import {
   sampleAt,
   type AnalogCircuit,
   type AnalogResult,
-  type Indicator,
 } from '@elab/analog';
 import { ArduinoSimulation, BOARDS, CosimError, HEX_FILE, HexError, parseIntelHex } from '@elab/arduino';
 import { formatEngineering } from '@elab/component-sdk';
@@ -146,25 +145,18 @@ function readingCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Ex
 }
 
 /** Texto de la medida de un actuador: rpm de un motor o voltios de un zumbador. */
-type ActuatorKind = Indicator['kind'];
-
-const TURNS: ReadonlySet<ActuatorKind> = new Set(['motor', 'motor3']);
-const percent = (v: number): string => `${number(v * 100, 0)} %`;
+type ActuatorKind = 'motor' | 'buzzer' | 'relay';
 
 function actuatorText(kind: ActuatorKind, v: number): string {
-  if (TURNS.has(kind)) return `${number(Math.round(v))} rpm`;
-  if (kind === 'load') return say('{0} de su potencia', percent(v));
-  if (kind === 'contactor') return say(v > 0.5 ? 'cerrado' : 'abierto');
+  if (kind === 'motor') return `${number(Math.round(v))} rpm`;
   return formatEngineering(v, kind === 'relay' ? 'A' : 'V', 3);
 }
 
 function actuatorRange(kind: ActuatorKind, r: Range): string {
-  if (kind === 'load') return say('entre {0} y {1}', percent(r.min), percent(r.max));
-  if (kind === 'contactor') return say(r.min >= 0.5 ? 'cerrado' : 'abierto');
-  return TURNS.has(kind) ? say('entre {0} y {1} rpm', number(r.min), number(r.max)) : rangeText(r, kind === 'relay' ? 'A' : 'V');
+  return kind === 'motor' ? say('entre {0} y {1} rpm', number(r.min), number(r.max)) : rangeText(r, kind === 'relay' ? 'A' : 'V');
 }
 
-const ACTUATOR_VERB: Readonly<Record<ActuatorKind, string>> = { motor: 'el motor gira a', buzzer: 'el zumbador recibe', relay: 'la bobina del relé conduce', load: 'el aparato recibe', motor3: 'el motor gira a', contactor: 'el contactor está' };
+const ACTUATOR_VERB: Readonly<Record<ActuatorKind, string>> = { motor: 'el motor gira a', buzzer: 'el zumbador recibe', relay: 'la bobina del relé conduce' };
 
 function actuatorCheck(circuit: AnalogCircuit, result: AnalogResult | null, c: Extract<Check, { kind: 'actuator' }>): CheckResult {
   const ind = circuit.indicators?.find((i) => i.componentId === c.component);

@@ -746,7 +746,7 @@
   "El programa usa {0}, que no tiene nada conectado: mueve el cable a ese pin o cambia el número en el programa.": "The program uses {0}, which has nothing connected: move the wire to that pin or change the number in the program.",
   "El proyecto de la tarea no es válido: {0}.": "The assignment's project is not valid: {0}.",
   "El proyecto entregado no es válido: {0}.": "The submitted project is not valid: {0}.",
-  "El proyecto usa una pieza más nueva que la aplicación o una pieza propia que no viaja con él.": "The project uses a part newer than the application, or a custom part that does not travel with it.",
+  "El proyecto usa una pieza más nueva que la aplicación, una que ya se retiró o una pieza propia que no viaja con él.": "The project uses a part newer than the application, one that has been removed, or a custom part that does not travel with it.",
   "El reloj no se para aunque recargues la página o la cierres.": "The clock does not stop if you reload or close the page.",
   "El resultado no contiene v(mid) o i(V1).": "The result doesn't contain v(mid) or i(V1).",
   "El simulador no puede calcular el circuito mientras siga así.": "The simulator cannot solve the circuit while it stays like this.",

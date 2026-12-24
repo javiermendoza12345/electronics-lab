@@ -7,7 +7,6 @@ import { resistorBands } from './color-code';
 import type { ArtLive } from './art-kit';
 import { BOARD_ARTS, BOARD_BOUNDS } from './BoardArt';
 import { BREADBOARD_BOUNDS, Breadboard } from './BreadboardArt';
-import { INSTALLATION_ARTS, INSTALLATION_BOUNDS } from './InstallationArt';
 import { MORE_ARTS, MORE_BOUNDS } from './MoreArt';
 import { POWER_ARTS, POWER_BOUNDS } from './PowerArt';
 import { RADIO_ARTS, RADIO_BOUNDS } from './RadioArt';
@@ -529,7 +528,6 @@ const ARTS: Readonly<Record<string, Art>> = {
   ...MORE_ARTS,
   ...RADIO_ARTS,
   ...POWER_ARTS,
-  ...INSTALLATION_ARTS,
   ...INSTRUMENT_ARTS,
 };
 
@@ -555,7 +553,6 @@ const ART_BOUNDS: Readonly<Record<string, readonly [number, number, number, numb
   ...MORE_BOUNDS,
   ...RADIO_BOUNDS,
   ...POWER_BOUNDS,
-  ...INSTALLATION_BOUNDS,
   ...INSTRUMENT_BOUNDS,
 };
 

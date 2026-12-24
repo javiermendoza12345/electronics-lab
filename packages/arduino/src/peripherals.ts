@@ -1,4 +1,4 @@
-import { A4988_MOTOR_OHMS, type PeripheralBinding, type PinDrive, type TripCause } from '@elab/analog';
+import { A4988_MOTOR_OHMS, type PeripheralBinding, type PinDrive } from '@elab/analog';
 import type { Chip, PinMode } from './chip.js';
 import { Ds18b20 } from './ds18b20.js';
 import { Encoder, Keypad, ShiftRegister } from './inputs.js';
@@ -55,12 +55,6 @@ export interface DeviceState {
   readonly clock?: string | null;
   /** Lo que hay delante de un lector RFID: 0 nada, 1 la tarjeta y 2 el llavero. */
   readonly card?: number;
-  /** Interruptor, apagador o clavija: accionado (cerrado, palanca arriba, enchufado). */
-  readonly closed?: boolean;
-  /** Protección eléctrica: por qué se disparó (o null) y lo cerca que está de dispararse por calor (0 a 1). */
-  readonly protection?: { readonly trip: TripCause | null; readonly heat: number };
-  /** Tensión eficaz de su carcasa respecto a tierra, si es peligrosa. */
-  readonly chassisVolts?: number;
   /** Error de montaje por el que el módulo no responde. */
   readonly fault?: 'no-pullup' | 'no-power' | 'overvoltage';
 }

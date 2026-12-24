@@ -104,14 +104,11 @@ export function sensorResistance(model: SensorModel, value: number): number {
 
 /**
  * Estado de un actuador a partir de la tensión entre sus redes: rpm de un motor
- * (ω = f.c.e.m. / Ke), la tensión de un zumbador, la parte de su potencia que recibe una
- * lámpara o si un contactor está cerrado.
+ * (ω = f.c.e.m. / Ke) o la tensión de un zumbador.
  */
 export function indicatorValue(ind: Indicator, volts: number): number {
   if (ind.kind === 'motor') return ((volts / ind.ke) * 60) / (2 * Math.PI);
   if (ind.kind === 'relay') return volts / ind.ohms;
-  if (ind.kind === 'load') return (volts / ind.volts) ** 2;
-  if (ind.kind === 'motor3') return ind.rpm * Math.min(1, Math.max(-1, volts));
   return volts;
 }
 

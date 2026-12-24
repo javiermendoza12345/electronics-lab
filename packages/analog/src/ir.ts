@@ -340,16 +340,7 @@ export type Probe = (
  * valor de resistencias ya presentes, sin cambiar la topología del circuito.
  */
 export type Control = (
-  | {
-      readonly kind: 'button' | 'switch';
-      readonly componentId: string;
-      readonly element: string;
-      readonly closed: boolean;
-      /** El contacto se abre al accionar el mando: un botón de paro. */
-      readonly inverted?: true;
-      /** Los demás contactos que se mueven con el mando: un apagador de escalera, los polos de un interruptor. */
-      readonly also?: readonly LinkedContact[];
-    }
+  | { readonly kind: 'button' | 'switch'; readonly componentId: string; readonly element: string; readonly closed: boolean }
   /**
    * Magnitud física de un sensor (iluminación en lx, temperatura en °C). Si el sensor es
    * resistivo, `element` es su resistencia; un sensor I2C no tiene elemento.
@@ -357,12 +348,6 @@ export type Control = (
   | { readonly kind: 'sensor'; readonly componentId: string; readonly element?: string; readonly sensor: SensorModel; readonly value: number }
   | { readonly kind: 'pot'; readonly componentId: string; readonly elements: readonly [string, string]; readonly total: number; readonly position: number }
 ) & { readonly part?: string };
-
-/** Contacto que acompaña a un mando; `inverted`, si se abre cuando el mando se cierra. */
-export interface LinkedContact {
-  readonly element: string;
-  readonly inverted?: true;
-}
 
 /** Clave de un mando: el id del componente, o `id:parte` si tiene varios (ejes de un joystick). */
 export const controlKey = (c: { readonly componentId: string; readonly part?: string }): string => (c.part ? `${c.componentId}:${c.part}` : c.componentId);
@@ -385,42 +370,7 @@ export type Indicator =
   | { readonly kind: 'motor'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly ke: number }
   /** Relé: corriente de la bobina medida en su resistencia (V/R); se activa por encima de `pickup` A. */
   | { readonly kind: 'relay'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly ohms: number; readonly pickup: number }
-  | { readonly kind: 'buzzer'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly minVoltage: number }
-  /** Lámpara o aparato de alterna: parte de su potencia nominal que recibe, (V/`volts`)²; su media es la de verdad. */
-  | { readonly kind: 'load'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly volts: number }
-  /** Motor trifásico: la velocidad (−1 a 1, con el sentido de giro) es la tensión entre dos nodos internos. */
-  | { readonly kind: 'motor3'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly rpm: number }
-  /** Contactor: 1 con la armadura atraída y 0 suelta; los contactos cambian en 0,5. */
-  | { readonly kind: 'contactor'; readonly componentId: string; readonly plus: string; readonly minus: string };
-
-/** Polo por el que pasa la corriente que vigila una protección, medida en su propia resistencia. */
-export interface ProtectionPole {
-  readonly element: string;
-  readonly a: string;
-  readonly b: string;
-  readonly ohms: number;
-}
-
-/**
- * Protección que se dispara sola: interruptor termomagnético, diferencial (ICFT) o relé de
- * sobrecarga. Vigila la corriente de sus polos y, al dispararse, abre y cierra contactos.
- */
-export interface Protection {
-  readonly componentId: string;
-  readonly kind: 'breaker' | 'residual' | 'overload';
-  readonly poles: readonly ProtectionPole[];
-  /** Corriente nominal, ajuste del relé o sensibilidad del diferencial (A eficaces). */
-  readonly rating: number;
-  /** Constante de tiempo térmica (s), ya dividida por la rapidez pedida. */
-  readonly heatSeconds: number;
-  /** Corriente instantánea (A) del disparo magnético. */
-  readonly magnetic?: number;
-  /** Contactos que abre y que cierra al dispararse. */
-  readonly opens: readonly string[];
-  readonly closes: readonly string[];
-  /** false si el usuario lo dejó abierto. */
-  readonly closed: boolean;
-}
+  | { readonly kind: 'buzzer'; readonly componentId: string; readonly plus: string; readonly minus: string; readonly minVoltage: number };
 
 /** Dispositivo I2C conectado por sus redes; lo atiende la co-simulación con el MCU. */
 export interface I2cBinding {
@@ -497,11 +447,6 @@ export interface BatteryState {
   readonly rechargeable: boolean;
 }
 
-export interface Chassis {
-  readonly componentId: string;
-  readonly net: string;
-}
-
 export interface AnalogCircuit {
   /** Redes distintas de tierra, en orden estable. */
   readonly nodes: readonly string[];
@@ -513,9 +458,6 @@ export interface AnalogCircuit {
   readonly i2c?: readonly I2cBinding[];
   readonly peripherals?: readonly PeripheralBinding[];
   readonly supplies?: readonly Supply[];
-  readonly protections?: readonly Protection[];
-  /** Red de la carcasa de cada aparato: con tensión, daría toque. */
-  readonly chassis?: readonly Chassis[];
 }
 
 export type Analysis =

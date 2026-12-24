@@ -19,7 +19,6 @@ import type { Circuit, CodeUnit, ComponentInstance, SimulationConfig } from '@el
 import { t } from '../app/i18n';
 import { adviseCircuit } from '../stores/advice';
 import { boardSpec } from '../stores/boards';
-import { wiringMistakes } from '../stores/installation';
 import { SKETCH_FILE } from '../stores/programs';
 import { LED_VISIBLE_CURRENT } from '../stores/simulation';
 import { OPEN_OHMS, conductingEdges, findPath, reach, type Edge } from './paths';
@@ -134,7 +133,7 @@ export function diagnose(input: TutorInput): TutorReport {
   };
 
   const digital = input.analysis === 'digital';
-  const findings: Finding[] = [...structureFindings(ctx), ...(digital ? [] : [...shortedSources(ctx), ...ammetersAcrossSources(ctx), ...installationFindings(ctx)]), ...sketchFindings(ctx)];
+  const findings: Finding[] = [...structureFindings(ctx), ...(digital ? [] : [...shortedSources(ctx), ...ammetersAcrossSources(ctx)]), ...sketchFindings(ctx)];
   let pieces: ReadonlyMap<string, PieceFacts> = none;
   if (!digital) {
     const electrical = electricalFindings(ctx, findings.some((f) => f.severity === 'error'));
@@ -152,7 +151,7 @@ export function diagnose(input: TutorInput): TutorReport {
 /** Terminales que es normal dejar sin usar: el contacto del relé que no hace falta. */
 const SPARE_PINS = new Set(['NC', 'NA', 'NO']);
 
-const SOURCE_KINDS = new Set(['VDC', 'VSIN', 'IDC', 'BATTERY', 'SOLAR', 'MCU', 'FGEN', 'AMANT', 'FMANT', 'SERVICE']);
+const SOURCE_KINDS = new Set(['VDC', 'VSIN', 'IDC', 'BATTERY', 'SOLAR', 'MCU', 'FGEN', 'AMANT', 'FMANT']);
 
 function structureFindings(ctx: Ctx): Finding[] {
   const out: Finding[] = [];
@@ -235,7 +234,7 @@ function diagnosticFinding(ctx: Ctx, d: Diagnostic): Finding {
       severity,
       components,
       what: t('{0} es una pieza que esta versión no conoce.', { 0: components.map(ctx.ref).join(', ') }),
-      why: t('El proyecto usa una pieza más nueva que la aplicación o una pieza propia que no viaja con él.'),
+      why: t('El proyecto usa una pieza más nueva que la aplicación, una que ya se retiró o una pieza propia que no viaja con él.'),
       fix: t('Actualiza la aplicación o sustituye la pieza por otra de la biblioteca.'),
     };
   }
@@ -317,30 +316,6 @@ function shortedSources(ctx: Ctx): Finding[] {
     }
   }
   return out;
-}
-
-/** Errores de una instalación con los que todo parece funcionar, pero alguien puede recibir un toque. */
-function installationFindings(ctx: Ctx): Finding[] {
-  return wiringMistakes(ctx.netlist.components, ctx.netlist).map(({ kind, componentId }): Finding => {
-    const ref = ctx.ref(componentId);
-    const base = { id: `${kind}:${componentId}`, components: [componentId] };
-    if (kind === 'switched-neutral') {
-      return {
-        ...base,
-        severity: 'error',
-        what: t('{0} corta el neutro en vez de la fase.', { 0: ref }),
-        why: t('La carga se apaga, pero sigue unida a la fase: quien cambie el foco o abra el aparato recibe un toque aunque todo parezca apagado.'),
-        fix: t('Lleva la fase a {0} y une el neutro directamente a la carga.', { 0: ref }),
-      };
-    }
-    return {
-      ...base,
-      severity: 'warning',
-      what: t('{0} no tiene la tierra física conectada.', { 0: ref }),
-      why: t('Si la fase toca la carcasa no hay por dónde vuelva la corriente: ningún interruptor se dispara y la carcasa queda con tensión.'),
-      fix: t('Une su terminal de tierra al PE de la acometida o a la barra de tierras.'),
-    };
-  });
 }
 
 /** Un amperímetro tiene resistencia casi nula: en paralelo con una fuente es un cortocircuito. */
@@ -578,8 +553,6 @@ function loadsOf(ctx: Ctx, circuit: AnalogCircuit): Load[] {
       const [plus, minus] = [ctx.net(i.componentId, a), ctx.net(i.componentId, b)];
       return plus === undefined || minus === undefined ? [] : [{ componentId: i.componentId, kind: 'relay', plus, minus }];
     }
-    // Las cargas de alterna no se juzgan con un punto de operación: sus errores los busca installationFindings.
-    if (i.kind === 'load' || i.kind === 'motor3' || i.kind === 'contactor') return [];
     if (i.kind !== 'motor') return [{ componentId: i.componentId, kind: i.kind, plus: i.plus, minus: i.minus }];
     const plus = ctx.net(i.componentId, '+');
     return plus === undefined ? [] : [{ componentId: i.componentId, kind: 'motor', plus, minus: i.minus }];
@@ -900,7 +873,7 @@ function loadWorks(circuit: AnalogCircuit, r: AnalogResult, load: Load, current:
   if (ind.kind === 'motor') return (v / ind.ke) * (30 / Math.PI) > STILL_RPM;
   // El contacto del relé cambia con A1 positivo respecto a A2.
   if (ind.kind === 'relay') return (at(r, ind.plus) - at(r, ind.minus)) / ind.ohms >= ind.pickup;
-  return ind.kind !== 'buzzer' || v >= ind.minVoltage;
+  return v >= ind.minVoltage;
 }
 
 /** Tensión directa típica de un LED a la corriente de diseño. */

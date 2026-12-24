@@ -19,7 +19,6 @@ import zumbadorHex from '@elab/arduino/examples/zumbador-tonos/zumbador-tonos.he
 import zumbadorIno from '@elab/arduino/examples/zumbador-tonos/zumbador-tonos.ino?raw';
 import { between } from '../tutorials/shared';
 import { DOWN, practiceProject } from './helpers';
-import { apagadorEscalera, contactosSobrecarga } from './instalaciones';
 import type { PracticeProject } from './model';
 import { linterna } from './potencia';
 import { BOTTOM, RIGHT_X, UNO_ID, addUno, buttonToGround, ledRows, potOnAnalog, rowOf } from './uno-layout';
@@ -498,4 +497,4 @@ const reflejos: PracticeProject = {
   ],
 };
 
-export const BASICO: readonly PracticeProject[] = [blink, semaforo, boton, pwm, luzNocturna, zumbador, dado, monitor, sieteSegmentos, reflejos, linterna, apagadorEscalera, contactosSobrecarga];
+export const BASICO: readonly PracticeProject[] = [blink, semaforo, boton, pwm, luzNocturna, zumbador, dado, monitor, sieteSegmentos, reflejos, linterna];

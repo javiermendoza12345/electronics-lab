@@ -10,7 +10,6 @@ import { editContext, resolveType } from '../../app/catalog';
 import { useTheme, type Theme } from '../../app/theme';
 import { useIsActiveTab } from '../../app/active-tab';
 import { useViewMode } from '../../app/view-mode';
-import { MOMENTARY, TOGGLES } from '../../stores/installation';
 import type { ArtLive } from './realistic/art-kit';
 import { terminalColor } from './realistic/terminal';
 import { hasRealisticArt, RealisticArt, withArtBounds } from './realistic/RealisticArt';
@@ -230,7 +229,7 @@ const LOGIC_INPUT = 'logic.input';
 
 /** Lo que se pulsa al tocar una pieza en un punto: el pulsador entero o una tecla del teclado. */
 function pressableAt(inst: ComponentInstance, at: Point): string | null {
-  if (inst.typeId === PUSHBUTTON || MOMENTARY.has(inst.typeId)) return inst.id;
+  if (inst.typeId === PUSHBUTTON) return inst.id;
   const key = inst.typeId === KEYPAD ? keypadKeyAt(toLocal(inst, at)) : null;
   return key === null ? null : `${inst.id}:${key}`;
 }
@@ -332,12 +331,6 @@ export function CircuitCanvas({ connectivity, highlightPins, readings = NO_READI
   /** Pulsa un pulsador o una tecla (tiempo real) o cambia una entrada lógica (digital); true si lo hizo. */
   const pressComponent = (circuit: Circuit, id: string, at: Point): boolean => {
     const inst = circuit.components.find((c) => c.id === id);
-    if (onPress && inst && TOGGLES[inst.typeId] !== undefined) {
-      // Se queda como se deje: no hay que soltarlo al levantar el dedo.
-      const closed = artLive.get(id)?.device?.closed;
-      if (closed !== undefined) onPress(id, !closed);
-      return true;
-    }
     const control = onPress && inst ? pressableAt(inst, at) : null;
     if (onPress && control !== null) {
       onPress(control, true);
@@ -1147,7 +1140,7 @@ function pinHit(ctx: Konva.Context, shape: Konva.Shape) {
 
 /** Segundos que echa humo una pieza recién quemada. */
 const SMOKE_SECONDS = 6;
-const DAMAGE_TAG: Readonly<Record<Damage['kind'], string>> = { burnt: 'QUEMADO', blown: 'FUNDIDO', burst: 'REVENTADO', tripped: t('DISPARADO') };
+const DAMAGE_TAG: Readonly<Record<Damage['kind'], string>> = { burnt: 'QUEMADO', blown: 'FUNDIDO', burst: 'REVENTADO' };
 
 /**
  * Piezas dañadas (fallas simuladas): humo que sube durante unos segundos tras romperse y,
@@ -1157,7 +1150,7 @@ function DamageLayer({ circuit }: { readonly circuit: Circuit }) {
   const damaged = useEditor((s) => s.damaged);
   const realistic = useContext(RealisticContext);
   const [now, setNow] = useState(() => Date.now());
-  const smoking = [...damaged.values()].some((d) => d.kind !== 'tripped' && now - d.at < SMOKE_SECONDS * 1000);
+  const smoking = [...damaged.values()].some((d) => now - d.at < SMOKE_SECONDS * 1000);
   useEffect(() => {
     if (!smoking) return;
     let frame = requestAnimationFrame(function tick() {
@@ -1175,26 +1168,25 @@ function DamageLayer({ circuit }: { readonly circuit: Circuit }) {
         const d = damaged.get(inst.id);
         const base = d ? resolveType(inst.typeId) : undefined;
         if (!d || !base) return null;
-        const intact = d.kind === 'tripped';
         const b = componentBounds(inst, realistic ? withArtBounds(base) : base);
         const cx = (b.x + b.width / 2) * GRID_PX;
         const cy = (b.y + b.height / 2) * GRID_PX;
-        const age = (now - d.at) / 1000;
-        const fade = age < SMOKE_SECONDS - 1 ? 1 : Math.max(0, SMOKE_SECONDS - age);
+        const t = (now - d.at) / 1000;
+        const fade = t < SMOKE_SECONDS - 1 ? 1 : Math.max(0, SMOKE_SECONDS - t);
         const size = Math.max(1.2, Math.min(b.width, b.height) * 0.5) * GRID_PX;
         return (
           <Group key={inst.id} name={`damage:${inst.id}`}>
-            {intact ? null : <Circle x={cx} y={cy} radius={size * 0.9} fillRadialGradientStartPoint={{ x: 0, y: 0 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={size * 0.9} fillRadialGradientColorStops={[0, 'rgba(28,25,23,0.75)', 0.6, 'rgba(68,64,60,0.35)', 1, 'rgba(68,64,60,0)']} />}
-            {fade > 0 && !intact
+            <Circle x={cx} y={cy} radius={size * 0.9} fillRadialGradientStartPoint={{ x: 0, y: 0 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={size * 0.9} fillRadialGradientColorStops={[0, 'rgba(28,25,23,0.75)', 0.6, 'rgba(68,64,60,0.35)', 1, 'rgba(68,64,60,0)']} />
+            {fade > 0
               ? Array.from({ length: 7 }, (_, k) => {
-                  const phase = (age * 0.55 + k / 7) % 1;
-                  const drift = Math.sin((age + k) * 1.7) * 0.4 * size;
+                  const phase = (t * 0.55 + k / 7) % 1;
+                  const drift = Math.sin((t + k) * 1.7) * 0.4 * size;
                   return <Circle key={k} x={cx + drift + (k - 3) * 1.5} y={cy - size * 0.3 - phase * 4 * GRID_PX} radius={size * (0.35 + phase * 0.9)} fill="#9ca3af" opacity={(1 - phase) * 0.55 * fade} />;
                 })
               : null}
-            {age < 0.6 && !intact ? <Circle x={cx} y={cy} radius={size * (0.4 + age)} fill="#f97316" opacity={(0.6 - age) * 1.2} /> : null}
-            <Rect x={cx - 28} y={cy + size * 0.6} width={56} height={14} cornerRadius={7} fill={intact ? '#c2410c' : '#b91c1c'} opacity={0.92} />
-            <Text x={cx - 28} y={cy + size * 0.6 + 3} width={56} align="center" text={DAMAGE_TAG[d.kind]} fontSize={9} fontStyle="bold" fill="#fff" />
+            {t < 0.6 ? <Circle x={cx} y={cy} radius={size * (0.4 + t)} fill="#f97316" opacity={(0.6 - t) * 1.2} /> : null}
+            <Rect x={cx - 26} y={cy + size * 0.6} width={52} height={14} cornerRadius={7} fill="#b91c1c" opacity={0.92} />
+            <Text x={cx - 26} y={cy + size * 0.6 + 3} width={52} align="center" text={DAMAGE_TAG[d.kind]} fontSize={9} fontStyle="bold" fill="#fff" />
           </Group>
         );
       })}
@@ -1237,8 +1229,7 @@ function LiveOverlay({ circuit, live }: { readonly circuit: Circuit; readonly li
           return <Glow key={inst.id} name={`glow:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={24} color="#22c55e" strength={1} />;
         }
         if (inst.typeId === KEYPAD) return <PressedKeys key={inst.id} inst={inst} pressed={live.pressed} />;
-        // Los apagadores y botones de una instalación ya se dibujan pulsados.
-        if (live.pressed.has(inst.id) && TOGGLES[inst.typeId] === undefined && !MOMENTARY.has(inst.typeId)) {
+        if (live.pressed.has(inst.id)) {
           const c = toWorld(inst, PUSHBUTTON_CENTER);
           return <Circle key={inst.id} name={`pressed:${inst.ref}`} x={c.x * GRID_PX} y={c.y * GRID_PX} radius={16} fill="rgba(37,99,235,0.15)" stroke={COLORS.selected} strokeWidth={1.5} />;
         }

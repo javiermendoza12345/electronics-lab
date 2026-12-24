@@ -1,10 +1,9 @@
 import type { ComponentDefinition, PropertyValue } from '@elab/component-sdk';
 import { pinKey, type Diagnostic, type Netlist } from '@elab/netlist';
 import type { ComponentInstance } from '@elab/schema';
-import { GROUND, type AnalogCircuit, type Chassis, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type Protection, type SensorModel, type Supply, type Wave, waveValue } from './ir.js';
+import { GROUND, type AnalogCircuit, type Control, type Element, type I2cBinding, type Indicator, type McuBinding, type PeripheralBinding, type Probe, type SensorModel, type Supply, type Wave, waveValue } from './ir.js';
 import { BJT_MODELS, DIODE_MODELS, LED_MODELS, MOS_MODELS, sensorResistance } from './models.js';
 import { EXTRA_LOWERERS } from './lower-extra.js';
-import { INSTALLATION_LOWERERS, TRIPPING_KINDS } from './lower-installation.js';
 import { POWER_LOWERERS } from './lower-power.js';
 
 /**
@@ -20,7 +19,6 @@ export type AnalogElementKind =
   | 'SCR' | 'TRIAC' | 'OPTO' | 'OPTOTRIAC' | 'BATTERY' | 'SOLAR'
   | 'CVAR' | 'AMANT' | 'FMANT' | 'EARPHONE'
   | 'FGEN' | 'DMM' | 'FUSE'
-  | 'SERVICE' | 'BREAKER' | 'RCD' | 'WSWITCH' | 'OUTLET' | 'LAMP' | 'APPLIANCE' | 'CONTACTOR' | 'OVERLOAD' | 'MOTOR3' | 'STATION' | 'PILOT'
   | 'SUBCKT' | 'BLOCK' | 'PORT';
 
 export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKind>([
@@ -32,7 +30,6 @@ export const ANALOG_ELEMENT_KINDS: ReadonlySet<string> = new Set<AnalogElementKi
   'SCR', 'TRIAC', 'OPTO', 'OPTOTRIAC', 'BATTERY', 'SOLAR',
   'CVAR', 'AMANT', 'FMANT', 'EARPHONE',
   'FGEN', 'DMM', 'FUSE',
-  'SERVICE', 'BREAKER', 'RCD', 'WSWITCH', 'OUTLET', 'LAMP', 'APPLIANCE', 'CONTACTOR', 'OVERLOAD', 'MOTOR3', 'STATION', 'PILOT',
   'SUBCKT', 'BLOCK', 'PORT',
 ]);
 
@@ -80,8 +77,6 @@ export interface LowerContext {
   readonly def: ComponentDefinition;
   readonly kind: AnalogElementKind;
   readonly realtime: boolean;
-  /** Protección que se disparó en una simulación anterior y nadie ha rearmado. */
-  readonly tripped: boolean;
   readonly base: { readonly componentId: string };
   readonly net: (pin: string) => string;
   readonly num: (key: string) => number;
@@ -97,8 +92,6 @@ export interface LowerContext {
     readonly i2c: I2cBinding[];
     readonly peripherals: PeripheralBinding[];
     readonly supplies: Supply[];
-    readonly protections: Protection[];
-    readonly chassis: Chassis[];
     readonly diagnostics: Diagnostic[];
   };
 }
@@ -426,7 +419,6 @@ const LOWERERS: Readonly<Record<AnalogElementKind, (c: LowerContext) => void>> =
   },
   ...EXTRA_LOWERERS,
   ...POWER_LOWERERS,
-  ...INSTALLATION_LOWERERS,
 };
 
 /** Generador de nombres de elemento únicos (sin distinguir mayúsculas, como SPICE). */
@@ -447,7 +439,7 @@ function nameAllocator(): (letter: string, ref: string) => string {
  */
 export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => ComponentDefinition | undefined, options: LowerOptions = {}): LowerResult {
   const realtime = options.realtime === true;
-  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], supplies: [], protections: [], chassis: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
+  const out: LowerContext['out'] = { elements: [], probes: [], controls: [], mcus: [], indicators: [], i2c: [], peripherals: [], supplies: [], diagnostics: netlist.diagnostics.filter((d) => d.severity === 'error') };
   const name = nameAllocator();
 
   for (const inst of netlist.components) {
@@ -464,16 +456,13 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
       });
       continue;
     }
-    // Pieza dañada: circuito abierto (sus redes siguen existiendo por las demás piezas). Una
-    // protección disparada no está rota: ella decide qué contactos quedan abiertos.
-    const damaged = options.damaged?.has(inst.id) === true;
-    if (damaged && !TRIPPING_KINDS.has(kind)) continue;
+    // Pieza dañada: circuito abierto (sus redes siguen existiendo por las demás piezas).
+    if (options.damaged?.has(inst.id)) continue;
     LOWERERS[kind]({
       inst,
       def,
       kind,
       realtime,
-      tripped: damaged,
       base: { componentId: inst.id },
       net: (pin) => netlist.netOfPin.get(pinKey(inst.id, pin)) ?? GROUND,
       num: (key) => numberProp(def, inst, key),
@@ -490,7 +479,7 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     });
   }
 
-  const { elements, probes, controls, mcus, indicators, i2c, peripherals, supplies, protections, chassis, diagnostics } = out;
+  const { elements, probes, controls, mcus, indicators, i2c, peripherals, supplies, diagnostics } = out;
   if (elements.length === 0 && diagnostics.length === 0) {
     diagnostics.push({ source: 'circuit', severity: 'error', code: 'EMPTY_CIRCUIT', message: 'No hay nada que simular: añade fuentes y componentes.', targets: [] });
   }
@@ -508,8 +497,6 @@ export function lowerToAnalog(netlist: Netlist, resolve: (typeId: string) => Com
     ...(i2c.length > 0 ? { i2c } : {}),
     ...(peripherals.length > 0 ? { peripherals } : {}),
     ...(supplies.length > 0 ? { supplies } : {}),
-    ...(protections.length > 0 ? { protections } : {}),
-    ...(chassis.length > 0 ? { chassis } : {}),
   };
   return { circuit, diagnostics };
 }

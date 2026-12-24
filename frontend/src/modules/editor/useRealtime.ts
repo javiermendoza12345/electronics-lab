@@ -175,11 +175,9 @@ export function useRealtime(store: EditorStore): RealtimeControls {
       return;
     }
     const netlist = buildNetlist(expanded, { resolve: resolveType });
-    // Al ejecutar, las protecciones que se dispararon en un transitorio empiezan rearmadas.
-    for (const d of s.damaged.values()) if (d.kind === 'tripped') s.repair(d.componentId);
     const { circuit, diagnostics } = lowerToAnalog(netlist, resolveType, {
       realtime: true,
-      damaged: new Set(store.getState().damaged.keys()),
+      damaged: new Set(s.damaged.keys()),
     });
     if (diagnostics.length > 0) {
       s.setLive({

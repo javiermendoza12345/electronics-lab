@@ -1,0 +1,10 @@
+[
+  {
+    "es": "Se retira el apartado de instalación eléctrica: sus piezas, sus ocho prácticas y la calculadora de protección y calibre. Los proyectos que ya las usaban se conservan y sus piezas salen como «no disponible».",
+    "en": "The electrical installation section is removed: its parts, its eight projects and the breaker and wire size calculator. Projects that already used them are kept, and their parts show as “not available”."
+  },
+  {
+    "es": "En tiempo real, el multímetro en alterna marca el valor eficaz sin bailar.",
+    "en": "In real time, the multimeter in AC mode shows a steady RMS value."
+  }
+]

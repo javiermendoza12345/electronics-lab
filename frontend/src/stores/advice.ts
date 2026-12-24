@@ -1,7 +1,6 @@
 import { GROUND, SCR_MODELS, SHUTDOWN_TEMPERATURE, TRIAC_MODELS, diodeCurrent, type AnalogCircuit, type AnalogResult, type Element, type HeatOutcome } from '@elab/analog';
 import { formatEngineering } from '@elab/component-sdk';
 import type { ComponentInstance } from '@elab/schema';
-import { mainsWarnings } from './installation';
 import { LED_MAX_CURRENT } from './simulation';
 import { DEFAULT_AMBIENT, formatJunction, thermalReport, type ThermalRow } from './thermal';
 import { t } from '../app/i18n';
@@ -47,7 +46,7 @@ export function adviseCircuit(components: readonly ComponentInstance[], circuit:
   if (result.analysis === 'ac') return [];
   const byId = new Map(components.map((c) => [c.id, c]));
   const ctx: Ctx = { circuit, result, byId, typeOf: (id) => byId.get(id)?.typeId ?? '', refOf: (id) => byId.get(id)?.ref ?? id };
-  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...batteryAdvice(ctx), ...blockingAdvice(ctx), ...installationAdvice(ctx), ...thermalAdvice(thermalReport(components, circuit, result, ambient, heat))];
+  const out = [...ledAdvice(ctx), ...resistorAdvice(ctx), ...sourceAdvice(ctx), ...electrolyticAdvice(ctx), ...batteryAdvice(ctx), ...blockingAdvice(ctx), ...thermalAdvice(thermalReport(components, circuit, result, ambient, heat))];
   return out.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
 }
 
@@ -82,19 +81,6 @@ function peak(n: number, f: (i: number) => number): number {
 }
 
 const at = (values: ArrayLike<number>, i: number): number => values[Math.min(i, values.length - 1)] ?? 0;
-
-/** Avisos de una instalación eléctrica tras un transitorio. */
-function installationAdvice(ctx: Ctx): Advice[] {
-  const titles = { overvoltage: t('{0} recibe demasiada tensión'), 'live-chassis': t('La carcasa de {0} tiene tensión'), overload: t('{0} está sobrecargado') } as const;
-  return mainsWarnings(ctx.circuit, ctx.result).map(({ kind, componentId, detail }) => ({
-    id: `${kind}:${componentId}`,
-    severity: kind === 'overload' ? 'warning' : 'danger',
-    componentId,
-    title: titles[kind].replace('{0}', ctx.refOf(componentId)),
-    detail,
-    tutorial: kind === 'overvoltage' ? TUTORIALS.ohm : TUTORIALS.basics,
-  }));
-}
 
 function ledAdvice(ctx: Ctx): Advice[] {
   const out: Advice[] = [];

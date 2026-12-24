@@ -5,7 +5,6 @@ import { RotateCcw, RotateCw } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { t } from '../../app/i18n';
 import { useEditor } from './editor-context';
-import { TOGGLES, TRIP_TEXT, protectionState } from '../../stores/installation';
 import type { RealtimeControls } from './useRealtime';
 
 /** Mandos en tiempo real del encoder, el teclado 4×4 y el lector RFID, y resumen del estado de los módulos. */
@@ -115,44 +114,7 @@ function RfidControl({ inst, controls, running, device }: ModuleProps) {
   );
 }
 
-/** Apagador, interruptor o clavija de una instalación: se queda como se deje, y dice si se disparó. */
-function ToggleControl({ inst, controls, running, device }: ModuleProps) {
-  const closed = device?.closed ?? false;
-  const trip = device?.protection?.trip ?? null;
-  return (
-    <label className="flex items-center gap-1.5">
-      <input type="checkbox" disabled={!running || device === undefined} checked={closed} onChange={(e) => controls.press(inst.id, e.target.checked)} />
-      {inst.ref} {TOGGLES[inst.typeId]}
-      {trip ? <span className="rounded bg-red-100 px-1 text-xs text-red-800">{TRIP_TEXT[trip]}</span> : null}
-    </label>
-  );
-}
-
-function StationControl({ inst, controls, running }: ModuleProps) {
-  const stop = String(inst.props['contact'] ?? '').includes('NC');
-  return (
-    <HoldButton id={inst.id} controls={controls} running={running} label={stop ? t('Botón de paro {0}', { 0: inst.ref }) : t('Botón de arranque {0}', { 0: inst.ref })}>
-      {inst.ref} {stop ? t('paro') : t('arranque')}
-    </HoldButton>
-  );
-}
-
-function ResetControl({ inst, controls, running, device }: ModuleProps) {
-  const trip = device?.protection?.trip ?? null;
-  return (
-    <div className="flex items-center gap-1.5">
-      <HoldButton id={inst.id} controls={controls} running={running} label={t('Rearmar {0}', { 0: inst.ref })}>
-        {t('Rearmar {0}', { 0: inst.ref })}
-      </HoldButton>
-      {trip ? <span className="rounded bg-red-100 px-1 text-xs text-red-800">{TRIP_TEXT[trip]}</span> : null}
-    </div>
-  );
-}
-
 const MODULE_CONTROLS: Readonly<Record<string, (props: ModuleProps) => ReactNode>> = {
-  ...Object.fromEntries(Object.keys(TOGGLES).map((typeId) => [typeId, ToggleControl])),
-  'wiring.push-button': StationControl,
-  'wiring.overload': ResetControl,
   'sensor.rotary-encoder': EncoderControl,
   'electromechanical.keypad-4x4': KeypadControl,
   'sensor.rfid-rc522': RfidControl,
@@ -182,8 +144,6 @@ const BRIDGE_TEXT: Readonly<Record<NonNullable<DeviceState['bridges']>[number], 
 
 /** Resumen de un módulo, o null si el estado no es de ninguno de ellos. */
 export function moduleSummary(d: DeviceState): string | null {
-  const protection = protectionState(d);
-  if (protection !== null) return protection;
   if (d.fault) return FAULT_TEXT[d.fault];
   if (d.bridges) return d.bridges.map((b, i) => `${i === 0 ? 'A' : 'B'}: ${BRIDGE_TEXT[b]}`).join(' · ');
   if (d.outputs) return t('QA…QH: {0}', { 0: d.outputs.map((on) => (on ? '1' : '0')).join('') });
