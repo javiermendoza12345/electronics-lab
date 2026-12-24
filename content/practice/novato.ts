@@ -1,7 +1,6 @@
 import { CircuitBuilder, withProps } from '@elab/academy';
 import { around, between } from '../tutorials/shared';
 import { DOWN, UP, practiceProject } from './helpers';
-import { focoApagador } from './instalaciones';
 import type { PracticeProject } from './model';
 
 // ───────────────────────── 1. LED con resistencia ─────────────────────────
@@ -422,4 +421,4 @@ const diodo: PracticeProject = {
   ],
 };
 
-export const NOVATO: readonly PracticeProject[] = [ledResistencia, divisor, seriePararelo, rc, kirchhoff, interruptorLed, ldr, wheatstone, diodo, focoApagador];
+export const NOVATO: readonly PracticeProject[] = [ledResistencia, divisor, seriePararelo, rc, kirchhoff, interruptorLed, ldr, wheatstone, diodo];

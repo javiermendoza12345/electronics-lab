@@ -3,7 +3,6 @@ import {
   astable555,
   astable555Design,
   bandsForResistance,
-  branchCircuit,
   dividerR1,
   E_SERIES,
   monostable555,
@@ -106,29 +105,5 @@ describe('filtros RC', () => {
     expect(rcResponse('high-pass', fc, fc).phase).toBeCloseTo(45);
     expect(rcResponse('low-pass', fc, fc * 10).db).toBeCloseTo(-20.04, 1);
     expect(rcResponse('high-pass', fc, fc / 10).db).toBeCloseTo(-20.04, 1);
-  });
-});
-
-describe('circuito de una instalación', () => {
-  const base = { watts: 1500, volts: 127, pf: 1, phases: '1', meters: 15, continuous: false } as const;
-
-  it('elige protección y calibre con la caída de tensión', () => {
-    const r = branchCircuit(base);
-    expect(r).toMatchObject({ breaker: 15, gauge: { awg: '14' }, longRun: false });
-    expect(r?.amps).toBeCloseTo(11.81, 2);
-    expect(r?.drop).toBeCloseTo(3.61, 2);
-  });
-
-  it('la carga continua cuenta un 25 % más y la distancia pide un cable mayor', () => {
-    expect(branchCircuit({ ...base, watts: 1800, continuous: true })).toMatchObject({ breaker: 20, gauge: { awg: '12' } });
-    expect(branchCircuit({ ...base, meters: 40 })).toMatchObject({ breaker: 15, gauge: { awg: '10' }, longRun: true });
-  });
-
-  it('en trifásico la corriente se divide entre √3', () => {
-    expect(branchCircuit({ ...base, watts: 10_000, volts: 220, pf: 0.8, phases: '3' })?.amps).toBeCloseTo(32.8, 1);
-  });
-
-  it('avisa si un dato no vale o la carga no cabe en las tablas', () => {
-    for (const bad of [{ watts: 0 }, { volts: Number.NaN }, { pf: 1.2 }, { meters: -1 }, { watts: 1e6 }, { meters: 1e5 }]) expect(branchCircuit({ ...base, ...bad })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 export { BOARDS, ESP32_GPIO, PICO_GPIO, type BoardSpec, type McuPin } from './boards.js';
 export type { DebugCommand, DebugFrame, DebugPause, DebugVariable, PinMode } from './chip.js';
-export { ArduinoSimulation, CosimError, TOUCH_VOLTS, type CosimOptions, type CosimSnapshot, type SupplySample } from './cosim.js';
+export { ArduinoSimulation, CosimError, type CosimOptions, type CosimSnapshot, type SupplySample } from './cosim.js';
 export type { DebugInfo } from './debug-info.js';
 export { HexError, parseIntelHex } from './hex.js';
 export { BLOCKS_FILE, HEX_FILE, META_FILE, PYTHON_FILE, SKETCH_FILE, sourceFile, textHash } from './program-files.js';

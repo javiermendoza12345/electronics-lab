@@ -332,43 +332,6 @@ una medida. La corriente que da un ATtiny85 por sus pines se cuenta aparte, no s
 
 > En un montaje real, la tensión de la red puede matar. Practica con un transformador de 12 o 24 V.
 
-### Instalaciones eléctricas de casas y empresas
-
-La categoría **Instalación eléctrica** tiene las piezas de una casa, un taller o una empresa:
-acometidas de una, dos y tres fases, termomagnéticos, interruptor diferencial (ICFT), barras,
-apagadores, contactos con aparatos, focos y equipos de 220 V; y para la industria, botones, luces
-piloto, contactor, relé de sobrecarga y motor trifásico. Vienen a 127/220 V y 60 Hz, como en
-México; la tensión se cambia en las propiedades de la acometida.
-
-1. Coloca una **acometida**. Ya trae el neutro unido a la tierra física: no hace falta el símbolo
-   de tierra.
-2. Pasa cada fase por su termomagnético y llévala a los apagadores y contactos. Los cables toman
-   solos el color de su conductor: fases en negro, rojo y azul, neutro en gris y tierra en verde.
-3. Pulsa **Ejecutar** y toca las piezas en el dibujo, o usa la pestaña **Mandos**: los apagadores,
-   los termomagnéticos y los aparatos se quedan como los dejas; los botones de arranque y paro solo
-   actúan mientras los pulsas.
-
-- **Protecciones.** Un termomagnético se dispara por calor si la corriente supera la nominal durante
-  un rato, y al instante en un cortocircuito. El diferencial corta cuando parte de la corriente se
-  va a tierra. Tócalo para volver a cerrarlo; si la falla sigue ahí, se dispara otra vez. El disparo
-  por calor va diez veces más rápido que el real para no esperar: se cambia en sus propiedades.
-- **Fallas para ensayar.** En un contacto o en un equipo fijo elige un cortocircuito, la fase tocando
-  la carcasa, una fuga por humedad o una persona tocando la fase, y mira qué protección actúa.
-- **Avisos.** «¿Por qué no funciona?» encuentra un apagador puesto en el neutro y los aparatos sin
-  tierra física: son peligrosos aunque todo parezca funcionar.
-- **Motores.** El motor gira según el orden de las fases, toma unas seis veces su corriente al
-  arrancar y, sin una fase, se queda zumbando hasta que el relé de sobrecarga lo para.
-- **Calculadora.** En **Calculadoras → Protección y calibre** escribe la potencia, la tensión y la
-  distancia: da la corriente, el termomagnético, el cable de cobre y la caída de tensión.
-
-En **Prácticas** hay ocho ejemplos listos para abrir, del foco con su apagador al inversor de giro de
-un motor trifásico.
-
-Límites: los cables del dibujo no tienen resistencia (la caída de tensión se calcula aparte); no hay
-planos arquitectónicos con canalizaciones, arranque estrella-triángulo, variadores, temporizadores
-ni fotoceldas. El motor va siempre a plena carga. Es una herramienta para aprender: no sustituye la
-norma ni a un electricista calificado.
-
 ### Radio: varias emisoras y ruido
 
 Las antenas de AM y FM admiten hasta cuatro emisoras y ruido de fondo en sus propiedades. Tras un

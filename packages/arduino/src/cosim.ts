@@ -1,4 +1,5 @@
-import { FULL_SUN, ProtectionMonitor, R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive, type Protection } from '@elab/analog';
+import { FULL_SUN, R_CLOSED, R_OPEN, RealtimeSolver, controlKey, indicatorValue, sensorResistance, type AnalogCircuit, type Control, type I2cBinding, type McuBinding, type PinDrive } from '@elab/analog';
+import { MainsMeter } from './mains-meter.js';
 import { AvrChip } from './avr-chip.js';
 import { BOARDS, type BoardSpec } from './boards.js';
 import type { Chip, ChipHost, DebugCommand, DebugPause, PinMode } from './chip.js';
@@ -13,7 +14,6 @@ import { MicroPythonChip } from './micropython/chip.js';
 import type { MicroPythonVm } from './micropython/vm.js';
 import { WifiNetwork } from './network/wifi.js';
 import { WifiPort } from './network/wifi-port.js';
-import { MainsMeter } from './mains-meter.js';
 import { createPeripheral, type DeviceState, type Peripheral, type PeripheralHost } from './peripherals.js';
 
 /** Estado eléctrico de un pin según su modo y la alimentación de su placa. */
@@ -41,9 +41,6 @@ const SUPPLY_STEP = 0.02;
 /** Tensión mínima de alimentación del LM75 (hoja de datos: de 3,0 a 5,5 V). */
 export const LM75_MIN_SUPPLY = 2.7;
 
-/** Tensión de contacto que ya se considera peligrosa (V eficaces). */
-export const TOUCH_VOLTS = 50;
-
 export class CosimError extends Error {
   override readonly name = 'CosimError';
 }
@@ -57,22 +54,6 @@ export interface CosimOptions {
   readonly debug?: ReadonlyMap<string, DebugInfo | true>;
   /** Fecha y hora con la que empiezan los relojes (por defecto, la del ordenador). */
   readonly date?: Date;
-}
-
-/** Sin placas no hay flancos que respetar: 100 µs son 167 puntos por ciclo de 60 Hz. */
-const MAINS_SYNC_SECONDS = 100e-6;
-const DEFAULT_SYNC_SECONDS = 20e-6;
-const MAINS_INDICATORS: ReadonlySet<string> = new Set(['load', 'motor3', 'contactor']);
-
-/** Instalación eléctrica sin placas; los demás circuitos conservan el paso fino. */
-const isInstallation = (circuit: AnalogCircuit): boolean =>
-  (circuit.mcus ?? []).length === 0 && ((circuit.protections ?? []).length > 0 || (circuit.indicators ?? []).some((i) => MAINS_INDICATORS.has(i.kind)));
-
-/** Protección que vigila la co-simulación, con sus contactos cerrados o abiertos. */
-interface Guard {
-  readonly protection: Protection;
-  readonly monitor: ProtectionMonitor;
-  closed: boolean;
 }
 
 /** Medias desde la última instantánea: así un LED con PWM se ve con su brillo medio. */
@@ -153,14 +134,8 @@ export class ArduinoSimulation {
   readonly #accDiode = new Map<string, number>();
   #accProbe: number[];
   #accIndicator: number[];
-  /** Lecturas por ciclos completos: multímetros en alterna y aparatos de la instalación. */
+  /** Multímetros en alterna: su lectura es de ciclos completos. */
   readonly #acProbes: MainsMeter;
-  readonly #loads: MainsMeter;
-  /** Suma de V² de cada carcasa desde la última instantánea. */
-  #chassis: number[];
-  readonly #guards: ReadonlyMap<string, Guard>;
-  /** Mandos de dos posiciones y cómo están. */
-  readonly #toggles = new Map<string, boolean>();
   readonly #meters: SupplyMeter[];
   readonly #i2c = new Map<string, I2cDevice>();
   readonly #peripherals: Peripheral[] = [];
@@ -175,17 +150,13 @@ export class ArduinoSimulation {
 
   constructor(circuit: AnalogCircuit, programs: ReadonlyMap<string, Uint8Array>, options: CosimOptions = {}) {
     this.#circuit = circuit;
-    this.#sync = options.syncSeconds ?? (isInstallation(circuit) ? MAINS_SYNC_SECONDS : DEFAULT_SYNC_SECONDS);
+    this.#sync = options.syncSeconds ?? 20e-6;
     this.#solver = new RealtimeSolver(circuit);
     this.#controls = new Map((circuit.controls ?? []).map((c) => [controlKey(c), c]));
     this.#diodes = circuit.elements.flatMap((e) => (e.kind === 'D' ? [{ name: e.name, componentId: e.componentId, ...(e.part === undefined ? {} : { part: e.part }) }] : []));
     this.#accProbe = circuit.probes.map(() => 0);
-    this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
     this.#acProbes = new MainsMeter(circuit, circuit.probes.flatMap((p, i) => (p.meter === 'ac' ? [i] : [])));
-    this.#loads = new MainsMeter(circuit, (circuit.indicators ?? []).flatMap((ind, i) => (ind.kind === 'load' ? [i] : [])));
-    this.#chassis = (circuit.chassis ?? []).map(() => 0);
-    this.#guards = new Map((circuit.protections ?? []).map((protection) => [protection.componentId, { protection, monitor: new ProtectionMonitor(protection), closed: protection.closed }]));
-    for (const c of this.#controls.values()) if (c.kind === 'switch' && c.part === undefined) this.#toggles.set(c.componentId, c.closed);
+    this.#accIndicator = (circuit.indicators ?? []).map(() => 0);
     this.#meters = [...(circuit.supplies ?? []), ...(circuit.mcus ?? [])].map(() => ({ now: { volts: 0, amps: 0 }, volts: 0, coulombs: 0, joules: 0, total: 0 }));
     for (const dev of circuit.i2c ?? []) this.#i2c.set(dev.componentId, this.#i2cDevice(dev, options.date ?? new Date()));
     this.network = (circuit.mcus ?? []).some((m) => BOARDS[m.board]?.wifi) ? new WifiNetwork() : null;
@@ -322,7 +293,6 @@ export class ArduinoSimulation {
         this.#readBack();
         this.#refreshReadings();
       }
-      this.#guard(dt);
       this.#signals.poll();
       for (const p of this.#peripherals) p.sync?.();
       for (const d of this.#i2c.values()) d.sync?.();
@@ -379,34 +349,8 @@ export class ArduinoSimulation {
   setClosed(componentId: string, closed: boolean): void {
     const c = this.#controls.get(componentId);
     if (c?.kind !== 'button' && c?.kind !== 'switch') return;
-    const guard = this.#guards.get(componentId);
-    if (guard) {
-      // Un relé de sobrecarga solo tiene botón de rearme; los demás se abren y cierran a mano.
-      if (closed || guard.protection.kind !== 'overload') this.#setGuard(guard, closed);
-      return;
-    }
-    if (this.#toggles.has(componentId)) this.#toggles.set(componentId, closed);
-    for (const contact of [c, ...(c.also ?? [])]) this.#solver.setResistance(contact.element, closed !== (contact.inverted === true) ? R_CLOSED : R_OPEN);
+    this.#solver.setResistance(c.element, closed ? R_CLOSED : R_OPEN);
     if (c.part !== undefined) this.#peripherals.find((p) => p.componentId === c.componentId)?.setClosed?.(c.part, closed);
-  }
-
-  /** Cierra (rearmando) o abre los contactos de una protección. */
-  #setGuard(guard: Guard, closed: boolean): void {
-    const { protection, monitor } = guard;
-    if (closed) monitor.reset();
-    guard.closed = closed;
-    const ohms = protection.kind === 'overload' ? R_CLOSED : (protection.poles[0]?.ohms ?? R_CLOSED);
-    for (const e of protection.opens) this.#solver.setResistance(e, closed ? ohms : R_OPEN);
-    for (const e of protection.closes) this.#solver.setResistance(e, closed ? R_OPEN : ohms);
-  }
-
-  /** Corriente de cada protección en este paso; la que se pasa, se dispara. */
-  #guard(dt: number): void {
-    for (const g of this.#guards.values()) {
-      if (!g.closed) continue;
-      const amps = g.protection.poles.map((p) => (this.#solver.voltage(p.a) - this.#solver.voltage(p.b)) / p.ohms);
-      if (g.monitor.step(dt, amps)) this.#setGuard(g, false);
-    }
   }
 
   /** Mueve el cursor de un potenciómetro (0 a 1). */
@@ -458,8 +402,7 @@ export class ArduinoSimulation {
     const probes = this.#circuit.probes.map((p, i) => (p.meter === 'ac' ? this.#acProbes.rms(i) : span > 0 ? (this.#accProbe[i] ?? 0) / span : this.#probe(p)));
     const indicators: Record<string, number> = {};
     (this.#circuit.indicators ?? []).forEach((ind, i) => {
-      const average = span > 0 ? (this.#accIndicator[i] ?? 0) / span : this.#indicator(ind);
-      indicators[ind.componentId] = ind.kind === 'load' ? this.#loads.mean(i) : average;
+      indicators[ind.componentId] = span > 0 ? (this.#accIndicator[i] ?? 0) / span : this.#indicator(ind);
     });
     this.#accTime = 0;
     this.#accDiode.clear();
@@ -468,13 +411,6 @@ export class ArduinoSimulation {
     const devices: Record<string, DeviceState> = {};
     for (const p of this.#peripherals) devices[p.componentId] = p.state();
     for (const [id, dev] of this.#i2c) if (dev.view) devices[id] = dev.view();
-    for (const [id, closed] of this.#toggles) devices[id] = { ...devices[id], closed };
-    for (const [id, g] of this.#guards) devices[id] = { closed: g.closed, protection: { trip: g.monitor.trip, heat: g.monitor.heat } };
-    (this.#circuit.chassis ?? []).forEach((c, i) => {
-      const volts = span > 0 ? Math.sqrt((this.#chassis[i] ?? 0) / span) : 0;
-      if (volts > TOUCH_VOLTS) devices[c.componentId] = { ...devices[c.componentId], chassisVolts: volts };
-    });
-    this.#chassis = this.#chassis.map(() => 0);
     return { time: this.#time, pins, diodeCurrents, probes, indicators, devices, supplies: this.#takeSupplies(span) };
   }
 
@@ -622,11 +558,9 @@ export class ArduinoSimulation {
   }
 
   #accumulate(dt: number): void {
+    this.#acProbes.add(dt, this.#probeNow);
     this.#accTime += dt;
     this.#diodes.forEach((d, i) => this.#accDiode.set(d.name, (this.#accDiode.get(d.name) ?? 0) + (this.#diodeNow[i] ?? 0) * dt));
-    this.#acProbes.add(dt, this.#probeNow);
-    this.#loads.add(dt, this.#indicatorNow);
-    (this.#circuit.chassis ?? []).forEach((c, i) => (this.#chassis[i] = (this.#chassis[i] ?? 0) + this.#solver.voltage(c.net) ** 2 * dt));
     for (let i = 0; i < this.#probeNow.length; i++) this.#accProbe[i] = (this.#accProbe[i] ?? 0) + (this.#probeNow[i] ?? 0) * dt;
     for (let i = 0; i < this.#indicatorNow.length; i++) this.#accIndicator[i] = (this.#accIndicator[i] ?? 0) + (this.#indicatorNow[i] ?? 0) * dt;
     for (const m of this.#meters) {

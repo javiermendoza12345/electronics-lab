@@ -34,7 +34,7 @@ export const PITCH_MM = 2.54;
 /** Piezas que no van en la placa ni dejan agujeros (instrumentos de medida, símbolos). */
 const SKIPPED = new Set(['power.ground', 'board.breadboard', 'instrument.voltmeter', 'instrument.oscilloscope', 'logic.probe']);
 /** Piezas que quedan fuera de la placa: solo dejan pads para soldar sus cables. */
-const EXTERNAL_PREFIXES = ['power.dc-', 'power.ac-voltage', 'power.battery', 'power.solar-panel', 'power.am-antenna', 'power.fm-antenna', 'board.arduino', 'board.raspberry-pi', 'board.esp32', 'instrument.ammeter', 'logic.input', 'logic.clock', 'actuator.dc-motor', 'actuator.motor-driver', 'actuator.earphone', 'wiring.'];
+const EXTERNAL_PREFIXES = ['power.dc-', 'power.ac-voltage', 'power.battery', 'power.solar-panel', 'power.am-antenna', 'power.fm-antenna', 'board.arduino', 'board.raspberry-pi', 'board.esp32', 'instrument.ammeter', 'logic.input', 'logic.clock', 'actuator.dc-motor', 'actuator.motor-driver', 'actuator.earphone'];
 
 export const isExternal = (typeId: string): boolean => EXTERNAL_PREFIXES.some((p) => typeId.startsWith(p));
 /** Nombre corto de un pin en las hojas: «R1.1», «V1.+», «Q1.B» (el identificador, que es corto). */
